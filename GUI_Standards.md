@@ -26,12 +26,12 @@ All colours, spacing, corner radius and font sizes come from `src/styles/tokens.
 - **Font sizes:** 12 (small notes), 14 (body), 16 (emphasis), 20 (section title), 24 (page title).
 - **Never** a raw colour (`#3a7`, `bg-[#...]`) or a one-off size (`text-[13px]`, `mt-[7px]`) in a
   component. A lint rule fails the build if one appears.
-- Need something the tokens don't have? Add it to the tokens file first, with a reason in SPEC.md
-  Decisions. Never inline it.
+- Need something the tokens don't have? Add it to the tokens file first, with a reason in
+  `docs/DECISIONS.md`. Never inline it.
 
 ## 3. Page layouts: only four
 
-Every screen uses one of these. A new layout needs the user's OK and a SPEC.md decision.
+Every screen uses one of these. A new layout needs the user's OK and a line in `docs/DECISIONS.md`.
 
 | Layout | Used for | Shape |
 | --- | --- | --- |
