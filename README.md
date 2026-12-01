@@ -27,7 +27,8 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 | `packages/db-types/` | TypeScript types generated from the database |
 | `tests/known_answer/` | The end-to-end test on the fake test shop |
 | `tools/` | Commit checks, type drift check, session launchers |
-| `templates/` | Templates for new modules and requests |
+| `templates/` | Templates for new modules, specs and mail notes |
+| `mail/` | The shared mailbox, one folder per session (gitignored, made by setup) |
 
 ## How work happens
 
@@ -38,7 +39,9 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 - **Overseer:** a session with no module (`tools/session.sh` alone). It follows
   `oversight/LEAD.md`: runs all the tests, checks the modules, keeps `oversight/STATUS.md`
   current and reports to Derek. It doesn't build features.
-- **Requests between modules:** GitHub issues using the Request template.
+- **Notes between sessions** (tasks, reports, requests between modules): the shared mailbox,
+  `mail\<who>\` in this folder (gitignored). Every session checks its mail first. Derek never
+  carries messages; the overseer starts agent sessions and tells them to check their mail.
 - **Every commit:** a "Why:" and "Tested:" line, and the module's `MODULE.md` updated. A hook checks both.
 
 ## One-time setup on a new computer

@@ -15,3 +15,6 @@ Thumbs.db
 .hbs-module
 # Agent copies: each agent's own copy of the repo (git worktree), merged back by the overseer.
 .agent-copies/
+# The shared mailbox: notes between sessions. Coordination only; anything worth keeping goes in
+# commits and docs. See "Mail between sessions" in CLAUDE.md.
+/mail/

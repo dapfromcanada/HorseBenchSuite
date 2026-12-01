@@ -10,14 +10,16 @@
 3. `/docs/CONTRACTS.md`: shared rules (client_id, add-only, ownership, exit codes)
 4. `/docs/DEPENDENCIES.md`: who reads this module's tables and views; check them before changing anything
 5. `/GUI_Standards.md`: if you touch any screen
-6. Open GitHub issues labelled `request` and `to:backoffice`
+6. Your mail: `mail\backoffice\` in the main folder (`..\..\mail\backoffice\` from your agent copy).
+   Your task is usually there. Reply by mail; move handled notes to `done\`. Never ask Derek
+   to carry a message.
 
 ## On every commit
 
 - Update `MODULE.md`: what changed (one line under "Changes") and the "Last verified" commit line
 - Changed anything in `db/`? Run `python tools/sync_modules.py`
 - Run all tests, including the isolation test and `tools/check_types.sh`
-- Changing a table or view another module reads? Open a request first. Never just edit it.
+- Changing a table or view another module reads? Send its owner a request by mail first. Never just edit it.
 - New table, view or reader? Update `/docs/DEPENDENCIES.md` in the same commit
 
 ## Module-specific rules

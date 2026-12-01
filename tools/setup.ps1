@@ -76,6 +76,16 @@ Get-ChildItem -Path $src -Recurse -File | ForEach-Object {
 Step "2. Request template (.github\ISSUE_TEMPLATE\request.md)"
 Copy-IfMissing (Join-Path $root "templates\github-issue-request.md") (Join-Path $root ".github\ISSUE_TEMPLATE\request.md")
 
+# 2b. The shared mailbox (gitignored, so a fresh copy needs its folders made)
+Step "2b. Shared mailbox (mail\<who>\done\)"
+$boxes = @("overseer", "shell") + (Get-ChildItem -Path (Join-Path $root "modules") -Directory | ForEach-Object { $_.Name })
+foreach ($box in $boxes) {
+    $done = Join-Path $root "mail\$box\done"
+    if (Test-Path $done) { continue }
+    if ($DryRun) { Say "  would make: mail\$box\done" }
+    else { New-Item -ItemType Directory -Force -Path $done | Out-Null; Say "  made: mail\$box\done" }
+}
+
 # 3 and 4. Git
 Step "3. Git repository"
 $git = Get-Command git -ErrorAction SilentlyContinue

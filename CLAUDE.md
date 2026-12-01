@@ -11,6 +11,15 @@ When in doubt, block and say why. A wrong "OK" is worse than an error.
 
 ---
 
+## Start of every session: check your mail
+
+**First, read your mail** in the shared mailbox (see "Mail between sessions" below):
+`mail\<you>\` in the main folder, where `<you>` is your module name, `shell`, or `overseer`. Your
+task is usually there. Do what it asks, reply by mail, and move each handled note to
+`mail\<you>\done\`.
+
+**Never ask Derek to carry a message** to another session. Write it in the mailbox instead.
+
 ## Before you change anything
 
 1. Find which **module** the change belongs to (see the layout below).
@@ -29,6 +38,7 @@ When in doubt, block and say why. A wrong "OK" is worse than an error.
 | `supabase/` | **Generated** copies of every module's `db/` files, for the Supabase tools. Never edit; run `python tools/sync_modules.py` |
 | `packages/db-types/database.ts` | TypeScript types **generated** from the database. Never edit by hand |
 | `docs/` | `PLAN.md`, `CONTRACTS.md`, `DEPENDENCIES.md`, `DECISIONS.md` |
+| `mail/` | The shared mailbox: one folder per session (gitignored). See "Mail between sessions" |
 | `oversight/` | The overseer's files: `LEAD.md` (its job), `STATUS.md` (where everything stands), `AUDIT_LOG.md` (findings) |
 | `tools/` | Checks, the module sync script, session launchers, setup |
 
@@ -73,7 +83,7 @@ the code and logs any difference.
   (Windows: `.\tools\session.ps1 <module>`) counts instead. Neither one: the session is the
   overseer.
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
-  blocks edits elsewhere. Need another module changed? Open a request. A marker the guard can't
+  blocks edits elsewhere. Need another module changed? Send it a request by mail. A marker the guard can't
   read, a name that isn't a module, or a marker and `OPS_MODULE` that disagree block every edit.
 - **The overseer.** A session with no module marker is the overseer. **Read
   `oversight/LEAD.md` first.** It works from the repo root, never builds features, runs the
@@ -81,8 +91,8 @@ the code and logs any difference.
   and writes requests for module problems instead of fixing them. It handles work across
   modules: contract changes, "why is data missing downstream", requests that touch several
   modules.
-- **Sessions forget; files don't.** Anything that matters goes into `MODULE.md`, the docs, an
-  issue or a commit message before the session ends.
+- **Sessions forget; files don't.** Anything that matters goes into `MODULE.md`, the docs or a
+  commit message before the session ends. Mail is for passing notes, not for keeping them.
 
 ## Known-answer test first
 
@@ -110,7 +120,7 @@ Still open: anything left to do (optional)
 
 - **`docs/CONTRACTS.md` wins.** If a module's code or doc disagrees with it, stop and ask.
 - **One owner per table.** Only the owning module changes a table. Others read it through a view
-  listed in `docs/DEPENDENCIES.md`. Need a change to someone else's table? Open a request (below).
+  listed in `docs/DEPENDENCIES.md`. Need a change to someone else's table? Send its module a request by mail (below).
 - **Add-only database changes.** Never drop or rename a table or column. Rows can be deleted.
 - **Docs move with code.** Every commit that changes a module's code also updates its `MODULE.md`.
   The commit check blocks it otherwise. If no doc change is needed, put `[no-doc: reason]` in the
@@ -120,11 +130,29 @@ Still open: anything left to do (optional)
   text; **[confirmed]** the code or owner's doc says so and you checked it; **[inference]** your
   reasoning, not verified. Treat it as a question.
 
-## Requests between modules
+## Mail between sessions (requests, tasks, reports)
 
-A request is a GitHub issue using the **Request** template, labelled `request` and `to:<module>`.
-It says what is needed, why, and how "done" will be checked. The owning module answers in the
-issue, does the work, and links the commit. Open requests are listed in each `MODULE.md`.
+Sessions pass notes through a **shared mailbox**: the `mail\` folder in the main folder
+(`E:\HorseBenchSuite\mail\`). From an agent copy (`.agent-copies\<name>\`) that is `..\..\mail\`.
+It is gitignored: mail is for coordinating, not the record.
+
+- **Folders:** `mail\overseer\`, `mail\shell\`, and one per module (`mail\jobs\`, ...), each with
+  a `done\` folder.
+- **To send:** write a new file in the receiver's folder, named
+  `<date>-<from>-<what>.md` (e.g. `2026-12-01-overseer-slice-a.md`), using
+  `templates/mail-message.md`: from, to, what, why, how "done" is checked. Never edit a note
+  that's already there; write a new one.
+- **To reply:** write a new note in the sender's folder. Move the note you handled to your own
+  `done\` folder.
+- **A request** to another module (a change to its table, a new view or function) is a mail note
+  to that module. The owner answers by mail, does the work, and names the commit. Open requests
+  are listed in each `MODULE.md`.
+- **Anything worth keeping** (a decision, a finding, what was built) also goes into the right
+  file: the commit message, `MODULE.md`, `docs/DECISIONS.md` or `oversight/AUDIT_LOG.md`. Old mail
+  can be deleted at any time without losing anything.
+- **The guard** lets every session write in `mail\`, and still only edit its own module.
+- **Waking sessions:** a session can't wake another. The overseer starts agent sessions and tells
+  them to check their mail; Derek never copies text between them.
 
 ## Testing (every change)
 

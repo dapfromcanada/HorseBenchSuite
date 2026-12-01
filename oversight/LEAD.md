@@ -23,8 +23,8 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
    difference is a finding.
 5. **Keeps `STATUS.md` current.** Every phase and module marked not started, in progress, done
    or blocked, with the date and one line of why.
-6. **Writes requests, not fixes.** A problem inside a module becomes a GitHub issue with the
-   Request template, labelled `request` and `to:<module>`. The module session fixes it. The
+6. **Writes requests, not fixes.** A problem inside a module becomes a mail note to that module
+   (`mail\<module>\`, see root `CLAUDE.md`). The module session fixes it and replies by mail. The
    overseer checks the fix and closes the finding.
 7. **Logs findings** in `AUDIT_LOG.md`: dated, each with a confidence mark.
 8. **Reports to Derek in plain words.** Lead with the answer. About three lines: what changed,
@@ -38,7 +38,20 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
 - A module's `SPEC.md`, when Derek has decided what the module should do
 - `apps/web/`: the app shell (menus, layout, login screen, routing)
 
-Anything else in `modules/<name>/` goes through a request.
+Anything else in `modules/<name>/` goes through a request by mail.
+
+## Giving out work and getting it back
+
+**Derek never carries messages.** The loop:
+
+1. Write the task as a mail note in the agent's folder (`mail\<name>\`), using
+   `templates/mail-message.md`: what, why, how "done" is checked.
+2. Start the agent's session in its copy (`.agent-copies\<name>\`) with the Claude app's session
+   tools, telling it only: "Check your mail."
+3. When the app says the session has finished, read its reply in `mail\overseer\`, then check the
+   work yourself: its branch, its diff, and every test, run here.
+4. Good: merge into `main`, update `STATUS.md`, refresh the other copies from `main`, move the
+   reply to `mail\overseer\done\`. Not good: send a new note saying exactly what to fix.
 
 ## Agent copies
 
@@ -56,10 +69,10 @@ marker; the shell agent's copy has none. Nothing goes outside `E:\HorseBenchSuit
 
 ## A check-up, step by step
 
-1. `git pull`, then read `STATUS.md` and the open `request` issues.
+1. Read `mail\overseer\`, `STATUS.md` and any open requests in the modules' `MODULE.md` files.
 2. Run the full test suite. Log the counts.
 3. For each module that changed since the last check-up: compare `SPEC.md`, `MODULE.md` and the
    code. Check its tables in `docs/DEPENDENCIES.md`.
-4. Log findings in `AUDIT_LOG.md`; open requests for module problems.
+4. Log findings in `AUDIT_LOG.md`; mail requests to modules for their problems.
 5. Update `STATUS.md`. Commit (Why: / Tested: lines as usual).
 6. Report to Derek.

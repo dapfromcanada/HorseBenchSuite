@@ -31,6 +31,8 @@ These rules hold everywhere. A change to this file needs Derek's OK and a dated 
 - Other modules read it through a named view (`<owner>_<what>_v<n>`, e.g. `jobs_open_v1`).
   A view never changes shape once another module uses it; make a `_v2` instead.
 - Writing to another module's table: only through a database function the owner provides.
+- Need a change to another module's table, view or function? Send its owner a request by mail
+  (the shared mailbox, `mail\<module>\`; see the root `CLAUDE.md`). Never ask Derek to carry it.
 
 ## 4. Generated types
 
@@ -89,3 +91,5 @@ and walks the owner through them; it never saves a module's settings itself.
 - 2026-12-01: first draft.
 - 2026-12-01: §9 Module setup added (Derek's OK): every module owns its own setup step and
   setup-done check; the app shell only orders them.
+- 2026-12-01: §3 requests between modules go by mail in the shared mailbox, not GitHub issues
+  (Derek's OK).

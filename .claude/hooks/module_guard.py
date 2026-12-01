@@ -11,6 +11,9 @@ Which module is this session? In order:
   2. Otherwise the OPS_MODULE environment variable (set by tools/session.sh or session.ps1).
   3. Neither: the session is the overseer (oversight/LEAD.md) and has no limit.
 
+Every session may also write in the shared mailbox, `mail\` in the main folder (the folder that
+holds the real .git), wherever the session itself was opened. That is how sessions pass notes.
+
 When in doubt it blocks: a marker it can't read, a marker that isn't one known module name, or
 a marker and OPS_MODULE that disagree all block every edit, with a message saying why.
 
@@ -57,6 +60,39 @@ def find_root(start: str) -> Path:
         if (folder / ".git").exists():
             return folder
     return here
+
+
+def main_folder(root: Path) -> Path | None:
+    """The main folder: the one holding the real .git folder. For an agent copy (a git worktree,
+    whose .git is a file pointing into the main .git), follow that pointer. None if unsure."""
+    dot_git = root / ".git"
+    if dot_git.is_dir():
+        return root
+    try:
+        line = dot_git.read_text(encoding="utf-8").strip()
+        if not line.startswith("gitdir:"):
+            return None
+        gitdir = Path(line[len("gitdir:"):].strip())
+        if not gitdir.is_absolute():
+            gitdir = root / gitdir
+        common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if common.name != ".git" or not common.is_dir():
+        return None
+    return common.parent
+
+
+def in_mailbox(file_path: str, root: Path) -> bool:
+    """True if the file is inside the shared mailbox, <main folder>/mail/."""
+    main = main_folder(root)
+    if main is None:
+        return False
+    try:
+        Path(file_path).resolve().relative_to((main / "mail").resolve())
+    except ValueError:
+        return False
+    return True
 
 
 def read_marker(root: Path) -> str | None:
@@ -118,14 +154,16 @@ def main() -> int:
         return 2  # fail closed: a guard that can't read its input blocks
 
     file_path = (event.get("tool_input") or {}).get("file_path", "")
+    if file_path and in_mailbox(file_path, root):
+        return 0  # the shared mailbox: every session may leave notes there
     rel = relative_path(file_path, root) if file_path else None
     if rel is not None and any(p.match(rel) for p in allowed_patterns(module)):
         return 0
     shown = rel or file_path or "(no path)"
     print(
         f"Blocked: this is the '{module}' session and {shown} is not one of its files. "
-        f"If another module needs a change, open a GitHub issue with the Request template "
-        f"(label to:<module>), or ask Derek to have the overseer do it.",
+        f"If another module needs a change, send it a note in the shared mailbox "
+        f"(mail\\<module>\\ in the main folder; see CLAUDE.md). Never ask Derek to carry it.",
         file=sys.stderr,
     )
     return 2

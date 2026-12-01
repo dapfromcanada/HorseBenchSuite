@@ -58,9 +58,10 @@ BLOCKED = [
 
 
 def make_repo(folder: Path, marker: str | bytes | None = None, git_file: bool = False) -> Path:
-    """A fake repo: .git, a MODULE.md per module, and optionally a marker file."""
+    """A fake repo: .git, a MODULE.md per module, and optionally a marker file.
+    git_file=True makes a .git *file* pointing nowhere real (a worktree whose main repo is gone)."""
     if git_file:
-        (folder / ".git").write_text("gitdir: E:/HorseBenchSuite/.git/worktrees/x\n")  # a worktree
+        (folder / ".git").write_text(f"gitdir: {folder / 'missing' / '.git' / 'worktrees' / 'x'}\n")
     else:
         (folder / ".git").mkdir()
     for name in MODULES:
@@ -70,6 +71,23 @@ def make_repo(folder: Path, marker: str | bytes | None = None, git_file: bool = 
         data = marker.encode("utf-8") if isinstance(marker, str) else marker
         (folder / ".hbs-module").write_bytes(data)
     return folder
+
+
+def make_copy(main: Path, name: str, marker: str | None) -> Path:
+    """An agent copy the way `git worktree add` makes it: main/.agent-copies/<name>/ with a .git
+    file pointing at main/.git/worktrees/<name>/, which holds commondir = ../.."""
+    gitdir = main / ".git" / "worktrees" / name
+    gitdir.mkdir(parents=True)
+    (gitdir / "commondir").write_text("../..\n")
+    copy = main / ".agent-copies" / name
+    copy.mkdir(parents=True)
+    for module in MODULES:
+        (copy / "modules" / module).mkdir(parents=True)
+        (copy / "modules" / module / "MODULE.md").write_text(f"# MODULE: {module}\n")
+    (copy / ".git").write_text(f"gitdir: {gitdir}\n")
+    if marker is not None:
+        (copy / ".hbs-module").write_text(marker)
+    return copy
 
 
 def run_guard(
@@ -158,9 +176,7 @@ class GuardCases:
         """An agent copy lives in <main>/.agent-copies/<name>/. The session opened there is limited
         by the copy's own marker, and can't edit the main folder's files around it."""
         main = self.repo()  # the main folder: no marker, so a session opened there is the overseer
-        copy = main / ".agent-copies" / "jobs"
-        copy.mkdir(parents=True)
-        make_repo(copy, marker="jobs", git_file=True)
+        copy = make_copy(main, "jobs", marker="jobs")
         self.assert_jobs_session(copy)
         for path in ("modules/jobs/MODULE.md", "modules/people/MODULE.md", "docs/CONTRACTS.md"):
             with self.subTest(main_folder_path=path):
@@ -168,6 +184,45 @@ class GuardCases:
                 self.assertEqual(run_guard(self.SCRIPT, copy, None, raw_input=outside), 2)
         # The overseer, opened in the main folder, is not limited by the copy's marker.
         self.assertEqual(run_guard(self.SCRIPT, main, "docs/CONTRACTS.md"), 0)
+
+    # --- the shared mailbox: <main folder>/mail/ ---
+
+    def mail_case(self, copy: Path, path: Path, **kwargs) -> int:
+        raw = json.dumps({"tool_input": {"file_path": str(path)}})
+        return run_guard(self.SCRIPT, copy, None, raw_input=raw, **kwargs)
+
+    def test_module_copy_can_write_any_mailbox(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "jobs", marker="jobs")
+        for box in ("overseer", "people", "shell", "jobs", "jobs/done"):
+            with self.subTest(box=box):
+                self.assertEqual(self.mail_case(copy, main / "mail" / box / "2026-12-01-jobs-x.md"), 0)
+
+    def test_mail_tricks_blocked(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "jobs", marker="jobs")
+        for path in (
+            main / "mail" / ".." / "docs" / "CONTRACTS.md",  # climbing out of mail/
+            main / "mail_extra" / "x.md",  # a name that only starts the same
+            main / "mailx.md",
+            copy / "mail" / "people" / "x.md",  # the copy's own mail/ is not the shared mailbox
+        ):
+            with self.subTest(path=str(path)):
+                self.assertEqual(self.mail_case(copy, path), 2)
+
+    def test_mail_from_module_session_in_main_folder(self) -> None:
+        main = self.repo()
+        self.assertEqual(run_guard(self.SCRIPT, main, "mail/overseer/x.md", env_module="jobs"), 0)
+
+    def test_mail_blocked_when_main_folder_unknown(self) -> None:
+        """A copy whose .git file points nowhere: the guard can't find the mailbox, so it blocks."""
+        copy = self.repo(marker="jobs", git_file=True)
+        self.assertEqual(self.mail_case(copy, copy.parent / "mail" / "overseer" / "x.md"), 2)
+
+    def test_bad_marker_blocks_mail_too(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "jobs", marker="nosuch")
+        self.assertEqual(self.mail_case(copy, main / "mail" / "overseer" / "x.md"), 2)
 
     def test_marker_found_from_subfolder_cwd(self) -> None:
         """Without CLAUDE_PROJECT_DIR, the guard looks up from cwd to the folder holding .git."""
@@ -254,6 +309,13 @@ class MarkerIgnoredTest(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(done.returncode, 0, ".agent-copies/ is not in .gitignore")
+
+    def test_mailbox_is_gitignored(self) -> None:
+        """The shared mailbox is coordination only and must never be committed."""
+        done = subprocess.run(
+            ["git", "check-ignore", "-q", "mail/overseer/x.md"], cwd=str(ROOT), capture_output=True
+        )
+        self.assertEqual(done.returncode, 0, "mail/ is not in .gitignore")
 
 
 if __name__ == "__main__":
