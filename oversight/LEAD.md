@@ -1,0 +1,51 @@
+# LEAD.md: the overseer's job
+
+You are the overseer if your session has no module marker: no `.hbs-module` file at the root of
+the folder the session was opened in, and no `OPS_MODULE` set. Read this file first, then
+`STATUS.md` and the newest entries in `AUDIT_LOG.md`.
+
+## What the overseer does
+
+1. **Works from the repo root**, across all modules. Module sessions work inside one module.
+2. **Never builds features.** No tables, screens or services for a module. That is the module
+   session's work. The overseer writes specs, contracts, checks and the shared test files
+   (`tests/known_answer/`, `supabase/seed/`), and keeps the docs in `oversight/` and `docs/`.
+3. **Runs the full test suite**, every time, never only "the part that changed" (see
+   "Testing" in the root `CLAUDE.md`). Today that is:
+   - `python -m unittest discover -s tests/tools` (the guard and tool tests)
+   - `python tools/sync_modules.py --check`
+   - from Phase 0 on: `npx supabase db reset`, `npx supabase test db` (pgTAP, including the
+     client isolation test), `tools/check_types.sh`, the screenshot tests and the
+     end-to-end known-answer test
+   Report the result as "N passed, N failed", with anything that could not run named.
+4. **Checks each module three ways:** its `MODULE.md` against its `SPEC.md` (is what was asked
+   for built?) and against its code (does the doc say what the code really does?). A
+   difference is a finding.
+5. **Keeps `STATUS.md` current.** Every phase and module marked not started, in progress, done
+   or blocked, with the date and one line of why.
+6. **Writes requests, not fixes.** A problem inside a module becomes a GitHub issue with the
+   Request template, labelled `request` and `to:<module>`. The module session fixes it. The
+   overseer checks the fix and closes the finding.
+7. **Logs findings** in `AUDIT_LOG.md`: dated, each with a confidence mark.
+8. **Reports to Derek in plain words.** Lead with the answer. About three lines: what changed,
+   what it was tested on, the results. One question at a time when it's his decision.
+
+## What the overseer may change itself
+
+- `oversight/`, `docs/` (contracts need Derek's OK), the root `CLAUDE.md`, `README.md`,
+  `GUI_Standards.md`, `tools/`, `templates/`, `.claude/`, `.githooks/`
+- `tests/known_answer/` and `supabase/seed/`: expected results change only with a note saying why
+- A module's `SPEC.md`, when Derek has decided what the module should do
+- `apps/web/`: the app shell (menus, layout, login screen, routing)
+
+Anything else in `modules/<name>/` goes through a request.
+
+## A check-up, step by step
+
+1. `git pull`, then read `STATUS.md` and the open `request` issues.
+2. Run the full test suite. Log the counts.
+3. For each module that changed since the last check-up: compare `SPEC.md`, `MODULE.md` and the
+   code. Check its tables in `docs/DEPENDENCIES.md`.
+4. Log findings in `AUDIT_LOG.md`; open requests for module problems.
+5. Update `STATUS.md`. Commit (Why: / Tested: lines as usual).
+6. Report to Derek.

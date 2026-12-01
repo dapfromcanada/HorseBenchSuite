@@ -20,6 +20,7 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 | `CLAUDE.md` | Rules for every Claude session in this repo |
 | `GUI_Standards.md` | How every screen is built |
 | `docs/` | `PLAN.md`, `CONTRACTS.md` (shared rules), `DEPENDENCIES.md` (who owns what), `DECISIONS.md` |
+| `oversight/` | The overseer's job (`LEAD.md`), where everything stands (`STATUS.md`), findings (`AUDIT_LOG.md`) |
 | `modules/<name>/` | **Everything one module owns:** `MODULE.md`, `CLAUDE.md`, `db/` (tables and tests), `ui/` (screens), `service/` or `firmware/` if it has them. 13 modules |
 | `apps/web/` | The app shell: menus, layout, login; it imports each module's `ui/` (created in Phase 0) |
 | `supabase/` | Generated copies of the modules' `db/` files (`tools/sync_modules.py`), plus `seed/` (the fake test shop) |
@@ -32,7 +33,9 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 
 - **Module sessions:** `tools/session.sh jobs` (Windows: `.\tools\session.ps1 jobs`) starts a
   Claude Code session that can only edit `modules/jobs/`.
-- **Lead session:** `tools/session.sh` with no module, for work across modules.
+- **Overseer:** a session with no module (`tools/session.sh` alone). It follows
+  `oversight/LEAD.md`: runs all the tests, checks the modules, keeps `oversight/STATUS.md`
+  current and reports to Derek. It doesn't build features.
 - **Requests between modules:** GitHub issues using the Request template.
 - **Every commit:** a "Why:" and "Tested:" line, and the module's `MODULE.md` updated. A hook checks both.
 

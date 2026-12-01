@@ -17,3 +17,4 @@ with a new line that says what changed.
 | 2026-12-01 | Commit messages need Why: and Tested:; MODULE.md updated with code | The commit is the detailed memory; the doc is the current picture |
 | 2026-12-01 | Open core (proposed): core under FSL, hosting and add-ons paid | Free users test and spread the word; nobody can resell our hosting. Not final |
 | 2026-12-01 | Modules are self-contained: everything a module owns lives in `modules/<name>/` (db, ui, service); `supabase/` holds generated copies made by `tools/sync_modules.py` | Derek: split modules felt messy. One folder per module is easier to follow, and the guard rule becomes simply "only your own folder" |
+| 2026-12-01 | The session with no module is the overseer (`oversight/LEAD.md`): it tests, checks and reports, and never builds features | Someone has to check the modules against their docs and run every test; a session that also builds would be checking its own work |

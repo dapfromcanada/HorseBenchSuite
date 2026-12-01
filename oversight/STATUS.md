@@ -1,0 +1,46 @@
+# STATUS.md: where everything stands
+
+Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
+**blocked**. Every change gets the date and one line of why.
+
+**Last updated:** 2026-12-01
+
+## Phases (from `docs/PLAN.md`)
+
+| Phase | What | Status | Note |
+| --- | --- | --- | --- |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | not started | Next up |
+| 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
+| 2. Field | Offline tablet work orders | not started | |
+| 3. Stock and money | inventory, money | not started | |
+| 4. AI | AI reports, agents with approvals, metering | not started | |
+| 5. Add-ons | manuals, stations, manufacturing | not started | |
+
+## Modules
+
+| Module | Phase | Status | SPEC.md | Note |
+| --- | --- | --- | --- | --- |
+| foundation | 0 | not started | none | |
+| customers | 1 | not started | none | |
+| people | 1 | not started | none | |
+| scheduling | 1 | not started | none | |
+| jobs | 1 | not started | none | |
+| inventory | 3 | not started | none | |
+| money | 3 | not started | none | |
+| reports | 4 | not started | none | |
+| ai | 4 | not started | none | |
+| manuals | 5 | not started | none | |
+| stations | 5 | not started | none | |
+| manufacturing | 5 | not started | none | |
+| backoffice | later | not started | none | Our side (provisioning, billing); no phase set yet |
+
+## Shared pieces
+
+| Piece | Status | Note |
+| --- | --- | --- |
+| Repo structure and rules | done | 2026-12-01 |
+| Commit checks (Why/Tested, MODULE.md, sync) | done | Turned on with `git config core.hooksPath .githooks` |
+| Module guard | done | Module from `OPS_MODULE` (set by `tools/session.*`); 2026-12-01 |
+| Web app shell (`apps/web/`) | not started | Phase 0 |
+| Fake test shop (`supabase/seed/`) | not started | Phase 0 |
+| End-to-end known-answer test | not started | Phase 0 |

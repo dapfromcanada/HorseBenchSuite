@@ -28,6 +28,7 @@ When in doubt, block and say why. A wrong "OK" is worse than an error.
 | `supabase/` | **Generated** copies of every module's `db/` files, for the Supabase tools. Never edit; run `python tools/sync_modules.py` |
 | `packages/db-types/database.ts` | TypeScript types **generated** from the database. Never edit by hand |
 | `docs/` | `PLAN.md`, `CONTRACTS.md`, `DEPENDENCIES.md`, `DECISIONS.md` |
+| `oversight/` | The overseer's files: `LEAD.md` (its job), `STATUS.md` (where everything stands), `AUDIT_LOG.md` (findings) |
 | `tools/` | Checks, the module sync script, session launchers, setup |
 
 **Inside every module folder:**
@@ -46,15 +47,19 @@ modules/<name>/
 After adding or changing anything in `db/`, run `python tools/sync_modules.py`. The commit
 check fails if `supabase/` is out of date.
 
-## How we work: module sessions and a lead session
+## How we work: module sessions and the overseer
 
 - **Warm module sessions do most of the work.** Each module gets its own Claude Code session,
   started with `tools/session.sh <module>` (Windows: `.\tools\session.ps1 <module>`). It keeps
   working on that module and gets to know it well.
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
   blocks edits elsewhere. Need another module changed? Open a request.
-- **The lead session** (`tools/session.sh` with no module) handles work across modules: contract
-  changes, "why is data missing downstream", answering requests that touch several modules.
+- **The overseer.** A session with no module marker is the overseer. **Read
+  `oversight/LEAD.md` first.** It works from the repo root, never builds features, runs the
+  full test suite, checks each module against its docs, keeps `oversight/STATUS.md` current,
+  and writes requests for module problems instead of fixing them. It handles work across
+  modules: contract changes, "why is data missing downstream", requests that touch several
+  modules.
 - **Sessions forget; files don't.** Anything that matters goes into `MODULE.md`, the docs, an
   issue or a commit message before the session ends.
 
