@@ -125,7 +125,9 @@ Still open: anything left to do (optional)
 - **Docs move with code.** Every commit that changes a module's code also updates its `MODULE.md`.
   The commit check blocks it otherwise. If no doc change is needed, put `[no-doc: reason]` in the
   commit message.
-- **Never edit generated files.** Regenerate them: `npx supabase gen types typescript --local > packages/db-types/database.ts`.
+- **Never edit generated files.** Regenerate them: `npx supabase gen types typescript --local > packages/db-types/database.ts`,
+  run from Git Bash or `cmd /c "..."`. **Never with PowerShell's `>`**: it writes UTF-16 and the
+  type check fails.
 - **Confidence marks** in findings and reports: **[measured]** you ran it and the number is in the
   text; **[confirmed]** the code or owner's doc says so and you checked it; **[inference]** your
   reasoning, not verified. Treat it as a question.
