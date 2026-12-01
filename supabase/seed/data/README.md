@@ -1,0 +1,41 @@
+# Fake test shop: data files
+
+The parts of the fake test shop whose tables don't exist yet. Each owning module loads its own
+file in its own seed step once its tables exist. Until then `tools/check_seed.py` checks them.
+Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`).
+
+| File | What | Loaded by |
+| --- | --- | --- |
+| `clients.json` | Business details, add-ons, labour rate, tax | foundation (slice d), money |
+| `certifications.json` | Who holds which certification, issue and expiry day | people |
+| `customers.json` | Customers, each with its sites, each site with its equipment | customers |
+| `job_types.json` | Kinds of job and the certifications each needs | jobs, scheduling |
+| `parts.json` | Parts: number, cost, price, stock, reorder level | inventory |
+| `jobs.json` | A year of jobs. **Generated** by `python tools/make_fake_jobs.py`; never edit by hand | jobs, scheduling, money |
+
+## Format
+
+- Each file is one JSON object: `about` (one line on what it is), `version` (1), `rows` (a list).
+  `certifications.json` also lists every certification name in `certifications`.
+- Every row has `client_id`, one of the fixed ids from `../seed.sql`:
+  Grand River `d1000000-0000-4000-8000-000000000000`, Other Shop
+  `d2000000-0000-4000-8000-000000000000`. People are named by their fixed user id (`user_id`,
+  `assigned_user_id`), as in `../seed.sql`.
+- **Dates are day offsets from the seed day**, never fixed dates: `-30` is 30 days before the
+  day the seed loads, `7` is a week after. A loader turns them into real dates on the day it
+  runs. Fields ending in `_day` are offsets; `null` means "not set".
+- Money is integer cents, CAD. Time worked is `labour_minutes` (whole minutes).
+- Rows point at each other by `key` (customers, sites, equipment, job types: readable, fixed
+  text like `paris-plains-dairy/main-barn`) or by `part_number`. A loader maps keys to the new
+  rows' ids.
+- `parts.json` `stock` is what is on hand on the seed day. Parts listed in old jobs
+  (`jobs.json` `parts_used`) are history and don't change it.
+- "Below reorder level" means stock above 0 but under `reorder_level`; the 3 parts at zero stock
+  are counted on their own.
+
+## Known-answer items (`tests/known_answer/SPEC.md`)
+
+Paris Plains Dairy, site "Main barn", equipment "Milk pump #2"; job type "Hydraulic pump
+rebuild" (needs Hydraulics repair and Lockout/tagout); `SK-220` at 6450; `HYD-OIL-46` at 925
+per litre; Tom Kowalczyk's Lockout/tagout expires at day 7; Grand River's highest job number is
+1360; labour 11000 cents/h; 13% HST.

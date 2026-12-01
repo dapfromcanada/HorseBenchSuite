@@ -1,0 +1,31 @@
+{
+  "about": "Who holds which certification. Loaded by people (Phase 1). issued_day and expires_day are day offsets from the seed day (expires_day 7 = expires 7 days after the seed loads). Tom Kowalczyk's Lockout/tagout expires in 7 days; Mei Chen's CNC lathe expired 30 days ago; Priya Raman and Jordan Price hold none.",
+  "version": 1,
+  "certifications": [
+    "CNC lathe",
+    "CNC mill",
+    "Forklift",
+    "Hydraulics repair",
+    "Lockout/tagout",
+    "Manual machining",
+    "Welding"
+  ],
+  "rows": [
+    {"user_id": "d1000000-0000-4000-8000-000000000001", "person": "Dana Whitfield", "certification": "CNC lathe",         "issued_day": -1460, "expires_day": 365},
+    {"user_id": "d1000000-0000-4000-8000-000000000001", "person": "Dana Whitfield", "certification": "CNC mill",          "issued_day": -1460, "expires_day": 365},
+    {"user_id": "d1000000-0000-4000-8000-000000000003", "person": "Marcus Bell",    "certification": "CNC lathe",         "issued_day": -900,  "expires_day": 560},
+    {"user_id": "d1000000-0000-4000-8000-000000000003", "person": "Marcus Bell",    "certification": "CNC mill",          "issued_day": -900,  "expires_day": 560},
+    {"user_id": "d1000000-0000-4000-8000-000000000003", "person": "Marcus Bell",    "certification": "Lockout/tagout",    "issued_day": -700,  "expires_day": 395},
+    {"user_id": "d1000000-0000-4000-8000-000000000004", "person": "Sofia Duarte",   "certification": "Welding",           "issued_day": -1200, "expires_day": 260},
+    {"user_id": "d1000000-0000-4000-8000-000000000004", "person": "Sofia Duarte",   "certification": "Lockout/tagout",    "issued_day": -600,  "expires_day": 495},
+    {"user_id": "d1000000-0000-4000-8000-000000000004", "person": "Sofia Duarte",   "certification": "Forklift",          "issued_day": -500,  "expires_day": 595},
+    {"user_id": "d1000000-0000-4000-8000-000000000005", "person": "Tom Kowalczyk",  "certification": "Hydraulics repair", "issued_day": -800,  "expires_day": 300},
+    {"user_id": "d1000000-0000-4000-8000-000000000005", "person": "Tom Kowalczyk",  "certification": "Lockout/tagout",    "issued_day": -1088, "expires_day": 7},
+    {"user_id": "d1000000-0000-4000-8000-000000000006", "person": "Aaron Little",   "certification": "Manual machining",  "issued_day": -2000, "expires_day": 700},
+    {"user_id": "d1000000-0000-4000-8000-000000000006", "person": "Aaron Little",   "certification": "Forklift",          "issued_day": -400,  "expires_day": 695},
+    {"user_id": "d1000000-0000-4000-8000-000000000007", "person": "Mei Chen",       "certification": "CNC mill",          "issued_day": -750,  "expires_day": 345},
+    {"user_id": "d1000000-0000-4000-8000-000000000007", "person": "Mei Chen",       "certification": "Welding",           "issued_day": -650,  "expires_day": 445},
+    {"user_id": "d1000000-0000-4000-8000-000000000007", "person": "Mei Chen",       "certification": "CNC lathe",         "issued_day": -1125, "expires_day": -30},
+    {"user_id": "d2000000-0000-4000-8000-000000000002", "person": "Otto Other",     "certification": "Welding",           "issued_day": -300,  "expires_day": 795}
+  ]
+}
