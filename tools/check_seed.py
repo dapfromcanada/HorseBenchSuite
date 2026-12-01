@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -47,6 +48,33 @@ DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_type
               "parts.json", "jobs.json"]
 
 
+SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
+# One person in seed.sql's seed_people list: ('<user id>', '<client id>', 'Name', 'x@y.test', ...
+SEED_PERSON = re.compile(
+    r"\(\s*'([0-9a-f-]{36})'\s*,\s*'([0-9a-f-]{36})'\s*,\s*'[^']*'\s*,\s*'[^'@]+@[^']+\.test'")
+
+
+def seed_people_clients(sql: str) -> dict[str, str]:
+    """{user id: client id} for every person seed.sql creates."""
+    return {uid: cid for uid, cid in SEED_PERSON.findall(sql)}
+
+
+def check_client_ids(c: "Checks", rows: dict[str, list[dict]], people: dict[str, str]) -> None:
+    """Every row in every data file belongs to one of the two fixed businesses, and each
+    certification belongs to its holder's business. A loader must never have to work out the
+    business from another file: that is one more place for a row to land in the wrong one."""
+    c.that(len(people) == len(PEOPLE), f"seed.sql: expected {len(PEOPLE)} people, read {len(people)}")
+    for name, file_rows in rows.items():
+        bad = [i for i, r in enumerate(file_rows) if r.get("client_id") not in CLIENTS]
+        c.that(not bad, f"{name}: rows {bad[:5]} have no client_id, or not one of the two "
+                        "fixed businesses")
+    for i, r in enumerate(rows.get("certifications.json", [])):
+        holder = people.get(r.get("user_id", ""))
+        c.that(holder is not None and r.get("client_id") == holder,
+               f"certifications.json: row {i} ({r.get('person')}) client_id must be its holder's "
+               f"business in seed.sql ({holder})")
+
+
 class Checks:
     def __init__(self) -> None:
         self.passed = 0
@@ -71,6 +99,11 @@ def check_files(c: Checks) -> None:
     if len(docs) != len(DATA_FILES):
         return
     rows = {name: doc.get("rows", []) for name, doc in docs.items()}
+    try:
+        people = seed_people_clients(SEED_SQL.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise CannotRun(f"can't read {SEED_SQL}: {exc}") from exc
+    check_client_ids(c, rows, people)
 
     # clients.json
     cl = {r["client_id"]: r for r in rows["clients.json"]}

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 
+import check_seed  # noqa: E402
 import local_stack  # noqa: E402
 import make_fake_jobs  # noqa: E402
 
@@ -58,6 +59,52 @@ class CheckSeedFiles(unittest.TestCase):
         done = run_tool("check_seed.py", "--files-only", "--json")
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(json.loads(done.stdout)["counts"]["failed"], 0)
+
+
+class ClientIds(unittest.TestCase):
+    """Every data-file row names its business; certifications match their holder's."""
+
+    GR = check_seed.GR
+    OS = check_seed.OS
+    DANA = "d1000000-0000-4000-8000-000000000001"
+    OTTO = "d2000000-0000-4000-8000-000000000002"
+
+    def run_check(self, rows):
+        c = check_seed.Checks()
+        people = check_seed.seed_people_clients(check_seed.SEED_SQL.read_text(encoding="utf-8"))
+        check_seed.check_client_ids(c, rows, people)
+        return c
+
+    def test_seed_sql_people_are_read(self):
+        people = check_seed.seed_people_clients(check_seed.SEED_SQL.read_text(encoding="utf-8"))
+        self.assertEqual(len(people), 10)
+        self.assertEqual(people[self.DANA], self.GR)
+        self.assertEqual(people[self.OTTO], self.OS)
+
+    def test_committed_files_pass(self):
+        rows = {name: json.loads((check_seed.DATA / name).read_text(encoding="utf-8"))["rows"]
+                for name in check_seed.DATA_FILES}
+        self.assertEqual(self.run_check(rows).problems, [])
+
+    def test_missing_client_id_fails(self):
+        c = self.run_check({"parts.json": [{"part_number": "X"}]})
+        self.assertTrue(any("parts.json" in p for p in c.problems), c.problems)
+
+    def test_unknown_business_fails(self):
+        c = self.run_check({"jobs.json": [{"client_id": "a0000000-0000-4000-8000-00000000000a"}]})
+        self.assertTrue(any("jobs.json" in p for p in c.problems), c.problems)
+
+    def test_certification_in_the_wrong_business_fails(self):
+        # Dana works at Grand River: filing her cert under Other Shop must fail, even though
+        # Other Shop is a real business.
+        c = self.run_check({"certifications.json": [
+            {"client_id": self.OS, "user_id": self.DANA, "person": "Dana Whitfield"}]})
+        self.assertTrue(any("holder's business" in p for p in c.problems), c.problems)
+
+    def test_certification_for_an_unknown_person_fails(self):
+        c = self.run_check({"certifications.json": [
+            {"client_id": self.GR, "user_id": "d1000000-0000-4000-8000-000000000099"}]})
+        self.assertTrue(any("holder's business" in p for p in c.problems), c.problems)
 
 
 class LocalOnly(unittest.TestCase):
