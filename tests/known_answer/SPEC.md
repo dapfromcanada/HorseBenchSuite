@@ -1,6 +1,6 @@
 # SPEC: end-to-end known-answer test, Phase 0 (stubs)
 
-**Status:** draft, waiting on Derek's review · **Owner:** the overseer · **Depends on:** foundation
+**Status:** draft, all open questions answered, waiting on Derek's final OK · **Owner:** the overseer · **Depends on:** foundation
 
 ## Goal, in one sentence
 
@@ -64,8 +64,8 @@ cert from the seed ("expires in 7 days"); Mei Chen's already-expired cert is cov
 `scheduling` module's own tests.
 
 Part prices (6450, 925 per litre), the labour rate and the 13% HST are fake-shop values in the
-seed. The rounding rule (half up, on the tax total) is this test's assumption [inference] until
-the `money` spec confirms it.
+seed. Tax is 13% HST, worked out on the invoice subtotal and rounded half up to the cent
+(Derek, 2026-12-01). The `money` spec must use the same rule.
 
 ## Files
 
@@ -99,7 +99,7 @@ Summary: 11 checks, 0 failed; 3 real, 8 stub; exit 1 (stubs)
 
 ## Open questions for Derek
 
-1. Is 13% HST, rounded half up on the tax total, right for the fake shop's invoices?
+None right now. Answered: 13% HST on the subtotal, rounded half up (Derek, 2026-12-01).
 
 ## Changes
 
@@ -108,3 +108,5 @@ Summary: 11 checks, 0 failed; 3 real, 8 stub; exit 1 (stubs)
   accepts the invite", plus a check that the app can't create a business
 - 2026-12-01: the directory (Derek): every sign-in goes through `directory_lookup`; step 1
   checks the new business's directory row and login
+- 2026-12-01: HST rule confirmed (Derek): 13% on the subtotal, rounded half up; invoice total
+  stays 54975 cents

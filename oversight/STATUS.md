@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: specs drafted, waiting on Derek's review. No code yet |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: both specs drafted, all questions answered, waiting on Derek's final OK. No code yet |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -44,4 +44,4 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Module worktree folders (`E:\HBS-<module>`) | not started | One per module, each with its marker; set up when module work starts |
 | Web app shell (`apps/web/`) | not started | Phase 0 |
 | Fake test shop (`supabase/seed/`) | not started | Phase 0 |
-| End-to-end known-answer test | not started | Phase 0; spec drafted (`tests/known_answer/SPEC.md`), waiting on review |
+| End-to-end known-answer test | not started | Phase 0; spec drafted (`tests/known_answer/SPEC.md`), all questions answered, waiting on Derek's final OK |
