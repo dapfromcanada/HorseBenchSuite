@@ -25,12 +25,9 @@ def allowed_patterns(module: str) -> list[re.Pattern[str]]:
     """Paths a session for this module may edit, relative to the repo root."""
     m = re.escape(module)
     return [
-        re.compile(rf"^modules/{m}/"),
-        re.compile(rf"^apps/web/src/modules/{m}/"),
-        re.compile(rf"^services/{m}/"),
-        re.compile(rf"^firmware/{m}/"),
-        re.compile(rf"^supabase/migrations/\d+_{m}_[^/]+\.sql$"),
-        re.compile(rf"^supabase/tests/{m}_[^/]+\.sql$"),
+        re.compile(rf"^modules/{m}/"),  # everything the module owns lives here
+        # supabase/ is not listed on purpose: its files are generated copies, never edited.
+        # tools/sync_modules.py writes them itself and does not go through this guard.
         re.compile(r"^packages/db-types/database\.ts$"),  # regenerated after a migration
         re.compile(r"^docs/DEPENDENCIES\.md$"),  # new tables and readers are recorded here
     ]

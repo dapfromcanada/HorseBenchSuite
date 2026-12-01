@@ -26,8 +26,8 @@ def allowed_patterns(module: str) -> list[re.Pattern[str]]:
     m = re.escape(module)
     return [
         re.compile(rf"^modules/{m}/"),  # everything the module owns lives here
-        re.compile(rf"^supabase/migrations/\d+_{m}_[^/]+\.sql$"),  # generated copies (sync_modules.py)
-        re.compile(rf"^supabase/tests/{m}_[^/]+\.sql$"),  # generated copies (sync_modules.py)
+        # supabase/ is not listed on purpose: its files are generated copies, never edited.
+        # tools/sync_modules.py writes them itself and does not go through this guard.
         re.compile(r"^packages/db-types/database\.ts$"),  # regenerated after a migration
         re.compile(r"^docs/DEPENDENCIES\.md$"),  # new tables and readers are recorded here
     ]
