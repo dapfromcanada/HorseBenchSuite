@@ -41,9 +41,19 @@ Each rule: what must be blocked, and the message the user sees.
 | Screen | Layout (list, detail, form, dashboard) | What it must do |
 | --- | --- | --- |
 
+## Setup step (onboarding, `docs/CONTRACTS.md` §9)
+
+**Required?** yes / no · **After:** <modules whose setup must come first> · **Add-on:** yes / no
+
+| What the owner enters or imports | Saved in | Missing means (blocked feature and its message) |
+| --- | --- | --- |
+
+`<name>_setup_status()` says "done" when: <the exact condition>.
+
 ## Tests: how "done" is checked
 
-Every rule above has at least one test that tries to break it.
+Every rule above has at least one test that tries to break it. The setup check is tested too:
+"not done" for a brand-new client, "done" for the fake test shop.
 
 | Test | File | Passes when |
 | --- | --- | --- |

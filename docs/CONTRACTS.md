@@ -61,6 +61,31 @@ These rules hold everywhere. A change to this file needs Derek's OK and a dated 
 Every claim in a finding, request or report carries a confidence mark:
 **[measured]**, **[confirmed]** or **[inference]** (see the root `CLAUDE.md`).
 
+## 9. Module setup (onboarding)
+
+Every module a client can use has its own setup step. The app shell only puts the steps in order
+and walks the owner through them; it never saves a module's settings itself.
+
+- **Each module provides three things:**
+  1. A setup screen in its own `ui/`, saving to its own tables. The same screen is used later to
+     change the settings.
+  2. A check, `<module>_setup_status()`, for the signed-in client: done or not, plus a list of
+     what's missing in plain words ("No tax rate set for Ontario").
+  3. Its entry in the setup list, added by its own migration through
+     `foundation_register_setup_step(module, title, required, after)`: `required` says whether
+     the client must finish it; `after` names the modules whose setup must come first.
+- **Order comes from `after`.** A step can't start until the steps it depends on are done.
+- **Add-ons set up when they're turned on**, not on day one.
+- **No hidden defaults.** A feature that needs a setting that isn't set is blocked with a plain
+  message ("Set up your taxes first"). It never carries on with a guessed value such as 0% tax.
+- **Imports belong to the module whose data it is** (customers import customers). An import
+  shows a preview and every problem before saving, and saves all or nothing.
+- **Setup data is client data:** `client_id` and row rules like any other table (§1).
+- **Tests:** each module tests that its check says "not done" for a brand-new client and "done"
+  for the fake test shop, and that a blocked feature gives its message.
+
 ## Changes
 
 - 2026-12-01: first draft.
+- 2026-12-01: §9 Module setup added (Derek's OK): every module owns its own setup step and
+  setup-done check; the app shell only orders them.
