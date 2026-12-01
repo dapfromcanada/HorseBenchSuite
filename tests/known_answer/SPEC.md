@@ -23,8 +23,8 @@ python tests/known_answer/run.py --json    # JSON summary, no prompts (CONTRACTS
 - Every real step signs in as a real fake-shop user the same way the app does: first
   `directory_lookup(email)`, then the Supabase API at the address it returns, so the directory
   and the row rules both apply. Never with the service key, with one exception: step 1
-  creates the new business with `foundation_create_client`, which only our side may call, using
-  the **local** database's service key, as `backoffice` will on the real system.
+  creates the new business by running `backoffice`'s create-client script, which only our side
+  may run, using the **local** database's service key, exactly as on the real system.
 - Test passwords come from `HBS_TEST_PASSWORD` in `.env` (gitignored).
 - Exit codes (CONTRACTS.md §6): **0** every step passed and every check was real; **1** every
   step passed but some checks were stubs (warnings); **2** a step failed; **3** could not run
@@ -113,3 +113,4 @@ None right now. Answered: 13% HST on the subtotal, rounded half up (Derek, 2026-
 - 2026-12-01: setup step (`docs/CONTRACTS.md` §9): step 1 checks the new business starts with
   setup "not done", saves its business details, and ends "done"
 - 2026-12-01: approved by Derek. Changes from here on need his OK and a dated line here
+- 2026-12-01: step 1 runs backoffice's create-client script (foundation spec review change)

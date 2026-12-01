@@ -9,7 +9,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | Module | What it covers |
 | --- | --- |
-| foundation | Clients, users, roles, plans, directory, module versions, audit log |
+| foundation | Clients, users, roles, plans, module versions, modules turned on, setup steps, audit log |
 | customers | Customers, sites, contacts, customer assets |
 | people | Staff, training matrix, certifications, timesheets |
 | scheduling | Calendar, assignments, recalls |
@@ -21,7 +21,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | manuals | Manuals, chunks, AI search and chat |
 | stations | Devices, device keys, scan records, machine cycles |
 | manufacturing | Bills of materials, routings, production orders, lots and serials, quality |
-| backoffice | Provisioning, update rollout, billing (our side, not client data) |
+| backoffice | The directory, provisioning (create-client script), update rollout, billing (our side, not client data) |
 
 ## Tables
 
@@ -32,7 +32,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | module_versions | foundation | backoffice |
 | modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
 | setup_steps (planned, Phase 0) | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
-| directory.clients, directory.logins (planned, Phase 0) | foundation | backoffice (releases, billing, moving clients); the app only through `directory_lookup` |
+| directory.clients, directory.logins (planned, Phase 0) | backoffice | written only by `backoffice_directory_write`; the app reads only through `directory_lookup` |
 | _add tables as they are created_ | | |
 
 ## Views

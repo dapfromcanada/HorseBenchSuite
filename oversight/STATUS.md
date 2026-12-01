@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | not started | approved | Spec approved 2026-12-01; ready to build in its own module session |
+| foundation | 0 | not started | approved | Spec approved 2026-12-01, review changes added; build order in 5 slices (a)-(e); waiting on Docker |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |
@@ -32,7 +32,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | manuals | 5 | not started | none | |
 | stations | 5 | not started | none | |
 | manufacturing | 5 | not started | none | |
-| backoffice | later | not started | none | Our side (provisioning, billing); no phase set yet |
+| backoffice | 0 (part) | not started | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later |
 
 ## Shared pieces
 

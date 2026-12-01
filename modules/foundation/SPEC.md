@@ -42,8 +42,9 @@ the shop.
 - Inviting staff from a screen: `people`, Phase 1. Phase 0 has the database function only.
 - Menus, layout, routing: the app shell in `apps/web/` (overseer). The login screens live there
   too; this spec sets how they must behave.
-- Billing, provisioning and paid sign-up: `backoffice`, later. It will call
-  `foundation_create_client` once a business has paid.
+- Billing, provisioning and paid sign-up: `backoffice`, later. Its create-client script (Phase 0,
+  see "Creating a business") is what paid sign-up will run once a business has paid.
+- The directory's tables and writer: owned by `backoffice` (see "The directory").
 - A public "Create account" page: not built. Added later only with payment first.
 
 ## Tables
@@ -109,8 +110,8 @@ the directory free of personal data while still finding the client.
 
 | Function | Who may call it | Does |
 | --- | --- | --- |
-| `directory_lookup(email)` | anyone, before sign-in | Returns `api_url` and `public_key` for that email's client. An unknown email gets the same kind of answer (a default address), so the lookup never reveals who has an account. Limited to a few calls a minute per address |
-| `directory_add_client(...)` / `directory_add_login(email, client_id)` / `directory_remove_login(email)` | our side only (service key) | Keep the lists current. `foundation_create_client` and `foundation_invite_user` call them, so every new owner or staff email is found at sign-in |
+| `directory_lookup(email)` | anyone, before sign-in | Returns `api_url` and `public_key` for that email's client. An unknown email gets the same kind of answer (a default address), so the lookup never reveals who has an account. **No call limit in Phase 0** (local only, nobody outside can reach it); before going live an Edge Function goes in front of it to limit calls per address (open, logged in `oversight/AUDIT_LOG.md`) |
+| `backoffice_directory_write(action, ...)` | `backoffice` code only (service key), **even locally** | **The only thing that ever writes the directory.** Actions: add client, change a client's status or address, add login, remove login. Everything else that needs a directory change (creating a business, inviting a user) calls it. Locally it is an SQL function; once the directory has its own project it becomes that project's endpoint, and nothing that calls it changes |
 
 **Sign-in, step by step:** the user types email and password → the app calls
 `directory_lookup(email)` → connects to the returned address → signs in with Supabase Auth
@@ -120,6 +121,25 @@ stops with "This business's account is not active. Contact HorseBenchSuite."
 **In Phase 0** there is one local database, so every row points to the same local address. The
 rows are still real, so the fake shops sign in through the lookup like a real client would.
 
+**Owner: `backoffice`.** The directory is our-side data, not client data, so `backoffice` owns
+its tables and its one writer (`modules/backoffice/db/`). It is described here because sign-in
+depends on it; `backoffice`'s own SPEC.md will carry it once written.
+
+## Creating a business and inviting people
+
+Sending an invite email needs the Supabase Auth admin tools, which only run on a server with the
+service key. A database function can't do it. So each of these is a small program that does
+the Auth step, then calls SQL helpers for the database part:
+
+| What | Built as | Where | Steps |
+| --- | --- | --- | --- |
+| Create a business | **Backoffice Python script** (our side, never in the app; `docs/CONTRACTS.md` §6 exit codes and `--json`) | `modules/backoffice/service/create_client.py` | 1. Auth admin: invite the owner's email. 2. `foundation_create_client_rows(...)`. 3. `backoffice_directory_write`: add the client and the owner's login. **All or nothing:** if any step fails, it undoes the steps already done and exits 2, naming the step |
+| Invite a staff member | **Supabase Edge Function** `invite-user` (called by the app with the owner's sign-in) | `modules/foundation/functions/invite-user/` | 1. Check the caller is signed in and an active owner (`foundation_client_is_owner`); otherwise refuse: "Only an owner can invite people." 2. Auth admin: invite the email. 3. `foundation_add_invited_user(...)`. 4. `backoffice_directory_write`: add the login. All or nothing, as above |
+
+Edge Functions live in the module's own folder, like its `db/` files. `tools/sync_modules.py`
+must copy `modules/<module>/functions/<name>/` to `supabase/functions/<name>/` (overseer's
+tooling change, done before slice (b) below).
+
 ## Functions offered to other modules
 
 | Name | Inputs | Does | Who will use it |
@@ -127,8 +147,9 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | `foundation_current_client_id()` | none | The signed-in user's client. Empty when nobody is signed in or the user has no `users` row, so row rules match nothing | Every row rule |
 | `foundation_protect_table(table)` | a table with a `client_id` column | Turns on row rules for it (read, add, change, delete: own client only, also for the table owner), adds the trigger that fills in `client_id` and blocks changing it | Every module's migration, once per client-data table. **The only way** to set up row rules, so they're the same everywhere |
 | `foundation_audit()` | trigger | Writes one `audit_log` row per change | Any module that wants a table audited |
-| `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, adds its directory row, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited`, and their directory login | `backoffice` (later); the known-answer test runner on the local database |
-| `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email, adds the `users` row (`invited`) in the owner's client, and adds the directory login | `people` invite screen (Phase 1) |
+| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | SQL helper: creates the `clients` row, the owner's `users` row (`owner`, `invited`) and turns on the core modules. Sends no email (see "Creating a business" above) | `backoffice`'s create-client script |
+| `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | **our side only** (service key) | SQL helper: adds the `users` row (`invited`). Sends no email | The `invite-user` Edge Function |
+| `foundation_client_is_owner(auth_id)` | **our side only** (service key) | SQL helper: true if that user is an active owner, with their `client_id` | The `invite-user` Edge Function |
 | `foundation_register_module(code, name, core, requires)` | migrations only | Adds or updates the module's row in `modules`. Refused for anyone using the app | Every module's first migration |
 | `foundation_my_modules()` | none | The modules turned on for the signed-in user's business (core ones always), with name | The app shell: menus, home screen, setup list |
 | `foundation_module_is_on(module)` | a module code | True or false for the signed-in user's business | Every module's database functions, before doing new work |
@@ -150,7 +171,9 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | `client_id` never changes | Changing `client_id` on an existing row | "A record can't be moved to another business." |
 | Not signed in = no client data | Anonymous read of any client table | Nothing returned |
 | Signed in but no client = no client data | A Supabase user with no `users` row | Nothing returned |
-| Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client` | Refused: "New businesses are set up by HorseBenchSuite." |
+| Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client_rows`, `foundation_add_invited_user` or `backoffice_directory_write` | Refused: "New businesses are set up by HorseBenchSuite." |
+| Only an owner invites | A non-owner (or nobody) calls the `invite-user` Edge Function | Refused: "Only an owner can invite people." |
+| Creating or inviting is all or nothing | Any step of the create-client script or `invite-user` fails | Every step already done is undone; nothing half-made is left (no client without an owner, no login without a user) |
 | Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an owner can change this." |
 | A client always has at least one active owner | Removing or disabling the last owner | "This business needs at least one owner." |
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
@@ -270,11 +293,36 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Setup step | `modules/foundation/db/tests/setup.sql` | A brand-new client's `foundation_setup_status()` says "not done" and lists every missing field; Grand River's and Other Shop's say "done". Each bad value in "Rules" is refused with its message; "registered" with no number is refused. Only an owner can save business details. `foundation_register_setup_step` and writes to `setup_steps` are refused for app users. `foundation_setup_overview()` lists foundation first and won't let a step start before its `after` steps are done |
 | Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the six core modules plus inventory and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
-| Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
+| Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls to `foundation_create_client_rows` and `foundation_add_invited_user` are all refused; a service-key call creates the client, an invited owner and the core modules |
+| Create-client script | `modules/backoffice/service/tests/` (Python) | Creates a business end to end on the local stack; made to fail at each step in turn, it leaves nothing behind and exits 2 naming the step |
+| `invite-user` Edge Function | `modules/foundation/functions/invite-user/` tests | An owner's invite works; an office user, a tech and nobody are refused with "Only an owner can invite people."; a failure at each step leaves nothing behind |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
 | Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API and the directory lookup, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
 | Types up to date | `tools/check_types.sh` | Passes |
+
+## Build order
+
+Built in five slices. **Each slice ends with: all tests pass ("N passed, 0 failed"), a commit,
+and `oversight/STATUS.md` updated.** A slice doesn't start until the one before it is done.
+
+Who builds what: **foundation session** = folder `E:\HBS-foundation` with marker `foundation`;
+**backoffice session** = `E:\HBS-backoffice` with marker `backoffice`; **shell session** = a
+session with no marker for the files the overseer owns (`apps/web/`, `supabase/seed/`,
+`tests/known_answer/`, `tools/`). The overseer (this repo's root session) checks each slice and
+doesn't build.
+
+| Slice | What | Who | Done when |
+| --- | --- | --- | --- |
+| Before (a) | `npx supabase init` and `start` on the local stack; Docker running | shell session | `npx supabase status` shows the local stack running |
+| **(a)** | `foundation_current_client_id`, `foundation_protect_table`, the fill-in trigger; `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`; the isolation, roles and audit tests | foundation session | pgTAP passes, including the isolation test |
+| (a), second half | The seed: both fake shops' clients and 10 users (auth users locally), business details, data files for the rest | shell session | `npx supabase db reset` loads it; the isolation test runs on it |
+| **(b)** | App shell (Vite, React, Tailwind, shadcn/ui), Sign in, Forgot password, Set password, Home placeholder, signing in straight to the local database | shell session | A seeded user signs in, out and resets a password with the mail catcher; screenshot tests pass |
+| (b), tooling | `tools/sync_modules.py` also copies `modules/<m>/functions/` to `supabase/functions/` | shell session | Its own tests pass |
+| **(c)** | The directory: tables, `backoffice_directory_write`, `directory_lookup` (no call limit yet) | backoffice session | `directory.sql` passes |
+| (c), continued | Create-client script; `foundation_create_client_rows`, `foundation_add_invited_user`, `foundation_client_is_owner`; `invite-user` Edge Function; sign-in switched to go through `directory_lookup` | backoffice session (script), foundation session (helpers, Edge Function), shell session (sign-in) | Their tests pass, including "all or nothing" |
+| **(d)** | `modules`, `client_modules`, `setup_steps` and their functions; "Business details" screen (foundation); Menu and Setup list (shell) | foundation session, then shell session | `modules.sql` and `setup.sql` pass; the menu comes from `foundation_my_modules()` |
+| **(e)** | The known-answer runner (`tests/known_answer/`) with steps 1, 2, 9 real and the rest stubs | shell session | It exits 1 with only the expected stub warnings; the checks in its SPEC pass |
 
 ## Done when
 
@@ -323,3 +371,7 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-01: core list confirmed (Derek): foundation, customers, people, jobs, scheduling and
   money; Grand River's add-ons are inventory and reports
 - 2026-12-01: approved by Derek. Changes from here on need his OK and a dated line here
+- 2026-12-01: review changes (Derek's OK): creating a business is a backoffice Python script and
+  inviting is the `invite-user` Edge Function, each calling SQL helpers, all or nothing; the
+  directory is owned by `backoffice` and written only by `backoffice_directory_write`, even
+  locally; no lookup call limit in Phase 0 (open, logged); build order in five slices

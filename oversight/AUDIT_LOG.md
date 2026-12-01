@@ -34,3 +34,18 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
    of these yet, and doesn't offer `foundation_register_setup_step`, which every other module's
    setup needs. **Fixed** in the spec the same day (Derek chose business details: address,
    province, phone, GST/HST number or "not registered").
+
+## 2026-12-01: outside review of the foundation spec
+
+7. **[confirmed]** The spec had `foundation_create_client` and `foundation_invite_user` as
+   database functions that send invite emails. A database function can't use the Supabase Auth
+   admin tools. **Fixed** in the spec: a backoffice script and an Edge Function, each calling
+   SQL helpers, all or nothing.
+8. **[confirmed]** Two functions wrote the directory. **Fixed:** one writer,
+   `backoffice_directory_write`; `backoffice` owns the directory.
+9. **[confirmed]** `directory_lookup` promised a call limit a database function can't easily
+   give. **Open:** no limit in Phase 0 (local only); put an Edge Function in front before going
+   live.
+10. **[confirmed]** `tools/sync_modules.py` copies only `db/` files; Edge Functions in
+    `modules/<m>/functions/` need copying to `supabase/functions/`. **Open:** shell session,
+    before slice (b).
