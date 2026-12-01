@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | not started | draft | Spec waiting on Derek's review (2 open questions; sign-up answered: only approved) |
+| foundation | 0 | not started | draft | Spec waiting on Derek's review (1 open question; answered: only approved, the directory) |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |

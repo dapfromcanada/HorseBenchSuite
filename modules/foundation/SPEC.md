@@ -6,9 +6,10 @@ SPEC.md says what to build and how it's tested. MODULE.md says what is actually 
 
 ## Goal, in one sentence
 
-We create each business's account, its people sign in and reset their password, every client's data is walled off from
-every other client's by the database itself, and the fake test shop is loaded so every later
-module is built and tested on the same known data.
+We create each business's account and record where it lives in the directory, its people sign
+in and reset their password, every client's data is walled off from every other client's by the
+database itself, and the fake test shop is loaded so every later module is built and tested on
+the same known data.
 
 ## Decisions this spec is built on
 
@@ -17,6 +18,7 @@ module is built and tested on the same known data.
 | Login is Supabase Auth: email and password, with a password-reset email | Built in, tested by many; no passwords handled by our code | Derek, 2026-12-01 |
 | One client per database for now | Simplest start | Derek, 2026-12-01; `docs/DECISIONS.md` |
 | **Only approved:** no public "Create account". We create each business; its owner gets an invite email and sets a password. Paid sign-up (pay or card first) comes later, in `backoffice` | Free open sign-up could cost real money (AI use, databases, storage, email) and invites bots; each client also needs its database set up | Derek, 2026-12-01; `docs/DECISIONS.md` |
+| **The directory:** a small list on our side, separate from every client's database, saying where each client lives. At sign-in the app asks it where the user's company lives, then connects there. Built in Phase 0, tiny, so pods and moving clients need no changes later | One place for sign-in, releases, billing and moving clients; no client business data in it | Derek, 2026-12-01; `docs/DECISIONS.md` |
 | `client_id` and row rules on every client-data table from day one | Pod databases (several solo clients) then need no rework; the isolation test is real from the start | Derek, 2026-12-01; `docs/CONTRACTS.md` §1 |
 | Fake test shop "Grand River Machine & Repair", plus "Other Shop" for the isolation test | One known set of data for every test | Derek, 2026-12-01 |
 | The database fills in `client_id`. A row sent with another client's `client_id` is **rejected**, not quietly fixed | A wrong value means a bug in the app; hiding it is worse than an error | This spec [inference]: Derek to confirm |
@@ -25,9 +27,10 @@ module is built and tested on the same known data.
 
 ## In scope / not in scope
 
-**In:** the tables below, the `client_id` helper and row rules, creating a business (our side
-only) and inviting its owner, sign-in, sign-out, password reset, the client isolation test, the fake test shop's clients and users, and the data
-files for the rest of the shop.
+**In:** the tables below, the directory and its sign-in lookup, the `client_id` helper and row
+rules, creating a business (our side only) and inviting its owner, sign-in, sign-out, password
+reset, the client isolation test, the fake test shop's clients and users, and the data files for
+the rest of the shop.
 
 **Not in (and where it goes instead):**
 - Staff details, certifications, timesheets: `people` (Phase 1). Foundation only holds the login
@@ -56,6 +59,39 @@ All in the `public` schema. Times are `timestamptz` (UTC). Money is integer cent
 
 Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cents CAD.
 
+## The directory
+
+A small list on our side that records where each client lives. It holds **no client business
+data**: only addresses, plan details and the public keys apps need to connect. The powerful
+admin (service) keys **never** go in it.
+
+**Where it lives.** On the real system: its own Supabase project, separate from every client's
+database. On the local stack in Phase 0: its own schema, `directory`, that no app user can read
+or change directly; the only way in is the lookup function below. The app always goes through
+that lookup, so moving the directory to its own project later changes one address, not the app.
+
+| Table | One row is | Columns (type, rule) |
+| --- | --- | --- |
+| `directory.clients` | One client and where it lives | `client_id` uuid key (the same id as in its database); `name` text; `api_url` text (its Supabase address); `public_key` text (the public "anon" key only); `plan_code` text; `placement` `own` / `pod`; `pod_name` text (empty unless `pod`); `app_version` text; `status` `active` / `suspended` / `closed` / `moving`; `updated_at` |
+| `directory.logins` | One sign-in email and its client | `email_hash` text key (a keyed hash of the lower-case email, not the email itself); `client_id` → `directory.clients` |
+
+Why hashed emails [inference]: to answer "where does this user's company live?" the directory
+has to know which emails belong to which client. Storing a keyed hash instead of the email keeps
+the directory free of personal data while still finding the client.
+
+| Function | Who may call it | Does |
+| --- | --- | --- |
+| `directory_lookup(email)` | anyone, before sign-in | Returns `api_url` and `public_key` for that email's client. An unknown email gets the same kind of answer (a default address), so the lookup never reveals who has an account. Limited to a few calls a minute per address |
+| `directory_add_client(...)` / `directory_add_login(email, client_id)` / `directory_remove_login(email)` | our side only (service key) | Keep the lists current. `foundation_create_client` and `foundation_invite_user` call them, so every new owner or staff email is found at sign-in |
+
+**Sign-in, step by step:** the user types email and password → the app calls
+`directory_lookup(email)` → connects to the returned address → signs in with Supabase Auth
+there. Password reset uses the same lookup first. A `suspended` or `closed` client: sign-in
+stops with "This business's account is not active. Contact HorseBenchSuite."
+
+**In Phase 0** there is one local database, so every row points to the same local address. The
+rows are still real, so the fake shops sign in through the lookup like a real client would.
+
 ## Functions offered to other modules
 
 | Name | Inputs | Does | Who will use it |
@@ -63,8 +99,8 @@ Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cent
 | `foundation_current_client_id()` | none | The signed-in user's client. Empty when nobody is signed in or the user has no `users` row, so row rules match nothing | Every row rule |
 | `foundation_protect_table(table)` | a table with a `client_id` column | Turns on row rules for it (read, add, change, delete: own client only, also for the table owner), adds the trigger that fills in `client_id` and blocks changing it | Every module's migration, once per client-data table. **The only way** to set up row rules, so they're the same everywhere |
 | `foundation_audit()` | trigger | Writes one `audit_log` row per change | Any module that wants a table audited |
-| `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited` | `backoffice` (later); the known-answer test runner on the local database |
-| `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email and adds the `users` row (`invited`) in the owner's client | `people` invite screen (Phase 1) |
+| `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, adds its directory row, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited`, and their directory login | `backoffice` (later); the known-answer test runner on the local database |
+| `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email, adds the `users` row (`invited`) in the owner's client, and adds the directory login | `people` invite screen (Phase 1) |
 | `foundation_client_v1` (view) | | `id`, `name`, `time_zone`, `currency`, `status` of the signed-in user's client | All modules |
 | `foundation_user_v1` (view) | | `id`, `client_id`, `full_name`, `email`, `role`, `status` of users in the signed-in user's client | All modules |
 
@@ -83,6 +119,10 @@ Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cent
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
 | The audit log is add-only | Any edit or delete of an `audit_log` row through the app | Refused |
 | Every client-data table is protected | A table in `public` with no `client_id`, or without row rules on, that isn't on the "not client data" list (`roles`, `plans`, `module_versions`) | Isolation test fails, naming the table |
+| Nobody using the app reads or changes the directory directly | Any signed-in or anonymous read or write of `directory.*` | Refused |
+| The directory never holds an admin key | A `public_key` value whose key role is anything but the public "anon" role | Refused when saved; test fails, naming the client |
+| The lookup never reveals who has an account | Lookup of an unknown email | Same shape of answer as a known one, no error |
+| Sign-in only for active clients | Sign-in for a `suspended`, `closed` or `moving` client | "This business's account is not active. Contact HorseBenchSuite." |
 | The web app never holds the service key | `service_role` key anywhere in `apps/` or `modules/*/ui/` | Check fails, naming the file |
 
 ## Screens (in the app shell, `apps/web/`)
@@ -137,7 +177,8 @@ scheduled ahead; 10 are cancelled. Job numbers are unique per client.
 **Client 2: Other Shop.** Owner "Olive Other", tech "Otto Other", 1 customer, 3 parts, 5 jobs:
 enough rows in every table for the isolation test to try to read.
 
-**Where it lives:** `supabase/seed/` loads both clients and their users in Phase 0. The rest
+**Where it lives:** `supabase/seed/` loads both clients, their users, and their directory rows
+(both `own` database, `active`, pointing at the local address) in Phase 0. The rest
 (certifications, customers, parts, jobs) is kept as data files in `supabase/seed/data/`; each
 module's own seed step loads them when its tables exist. Changing expected results needs a note
 saying why.
@@ -152,7 +193,8 @@ saying why.
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
-| Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API, with the mail catcher |
+| Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
+| Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API and the directory lookup, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
 | Types up to date | `tools/check_types.sh` | Passes |
 
@@ -160,7 +202,9 @@ saying why.
 
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
 - [ ] All pgTAP tests above pass: "N passed, 0 failed"
-- [ ] The seed loads both clients and all 10 users; the data files are in place
+- [ ] The seed loads both clients, all 10 users and both directory rows; the data files are in place
+- [ ] Every sign-in goes through `directory_lookup`; the app has no database address built in
+      except the directory's own
 - [ ] Creating a business, accepting the owner invite, sign in, sign out and reset work on the
       local stack; there is no public "Create account" page
 - [ ] The known-answer test runs end to end with stubs (see `tests/known_answer/SPEC.md`)
@@ -169,10 +213,7 @@ saying why.
 
 ## Open questions for Derek
 
-1. **What is "the directory"** in `docs/PLAN.md`? My guess [inference]: the list that tells the
-   app which database a client's users sign in to, needed once there are pods and one database
-   per team client. With one database for now, Phase 0 would use a single setting instead.
-2. **Reject or fix a wrong `client_id`?** This spec rejects it with an error (see Decisions).
+1. **Reject or fix a wrong `client_id`?** This spec rejects it with an error (see Decisions).
 
 ## Changes
 
@@ -180,3 +221,6 @@ saying why.
 - 2026-12-01: only approved accounts (Derek): no public sign-up; `foundation_create_client`
   (our side only) replaces `foundation_sign_up_client`; "Create account" screen removed;
   "Set password" covers invite and reset links
+- 2026-12-01: the directory (Derek): a small list on our side of where each client lives, used
+  at every sign-in; `directory` schema locally, its own project later; emails stored as keyed
+  hashes; no admin keys ever
