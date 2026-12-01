@@ -1,6 +1,6 @@
 # SPEC: foundation, Phase 0
 
-**Status:** draft, 1 open question (which modules are core), then Derek's final OK · **Phase:** 0 · **Depends on:** nothing
+**Status:** draft, all open questions answered, waiting on Derek's final OK · **Phase:** 0 · **Depends on:** nothing
 
 SPEC.md says what to build and how it's tested. MODULE.md says what is actually built now.
 
@@ -71,7 +71,10 @@ turning a module on for a business means it sees that module's screens, gets its
 and is billed for it. A module that's off just has empty tables for that business.
 
 - **Core modules are always on** and can't be turned off: `foundation`, `customers`, `people`,
-  `jobs`, `scheduling` [inference: Derek to confirm the core list]. The rest are add-ons.
+  `jobs`, `scheduling`, `money` (Derek, 2026-12-01). They cover what every business does: a
+  customer calls, someone does the work at a set time, and the business gets paid. The rest are
+  add-ons: `inventory`, `reports`, `ai`, `manuals`, `stations`, `manufacturing`, and any
+  trade-specific quote builders. `backoffice` is our side only, so it's neither.
 - **Turning on an add-on is our side only** (`backoffice`, with the service key), because add-ons
   are paid [inference]. The owner asks; we turn it on. Turning on checks `requires`: a module
   whose required modules are off is refused, naming them.
@@ -196,7 +199,7 @@ the `.test` domain, which can never reach a real inbox.
 `America/Toronto`, CAD, plan `team_10`, shop labour rate $110.00/h. Business details (setup
 done): legal name "Grand River Machine & Repair Ltd.", 120 Riverbend Rd, Cambridge, `ON`,
 N1R 0A1, phone 519-555-0142, GST/HST number 123456789RT0001 (made up), registered. Modules on:
-the core ones plus `inventory`, `money` and `reports`.
+the core ones plus the add-ons `inventory` and `reports`.
 
 **8 staff** (users now; certifications are a data file until `people` exists):
 
@@ -265,7 +268,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Anonymous and no-client users | same file | 0 rows from every client table |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
 | Setup step | `modules/foundation/db/tests/setup.sql` | A brand-new client's `foundation_setup_status()` says "not done" and lists every missing field; Grand River's and Other Shop's say "done". Each bad value in "Rules" is refused with its message; "registered" with no number is refused. Only an owner can save business details. `foundation_register_setup_step` and writes to `setup_steps` are refused for app users. `foundation_setup_overview()` lists foundation first and won't let a step start before its `after` steps are done |
-| Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the core modules plus inventory, money and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
+| Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the six core modules plus inventory and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
@@ -293,11 +296,9 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 
 ## Open questions for Derek
 
-1. **Which modules are core** (always on)? This spec says `foundation`, `customers`, `people`,
-   `jobs`, `scheduling`; everything else is an add-on.
-
-Answered: only approved accounts, the directory, rejecting a wrong `client_id`, business
-details as the setup step, modules turned on per business.
+None right now. Answered: only approved accounts, the directory, rejecting a wrong
+`client_id`, business details as the setup step, modules turned on per business, and the core
+list (foundation, customers, people, jobs, scheduling, money).
 
 ## Changes
 
@@ -319,3 +320,5 @@ details as the setup step, modules turned on per business.
   core always on; add-ons turned on by our side only, checking `requires`; off hides and blocks
   but deletes nothing; the menu is built from `foundation_my_modules()`; module functions check
   `foundation_module_is_on`
+- 2026-12-01: core list confirmed (Derek): foundation, customers, people, jobs, scheduling and
+  money; Grand River's add-ons are inventory and reports
