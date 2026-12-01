@@ -1,0 +1,102 @@
+# SPEC: end-to-end known-answer test, Phase 0 (stubs)
+
+**Status:** draft, waiting on Derek's review · **Owner:** the overseer · **Depends on:** foundation
+
+## Goal, in one sentence
+
+One command runs the whole product chain on the fake test shop (sign up, create a job, schedule
+it to a certified tech, check out, work offline, check in, invoice) and compares every result to
+a stored known answer. Steps start as stubs and become real as each module is built, inside a
+test that already passes.
+
+## How it runs
+
+```
+python tests/known_answer/run.py           # prints each step and a summary
+python tests/known_answer/run.py --json    # JSON summary, no prompts (CONTRACTS.md §6)
+```
+
+- **Local only.** The runner refuses to start unless the database address is a local one
+  (`localhost` / `127.0.0.1`). It can never touch live client data.
+- It starts from a fresh database: `npx supabase db reset` (migrations plus the fake test shop).
+- Every real step signs in as a real fake-shop user through the Supabase API, the same way the
+  app does, so the row rules apply. Never with the service key.
+- Test passwords come from `HBS_TEST_PASSWORD` in `.env` (gitignored).
+- Exit codes (CONTRACTS.md §6): **0** every step passed and every check was real; **1** every
+  step passed but some checks were stubs (warnings); **2** a step failed; **3** could not run
+  (database not running, `.env` missing, not local).
+
+## Real and stub steps
+
+Each step has two versions in `tests/known_answer/steps.py`: a **stub** that passes data along
+in memory, and a **real** one that calls the owning module's database function. A list at the
+top of that file says which is used. A step switches to real when its module ships the
+function. Switching never changes the expected answer; if the real step gives a different
+answer, the real step is wrong until Derek says otherwise.
+
+**A stub never counts as a pass for a blocking check.** "Uncertified tech is blocked" run as a
+stub shows **WARN (stub, not checked)**, never PASS. A wrong "OK" is worse than an error.
+
+## The steps
+
+Dates are relative to the day of the run ("today + 2 days"), matching the seed.
+
+| # | Step | Owner, phase real | What happens | Known answer |
+| --- | --- | --- | --- | --- |
+| 1 | Sign up | foundation, **0** | A new business "Known Answer Co." signs up (`kat-owner@kat.test`), confirms by the email in the mail catcher, signs in | The client exists; the user is its `owner`; it sees 1 client (itself) and 1 user; it sees none of Grand River's or Other Shop's rows |
+| 2 | Sign in at the shop | foundation, **0** | Priya Raman (office) signs in to Grand River | Signed in; client is Grand River; role `office` |
+| 3 | Create a job | jobs, 1 | New job for Paris Plains Dairy, site "Main barn", equipment "Milk pump #2", job type "Hydraulic pump rebuild" (needs Hydraulics repair and Lockout/tagout) | Status `open`; job number is the next one after the seed's highest for Grand River |
+| 4a | Schedule: no certs | scheduling, 1 | Try to schedule Jordan Price for today + 2 | **Blocked**, message names both missing certifications |
+| 4b | Schedule: cert expired by then | scheduling, 1 | Try to schedule Tom Kowalczyk for today + 10, after his Lockout/tagout expires | **Blocked**, message names Lockout/tagout and its expiry date |
+| 4c | Schedule: certified | scheduling, 1 | Schedule Tom Kowalczyk for today + 2 (cert still valid that day) | Scheduled; status `scheduled`; assigned to Tom |
+| 5 | Check out | jobs 2, inventory 3 | Tom checks the job out to his tablet with parts: seal kit SK-220 × 1, hydraulic oil × 4 L | Status `checked_out`; parts allocated; stock on hand down by those amounts |
+| 6 | Work offline | jobs, 2 | Offline: 3.5 h labour, both parts used, one photo, a note "Replaced shaft seal, pressure tested OK" | Saved on the device, marked not synced |
+| 7 | Check in | jobs, 2 | Back online, the job syncs | Status `done`; 3.5 h, both parts, photo and note on the job exactly once |
+| 8 | Invoice | money, 3 | Invoice made from the finished job | Labour 3.5 h × $110.00 = **38500**; seal kit **6450**; oil 4 × 925 = **3700**; subtotal **48650**; HST 13% = 6324.5 rounded half up = **6325**; total **54975** cents CAD; invoice number next for Grand River |
+| 9 | Isolation spot-check | foundation, **0** (for tables that exist) | Olive Other (Other Shop) signs in | Sees none of: Known Answer Co., the new job, its schedule, the invoice. 0 rows changed when she tries to edit them |
+
+In Phase 0, steps 1, 2 and 9 are real; 3 to 8 are stubs. Step 4b checks Tom's soon-to-expire
+cert from the seed ("expires in 7 days"); Mei Chen's already-expired cert is covered in the
+`scheduling` module's own tests.
+
+Part prices (6450, 925 per litre), the labour rate and the 13% HST are fake-shop values in the
+seed. The rounding rule (half up, on the tax total) is this test's assumption [inference] until
+the `money` spec confirms it.
+
+## Files
+
+| File | What |
+| --- | --- |
+| `tests/known_answer/run.py` | The runner |
+| `tests/known_answer/steps.py` | Each step, stub and real, and the list of which is used |
+| `tests/known_answer/expected/<step>.json` | The known answers. Compared on business values (names, statuses, amounts, relative dates), never on IDs or exact times |
+| `tests/known_answer/expected/CHANGES.md` | Every change to an expected answer: date, what, why, Derek's OK |
+
+## What the output looks like
+
+```
+1  Sign up                     PASS
+2  Sign in at the shop         PASS
+3  Create a job                PASS (stub)
+4a Schedule: no certs          WARN (stub, not checked)
+...
+9  Isolation spot-check        PASS
+Summary: 11 checks, 0 failed; 3 real, 8 stub; exit 1 (stubs)
+```
+
+## Done when (Phase 0)
+
+- [ ] `run.py` runs on a fresh local database and exits **1**: no failures; warnings only for
+      stub steps, each named
+- [ ] Steps 1, 2 and 9 are real and pass
+- [ ] Every step's expected answer is stored in `expected/`
+- [ ] Run against a non-local address, it stops with exit 3 before doing anything
+- [ ] Break one stub's output on purpose: the run exits 2 and names the step
+
+## Open questions for Derek
+
+1. Is 13% HST, rounded half up on the tax total, right for the fake shop's invoices?
+
+## Changes
+
+- 2026-12-01: first draft
