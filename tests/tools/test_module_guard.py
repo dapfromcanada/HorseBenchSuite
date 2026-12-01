@@ -1,8 +1,11 @@
 """Tests for the module guard hook (.claude/hooks/module_guard.py and its template copy).
 
 The guard is run the way Claude Code runs it: as a separate program, with the edit described
-as JSON on standard input and the module name in OPS_MODULE. Exit 0 lets the edit through;
-exit 2 blocks it.
+as JSON on standard input. Exit 0 lets the edit through; exit 2 blocks it.
+
+The session's module comes from a `.hbs-module` marker file at the root of the opened folder,
+or else from OPS_MODULE. Each test builds its own small fake repo in a temp folder, so a marker
+file in the real repo can never change the results.
 
 Run from the repo root:  python -m unittest discover -s tests/tools -v
 """
@@ -13,16 +16,19 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 LIVE = ROOT / ".claude" / "hooks" / "module_guard.py"
 TEMPLATE = ROOT / "templates" / "dot-claude" / "hooks" / "module_guard.py"
+MODULES = ["foundation", "jobs", "jobs_extra", "people"]
 
 # A "jobs" session may edit these.
 ALLOWED = [
     "modules/jobs/MODULE.md",
+    "modules/jobs/SPEC.md",
     "modules/jobs/db/migrations/20261201120000_jobs.sql",
     "modules/jobs/db/tests/jobs.sql",
     "modules/jobs/ui/JobList.tsx",
@@ -41,26 +47,60 @@ BLOCKED = [
     "apps/web/src/modules/jobs/JobList.tsx",  # old split layout
     "services/jobs/main.py",  # old split layout
     "firmware/jobs/main.c",  # old split layout
-    "apps/web/src/App.tsx",  # the app shell belongs to the lead session
+    "apps/web/src/App.tsx",  # the app shell belongs to the overseer
     "docs/CONTRACTS.md",
+    "oversight/STATUS.md",
     "CLAUDE.md",
     "tools/sync_modules.py",
+    ".hbs-module",  # its own marker
     ".claude/hooks/module_guard.py",  # the guard itself
 ]
 
 
-def run_guard(script: Path, module: str, rel_path: str | None, raw_input: str | None = None) -> int:
-    """Run the guard for one edit and return its exit code."""
+def make_repo(folder: Path, marker: str | bytes | None = None, git_file: bool = False) -> Path:
+    """A fake repo: .git, a MODULE.md per module, and optionally a marker file."""
+    if git_file:
+        (folder / ".git").write_text("gitdir: E:/HorseBenchSuite/.git/worktrees/x\n")  # a worktree
+    else:
+        (folder / ".git").mkdir()
+    for name in MODULES:
+        (folder / "modules" / name).mkdir(parents=True)
+        (folder / "modules" / name / "MODULE.md").write_text(f"# MODULE: {name}\n")
+    if marker is not None:
+        data = marker.encode("utf-8") if isinstance(marker, str) else marker
+        (folder / ".hbs-module").write_bytes(data)
+    return folder
+
+
+def run_guard(
+    script: Path,
+    repo: Path,
+    rel_path: str | None,
+    env_module: str = "",
+    raw_input: str | None = None,
+    project_dir: Path | None = None,
+    cwd: Path | None = None,
+) -> int:
+    """Run the guard for one edit and return its exit code.
+
+    project_dir is what Claude Code puts in CLAUDE_PROJECT_DIR (default: the repo root);
+    pass cwd instead to test the fallback when that variable is missing."""
     env = dict(os.environ)
     env.pop("OPS_MODULE", None)
-    if module:
-        env["OPS_MODULE"] = module
-    env["CLAUDE_PROJECT_DIR"] = str(ROOT)
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    if env_module:
+        env["OPS_MODULE"] = env_module
+    if cwd is None:
+        env["CLAUDE_PROJECT_DIR"] = str(project_dir or repo)
     if raw_input is None:
-        tool_input = {} if rel_path is None else {"file_path": str(ROOT / rel_path)}
-        raw_input = json.dumps({"tool_name": "Edit", "tool_input": tool_input, "cwd": str(ROOT)})
+        tool_input = {} if rel_path is None else {"file_path": str(repo / rel_path)}
+        event: dict = {"tool_name": "Edit", "tool_input": tool_input}
+        if cwd is not None:
+            event["cwd"] = str(cwd)
+        raw_input = json.dumps(event)
     done = subprocess.run(
-        [sys.executable, str(script)], input=raw_input, env=env, capture_output=True, text=True
+        [sys.executable, str(script)], input=raw_input, env=env, capture_output=True, text=True,
+        cwd=str(cwd or repo),
     )
     return done.returncode
 
@@ -70,30 +110,104 @@ class GuardCases:
 
     SCRIPT: Path
 
-    def test_own_files_allowed(self) -> None:
-        for path in ALLOWED:
-            with self.subTest(path=path):
-                self.assertEqual(run_guard(self.SCRIPT, "jobs", path), 0)
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
 
-    def test_other_files_blocked(self) -> None:
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def repo(self, marker: str | bytes | None = None, git_file: bool = False) -> Path:
+        folder = self.base / f"repo{len(list(self.base.iterdir()))}"
+        folder.mkdir()
+        return make_repo(folder, marker, git_file)
+
+    def assert_jobs_session(self, repo: Path, **kwargs) -> None:
+        """The session behaves as a 'jobs' session: its own files allowed, everything else blocked."""
+        for path in ALLOWED:
+            with self.subTest(path=path, allowed=True):
+                self.assertEqual(run_guard(self.SCRIPT, repo, path, **kwargs), 0)
         for path in BLOCKED:
+            with self.subTest(path=path, allowed=False):
+                self.assertEqual(run_guard(self.SCRIPT, repo, path, **kwargs), 2)
+
+    def assert_all_blocked(self, repo: Path, **kwargs) -> None:
+        for path in ("modules/jobs/MODULE.md", "docs/CONTRACTS.md"):
             with self.subTest(path=path):
-                self.assertEqual(run_guard(self.SCRIPT, "jobs", path), 2)
+                self.assertEqual(run_guard(self.SCRIPT, repo, path, **kwargs), 2)
+
+    # --- the module from OPS_MODULE (launcher scripts) ---
+
+    def test_env_module_limits_edits(self) -> None:
+        self.assert_jobs_session(self.repo(), env_module="jobs")
+
+    # --- the module from the marker file (Code tab) ---
+
+    def test_marker_limits_edits(self) -> None:
+        self.assert_jobs_session(self.repo(marker="jobs"))
+
+    def test_marker_with_byte_order_mark_and_newline(self) -> None:
+        """What PowerShell's Out-File writes: BOM + name + CRLF."""
+        self.assert_jobs_session(self.repo(marker="\ufeffjobs\r\n".encode("utf-8")))
+
+    def test_marker_in_git_worktree_folder(self) -> None:
+        """A module's own worktree (e.g. E:\\HBS-jobs) has a .git file, not a folder."""
+        self.assert_jobs_session(self.repo(marker="jobs", git_file=True))
+
+    def test_marker_found_from_subfolder_cwd(self) -> None:
+        """Without CLAUDE_PROJECT_DIR, the guard looks up from cwd to the folder holding .git."""
+        repo = self.repo(marker="jobs")
+        self.assert_jobs_session(repo, cwd=repo / "modules" / "jobs")
+
+    def test_marker_and_env_agree(self) -> None:
+        self.assert_jobs_session(self.repo(marker="jobs"), env_module="jobs")
+
+    def test_marker_and_env_disagree_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(marker="jobs"), env_module="people")
+
+    def test_marker_unknown_module_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(marker="nosuch"))
+
+    def test_env_unknown_module_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(), env_module="nosuch")
+
+    def test_marker_empty_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(marker=""))
+
+    def test_marker_two_words_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(marker="jobs people"))
+
+    def test_marker_path_tricks_block_all(self) -> None:
+        for bad in ("../jobs", "jobs/..", "Jobs", "modules/jobs"):
+            with self.subTest(marker=bad):
+                self.assert_all_blocked(self.repo(marker=bad))
+
+    def test_marker_not_utf8_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(marker=b"\xff\xfej\x00o\x00b\x00s\x00"))
+
+    # --- inputs ---
 
     def test_file_outside_repo_blocked(self) -> None:
-        outside = json.dumps({"tool_input": {"file_path": str(ROOT.parent / "elsewhere.txt")}})
-        self.assertEqual(run_guard(self.SCRIPT, "jobs", None, raw_input=outside), 2)
+        repo = self.repo(marker="jobs")
+        outside = json.dumps({"tool_input": {"file_path": str(self.base / "elsewhere.txt")}})
+        self.assertEqual(run_guard(self.SCRIPT, repo, None, raw_input=outside), 2)
 
     def test_no_path_blocked(self) -> None:
-        self.assertEqual(run_guard(self.SCRIPT, "jobs", None), 2)
+        self.assertEqual(run_guard(self.SCRIPT, self.repo(marker="jobs"), None), 2)
 
     def test_unreadable_input_blocked(self) -> None:
-        self.assertEqual(run_guard(self.SCRIPT, "jobs", None, raw_input="not json"), 2)
+        for raw in ("not json", "[1, 2]"):
+            with self.subTest(raw=raw):
+                self.assertEqual(run_guard(self.SCRIPT, self.repo(marker="jobs"), None, raw_input=raw), 2)
 
-    def test_lead_session_not_limited(self) -> None:
-        for path in ("modules/people/MODULE.md", "docs/CONTRACTS.md"):
+    # --- the overseer ---
+
+    def test_overseer_not_limited(self) -> None:
+        """No marker and no OPS_MODULE: the overseer, who may edit anything."""
+        repo = self.repo()
+        for path in ("modules/people/MODULE.md", "docs/CONTRACTS.md", "oversight/STATUS.md"):
             with self.subTest(path=path):
-                self.assertEqual(run_guard(self.SCRIPT, "", path), 0)
+                self.assertEqual(run_guard(self.SCRIPT, repo, path), 0)
 
 
 class LiveGuardTest(GuardCases, unittest.TestCase):
@@ -108,6 +222,15 @@ class CopiesMatchTest(unittest.TestCase):
     def test_live_guard_matches_template(self) -> None:
         """setup.ps1 copies the template to .claude/; a stale live copy is the bug this catches."""
         self.assertEqual(LIVE.read_bytes(), TEMPLATE.read_bytes())
+
+
+class MarkerIgnoredTest(unittest.TestCase):
+    def test_marker_is_gitignored(self) -> None:
+        """Each folder keeps its own marker; it must never be committed."""
+        done = subprocess.run(
+            ["git", "check-ignore", "-q", ".hbs-module"], cwd=str(ROOT), capture_output=True
+        )
+        self.assertEqual(done.returncode, 0, ".hbs-module is not in .gitignore")
 
 
 if __name__ == "__main__":

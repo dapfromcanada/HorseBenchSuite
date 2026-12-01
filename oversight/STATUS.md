@@ -40,7 +40,8 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | --- | --- | --- |
 | Repo structure and rules | done | 2026-12-01 |
 | Commit checks (Why/Tested, MODULE.md, sync) | done | Turned on with `git config core.hooksPath .githooks` |
-| Module guard | done | Module from `OPS_MODULE` (set by `tools/session.*`); 2026-12-01 |
+| Module guard | done | Module from the `.hbs-module` marker (Code tab) or `OPS_MODULE`; 2026-12-01 |
+| Module worktree folders (`E:\HBS-<module>`) | not started | One per module, each with its marker; set up when module work starts |
 | Web app shell (`apps/web/`) | not started | Phase 0 |
 | Fake test shop (`supabase/seed/`) | not started | Phase 0 |
 | End-to-end known-answer test | not started | Phase 0 |

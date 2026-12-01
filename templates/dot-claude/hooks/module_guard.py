@@ -1,9 +1,17 @@
 """Claude Code hook: a module session can only edit its own module's files.
 
-Runs before every Edit or Write (see .claude/settings.json). If the session was started for
-one module (tools/session.sh <module>, which sets OPS_MODULE), edits outside that module are
-blocked with a message telling the agent to open a request instead. A lead session (no
-OPS_MODULE) can edit anything.
+Runs before every Edit or Write (see .claude/settings.json).
+
+Which module is this session? In order:
+  1. A marker file called `.hbs-module` at the root of the folder the session was opened in,
+     holding one word: the module name (e.g. `jobs`). This works from the Claude Code desktop
+     app (Code tab), where no launcher script sets anything. The file is gitignored, so each
+     folder (each module's own git worktree, e.g. E:\\HBS-jobs) keeps its own.
+  2. Otherwise the OPS_MODULE environment variable (set by tools/session.sh or session.ps1).
+  3. Neither: the session is the overseer (oversight/LEAD.md) and has no limit.
+
+When in doubt it blocks: a marker it can't read, a marker that isn't one known module name, or
+a marker and OPS_MODULE that disagree all block every edit, with a message saying why.
 
 Why: "one owner per table" was only a rule in the old pipeline, and rules get broken under
 pressure. This makes the boundary a tool, not a request.
@@ -20,6 +28,13 @@ import re
 import sys
 from pathlib import Path
 
+MARKER = ".hbs-module"
+MODULE_NAME = re.compile(r"^[a-z0-9_]+$")
+
+
+class GuardError(Exception):
+    """Something is wrong with the session's module setting; every edit is blocked."""
+
 
 def allowed_patterns(module: str) -> list[re.Pattern[str]]:
     """Paths a session for this module may edit, relative to the repo root."""
@@ -33,26 +48,75 @@ def allowed_patterns(module: str) -> list[re.Pattern[str]]:
     ]
 
 
-def relative_path(file_path: str, root: str) -> str | None:
+def find_root(start: str) -> Path:
+    """The folder the session was opened in: the nearest folder at or above `start` holding
+    .git (a folder in the main checkout, a file in a git worktree). `start` if none is found."""
+    here = Path(start).resolve()
+    for folder in (here, *here.parents):
+        if (folder / ".git").exists():
+            return folder
+    return here
+
+
+def read_marker(root: Path) -> str | None:
+    """The module named in the marker file, or None if there is no marker file."""
+    marker = root / MARKER
+    if not marker.exists():
+        return None
+    try:
+        # utf-8-sig: PowerShell's Out-File adds a byte-order mark; it is not part of the name.
+        text = marker.read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeDecodeError) as err:
+        raise GuardError(f"could not read {MARKER}: {err}") from err
+    if not MODULE_NAME.match(text):
+        raise GuardError(f"{MARKER} must hold one module name, like 'jobs'; it holds {text!r}")
+    return text
+
+
+def session_module(root: Path) -> str:
+    """The module this session is limited to; empty for the overseer."""
+    marked = read_marker(root)
+    env = os.environ.get("OPS_MODULE", "").strip()
+    if marked and env and marked != env:
+        raise GuardError(f"{MARKER} says '{marked}' but OPS_MODULE says '{env}'; fix one of them")
+    module = marked or env
+    if module and not (root / "modules" / module / "MODULE.md").is_file():
+        raise GuardError(f"there is no module called '{module}' (modules/{module}/MODULE.md is missing)")
+    return module
+
+
+def relative_path(file_path: str, root: Path) -> str | None:
     """The file's path relative to the repo root, with forward slashes; None if outside it."""
     try:
-        rel = Path(file_path).resolve().relative_to(Path(root).resolve())
+        rel = Path(file_path).resolve().relative_to(root.resolve())
     except ValueError:
         return None
     return rel.as_posix()
 
 
 def main() -> int:
-    module = os.environ.get("OPS_MODULE", "").strip()
-    if not module:
-        return 0  # lead session: no limit
     try:
         event = json.load(sys.stdin)
-    except json.JSONDecodeError:
+        if not isinstance(event, dict):
+            raise ValueError("not an object")
+    except ValueError:
+        event = None
+    start = os.environ.get("CLAUDE_PROJECT_DIR") or (event or {}).get("cwd") or os.getcwd()
+    root = find_root(start)
+
+    try:
+        module = session_module(root)
+    except GuardError as err:
+        print(f"Blocked: the module guard can't tell which module this session is for: {err}.",
+              file=sys.stderr)
+        return 2
+    if not module:
+        return 0  # the overseer: no limit
+    if event is None:
         print("module_guard: could not read the hook input", file=sys.stderr)
         return 2  # fail closed: a guard that can't read its input blocks
+
     file_path = (event.get("tool_input") or {}).get("file_path", "")
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
     rel = relative_path(file_path, root) if file_path else None
     if rel is not None and any(p.match(rel) for p in allowed_patterns(module)):
         return 0
@@ -60,7 +124,7 @@ def main() -> int:
     print(
         f"Blocked: this is the '{module}' session and {shown} is not one of its files. "
         f"If another module needs a change, open a GitHub issue with the Request template "
-        f"(label to:<module>), or ask Derek to do it in the lead session.",
+        f"(label to:<module>), or ask Derek to have the overseer do it.",
         file=sys.stderr,
     )
     return 2

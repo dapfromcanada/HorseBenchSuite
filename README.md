@@ -31,8 +31,10 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 
 ## How work happens
 
-- **Module sessions:** `tools/session.sh jobs` (Windows: `.\tools\session.ps1 jobs`) starts a
-  Claude Code session that can only edit `modules/jobs/`.
+- **Module sessions:** a folder with a `.hbs-module` file holding `jobs` makes any Claude Code
+  session opened there (Code tab included) a jobs session that can only edit `modules/jobs/`.
+  Each module will get its own worktree folder (e.g. `E:\HBS-jobs`). `tools/session.sh jobs`
+  (Windows: `.\tools\session.ps1 jobs`) does the same from a terminal.
 - **Overseer:** a session with no module (`tools/session.sh` alone). It follows
   `oversight/LEAD.md`: runs all the tests, checks the modules, keeps `oversight/STATUS.md`
   current and reports to Derek. It doesn't build features.

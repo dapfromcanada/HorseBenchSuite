@@ -10,3 +10,6 @@ supabase/.branches/
 *.local
 .DS_Store
 Thumbs.db
+# Module marker: one word naming this folder's module session (see .claude/hooks/module_guard.py).
+# Each folder keeps its own, so it's never committed.
+.hbs-module

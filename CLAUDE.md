@@ -62,11 +62,18 @@ the code and logs any difference.
 
 ## How we work: module sessions and the overseer
 
-- **Warm module sessions do most of the work.** Each module gets its own Claude Code session,
-  started with `tools/session.sh <module>` (Windows: `.\tools\session.ps1 <module>`). It keeps
-  working on that module and gets to know it well.
+- **Warm module sessions do most of the work.** Each module gets its own Claude Code session.
+  It keeps working on that module and gets to know it well.
+- **Which module a session is for** comes from a **module marker**: a file called
+  `.hbs-module` at the root of the folder the session was opened in, holding one word, the
+  module name (e.g. `jobs`). It's gitignored, so each folder keeps its own. Each module will get
+  its own git worktree folder (e.g. `E:\HBS-jobs`) with its marker, and you open that folder in
+  the Code tab. Without a marker, the `OPS_MODULE` variable set by `tools/session.sh <module>`
+  (Windows: `.\tools\session.ps1 <module>`) counts instead. Neither one: the session is the
+  overseer.
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
-  blocks edits elsewhere. Need another module changed? Open a request.
+  blocks edits elsewhere. Need another module changed? Open a request. A marker the guard can't
+  read, a name that isn't a module, or a marker and `OPS_MODULE` that disagree block every edit.
 - **The overseer.** A session with no module marker is the overseer. **Read
   `oversight/LEAD.md` first.** It works from the repo root, never builds features, runs the
   full test suite, checks each module against its docs, keeps `oversight/STATUS.md` current,
