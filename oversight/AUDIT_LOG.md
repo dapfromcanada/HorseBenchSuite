@@ -49,3 +49,19 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
 10. **[confirmed]** `tools/sync_modules.py` copies only `db/` files; Edge Functions in
     `modules/<m>/functions/` need copying to `supabase/functions/`. **Open:** shell session,
     before slice (b).
+
+## 2026-12-01: check of "Before (a)", local Supabase stack (`5b838f3`, shell agent)
+
+Checked by the overseer: only `supabase/config.jsonc` and `supabase/.gitignore` added; no keys or
+passwords in the commit (scanned); in its copy 50 passed, 0 failed; 11 of 12 containers healthy.
+Merged into `main`.
+
+11. **[measured]** `supabase/config.jsonc` has `enable_signup: true` and
+    `minimum_password_length: 6`. The foundation spec says only approved accounts (no public
+    sign-up) and 10 characters. **Open:** fix in slice (b), with a test.
+12. **[measured]** `supabase_vector` (log collector) restarts in a loop on Docker Desktop.
+    Harmless locally. **Open**, known limit.
+13. **[measured]** The Supabase CLI isn't pinned (`npx` fetched 3.4.0); a new CLI could change
+    behaviour between runs. **Open:** pin it when `apps/web` gets its `package.json` (slice b).
+14. **[confirmed]** The CLI writes `config.jsonc`, not `config.toml`; the task note said
+    `config.toml`. No doc or tool depends on the name. **Closed.**

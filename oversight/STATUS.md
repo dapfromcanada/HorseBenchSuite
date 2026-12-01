@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: both specs approved by Derek. No code yet; next is building |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: specs approved; "Before (a)" done (local Supabase stack, `5b838f3`). Next: slice (a), foundation agent |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -42,6 +42,8 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Commit checks (Why/Tested, MODULE.md, sync) | done | Turned on with `git config core.hooksPath .githooks` |
 | Module guard | done | Module from the `.hbs-module` marker (Code tab) or `OPS_MODULE`; 2026-12-01 |
 | Agent copies (`.agent-copies\<name>\`) | in progress | Inside the main folder, gitignored; `foundation` (marker) and `shell` (no marker) set up 2026-12-01 |
+| Local Supabase stack | done | 2026-12-01, `5b838f3` (shell agent): CLI 3.4.0, `supabase/config.jsonc`, project `HorseBenchSuite`, Postgres 17. Checked by the overseer: no keys committed, 50 passed, 0 failed |
+| Shared mailbox (`mail\`) | done | 2026-12-01, `059af39`; first task and report went through it |
 | Web app shell (`apps/web/`) | not started | Phase 0 |
 | Fake test shop (`supabase/seed/`) | not started | Phase 0 |
 | End-to-end known-answer test | not started | Phase 0; spec approved 2026-12-01 (`tests/known_answer/SPEC.md`) |
