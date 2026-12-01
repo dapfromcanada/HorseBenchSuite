@@ -1,6 +1,6 @@
 # SPEC: foundation, Phase 0
 
-**Status:** draft, waiting on Derek's review · **Phase:** 0 · **Depends on:** nothing
+**Status:** draft, all open questions answered, waiting on Derek's final OK · **Phase:** 0 · **Depends on:** nothing
 
 SPEC.md says what to build and how it's tested. MODULE.md says what is actually built now.
 
@@ -21,7 +21,7 @@ the same known data.
 | **The directory:** a small list on our side, separate from every client's database, saying where each client lives. At sign-in the app asks it where the user's company lives, then connects there. Built in Phase 0, tiny, so pods and moving clients need no changes later | One place for sign-in, releases, billing and moving clients; no client business data in it | Derek, 2026-12-01; `docs/DECISIONS.md` |
 | `client_id` and row rules on every client-data table from day one | Pod databases (several solo clients) then need no rework; the isolation test is real from the start | Derek, 2026-12-01; `docs/CONTRACTS.md` §1 |
 | Fake test shop "Grand River Machine & Repair", plus "Other Shop" for the isolation test | One known set of data for every test | Derek, 2026-12-01 |
-| The database fills in `client_id`. A row sent with another client's `client_id` is **rejected**, not quietly fixed | A wrong value means a bug in the app; hiding it is worse than an error | This spec [inference]: Derek to confirm |
+| The database fills in `client_id`. A row sent with another client's `client_id` is **rejected**, never quietly fixed | It only happens through a bug or tampering. Quietly fixing it would file one business's work into another's (e.g. offline work synced after a different business signs in on the same tablet): worst bug #1, silently. A rejected record is kept and flagged on the device, never lost | Derek, 2026-12-01; `docs/DECISIONS.md` |
 | Seed dates are set relative to the day the seed loads ("expires in 7 days"), not fixed dates | A fixed date goes stale: "expiring next week" would be expired a week later | This spec [inference] |
 | Test passwords come from `HBS_TEST_PASSWORD` in `.env` (gitignored), never from a file in Git | Root `CLAUDE.md`: no passwords in Git | This spec |
 
@@ -109,7 +109,8 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | Rule | Blocked case | Message |
 | --- | --- | --- |
 | A user sees and changes only their own client's rows | Client A's user reads, changes or deletes a client B row | Nothing returned; zero rows changed |
-| `client_id` is filled in by the database | Adding a row with another client's `client_id` | "This record belongs to another business." |
+| `client_id` is filled in by the database | Adding a row with another client's `client_id` | Refused, nothing saved: "This record belongs to another business." The refusal is written to the database server log as a security warning (who, which table, which client), because a refused save can't also save an `audit_log` row [inference]. Offline work stays on the device, flagged (`jobs`, Phase 2) |
+| An app working correctly never sends `client_id` | Adding a row with no `client_id` | Not blocked: the database fills in the signed-in user's client |
 | `client_id` never changes | Changing `client_id` on an existing row | "A record can't be moved to another business." |
 | Not signed in = no client data | Anonymous read of any client table | Nothing returned |
 | Signed in but no client = no client data | A Supabase user with no `users` row | Nothing returned |
@@ -187,7 +188,7 @@ saying why.
 
 | Test | File | Passes when |
 | --- | --- | --- |
-| Client isolation | `modules/foundation/db/tests/isolation.sql` (pgTAP) | Signed in as Grand River, for **every** table in `public` with a `client_id` (found automatically, so later modules' tables are covered without editing the test): reading Other Shop rows returns 0; changing or deleting them affects 0 rows; adding a row with Other Shop's `client_id` is refused. And the same the other way round. `clients` checked the same way on `id` |
+| Client isolation | `modules/foundation/db/tests/isolation.sql` (pgTAP) | Signed in as Grand River, for **every** table in `public` with a `client_id` (found automatically, so later modules' tables are covered without editing the test): reading Other Shop rows returns 0; changing or deleting them affects 0 rows; adding a row with Other Shop's `client_id` is refused with "This record belongs to another business." and nothing is saved (never saved under Grand River instead); adding a row with no `client_id` saves it under Grand River. And the same the other way round. `clients` checked the same way on `id` |
 | Every table protected | same file | Every table in `public` is either on the "not client data" list or has `client_id`, row rules on and forced, and the fill-in trigger |
 | Anonymous and no-client users | same file | 0 rows from every client table |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
@@ -213,7 +214,8 @@ saying why.
 
 ## Open questions for Derek
 
-1. **Reject or fix a wrong `client_id`?** This spec rejects it with an error (see Decisions).
+None right now. All three are answered: only approved accounts, the directory, and rejecting a
+wrong `client_id`.
 
 ## Changes
 
@@ -224,3 +226,5 @@ saying why.
 - 2026-12-01: the directory (Derek): a small list on our side of where each client lives, used
   at every sign-in; `directory` schema locally, its own project later; emails stored as keyed
   hashes; no admin keys ever
+- 2026-12-01: a wrong `client_id` is rejected, never fixed (Derek); the refusal goes to the
+  server log; a row with no `client_id` is filled in as normal
