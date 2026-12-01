@@ -47,7 +47,7 @@ Dates are relative to the day of the run ("today + 2 days"), matching the seed.
 
 | # | Step | Owner, phase real | What happens | Known answer |
 | --- | --- | --- | --- | --- |
-| 1 | New business | foundation, **0** | We create "Known Answer Co." with owner `kat-owner@kat.test`. The owner opens the invite email in the mail catcher, sets a password and signs in. The same call made as a signed-in Grand River owner is refused | The client exists, with a directory row (`own`, `active`, the local address) and a login for the owner's email; the lookup of that email returns the local address; the user is its `owner`, now `active`; it sees 1 client (itself) and 1 user; it sees none of Grand River's or Other Shop's rows. The app-side call is refused with "New businesses are set up by HorseBenchSuite." |
+| 1 | New business | foundation, **0** | We create "Known Answer Co." with owner `kat-owner@kat.test`. The owner opens the invite email in the mail catcher, sets a password and signs in. The same call made as a signed-in Grand River owner is refused | The client exists, with a directory row (`own`, `active`, the local address) and a login for the owner's email; the lookup of that email returns the local address; the user is its `owner`, now `active`; it sees 1 client (itself) and 1 user; `foundation_setup_status()` says "not done" and lists the missing business details; the owner then saves them (Known Answer Co., 1 Test St, Guelph, `ON`, N1H 0A1, 519-555-0100, "Not registered for GST/HST") and the status says "done"; it sees none of Grand River's or Other Shop's rows. The app-side call is refused with "New businesses are set up by HorseBenchSuite." |
 | 2 | Sign in at the shop | foundation, **0** | Priya Raman (office) signs in to Grand River | Signed in; client is Grand River; role `office` |
 | 3 | Create a job | jobs, 1 | New job for Paris Plains Dairy, site "Main barn", equipment "Milk pump #2", job type "Hydraulic pump rebuild" (needs Hydraulics repair and Lockout/tagout) | Status `open`; job number is the next one after the seed's highest for Grand River |
 | 4a | Schedule: no certs | scheduling, 1 | Try to schedule Jordan Price for today + 2 | **Blocked**, message names both missing certifications |
@@ -110,3 +110,5 @@ None right now. Answered: 13% HST on the subtotal, rounded half up (Derek, 2026-
   checks the new business's directory row and login
 - 2026-12-01: HST rule confirmed (Derek): 13% on the subtotal, rounded half up; invoice total
   stays 54975 cents
+- 2026-12-01: setup step (`docs/CONTRACTS.md` §9): step 1 checks the new business starts with
+  setup "not done", saves its business details, and ends "done"

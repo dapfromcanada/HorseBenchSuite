@@ -29,8 +29,9 @@ the same known data.
 
 **In:** the tables below, the directory and its sign-in lookup, the `client_id` helper and row
 rules, creating a business (our side only) and inviting its owner, sign-in, sign-out, password
-reset, the client isolation test, the fake test shop's clients and users, and the data files for
-the rest of the shop.
+reset, foundation's setup step (business details) and the setup list every module joins, the
+client isolation test, the fake test shop's clients and users, and the data files for the rest of
+the shop.
 
 **Not in (and where it goes instead):**
 - Staff details, certifications, timesheets: `people` (Phase 1). Foundation only holds the login
@@ -50,11 +51,12 @@ All in the `public` schema. Times are `timestamptz` (UTC). Money is integer cent
 
 | Table | One row is | Columns (type, rule) | Client data? |
 | --- | --- | --- | --- |
-| `clients` | One business using HorseBenchSuite | `id` uuid key; `name` text, required; `time_zone` text, required, a real zone name, default `America/Toronto`; `currency` text, 3 capital letters, default `CAD`; `plan_code` → `plans`; `status` `active` / `suspended` / `closed`; `created_at` | Yes. It is the client: a user sees only the row where `id` is their client |
+| `clients` | One business using HorseBenchSuite | `id` uuid key; `name` text, required; `time_zone` text, required, a real zone name, default `America/Toronto`; `currency` text, 3 capital letters, default `CAD`; `plan_code` → `plans`; `status` `active` / `suspended` / `closed`; `created_at`. **Business details** (filled in during setup, empty until then): `legal_name` text; `street`, `city` text; `province` text, a Canadian province or territory code (`ON`, `AB`, ...); `postal_code` text, Canadian format (`A1A 1A1`); `country` text, default `CA`; `phone` text; `tax_number` text, GST/HST format `123456789RT0001`; `tax_registered` boolean (false = not registered for GST/HST, so no tax number); `setup_done_at` | Yes. It is the client: a user sees only the row where `id` is their client |
 | `users` | One person who can sign in | `id` uuid key = the Supabase Auth user; `client_id` → `clients`, required; `full_name` text, required; `email` text, required; `role` → `roles`; `status` `active` / `invited` / `disabled`; `created_at` | Yes |
 | `roles` | One role a user can have | `code` text key (`owner`, `office`, `tech`); `name`; `description` | No: the same list for everyone, read-only to the app |
 | `plans` | One price plan | `code` text key (`solo`, `team_5`, `team_10`); `name`; `price_cents` integer; `currency`; `max_people` integer | No: read-only to the app |
 | `module_versions` | One module's version in this database | `module` text key; `version` text (`0.1.0`); `updated_at` | No: written only by migrations |
+| `setup_steps` | One module's setup step (`docs/CONTRACTS.md` §9) | `module` text key; `title` text; `required` boolean; `after` text[] (modules whose setup comes first); `screen` text (the route of its setup screen); `add_on` boolean | No: the same list for every client in the database; written only by migrations through `foundation_register_setup_step` |
 | `audit_log` | One change to a watched row | `id` bigint key; `client_id`; `at`; `actor_user_id`; `table_name`; `row_id`; `action` (`insert` / `update` / `delete`); `changes` jsonb (old and new values) | Yes. **Add-only:** nobody can edit or delete a row through the app |
 
 Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cents CAD.
@@ -101,7 +103,11 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | `foundation_audit()` | trigger | Writes one `audit_log` row per change | Any module that wants a table audited |
 | `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, adds its directory row, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited`, and their directory login | `backoffice` (later); the known-answer test runner on the local database |
 | `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email, adds the `users` row (`invited`) in the owner's client, and adds the directory login | `people` invite screen (Phase 1) |
+| `foundation_register_setup_step(module, title, required, after, screen, add_on)` | migrations only | Adds or updates the module's row in `setup_steps`. Refused for anyone using the app | Every module's migration (`docs/CONTRACTS.md` §9) |
+| `foundation_setup_status()` | none | Foundation's own check: done or not, plus what's missing ("Add your business address") | The setup list |
+| `foundation_setup_overview()` | none | Every step in `setup_steps` in order, each with its module's `<module>_setup_status()` result and whether it can start yet (all its `after` steps done). Add-ons the client doesn't have are left out | The app shell's setup screens |
 | `foundation_client_v1` (view) | | `id`, `name`, `time_zone`, `currency`, `status` of the signed-in user's client | All modules |
+| `foundation_business_v1` (view) | | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` of the signed-in user's client | `money` (invoices, tax rates), `reports` |
 | `foundation_user_v1` (view) | | `id`, `client_id`, `full_name`, `email`, `role`, `status` of users in the signed-in user's client | All modules |
 
 ## Rules to enforce
@@ -119,7 +125,9 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | A client always has at least one active owner | Removing or disabling the last owner | "This business needs at least one owner." |
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
 | The audit log is add-only | Any edit or delete of an `audit_log` row through the app | Refused |
-| Every client-data table is protected | A table in `public` with no `client_id`, or without row rules on, that isn't on the "not client data" list (`roles`, `plans`, `module_versions`) | Isolation test fails, naming the table |
+| Business details are real values | A province that isn't a Canadian code, a postal code not in `A1A 1A1` form, a tax number not in `123456789RT0001` form, or `tax_registered` true with no tax number | "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
+| Only migrations add setup steps | Anyone using the app calls `foundation_register_setup_step` or writes `setup_steps` | Refused |
+| Every client-data table is protected | A table in `public` with no `client_id`, or without row rules on, that isn't on the "not client data" list (`roles`, `plans`, `module_versions`, `setup_steps`) | Isolation test fails, naming the table |
 | Nobody using the app reads or changes the directory directly | Any signed-in or anonymous read or write of `directory.*` | Refused |
 | The directory never holds an admin key | A `public_key` value whose key role is anything but the public "anon" role | Refused when saved; test fails, naming the client |
 | The lookup never reveals who has an account | Lookup of an unknown email | Same shape of answer as a known one, no error |
@@ -135,7 +143,14 @@ All are **Form** layout (`GUI_Standards.md` §3). No screen says who has an acco
 | Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" No "Create account" link |
 | Forgot password | Email, "Send reset link". Always says: "If that email has an account, we sent a reset link." |
 | Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your owner to send a new one." |
-| Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". Real dashboard later |
+| Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". While setup isn't finished, an owner sees "Finish setting up" with a link to the setup list; others see "Your owner is still setting up the business." Real dashboard later |
+| Setup list | Owner only. Every step from `foundation_setup_overview()` in order: title, done or what's missing, and "Start" only when the steps before it are done. Opens each module's own setup screen |
+
+**Foundation's own screen** (in `modules/foundation/ui/`, per `docs/CONTRACTS.md` §9):
+
+| Screen | Layout | Must do |
+| --- | --- | --- |
+| Business details | Form | Owner only. Legal name, street, city, province (list of Canadian provinces and territories), postal code, phone, GST/HST number or a "Not registered for GST/HST" tick box. Each field checked when the owner leaves it, with the messages under "Rules". "Save business details". The same screen changes them later |
 
 Locally, Supabase's built-in mail catcher receives every email, so nothing is ever sent for real.
 
@@ -145,7 +160,9 @@ Loaded by `supabase/seed/` (overseer's files). Every person and business is made
 the `.test` domain, which can never reach a real inbox.
 
 **Client 1: Grand River Machine & Repair.** Machine shop and field repair, time zone
-`America/Toronto`, CAD, plan `team_10`, shop labour rate $110.00/h.
+`America/Toronto`, CAD, plan `team_10`, shop labour rate $110.00/h. Business details (setup
+done): legal name "Grand River Machine & Repair Ltd.", 120 Riverbend Rd, Cambridge, `ON`,
+N1R 0A1, phone 519-555-0142, GST/HST number 123456789RT0001 (made up), registered.
 
 **8 staff** (users now; certifications are a data file until `people` exists):
 
@@ -176,13 +193,33 @@ random seed so every load gives the same jobs. Most are done and invoiced; about
 scheduled ahead; 10 are cancelled. Job numbers are unique per client.
 
 **Client 2: Other Shop.** Owner "Olive Other", tech "Otto Other", 1 customer, 3 parts, 5 jobs:
-enough rows in every table for the isolation test to try to read.
+enough rows in every table for the isolation test to try to read. Business details (setup done):
+"Other Shop Inc.", 8 Sample Ave, Red Deer, `AB`, T4N 0A1, phone 403-555-0199, GST number
+987654321RT0001 (made up), registered. In Alberta on purpose, so later tax tests have a second
+province (5% GST rather than 13% HST).
 
 **Where it lives:** `supabase/seed/` loads both clients, their users, and their directory rows
 (both `own` database, `active`, pointing at the local address) in Phase 0. The rest
 (certifications, customers, parts, jobs) is kept as data files in `supabase/seed/data/`; each
 module's own seed step loads them when its tables exist. Changing expected results needs a note
 saying why.
+
+## Setup step (onboarding, `docs/CONTRACTS.md` §9)
+
+**Required?** yes · **After:** nothing (it's first) · **Add-on:** no
+
+| What the owner enters | Saved in | Missing means (blocked feature and its message) |
+| --- | --- | --- |
+| Legal name, street, city, province, postal code, phone | `clients` | Other modules' setup steps can't start: "Add your business details first." |
+| GST/HST number, or "Not registered for GST/HST" | `clients` | `money` (Phase 3) can't make invoices: "Add your GST/HST number in Business details first." |
+
+`foundation_setup_status()` says "done" when legal name, street, city, province, postal code and
+phone are all filled in and valid, and either `tax_registered` is false or `tax_number` is filled
+in and valid. Then `setup_done_at` is set. Tax **rates** are not here: they belong to `money`'s
+setup step, worked out from the province and the customer (Phase 3).
+
+Why "not registered" is allowed [inference: confirm with an accountant]: very small businesses
+in Canada don't have to register for GST/HST, and then they have no number and charge no tax.
 
 ## Tests: how "done" is checked
 
@@ -192,6 +229,7 @@ saying why.
 | Every table protected | same file | Every table in `public` is either on the "not client data" list or has `client_id`, row rules on and forced, and the fill-in trigger |
 | Anonymous and no-client users | same file | 0 rows from every client table |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
+| Setup step | `modules/foundation/db/tests/setup.sql` | A brand-new client's `foundation_setup_status()` says "not done" and lists every missing field; Grand River's and Other Shop's say "done". Each bad value in "Rules" is refused with its message; "registered" with no number is refused. Only an owner can save business details. `foundation_register_setup_step` and writes to `setup_steps` are refused for app users. `foundation_setup_overview()` lists foundation first and won't let a step start before its `after` steps are done |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
@@ -203,7 +241,10 @@ saying why.
 
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
 - [ ] All pgTAP tests above pass: "N passed, 0 failed"
-- [ ] The seed loads both clients, all 10 users and both directory rows; the data files are in place
+- [ ] The seed loads both clients (with business details, setup done), all 10 users and both
+      directory rows; the data files are in place
+- [ ] Foundation's setup step is registered in `setup_steps`; the owner of a new business is
+      sent to "Business details" and can finish it
 - [ ] Every sign-in goes through `directory_lookup`; the app has no database address built in
       except the directory's own
 - [ ] Creating a business, accepting the owner invite, sign in, sign out and reset work on the
@@ -214,8 +255,8 @@ saying why.
 
 ## Open questions for Derek
 
-None right now. All three are answered: only approved accounts, the directory, and rejecting a
-wrong `client_id`.
+None right now. Answered: only approved accounts, the directory, rejecting a wrong `client_id`,
+and business details as the setup step.
 
 ## Changes
 
@@ -228,3 +269,8 @@ wrong `client_id`.
   hashes; no admin keys ever
 - 2026-12-01: a wrong `client_id` is rejected, never fixed (Derek); the refusal goes to the
   server log; a row with no `client_id` is filled in as normal
+- 2026-12-01: setup step (Derek; `docs/CONTRACTS.md` §9): business details on `clients`
+  (address, province, phone, GST/HST number or "not registered"); `setup_steps` table,
+  `foundation_register_setup_step`, `foundation_setup_status`, `foundation_setup_overview`;
+  "Business details" and "Setup list" screens; fake shops get business details, Other Shop in
+  Alberta

@@ -32,5 +32,5 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
 6. **[confirmed]** `docs/CONTRACTS.md` §9 now says every module provides a setup step, a
    `<module>_setup_status()` check and a setup-list entry. `modules/foundation/SPEC.md` has none
    of these yet, and doesn't offer `foundation_register_setup_step`, which every other module's
-   setup needs. **Derek to decide** what goes in foundation's setup step (business details:
-   address, tax number, province).
+   setup needs. **Fixed** in the spec the same day (Derek chose business details: address,
+   province, phone, GST/HST number or "not registered").
