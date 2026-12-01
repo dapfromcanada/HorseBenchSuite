@@ -27,9 +27,12 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | Table | Owner | Read by (through which view) |
 | --- | --- | --- |
-| clients | foundation | all (`foundation_client_v1`) |
-| users | foundation | all (`foundation_user_v1`) |
+| clients | foundation | all (`foundation_client_v1`, planned); the app shell reads its own row directly until then |
+| users | foundation | all (`foundation_user_v1`, planned); row rules call `foundation_current_client_id()` |
+| roles | foundation | all (read-only, same for everyone) |
+| plans | foundation | backoffice (billing, later); read-only to the app |
 | module_versions | foundation | backoffice |
+| audit_log | foundation | owners of each business (own rows only); written only by `foundation_audit()` |
 | modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
 | setup_steps (planned, Phase 0) | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins (planned, Phase 0) | backoffice | written only by `backoffice_directory_write`; the app reads only through `directory_lookup` |
@@ -45,4 +48,6 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | Function | Owner | What it does | Called by |
 | --- | --- | --- | --- |
-| _e.g. `jobs.check_out(job_id)`_ | | | |
+| `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
+| `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |
+| `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |

@@ -1,0 +1,194 @@
+-- Owner-only rules, the last-owner rule, and the fixed lists (roles, plans, module_versions).
+--
+-- Makes its own business inside the test (no seed needed); everything is rolled back.
+--   D = "Roles Test D": d1 owner (active), d2 office, d3 tech, d4 owner (invited), d5 tech (disabled)
+
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+-- ---------------------------------------------------------------- helpers (this session only)
+
+create function pg_temp.sign_in(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+
+create function pg_temp.sign_out() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create function pg_temp.make_auth_user(uid uuid, mail text) returns void language sql as $$
+  insert into auth.users (id, instance_id, aud, role, email)
+  values (uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', mail);
+$$;
+
+create function pg_temp.make_user(uid uuid, client uuid, mail text, name text, role text, status text)
+returns void language sql as $$
+  select pg_temp.make_auth_user(uid, mail);
+  insert into public.users (id, client_id, full_name, email, role, status)
+  values (uid, client, name, mail, role, status);
+$$;
+
+-- ---------------------------------------------------------------- the test business
+
+insert into public.clients (id, name, plan_code) values
+  ('d0000000-0000-4000-8000-00000000000d', 'Roles Test D', 'team_5');
+select pg_temp.make_user('d0000000-0000-4000-8000-0000000000d1', 'd0000000-0000-4000-8000-00000000000d',
+                         'owner@roles-d.test', 'Dee Owner', 'owner', 'active');
+select pg_temp.make_user('d0000000-0000-4000-8000-0000000000d2', 'd0000000-0000-4000-8000-00000000000d',
+                         'office@roles-d.test', 'Dot Office', 'office', 'active');
+select pg_temp.make_user('d0000000-0000-4000-8000-0000000000d3', 'd0000000-0000-4000-8000-00000000000d',
+                         'tech@roles-d.test', 'Dan Tech', 'tech', 'active');
+select pg_temp.make_user('d0000000-0000-4000-8000-0000000000d4', 'd0000000-0000-4000-8000-00000000000d',
+                         'invited@roles-d.test', 'Dora Invited', 'owner', 'invited');
+select pg_temp.make_user('d0000000-0000-4000-8000-0000000000d5', 'd0000000-0000-4000-8000-00000000000d',
+                         'gone@roles-d.test', 'Del Gone', 'tech', 'disabled');
+select pg_temp.make_auth_user('c0000000-0000-4000-8000-0000000000c2', 'nobody@roles.test');
+
+-- ---------------------------------------------------------------- fixed lists
+
+select results_eq('select code from public.roles order by code',
+                  $$values ('office'), ('owner'), ('tech')$$,
+                  'roles holds owner, office and tech');
+select results_eq('select code, price_cents, currency from public.plans order by price_cents',
+                  $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
+                  'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
+select is((select version from public.module_versions where module = 'foundation'), '0.0.1',
+          'module_versions: foundation is 0.0.1');
+
+-- ---------------------------------------------------------------- foundation_current_client_id
+
+select is(public.foundation_current_client_id(), null, 'nobody signed in: no client');
+
+select pg_temp.sign_in('c0000000-0000-4000-8000-0000000000c2');
+select is(public.foundation_current_client_id(), null, 'signed in with no users row: no client');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d5');
+select is(public.foundation_current_client_id(), null, 'disabled user: no client');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select is(public.foundation_current_client_id(), 'd0000000-0000-4000-8000-00000000000d'::uuid,
+          'active owner: their business');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d4');
+select is(public.foundation_current_client_id(), 'd0000000-0000-4000-8000-00000000000d'::uuid,
+          'invited user (signed in from the invite): their business');
+select pg_temp.sign_out();
+
+-- ---------------------------------------------------------------- the fixed lists are read-only
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select throws_ok($$insert into public.roles values ('boss', 'Boss', 'x')$$, '42501', null,
+                 'an owner can''t add a role');
+select throws_ok($$update public.plans set price_cents = 1 where code = 'solo'$$, '42501', null,
+                 'an owner can''t change a plan price');
+select throws_ok($$delete from public.module_versions$$, '42501', null,
+                 'an owner can''t change module_versions');
+select pg_temp.sign_out();
+
+-- ---------------------------------------------------------------- non-owners are blocked
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d2');  -- office
+select throws_ok($$update public.users set role = 'office' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t change someone''s role');
+select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t turn a user off');
+select throws_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t make themself owner');
+select throws_ok($$update public.clients set name = 'Renamed by office'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t change business settings');
+select throws_ok($$update public.clients set time_zone = 'America/Vancouver'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t change the time zone');
+select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                 '42501', 'Only an owner can change this.', 'office can''t remove a user');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d3');  -- tech
+select throws_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                 '42501', 'Only an owner can change this.', 'tech can''t make themself owner');
+select throws_ok($$update public.users set full_name = 'Someone Else' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
+                 '42501', 'Only an owner can change this.', 'tech can''t change another person''s name');
+select throws_ok($$update public.users set status = 'active' where id = 'd0000000-0000-4000-8000-0000000000d5'$$,
+                 '42501', 'Only an owner can change this.', 'tech can''t turn a user back on');
+select throws_ok($$update public.clients set currency = 'USD'$$,
+                 '42501', 'Only an owner can change this.', 'tech can''t change business settings');
+select lives_ok($$update public.users set full_name = 'Daniel Tech' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                'tech can fix their own name');
+select pg_temp.sign_out();
+
+select is((select full_name from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'), 'Daniel Tech',
+          'the tech''s own name change was saved');
+select is((select role from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'), 'tech',
+          'no blocked change was saved');
+
+-- ---------------------------------------------------------------- what an owner can and can't do
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select lives_ok($$update public.users set role = 'office' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                'owner can change a role');
+select lives_ok($$update public.users set status = 'active' where id = 'd0000000-0000-4000-8000-0000000000d5'$$,
+                'owner can turn a user back on');
+select lives_ok($$update public.clients set name = 'Roles Test D Ltd.', time_zone = 'America/Edmonton'$$,
+                'owner can change business settings');
+select throws_ok($$update public.clients set time_zone = 'Mars/Olympus'$$, '23514', null,
+                 'the time zone must be a real zone name');
+select throws_ok($$update public.clients set plan_code = 'solo'$$,
+                 '42501', 'Only HorseBenchSuite can change this.', 'owner can''t change the plan');
+select throws_ok($$update public.clients set status = 'closed'$$,
+                 '42501', 'Only HorseBenchSuite can change this.', 'owner can''t change the business status');
+select throws_ok($$update public.users set email = 'new@roles-d.test' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
+                 '42501', 'Only HorseBenchSuite can change this.', 'owner can''t change a sign-in email');
+select throws_ok($$insert into public.users (id, full_name, email, role, status)
+                   values ('c0000000-0000-4000-8000-0000000000c2', 'Nobody', 'nobody@roles.test', 'tech', 'active')$$,
+                 '42501', 'New people are added with an invite.', 'owner can''t add a user directly');
+select pg_temp.sign_out();
+
+select results_eq(
+  $$select role, status from public.users where id in ('d0000000-0000-4000-8000-0000000000d3',
+                                                     'd0000000-0000-4000-8000-0000000000d5') order by id$$,
+  $$values ('office', 'active'), ('tech', 'active')$$,
+  'the owner''s changes were saved');
+select is((select name from public.clients where id = 'd0000000-0000-4000-8000-00000000000d'), 'Roles Test D Ltd.',
+          'the owner''s settings change was saved');
+
+-- ---------------------------------------------------------------- at least one active owner
+
+-- d1 is the only active owner (d4 is an owner, but only invited).
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                 '23514', 'This business needs at least one owner.', 'the last owner can''t turn themself off');
+select throws_ok($$update public.users set role = 'office' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                 '23514', 'This business needs at least one owner.', 'the last owner can''t step down');
+select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                 '23514', 'This business needs at least one owner.', 'the last owner can''t remove themself');
+select pg_temp.sign_out();
+
+select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                 '23514', 'This business needs at least one owner.', 'our side can''t turn off the last owner either');
+select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                 '23514', 'This business needs at least one owner.', 'our side can''t remove the last owner either');
+
+-- With a second active owner, the first can step down.
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select lives_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
+                'owner can make office an owner');
+select lives_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
+                'with another active owner, an owner can turn themself off');
+select is(public.foundation_current_client_id(), null, 'the owner who turned themself off now has no client');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d2');
+select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
+                 '23514', 'This business needs at least one owner.', 'the new last owner can''t turn themself off');
+select pg_temp.sign_out();
+
+select * from finish();
+rollback;
