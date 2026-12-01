@@ -65,3 +65,28 @@ Merged into `main`.
     behaviour between runs. **Open:** pin it when `apps/web` gets its `package.json` (slice b).
 14. **[confirmed]** The CLI writes `config.jsonc`, not `config.toml`; the task note said
     `config.toml`. No doc or tool depends on the name. **Closed.**
+
+## 2026-12-01: check of slice (a), the client wall (`a4f0389`, foundation agent)
+
+Checked by the overseer: read the whole migration; on a fresh database 138 pgTAP passed, 0 failed
+(in the agent's copy and again on `main` after the merge); the overseer's own 25 break-in probes
+(other business's rows, moving rows, self-promotion, plan changes, forged or deleted audit rows,
+disabled, no-client and anonymous users) all refused; `check_types.sh` passes on `main`; tools 50
+passed, 0 failed. Derek accepted the agent's extra rules (now in the spec). Merged as `98d9192`.
+
+15. **[measured]** After a fresh checkout `check_types.sh` failed: `core.autocrlf` true plus
+    `text=auto` gave `database.ts` CRLF; the generator writes LF. **Fixed** in `cff20a5`
+    (`eol=lf` for that file; `CLAUDE.md` warns against PowerShell's `>`, which writes UTF-16).
+16. **[confirmed]** `isolation.sql` can only read, change and delete-test tables that have rows
+    for both test businesses; others get a `diag` note, not a failure. **Open:** after the seed
+    lands, run it on the seeded database, and make a protected table with no rows for both
+    businesses a failure there.
+17. **[confirmed]** `invited` users get their client as soon as they can sign in. **Open:** slice
+    (c) sets a user `active` when they first set their password.
+18. **[confirmed]** For slice (c): `audit_log` rows can't be deleted, so an undone create-client
+    leaves audit rows behind; and the `users` row must be deleted before its Auth user (no
+    cascade). **Open:** the slice (c) task note must say so.
+19. **[inference]** `foundation_current_client_id` is `security definer` and reads `users`, which
+    has forced row rules; it works because the function's owner bypasses row rules. If that
+    ever changes (e.g. on hosted Supabase) it would loop. **Open:** check on the first hosted
+    project.

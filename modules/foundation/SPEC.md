@@ -175,9 +175,13 @@ tooling change, done before slice (b) below).
 | Only an owner invites | A non-owner (or nobody) calls the `invite-user` Edge Function | Refused: "Only an owner can invite people." |
 | Creating or inviting is all or nothing | Any step of the create-client script or `invite-user` fails | Every step already done is undone; nothing half-made is left (no client without an owner, no login without a user) |
 | Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an owner can change this." |
-| A client always has at least one active owner | Removing or disabling the last owner | "This business needs at least one owner." |
+| A client always has at least one active owner | Removing or disabling the last owner, **our side included** | "This business needs at least one owner." |
+| Only our side changes a business's plan or account status | Anyone using the app, owners too, changes `clients.plan_code`, `status`, `id` or `created_at` | "Only HorseBenchSuite can change this." |
+| A sign-in email changes only on our side | Anyone using the app changes `users.email`, `id` or `created_at` (it must keep matching Supabase Auth and the directory) | "Only HorseBenchSuite can change this." |
+| People join only by invite | Anyone using the app adds a `users` row directly | "New people are added with an invite." |
+| Anyone may change their own name; only owners change other people | A non-owner changes another person's row, or anyone's role or status | "Only an owner can change this." |
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
-| The audit log is add-only | Any edit or delete of an `audit_log` row through the app | Refused |
+| The audit log is add-only | Any edit or delete of an `audit_log` row, **our side included**; any row added through the app | "The audit log can't be changed." / "The audit log is written by the database only." |
 | Business details are real values | A province that isn't a Canadian code, a postal code not in `A1A 1A1` form, a tax number not in `123456789RT0001` form, or `tax_registered` true with no tax number | "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
 | Only our side turns modules on or off | Anyone using the app calls `foundation_turn_module_on`/`_off` or writes `client_modules` | Refused: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." |
 | A module needs its required modules | Turning on `manufacturing` while `inventory` is off | Refused: "Turn on Inventory first." |
@@ -376,3 +380,7 @@ list (foundation, customers, people, jobs, scheduling, money).
   directory is owned by `backoffice` and written only by `backoffice_directory_write`, even
   locally; no lookup call limit in Phase 0 (open, logged); build order in five slices
 - 2026-12-01: agent folders moved inside the main folder, `.agent-copies\<name>\` (Derek)
+- 2026-12-01: rules the foundation agent added in slice (a), accepted by Derek: owners can't
+  change their plan or account status; sign-in emails change only on our side; people join only
+  by invite; anyone may change their own name, only owners change others; the audit log and the
+  last-owner rule also bind our side
