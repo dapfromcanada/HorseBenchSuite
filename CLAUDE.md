@@ -1,0 +1,130 @@
+# CLAUDE.md: rules for the whole repo
+
+This repo holds the whole HorseBenchSuite product: one web app (office, tablet, phone), the Supabase
+database, Python services on our side, and station firmware. Derek decides; Claude researches,
+builds, tests and reports.
+
+**The two worst bugs this product can have:**
+1. One client seeing another client's data.
+2. Work let through that should have been blocked (an uncertified person, a failed check).
+When in doubt, block and say why. A wrong "OK" is worse than an error.
+
+---
+
+## Before you change anything
+
+1. Find which **module** the change belongs to (see the layout below).
+2. Read that module's `modules/<name>/CLAUDE.md` and do what its "read first" list says.
+3. If the change touches more than one module, read each one's `MODULE.md` first.
+4. If you can't tell which module owns something, ask. Don't guess.
+
+## Repo layout
+
+| Path | What lives there |
+| --- | --- |
+| `modules/<name>/` | **Everything one module owns, in one folder** (see below) |
+| `apps/web/` | The app shell only: menus, layout, login screen, routing; imports each module's `ui/` |
+| `apps/web/src/components/` | Shared components (see `GUI_Standards.md`) |
+| `supabase/` | **Generated** copies of every module's `db/` files, for the Supabase tools. Never edit; run `python tools/sync_modules.py` |
+| `packages/db-types/database.ts` | TypeScript types **generated** from the database. Never edit by hand |
+| `docs/` | `PLAN.md`, `CONTRACTS.md`, `DEPENDENCIES.md`, `DECISIONS.md` |
+| `tools/` | Checks, the module sync script, session launchers, setup |
+
+**Inside every module folder:**
+
+```
+modules/<name>/
+  MODULE.md          what it does, owns, offers; open requests
+  CLAUDE.md          read-first list and module rules
+  db/migrations/     its database changes: <timestamp>_<what>.sql (add-only)
+  db/tests/          its pgTAP tests: <what>.sql
+  ui/                its screens (React, imported by apps/web)
+  service/           Python code on our side, if it has any (ai, backoffice, manuals)
+  firmware/          station code (stations only)
+```
+
+After adding or changing anything in `db/`, run `python tools/sync_modules.py`. The commit
+check fails if `supabase/` is out of date.
+
+## How we work: module sessions and a lead session
+
+- **Warm module sessions do most of the work.** Each module gets its own Claude Code session,
+  started with `tools/session.sh <module>` (Windows: `.\tools\session.ps1 <module>`). It keeps
+  working on that module and gets to know it well.
+- **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
+  blocks edits elsewhere. Need another module changed? Open a request.
+- **The lead session** (`tools/session.sh` with no module) handles work across modules: contract
+  changes, "why is data missing downstream", answering requests that touch several modules.
+- **Sessions forget; files don't.** Anything that matters goes into `MODULE.md`, the docs, an
+  issue or a commit message before the session ends.
+
+## Known-answer test first
+
+The whole product runs end to end on the **fake test shop** from day one, before real features:
+a client signs up, a job is created, scheduled to a certified tech, checked out, done offline,
+checked in, and an invoice comes out. At first each step is a stub that just passes data on.
+Each module then grows inside a test that already passes. The fake shop's expected results live
+in `supabase/seed/` and `tests/known_answer/`; changing them needs a note saying why.
+
+## Commit messages
+
+The commit is the detailed memory of each change. The commit check blocks a message without
+"Why:" and "Tested:" lines.
+
+```
+Short subject line
+
+Why: what was wrong or needed, with a real example
+What changed: the main changes
+Tested: what was run and the result ("42 passed, 0 failed")
+Still open: anything left to do (optional)
+```
+
+## The rules everyone follows
+
+- **`docs/CONTRACTS.md` wins.** If a module's code or doc disagrees with it, stop and ask.
+- **One owner per table.** Only the owning module changes a table. Others read it through a view
+  listed in `docs/DEPENDENCIES.md`. Need a change to someone else's table? Open a request (below).
+- **Add-only database changes.** Never drop or rename a table or column. Rows can be deleted.
+- **Docs move with code.** Every commit that changes a module's code also updates its `MODULE.md`.
+  The commit check blocks it otherwise. If no doc change is needed, put `[no-doc: reason]` in the
+  commit message.
+- **Never edit generated files.** Regenerate them: `npx supabase gen types typescript --local > packages/db-types/database.ts`.
+- **Confidence marks** in findings and reports: **[measured]** you ran it and the number is in the
+  text; **[confirmed]** the code or owner's doc says so and you checked it; **[inference]** your
+  reasoning, not verified. Treat it as a question.
+
+## Requests between modules
+
+A request is a GitHub issue using the **Request** template, labelled `request` and `to:<module>`.
+It says what is needed, why, and how "done" will be checked. The owning module answers in the
+issue, does the work, and links the commit. Open requests are listed in each `MODULE.md`.
+
+## Testing (every change)
+
+**Any change is new software.** A changed line, form, template, rule value or migration means
+the whole product is retested: every module's tests, the screenshot tests, the isolation test
+and the end-to-end known-answer test. Never skip a test because "that part wasn't touched."
+Form and template changes count, even when no code changed. (Derek's rule, from years of
+hearing "it's fine, I didn't touch that side" right before it wasn't.)
+
+1. Never say "done" or "it works" without running it. Say what you ran and what happened.
+2. Run all tests. Report "N passed, N failed".
+3. Database changes: run `python tools/sync_modules.py`, run the migration on a fresh local database, then run the pgTAP tests,
+   including the **client isolation test** (client A must not see client B's rows).
+4. Run `tools/check_types.sh`. It fails if the generated types don't match the database.
+5. A bug report becomes a failing test first, then the fix.
+6. **Never change or delete a test to make it pass** unless Derek agrees the expected answer was wrong.
+7. After three honest tries, stop and explain the problem in plain words.
+
+## Safety
+
+- Never work on live client data. Use the local database and the fake test shop.
+- Never put passwords, keys or tokens in code or Git.
+- AI agents propose; people approve anything touching money, customers or schedules.
+
+## How to talk to Derek
+
+- Lead with the answer. Short and plain, Grade 9 level.
+- One question at a time when something is his decision.
+- Reports are about three lines: what changed, what you tested it on, test results.

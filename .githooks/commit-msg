@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the commit checks:
+#   1. the message has Why: and Tested: lines
+#   2. a module's code doesn't change without its MODULE.md
+#   3. the generated copies in supabase/ match the modules (tools/sync_modules.py)
+# Turn on once per clone:  git config core.hooksPath .githooks
+if python3 --version >/dev/null 2>&1; then PY=python3; else PY=python; fi
+"$PY" tools/check_commit_message.py "$1"; msg=$?
+"$PY" tools/check_module_docs.py "$1"; docs=$?
+"$PY" tools/sync_modules.py --check >/dev/null; sync=$?
+[ $msg -eq 0 ] && [ $docs -eq 0 ] && [ $sync -eq 0 ] && exit 0
+exit 1

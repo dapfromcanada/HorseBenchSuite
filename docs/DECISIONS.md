@@ -1,0 +1,19 @@
+# DECISIONS.md
+
+Dated list of choices and why. Add new ones at the bottom. Don't edit old ones; supersede them
+with a new line that says what changed.
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-11-30 | Generic core for any small business; manufacturing and trades as add-ons | Core modules are the same everywhere; what differs is what's inside a job |
+| 2026-11-30 | Supabase (Postgres) backend; one project per team client | Data ownership and isolation; exit kit is a plain database dump |
+| 2026-11-30 | Solo clients share pod databases, 4 per project; same tables, `client_id` everywhere | ~$2.50 USD hosting per solo client; moving out is a row copy |
+| 2026-11-30 | Add-only database changes; rows can be deleted | Older app versions keep working against newer databases |
+| 2026-11-30 | Pricing: solo $25, 1–5 people $50, 6–10 people $75 (CAD) | Low entry price; add-ons carry growth |
+| 2026-12-01 | Web-first: one TypeScript web app; Tauri desktop wrapper only if needed later | No installer for customers; no builds; one code base for office, tablet, phone |
+| 2026-12-01 | Python for our own services and scripts | Fast to write; runs on our side |
+| 2026-12-01 | GUI base: shadcn/ui on Tailwind, rules in `GUI_Standards.md` | Consistent screens, enforced by lint and screenshot tests |
+| 2026-12-01 | One repo, 13 modules, one owner per table, module sessions limited to their own files | The Sidewalk pipeline drifted when rules relied on memory |
+| 2026-12-01 | Commit messages need Why: and Tested:; MODULE.md updated with code | The commit is the detailed memory; the doc is the current picture |
+| 2026-12-01 | Open core (proposed): core under FSL, hosting and add-ons paid | Free users test and spread the word; nobody can resell our hosting. Not final |
+| 2026-12-01 | Modules are self-contained: everything a module owns lives in `modules/<name>/` (db, ui, service); `supabase/` holds generated copies made by `tools/sync_modules.py` | Derek: split modules felt messy. One folder per module is easier to follow, and the guard rule becomes simply "only your own folder" |

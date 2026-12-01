@@ -1,0 +1,45 @@
+# DEPENDENCIES.md: who owns what, who reads what
+
+Read this before changing any table or view. If your change touches a row in the "Read by"
+column, the modules named there must be checked, or a request opened, before you commit.
+
+Keep it current: a commit that adds a table, a view or a new reader updates this file.
+
+## Modules
+
+| Module | What it covers |
+| --- | --- |
+| foundation | Clients, users, roles, plans, directory, module versions, audit log |
+| customers | Customers, sites, contacts, customer assets |
+| people | Staff, training matrix, certifications, timesheets |
+| scheduling | Calendar, assignments, recalls |
+| jobs | Generic jobs, job types, templates, forms, photos, field check-out and check-in |
+| inventory | Items, stock by location, allocations, returns, purchase orders, suppliers |
+| money | Quotes, invoices, payments, accounting sync |
+| reports | Dashboards, AI reports, saved views |
+| ai | AI proxy, metering, agents, agent log |
+| manuals | Manuals, chunks, AI search and chat |
+| stations | Devices, device keys, scan records, machine cycles |
+| manufacturing | Bills of materials, routings, production orders, lots and serials, quality |
+| backoffice | Provisioning, update rollout, billing (our side, not client data) |
+
+## Tables
+
+| Table | Owner | Read by (through which view) |
+| --- | --- | --- |
+| clients | foundation | all (`foundation_client_v1`) |
+| users | foundation | all (`foundation_user_v1`) |
+| module_versions | foundation | backoffice |
+| _add tables as they are created_ | | |
+
+## Views
+
+| View | Owner | Columns promised | Used by |
+| --- | --- | --- | --- |
+| _add views as they are created_ | | | |
+
+## Database functions other modules may call
+
+| Function | Owner | What it does | Called by |
+| --- | --- | --- | --- |
+| _e.g. `jobs.check_out(job_id)`_ | | | |
