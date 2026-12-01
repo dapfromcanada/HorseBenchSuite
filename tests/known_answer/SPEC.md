@@ -4,7 +4,8 @@
 
 ## Goal, in one sentence
 
-One command runs the whole product chain on the fake test shop (sign up, create a job, schedule
+One command runs the whole product chain on the fake test shop (a new business is set up and
+its owner signs in, create a job, schedule
 it to a certified tech, check out, work offline, check in, invoice) and compares every result to
 a stored known answer. Steps start as stubs and become real as each module is built, inside a
 test that already passes.
@@ -20,7 +21,9 @@ python tests/known_answer/run.py --json    # JSON summary, no prompts (CONTRACTS
   (`localhost` / `127.0.0.1`). It can never touch live client data.
 - It starts from a fresh database: `npx supabase db reset` (migrations plus the fake test shop).
 - Every real step signs in as a real fake-shop user through the Supabase API, the same way the
-  app does, so the row rules apply. Never with the service key.
+  app does, so the row rules apply. Never with the service key, with one exception: step 1
+  creates the new business with `foundation_create_client`, which only our side may call, using
+  the **local** database's service key, as `backoffice` will on the real system.
 - Test passwords come from `HBS_TEST_PASSWORD` in `.env` (gitignored).
 - Exit codes (CONTRACTS.md §6): **0** every step passed and every check was real; **1** every
   step passed but some checks were stubs (warnings); **2** a step failed; **3** could not run
@@ -43,7 +46,7 @@ Dates are relative to the day of the run ("today + 2 days"), matching the seed.
 
 | # | Step | Owner, phase real | What happens | Known answer |
 | --- | --- | --- | --- | --- |
-| 1 | Sign up | foundation, **0** | A new business "Known Answer Co." signs up (`kat-owner@kat.test`), confirms by the email in the mail catcher, signs in | The client exists; the user is its `owner`; it sees 1 client (itself) and 1 user; it sees none of Grand River's or Other Shop's rows |
+| 1 | New business | foundation, **0** | We create "Known Answer Co." with owner `kat-owner@kat.test`. The owner opens the invite email in the mail catcher, sets a password and signs in. The same call made as a signed-in Grand River owner is refused | The client exists; the user is its `owner`, now `active`; it sees 1 client (itself) and 1 user; it sees none of Grand River's or Other Shop's rows. The app-side call is refused with "New businesses are set up by HorseBenchSuite." |
 | 2 | Sign in at the shop | foundation, **0** | Priya Raman (office) signs in to Grand River | Signed in; client is Grand River; role `office` |
 | 3 | Create a job | jobs, 1 | New job for Paris Plains Dairy, site "Main barn", equipment "Milk pump #2", job type "Hydraulic pump rebuild" (needs Hydraulics repair and Lockout/tagout) | Status `open`; job number is the next one after the seed's highest for Grand River |
 | 4a | Schedule: no certs | scheduling, 1 | Try to schedule Jordan Price for today + 2 | **Blocked**, message names both missing certifications |
@@ -75,7 +78,7 @@ the `money` spec confirms it.
 ## What the output looks like
 
 ```
-1  Sign up                     PASS
+1  New business                PASS
 2  Sign in at the shop         PASS
 3  Create a job                PASS (stub)
 4a Schedule: no certs          WARN (stub, not checked)
@@ -100,3 +103,5 @@ Summary: 11 checks, 0 failed; 3 real, 8 stub; exit 1 (stubs)
 ## Changes
 
 - 2026-12-01: first draft
+- 2026-12-01: only approved accounts (Derek): step 1 is now "we create the business, the owner
+  accepts the invite", plus a check that the app can't create a business

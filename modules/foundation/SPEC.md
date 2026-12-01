@@ -6,7 +6,7 @@ SPEC.md says what to build and how it's tested. MODULE.md says what is actually 
 
 ## Goal, in one sentence
 
-People can sign up, sign in and reset their password, every client's data is walled off from
+We create each business's account, its people sign in and reset their password, every client's data is walled off from
 every other client's by the database itself, and the fake test shop is loaded so every later
 module is built and tested on the same known data.
 
@@ -16,6 +16,7 @@ module is built and tested on the same known data.
 | --- | --- | --- |
 | Login is Supabase Auth: email and password, with a password-reset email | Built in, tested by many; no passwords handled by our code | Derek, 2026-12-01 |
 | One client per database for now | Simplest start | Derek, 2026-12-01; `docs/DECISIONS.md` |
+| **Only approved:** no public "Create account". We create each business; its owner gets an invite email and sets a password. Paid sign-up (pay or card first) comes later, in `backoffice` | Free open sign-up could cost real money (AI use, databases, storage, email) and invites bots; each client also needs its database set up | Derek, 2026-12-01; `docs/DECISIONS.md` |
 | `client_id` and row rules on every client-data table from day one | Pod databases (several solo clients) then need no rework; the isolation test is real from the start | Derek, 2026-12-01; `docs/CONTRACTS.md` §1 |
 | Fake test shop "Grand River Machine & Repair", plus "Other Shop" for the isolation test | One known set of data for every test | Derek, 2026-12-01 |
 | The database fills in `client_id`. A row sent with another client's `client_id` is **rejected**, not quietly fixed | A wrong value means a bug in the app; hiding it is worse than an error | This spec [inference]: Derek to confirm |
@@ -24,8 +25,8 @@ module is built and tested on the same known data.
 
 ## In scope / not in scope
 
-**In:** the tables below, the `client_id` helper and row rules, sign-up, sign-in, sign-out,
-password reset, the client isolation test, the fake test shop's clients and users, and the data
+**In:** the tables below, the `client_id` helper and row rules, creating a business (our side
+only) and inviting its owner, sign-in, sign-out, password reset, the client isolation test, the fake test shop's clients and users, and the data
 files for the rest of the shop.
 
 **Not in (and where it goes instead):**
@@ -36,7 +37,9 @@ files for the rest of the shop.
 - Inviting staff from a screen: `people`, Phase 1. Phase 0 has the database function only.
 - Menus, layout, routing: the app shell in `apps/web/` (overseer). The login screens live there
   too; this spec sets how they must behave.
-- Billing and provisioning: `backoffice`, later.
+- Billing, provisioning and paid sign-up: `backoffice`, later. It will call
+  `foundation_create_client` once a business has paid.
+- A public "Create account" page: not built. Added later only with payment first.
 
 ## Tables
 
@@ -60,7 +63,7 @@ Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cent
 | `foundation_current_client_id()` | none | The signed-in user's client. Empty when nobody is signed in or the user has no `users` row, so row rules match nothing | Every row rule |
 | `foundation_protect_table(table)` | a table with a `client_id` column | Turns on row rules for it (read, add, change, delete: own client only, also for the table owner), adds the trigger that fills in `client_id` and blocks changing it | Every module's migration, once per client-data table. **The only way** to set up row rules, so they're the same everywhere |
 | `foundation_audit()` | trigger | Writes one `audit_log` row per change | Any module that wants a table audited |
-| `foundation_sign_up_client(client_name, full_name, time_zone)` | called right after Supabase sign-up | Creates the client and makes the caller its `owner`. Works only for a user with no `users` row yet | Sign-up screen |
+| `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited` | `backoffice` (later); the known-answer test runner on the local database |
 | `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email and adds the `users` row (`invited`) in the owner's client | `people` invite screen (Phase 1) |
 | `foundation_client_v1` (view) | | `id`, `name`, `time_zone`, `currency`, `status` of the signed-in user's client | All modules |
 | `foundation_user_v1` (view) | | `id`, `client_id`, `full_name`, `email`, `role`, `status` of users in the signed-in user's client | All modules |
@@ -74,6 +77,7 @@ Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cent
 | `client_id` never changes | Changing `client_id` on an existing row | "A record can't be moved to another business." |
 | Not signed in = no client data | Anonymous read of any client table | Nothing returned |
 | Signed in but no client = no client data | A Supabase user with no `users` row | Nothing returned |
+| Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client` | Refused: "New businesses are set up by HorseBenchSuite." |
 | Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an owner can change this." |
 | A client always has at least one active owner | Removing or disabling the last owner | "This business needs at least one owner." |
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
@@ -87,10 +91,9 @@ All are **Form** layout (`GUI_Standards.md` §3). No screen says who has an acco
 
 | Screen | Must do |
 | --- | --- |
-| Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" |
-| Create account | Business name, your name, email, password (10 characters or more), time zone (default Toronto). "Create account". Then: "Check your email to confirm your account." |
+| Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" No "Create account" link |
 | Forgot password | Email, "Send reset link". Always says: "If that email has an account, we sent a reset link." |
-| Set new password | From the reset email link. New password twice, "Save password". Link older than 1 hour: "This link has expired. Ask for a new one." |
+| Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your owner to send a new one." |
 | Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". Real dashboard later |
 
 Locally, Supabase's built-in mail catcher receives every email, so nothing is ever sent for real.
@@ -148,7 +151,8 @@ saying why.
 | Anonymous and no-client users | same file | 0 rows from every client table |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
-| Sign-up, sign-in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API, with the mail catcher |
+| Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
+| Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
 | Types up to date | `tools/check_types.sh` | Passes |
 
@@ -157,20 +161,22 @@ saying why.
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
 - [ ] All pgTAP tests above pass: "N passed, 0 failed"
 - [ ] The seed loads both clients and all 10 users; the data files are in place
-- [ ] Sign up, sign in, sign out and reset work on the local stack
+- [ ] Creating a business, accepting the owner invite, sign in, sign out and reset work on the
+      local stack; there is no public "Create account" page
 - [ ] The known-answer test runs end to end with stubs (see `tests/known_answer/SPEC.md`)
 - [ ] `module_versions` shows `foundation` `0.1.0`
 - [ ] `MODULE.md` describes what was built; `docs/DEPENDENCIES.md` lists the tables and views
 
 ## Open questions for Derek
 
-1. **Who can create an account?** Anyone on the web (self sign-up), or only businesses we set
-   up or approve? Phase 0 builds self sign-up on the local stack; it is easy to turn off.
-2. **What is "the directory"** in `docs/PLAN.md`? My guess [inference]: the list that tells the
+1. **What is "the directory"** in `docs/PLAN.md`? My guess [inference]: the list that tells the
    app which database a client's users sign in to, needed once there are pods and one database
    per team client. With one database for now, Phase 0 would use a single setting instead.
-3. **Reject or fix a wrong `client_id`?** This spec rejects it with an error (see Decisions).
+2. **Reject or fix a wrong `client_id`?** This spec rejects it with an error (see Decisions).
 
 ## Changes
 
 - 2026-12-01: first draft
+- 2026-12-01: only approved accounts (Derek): no public sign-up; `foundation_create_client`
+  (our side only) replaces `foundation_sign_up_client`; "Create account" screen removed;
+  "Set password" covers invite and reset links
