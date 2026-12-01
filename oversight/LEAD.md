@@ -40,6 +40,20 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
 
 Anything else in `modules/<name>/` goes through a request.
 
+## Agent copies
+
+Each agent works in its own copy of the repo inside the main folder: `.agent-copies\<name>\`
+(a git worktree on its own branch, gitignored). A module agent's copy has a `.hbs-module`
+marker; the shell agent's copy has none. Nothing goes outside `E:\HorseBenchSuite`.
+
+- **Make one:** `git worktree add -b <name>/<work> .agent-copies\<name> main`, then for a module
+  write its name into `.agent-copies\<name>\.hbs-module`. Check the guard before handing it over.
+- **When an agent finishes a slice:** check its branch (tests, diff, docs), merge it into `main`,
+  then bring the other copies up to date from `main`.
+- **Remove one** only after its work is merged: `git worktree remove .agent-copies\<name>`.
+- **One database:** all copies share the one local Supabase stack, so only one agent runs
+  database tests at a time.
+
 ## A check-up, step by step
 
 1. `git pull`, then read `STATUS.md` and the open `request` issues.

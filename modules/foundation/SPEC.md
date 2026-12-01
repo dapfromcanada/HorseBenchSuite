@@ -306,9 +306,9 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 Built in five slices. **Each slice ends with: all tests pass ("N passed, 0 failed"), a commit,
 and `oversight/STATUS.md` updated.** A slice doesn't start until the one before it is done.
 
-Who builds what: **foundation session** = folder `E:\HBS-foundation` with marker `foundation`;
-**backoffice session** = `E:\HBS-backoffice` with marker `backoffice`; **shell session** = a
-session with no marker for the files the overseer owns (`apps/web/`, `supabase/seed/`,
+Who builds what: **foundation session** = folder `.agent-copies\foundation\` with marker
+`foundation`; **backoffice session** = `.agent-copies\backoffice\` with marker `backoffice`;
+**shell session** = `.agent-copies\shell\` with no marker, for the files the overseer owns (`apps/web/`, `supabase/seed/`,
 `tests/known_answer/`, `tools/`). The overseer (this repo's root session) checks each slice and
 doesn't build.
 
@@ -375,3 +375,4 @@ list (foundation, customers, people, jobs, scheduling, money).
   inviting is the `invite-user` Edge Function, each calling SQL helpers, all or nothing; the
   directory is owned by `backoffice` and written only by `backoffice_directory_write`, even
   locally; no lookup call limit in Phase 0 (open, logged); build order in five slices
+- 2026-12-01: agent folders moved inside the main folder, `.agent-copies\<name>\` (Derek)

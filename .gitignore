@@ -13,3 +13,5 @@ Thumbs.db
 # Module marker: one word naming this folder's module session (see .claude/hooks/module_guard.py).
 # Each folder keeps its own, so it's never committed.
 .hbs-module
+# Agent copies: each agent's own copy of the repo (git worktree), merged back by the overseer.
+.agent-copies/

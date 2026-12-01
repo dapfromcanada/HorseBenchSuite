@@ -66,9 +66,10 @@ the code and logs any difference.
   It keeps working on that module and gets to know it well.
 - **Which module a session is for** comes from a **module marker**: a file called
   `.hbs-module` at the root of the folder the session was opened in, holding one word, the
-  module name (e.g. `jobs`). It's gitignored, so each folder keeps its own. Each module will get
-  its own git worktree folder (e.g. `E:\HBS-jobs`) with its marker, and you open that folder in
-  the Code tab. Without a marker, the `OPS_MODULE` variable set by `tools/session.sh <module>`
+  module name (e.g. `jobs`). It's gitignored, so each folder keeps its own. Each agent works in
+  its own copy of the repo (a git worktree) **inside the main folder**, in `.agent-copies\<name>\`
+  (gitignored), with its marker; you open that folder in the Code tab. Nothing lives outside
+  `E:\HorseBenchSuite`. The overseer merges each copy's finished work back into `main`. Without a marker, the `OPS_MODULE` variable set by `tools/session.sh <module>`
   (Windows: `.\tools\session.ps1 <module>`) counts instead. Neither one: the session is the
   overseer.
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)

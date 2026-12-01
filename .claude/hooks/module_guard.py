@@ -6,7 +6,8 @@ Which module is this session? In order:
   1. A marker file called `.hbs-module` at the root of the folder the session was opened in,
      holding one word: the module name (e.g. `jobs`). This works from the Claude Code desktop
      app (Code tab), where no launcher script sets anything. The file is gitignored, so each
-     folder (each module's own git worktree, e.g. E:\\HBS-jobs) keeps its own.
+     folder keeps its own: each agent works in its own copy of the repo (a git worktree) inside
+     the main folder, e.g. E:\\HorseBenchSuite\\.agent-copies\\foundation.
   2. Otherwise the OPS_MODULE environment variable (set by tools/session.sh or session.ps1).
   3. Neither: the session is the overseer (oversight/LEAD.md) and has no limit.
 

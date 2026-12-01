@@ -33,7 +33,7 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 
 - **Module sessions:** a folder with a `.hbs-module` file holding `jobs` makes any Claude Code
   session opened there (Code tab included) a jobs session that can only edit `modules/jobs/`.
-  Each module will get its own worktree folder (e.g. `E:\HBS-jobs`). `tools/session.sh jobs`
+  Each agent works in its own copy inside this folder, `.agent-copies\<name>\` (gitignored). `tools/session.sh jobs`
   (Windows: `.\tools\session.ps1 jobs`) does the same from a terminal.
 - **Overseer:** a session with no module (`tools/session.sh` alone). It follows
   `oversight/LEAD.md`: runs all the tests, checks the modules, keeps `oversight/STATUS.md`

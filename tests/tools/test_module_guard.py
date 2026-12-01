@@ -151,8 +151,23 @@ class GuardCases:
         self.assert_jobs_session(self.repo(marker="\ufeffjobs\r\n".encode("utf-8")))
 
     def test_marker_in_git_worktree_folder(self) -> None:
-        """A module's own worktree (e.g. E:\\HBS-jobs) has a .git file, not a folder."""
+        """An agent copy (git worktree) has a .git file, not a folder."""
         self.assert_jobs_session(self.repo(marker="jobs", git_file=True))
+
+    def test_agent_copy_inside_main_folder(self) -> None:
+        """An agent copy lives in <main>/.agent-copies/<name>/. The session opened there is limited
+        by the copy's own marker, and can't edit the main folder's files around it."""
+        main = self.repo()  # the main folder: no marker, so a session opened there is the overseer
+        copy = main / ".agent-copies" / "jobs"
+        copy.mkdir(parents=True)
+        make_repo(copy, marker="jobs", git_file=True)
+        self.assert_jobs_session(copy)
+        for path in ("modules/jobs/MODULE.md", "modules/people/MODULE.md", "docs/CONTRACTS.md"):
+            with self.subTest(main_folder_path=path):
+                outside = json.dumps({"tool_input": {"file_path": str(main / path)}})
+                self.assertEqual(run_guard(self.SCRIPT, copy, None, raw_input=outside), 2)
+        # The overseer, opened in the main folder, is not limited by the copy's marker.
+        self.assertEqual(run_guard(self.SCRIPT, main, "docs/CONTRACTS.md"), 0)
 
     def test_marker_found_from_subfolder_cwd(self) -> None:
         """Without CLAUDE_PROJECT_DIR, the guard looks up from cwd to the folder holding .git."""
@@ -231,6 +246,14 @@ class MarkerIgnoredTest(unittest.TestCase):
             ["git", "check-ignore", "-q", ".hbs-module"], cwd=str(ROOT), capture_output=True
         )
         self.assertEqual(done.returncode, 0, ".hbs-module is not in .gitignore")
+
+    def test_agent_copies_are_gitignored(self) -> None:
+        """Agent copies live inside the main folder and must never be committed."""
+        done = subprocess.run(
+            ["git", "check-ignore", "-q", ".agent-copies/foundation/x"], cwd=str(ROOT),
+            capture_output=True,
+        )
+        self.assertEqual(done.returncode, 0, ".agent-copies/ is not in .gitignore")
 
 
 if __name__ == "__main__":
