@@ -1,0 +1,153 @@
+/**
+ * Test helpers for the LOCAL Supabase stack. Keys are read from `npx supabase status` at run
+ * time and held in memory only; the test password comes from HBS_TEST_PASSWORD (the
+ * environment or the repo's .env, gitignored). Anything not on 127.0.0.1 or localhost is refused.
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+export const MAILPIT = "http://127.0.0.1:54324";
+
+export const PEOPLE = {
+  priya: { email: "priya.raman@grandriver.test", name: "Priya Raman", role: "Office" },
+  marcus: { email: "marcus.bell@grandriver.test", name: "Marcus Bell", role: "Tech" },
+  aaron: { email: "aaron.little@grandriver.test", name: "Aaron Little", role: "Tech" },
+  olive: { email: "olive.other@othershop.test", name: "Olive Other", role: "Owner" },
+  otto: { id: "d2000000-0000-4000-8000-000000000002", email: "otto.other@othershop.test", name: "Otto Other", role: "Tech" },
+} as const;
+
+export const GRAND_RIVER = "Grand River Machine & Repair";
+export const OTHER_SHOP = "Other Shop";
+
+function requireLocal(url: string): void {
+  const host = new URL(url).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(`refusing a non-local address: ${url}`);
+  }
+}
+
+type Status = { API_URL: string; ANON_KEY: string; SERVICE_ROLE_KEY: string };
+let cached: Status | null = null;
+
+export function stack(): Status {
+  if (cached) return cached;
+  const raw = execFileSync("npx", ["supabase", "status", "-o", "json"], {
+    cwd: REPO,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const s = JSON.parse(raw.slice(raw.indexOf("{"))) as Status;
+  requireLocal(s.API_URL);
+  cached = s;
+  return s;
+}
+
+export function testPassword(): string {
+  let pw = process.env.HBS_TEST_PASSWORD;
+  const envFile = resolve(REPO, ".env");
+  if (!pw && existsSync(envFile)) {
+    const line = readFileSync(envFile, "utf8").split(/\r?\n/).find((l) => l.startsWith("HBS_TEST_PASSWORD="));
+    pw = line?.slice("HBS_TEST_PASSWORD=".length).trim();
+  }
+  if (!pw) throw new Error("HBS_TEST_PASSWORD is not set (copy .env.example to .env at the repo root)");
+  return pw;
+}
+
+export async function api(
+  path: string,
+  init: { method?: string; key?: "anon" | "service"; bearer?: string; body?: unknown } = {},
+): Promise<{ status: number; body: unknown }> {
+  const s = stack();
+  const key = init.key === "service" ? s.SERVICE_ROLE_KEY : s.ANON_KEY;
+  const res = await fetch(`${s.API_URL}${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${init.bearer ?? key}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const text = await res.text();
+  let body: unknown = text;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    // not JSON
+  }
+  return { status: res.status, body };
+}
+
+/** Sign in through the API, the way the app does. Returns the access token. */
+export async function tokenFor(email: string, password: string): Promise<string> {
+  const r = await api("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
+  const token = (r.body as { access_token?: string } | null)?.access_token;
+  if (r.status !== 200 || !token) throw new Error(`sign-in for ${email} failed: HTTP ${r.status}`);
+  return token;
+}
+
+/** A one-time reset link, made with the admin API (our side), landing on Set password. */
+export async function recoveryLink(email: string): Promise<string> {
+  const r = await api("/auth/v1/admin/generate_link", {
+    method: "POST",
+    key: "service",
+    body: { type: "recovery", email, redirect_to: "http://127.0.0.1:3000/set-password?kind=reset" },
+  });
+  const link = (r.body as { action_link?: string } | null)?.action_link;
+  if (r.status !== 200 || !link) throw new Error(`generate_link failed: HTTP ${r.status}`);
+  requireLocal(link);
+  return link;
+}
+
+// ------------------------------------------------------------------ mail catcher (Mailpit)
+
+export async function clearMail(): Promise<void> {
+  await fetch(`${MAILPIT}/api/v1/messages`, { method: "DELETE" });
+}
+
+/** Wait for the newest email to `to` and return the first Supabase Auth link in it. */
+export async function linkFromMail(to: string, timeoutMs = 20_000): Promise<string> {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+    const found = (await res.json()) as { messages?: { ID: string }[] };
+    const id = found.messages?.[0]?.ID;
+    if (id) {
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as { HTML?: string; Text?: string };
+      const text = `${msg.HTML ?? ""}\n${msg.Text ?? ""}`.replaceAll("&amp;", "&");
+      const m = /https?:\/\/[^\s"'<>]+\/auth\/v1\/verify\?[^\s"'<>]+/.exec(text);
+      if (m) {
+        requireLocal(m[0]);
+        return m[0];
+      }
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`no email with a link reached ${to} in ${timeoutMs} ms`);
+}
+
+/** Reset the database (migrations + seed) and set the test passwords again. */
+export function resetDatabase(): void {
+  execFileSync("npx", ["supabase", "db", "reset"], {
+    cwd: REPO,
+    shell: process.platform === "win32",
+    stdio: ["ignore", "ignore", "inherit"],
+    timeout: 300_000,
+  });
+  cached = null;
+  // Auth restarts with the reset; try a few times while it comes back.
+  for (let i = 0; ; i++) {
+    try {
+      execFileSync("python", ["tools/set_test_passwords.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
+      return;
+    } catch (e) {
+      if (i >= 9) throw e;
+      execFileSync(process.execPath, ["-e", "setTimeout(() => {}, 3000)"]);
+    }
+  }
+}

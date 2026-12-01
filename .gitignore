@@ -1,5 +1,9 @@
 node_modules/
 dist/
+# apps/web build and test output (Storybook build, Playwright results and reports)
+storybook-static/
+test-results/
+playwright-report/
 .env
 .env.*
 !.env.example

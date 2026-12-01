@@ -1,0 +1,84 @@
+/*
+ * Tailwind, limited to our tokens. Tailwind's own colours, spacing scale, font sizes and radii
+ * are cleared, so a class like bg-red-500, p-5 or text-lg makes no CSS at all; the lint also
+ * fails on them. Only the token names below exist. No raw values in this file: they live in
+ * tokens.css only (scripts/check-css.mjs checks).
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-*: initial;
+  --spacing: initial;
+  --spacing-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --color-background: var(--hbs-background);
+  --color-surface: var(--hbs-surface);
+  --color-text: var(--hbs-text);
+  --color-text-muted: var(--hbs-text-muted);
+  --color-border: var(--hbs-border);
+  --color-primary: var(--hbs-primary);
+  --color-on-primary: var(--hbs-on-primary);
+  --color-success-bg: var(--hbs-success-bg);
+  --color-success-text: var(--hbs-success-text);
+  --color-warning-bg: var(--hbs-warning-bg);
+  --color-warning-text: var(--hbs-warning-text);
+  --color-danger-bg: var(--hbs-danger-bg);
+  --color-danger-text: var(--hbs-danger-text);
+  --color-info-bg: var(--hbs-info-bg);
+  --color-info-text: var(--hbs-info-text);
+
+  --spacing-0: 0;
+  --spacing-1: var(--hbs-space-1);
+  --spacing-2: var(--hbs-space-2);
+  --spacing-3: var(--hbs-space-3);
+  --spacing-4: var(--hbs-space-4);
+  --spacing-6: var(--hbs-space-6);
+  --spacing-8: var(--hbs-space-8);
+  --spacing-12: var(--hbs-space-12);
+  --spacing-touch: var(--hbs-size-touch);
+  --spacing-menu: var(--hbs-size-menu);
+  --spacing-form: var(--hbs-size-form);
+
+  --container-form: var(--hbs-size-form);
+
+  --text-note: var(--hbs-text-note);
+  --text-body: var(--hbs-text-body);
+  --text-emphasis: var(--hbs-text-emphasis);
+  --text-section: var(--hbs-text-section);
+  --text-title: var(--hbs-text-title);
+
+  --radius-control: var(--hbs-radius-control);
+  --radius-card: var(--hbs-radius-card);
+
+  --font-sans: var(--hbs-font);
+  --font-mono: var(--hbs-font-mono);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--hbs-background);
+    color: var(--hbs-text);
+    font-family: var(--hbs-font);
+    font-size: var(--hbs-text-body);
+  }
+  *,
+  *::before,
+  *::after {
+    border-color: var(--hbs-border);
+  }
+  /* §11: a visible focus outline for keyboard users. */
+  :focus-visible {
+    outline: var(--hbs-size-focus) solid var(--hbs-primary);
+    outline-offset: var(--hbs-size-focus);
+  }
+}

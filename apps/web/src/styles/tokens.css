@@ -1,0 +1,88 @@
+/*
+ * Tokens: the only source of looks (GUI_Standards.md §3). The only file with raw colours or
+ * sizes; the lint (eslint-rules/, scripts/check-css.mjs) fails anywhere else.
+ *
+ * A skin is only a set of values (§7): one block per skin and mode, each setting every
+ * colour name below. Built in so far: Standard. "Shop floor" and "High contrast" come later as
+ * more [data-skin="..."] blocks with the same names; nothing else changes.
+ *
+ * Which block applies: the element's data-skin and data-theme (inherited by everything inside).
+ * src/lib/theme.ts sets them on <html>; it turns "Match my computer" into light or dark itself,
+ * so the CSS never has to guess. Before the script runs, :root is Standard light.
+ */
+
+/* ---------------------------------------------------------------- sizes, same in every skin */
+:root {
+  /* Spacing steps (§3): 4, 8, 12, 16, 24, 32, 48. Nothing in between. */
+  --hbs-space-1: 4px;
+  --hbs-space-2: 8px;
+  --hbs-space-3: 12px;
+  --hbs-space-4: 16px;
+  --hbs-space-6: 24px;
+  --hbs-space-8: 32px;
+  --hbs-space-12: 48px;
+
+  /* Font sizes (§3). */
+  --hbs-text-note: 12px;
+  --hbs-text-body: 14px;
+  --hbs-text-emphasis: 16px;
+  --hbs-text-section: 20px;
+  --hbs-text-title: 24px;
+  --hbs-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --hbs-font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Corner radius (§3). */
+  --hbs-radius-control: 8px;
+  --hbs-radius-card: 12px;
+
+  /* Layout sizes. Not in §3's list: added here first, as §3 says; the reason still has to go
+     in docs/DECISIONS.md (overseer's file). */
+  --hbs-size-touch: 44px; /* §6: touch targets at least 44 px */
+  --hbs-size-menu: 240px; /* side menu width, desktop */
+  --hbs-size-form: 480px; /* widest a form grows */
+  --hbs-size-border: 1px; /* §2: thin 1px borders */
+  --hbs-size-focus: 2px; /* §11: visible focus outline */
+}
+
+/* ---------------------------------------------------------------- Standard, light */
+:root,
+[data-skin="standard"][data-theme="light"],
+[data-skin="standard"] [data-theme="light"] {
+  color-scheme: light;
+  --hbs-background: #f6f6f4;
+  --hbs-surface: #ffffff;
+  --hbs-text: #1d1d1b;
+  --hbs-text-muted: #6b6a66;
+  --hbs-border: #e2e1dc;
+  --hbs-primary: #1f5f99;
+  --hbs-on-primary: #ffffff;
+  --hbs-success-bg: #e4f2dc;
+  --hbs-success-text: #2f5a12;
+  --hbs-warning-bg: #fbf0d6;
+  --hbs-warning-text: #6b4407;
+  --hbs-danger-bg: #fbe5e5;
+  --hbs-danger-text: #7c1d1d;
+  --hbs-info-bg: #e3eefa;
+  --hbs-info-text: #123f6d;
+}
+
+/* ---------------------------------------------------------------- Standard, dark */
+[data-skin="standard"][data-theme="dark"],
+[data-skin="standard"] [data-theme="dark"] {
+  color-scheme: dark;
+  --hbs-background: #161615;
+  --hbs-surface: #222220;
+  --hbs-text: #ececea;
+  --hbs-text-muted: #a3a29d;
+  --hbs-border: #3a3936;
+  --hbs-primary: #6aa8e6;
+  --hbs-on-primary: #0e2238;
+  --hbs-success-bg: #203315;
+  --hbs-success-text: #b7df92;
+  --hbs-warning-bg: #3a2b0b;
+  --hbs-warning-text: #f3cd7a;
+  --hbs-danger-bg: #3d1717;
+  --hbs-danger-text: #f5a5a5;
+  --hbs-info-bg: #132a42;
+  --hbs-info-text: #a9cdf2;
+}
