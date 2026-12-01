@@ -1,6 +1,6 @@
 # SPEC: foundation, Phase 0
 
-**Status:** draft, all open questions answered, waiting on Derek's final OK · **Phase:** 0 · **Depends on:** nothing
+**Status:** approved by Derek 2026-12-01 · **Phase:** 0 · **Depends on:** nothing
 
 SPEC.md says what to build and how it's tested. MODULE.md says what is actually built now.
 
@@ -322,3 +322,4 @@ list (foundation, customers, people, jobs, scheduling, money).
   `foundation_module_is_on`
 - 2026-12-01: core list confirmed (Derek): foundation, customers, people, jobs, scheduling and
   money; Grand River's add-ons are inventory and reports
+- 2026-12-01: approved by Derek. Changes from here on need his OK and a dated line here

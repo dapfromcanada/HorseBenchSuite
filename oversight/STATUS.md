@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: both specs drafted, all questions answered, waiting on Derek's final OK. No code yet |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: both specs approved by Derek. No code yet; next is building |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | not started | draft | Setup step and modules-per-business added; core list confirmed; all questions answered; waiting on Derek's final OK |
+| foundation | 0 | not started | approved | Spec approved 2026-12-01; ready to build in its own module session |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |
@@ -44,4 +44,4 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Module worktree folders (`E:\HBS-<module>`) | not started | One per module, each with its marker; set up when module work starts |
 | Web app shell (`apps/web/`) | not started | Phase 0 |
 | Fake test shop (`supabase/seed/`) | not started | Phase 0 |
-| End-to-end known-answer test | not started | Phase 0; spec drafted (`tests/known_answer/SPEC.md`), all questions answered, waiting on Derek's final OK |
+| End-to-end known-answer test | not started | Phase 0; spec approved 2026-12-01 (`tests/known_answer/SPEC.md`) |

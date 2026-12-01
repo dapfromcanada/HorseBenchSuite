@@ -1,6 +1,6 @@
 # SPEC: end-to-end known-answer test, Phase 0 (stubs)
 
-**Status:** draft, all open questions answered, waiting on Derek's final OK · **Owner:** the overseer · **Depends on:** foundation
+**Status:** approved by Derek 2026-12-01 · **Owner:** the overseer · **Depends on:** foundation
 
 ## Goal, in one sentence
 
@@ -112,3 +112,4 @@ None right now. Answered: 13% HST on the subtotal, rounded half up (Derek, 2026-
   stays 54975 cents
 - 2026-12-01: setup step (`docs/CONTRACTS.md` §9): step 1 checks the new business starts with
   setup "not done", saves its business details, and ends "done"
+- 2026-12-01: approved by Derek. Changes from here on need his OK and a dated line here
