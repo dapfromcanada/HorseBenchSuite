@@ -30,6 +30,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | clients | foundation | all (`foundation_client_v1`) |
 | users | foundation | all (`foundation_user_v1`) |
 | module_versions | foundation | backoffice |
+| modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
 | setup_steps (planned, Phase 0) | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins (planned, Phase 0) | foundation | backoffice (releases, billing, moving clients); the app only through `directory_lookup` |
 | _add tables as they are created_ | | |

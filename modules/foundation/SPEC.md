@@ -1,6 +1,6 @@
 # SPEC: foundation, Phase 0
 
-**Status:** draft, all open questions answered, waiting on Derek's final OK · **Phase:** 0 · **Depends on:** nothing
+**Status:** draft, 1 open question (which modules are core), then Derek's final OK · **Phase:** 0 · **Depends on:** nothing
 
 SPEC.md says what to build and how it's tested. MODULE.md says what is actually built now.
 
@@ -29,7 +29,8 @@ the same known data.
 
 **In:** the tables below, the directory and its sign-in lookup, the `client_id` helper and row
 rules, creating a business (our side only) and inviting its owner, sign-in, sign-out, password
-reset, foundation's setup step (business details) and the setup list every module joins, the
+reset, which modules each business has turned on, foundation's setup step (business details)
+and the setup list every module joins, the
 client isolation test, the fake test shop's clients and users, and the data files for the rest of
 the shop.
 
@@ -56,10 +57,32 @@ All in the `public` schema. Times are `timestamptz` (UTC). Money is integer cent
 | `roles` | One role a user can have | `code` text key (`owner`, `office`, `tech`); `name`; `description` | No: the same list for everyone, read-only to the app |
 | `plans` | One price plan | `code` text key (`solo`, `team_5`, `team_10`); `name`; `price_cents` integer; `currency`; `max_people` integer | No: read-only to the app |
 | `module_versions` | One module's version in this database | `module` text key; `version` text (`0.1.0`); `updated_at` | No: written only by migrations |
+| `modules` | One module that exists in HorseBenchSuite | `code` text key (`jobs`, `money`, ...); `name` text; `core` boolean (always on for every business); `requires` text[] (modules that must be on first, e.g. `manufacturing` requires `inventory`) | No: the same list for everyone; written only by migrations through `foundation_register_module` |
+| `client_modules` | One module turned on (or off) for one business | `client_id`; `module` → `modules`; `is_on` boolean; `turned_on_at`; `turned_off_at`; key (`client_id`, `module`) | Yes |
 | `setup_steps` | One module's setup step (`docs/CONTRACTS.md` §9) | `module` text key; `title` text; `required` boolean; `after` text[] (modules whose setup comes first); `screen` text (the route of its setup screen); `add_on` boolean | No: the same list for every client in the database; written only by migrations through `foundation_register_setup_step` |
 | `audit_log` | One change to a watched row | `id` bigint key; `client_id`; `at`; `actor_user_id`; `table_name`; `row_id`; `action` (`insert` / `update` / `delete`); `changes` jsonb (old and new values) | Yes. **Add-only:** nobody can edit or delete a row through the app |
 
 Plan prices match `docs/DECISIONS.md`: solo 2500, team_5 5000, team_10 7500 cents CAD.
+
+## Modules turned on per business
+
+Nothing is installed. Every database has every module's tables (`docs/CONTRACTS.md` §1);
+turning a module on for a business means it sees that module's screens, gets its setup step,
+and is billed for it. A module that's off just has empty tables for that business.
+
+- **Core modules are always on** and can't be turned off: `foundation`, `customers`, `people`,
+  `jobs`, `scheduling` [inference: Derek to confirm the core list]. The rest are add-ons.
+- **Turning on an add-on is our side only** (`backoffice`, with the service key), because add-ons
+  are paid [inference]. The owner asks; we turn it on. Turning on checks `requires`: a module
+  whose required modules are off is refused, naming them.
+- **Turning off hides it and blocks new work, but deletes nothing.** Turned back on later, all
+  its data is still there.
+- **The screens ask the database.** After sign-in the app shell calls
+  `foundation_my_modules()` and builds the menu, home screen and setup list from it. A module
+  that's off shows no menu item and no setup step.
+- **Hiding a screen is not the protection.** Each module's database functions also check
+  `foundation_module_is_on(module)` and refuse new work when it's off, so a hidden screen
+  can't be got around by calling the database directly.
 
 ## The directory
 
@@ -103,9 +126,13 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | `foundation_audit()` | trigger | Writes one `audit_log` row per change | Any module that wants a table audited |
 | `foundation_create_client(client_name, time_zone, plan_code, owner_email, owner_full_name)` | **our side only** (service key); refused for anyone signed in through the app | Creates the client, adds its directory row, sends the Supabase invite email to the owner, and adds their `users` row as `owner`, `invited`, and their directory login | `backoffice` (later); the known-answer test runner on the local database |
 | `foundation_invite_user(email, full_name, role)` | owner only | Sends the Supabase invite email, adds the `users` row (`invited`) in the owner's client, and adds the directory login | `people` invite screen (Phase 1) |
+| `foundation_register_module(code, name, core, requires)` | migrations only | Adds or updates the module's row in `modules`. Refused for anyone using the app | Every module's first migration |
+| `foundation_my_modules()` | none | The modules turned on for the signed-in user's business (core ones always), with name | The app shell: menus, home screen, setup list |
+| `foundation_module_is_on(module)` | a module code | True or false for the signed-in user's business | Every module's database functions, before doing new work |
+| `foundation_turn_module_on(client_id, module)` / `foundation_turn_module_off(client_id, module)` | **our side only** (service key) | Turns an add-on on (after checking `requires`) or off (data kept). Refused for core modules being turned off | `backoffice` (later); the test runner locally |
 | `foundation_register_setup_step(module, title, required, after, screen, add_on)` | migrations only | Adds or updates the module's row in `setup_steps`. Refused for anyone using the app | Every module's migration (`docs/CONTRACTS.md` §9) |
 | `foundation_setup_status()` | none | Foundation's own check: done or not, plus what's missing ("Add your business address") | The setup list |
-| `foundation_setup_overview()` | none | Every step in `setup_steps` in order, each with its module's `<module>_setup_status()` result and whether it can start yet (all its `after` steps done). Add-ons the client doesn't have are left out | The app shell's setup screens |
+| `foundation_setup_overview()` | none | Every step in `setup_steps` in order, each with its module's `<module>_setup_status()` result and whether it can start yet (all its `after` steps done). Modules not turned on for this business (`client_modules`) are left out | The app shell's setup screens |
 | `foundation_client_v1` (view) | | `id`, `name`, `time_zone`, `currency`, `status` of the signed-in user's client | All modules |
 | `foundation_business_v1` (view) | | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` of the signed-in user's client | `money` (invoices, tax rates), `reports` |
 | `foundation_user_v1` (view) | | `id`, `client_id`, `full_name`, `email`, `role`, `status` of users in the signed-in user's client | All modules |
@@ -126,8 +153,13 @@ rows are still real, so the fake shops sign in through the lookup like a real cl
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
 | The audit log is add-only | Any edit or delete of an `audit_log` row through the app | Refused |
 | Business details are real values | A province that isn't a Canadian code, a postal code not in `A1A 1A1` form, a tax number not in `123456789RT0001` form, or `tax_registered` true with no tax number | "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
+| Only our side turns modules on or off | Anyone using the app calls `foundation_turn_module_on`/`_off` or writes `client_modules` | Refused: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." |
+| A module needs its required modules | Turning on `manufacturing` while `inventory` is off | Refused: "Turn on Inventory first." |
+| Core modules stay on | Turning off a core module | Refused: "Core modules can't be turned off." |
+| A module that's off does no new work | A module's function called for a business that has it off | Refused: "<Module name> isn't turned on for your business." |
+| Turning off deletes nothing | Turning a module off | All its rows stay; turning it back on shows them again |
 | Only migrations add setup steps | Anyone using the app calls `foundation_register_setup_step` or writes `setup_steps` | Refused |
-| Every client-data table is protected | A table in `public` with no `client_id`, or without row rules on, that isn't on the "not client data" list (`roles`, `plans`, `module_versions`, `setup_steps`) | Isolation test fails, naming the table |
+| Every client-data table is protected | A table in `public` with no `client_id`, or without row rules on, that isn't on the "not client data" list (`roles`, `plans`, `module_versions`, `modules`, `setup_steps`) | Isolation test fails, naming the table |
 | Nobody using the app reads or changes the directory directly | Any signed-in or anonymous read or write of `directory.*` | Refused |
 | The directory never holds an admin key | A `public_key` value whose key role is anything but the public "anon" role | Refused when saved; test fails, naming the client |
 | The lookup never reveals who has an account | Lookup of an unknown email | Same shape of answer as a known one, no error |
@@ -143,6 +175,7 @@ All are **Form** layout (`GUI_Standards.md` §3). No screen says who has an acco
 | Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" No "Create account" link |
 | Forgot password | Email, "Send reset link". Always says: "If that email has an account, we sent a reset link." |
 | Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your owner to send a new one." |
+| Menu | Built after sign-in from `foundation_my_modules()`: one item per module that's on, nothing for modules that are off. Never a fixed list in the app |
 | Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". While setup isn't finished, an owner sees "Finish setting up" with a link to the setup list; others see "Your owner is still setting up the business." Real dashboard later |
 | Setup list | Owner only. Every step from `foundation_setup_overview()` in order: title, done or what's missing, and "Start" only when the steps before it are done. Opens each module's own setup screen |
 
@@ -162,7 +195,8 @@ the `.test` domain, which can never reach a real inbox.
 **Client 1: Grand River Machine & Repair.** Machine shop and field repair, time zone
 `America/Toronto`, CAD, plan `team_10`, shop labour rate $110.00/h. Business details (setup
 done): legal name "Grand River Machine & Repair Ltd.", 120 Riverbend Rd, Cambridge, `ON`,
-N1R 0A1, phone 519-555-0142, GST/HST number 123456789RT0001 (made up), registered.
+N1R 0A1, phone 519-555-0142, GST/HST number 123456789RT0001 (made up), registered. Modules on:
+the core ones plus `inventory`, `money` and `reports`.
 
 **8 staff** (users now; certifications are a data file until `people` exists):
 
@@ -196,7 +230,8 @@ scheduled ahead; 10 are cancelled. Job numbers are unique per client.
 enough rows in every table for the isolation test to try to read. Business details (setup done):
 "Other Shop Inc.", 8 Sample Ave, Red Deer, `AB`, T4N 0A1, phone 403-555-0199, GST number
 987654321RT0001 (made up), registered. In Alberta on purpose, so later tax tests have a second
-province (5% GST rather than 13% HST).
+province (5% GST rather than 13% HST). Modules on: the core ones only, so tests have a business
+where add-ons are off.
 
 **Where it lives:** `supabase/seed/` loads both clients, their users, and their directory rows
 (both `own` database, `active`, pointing at the local address) in Phase 0. The rest
@@ -230,6 +265,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Anonymous and no-client users | same file | 0 rows from every client table |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
 | Setup step | `modules/foundation/db/tests/setup.sql` | A brand-new client's `foundation_setup_status()` says "not done" and lists every missing field; Grand River's and Other Shop's say "done". Each bad value in "Rules" is refused with its message; "registered" with no number is refused. Only an owner can save business details. `foundation_register_setup_step` and writes to `setup_steps` are refused for app users. `foundation_setup_overview()` lists foundation first and won't let a step start before its `after` steps are done |
+| Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the core modules plus inventory, money and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls are all refused; a service-key call creates the client and an invited owner |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
@@ -243,6 +279,8 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 - [ ] All pgTAP tests above pass: "N passed, 0 failed"
 - [ ] The seed loads both clients (with business details, setup done), all 10 users and both
       directory rows; the data files are in place
+- [ ] Every module is registered in `modules`; each business's menu comes from
+      `foundation_my_modules()`, with no fixed list in the app
 - [ ] Foundation's setup step is registered in `setup_steps`; the owner of a new business is
       sent to "Business details" and can finish it
 - [ ] Every sign-in goes through `directory_lookup`; the app has no database address built in
@@ -255,8 +293,11 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 
 ## Open questions for Derek
 
-None right now. Answered: only approved accounts, the directory, rejecting a wrong `client_id`,
-and business details as the setup step.
+1. **Which modules are core** (always on)? This spec says `foundation`, `customers`, `people`,
+   `jobs`, `scheduling`; everything else is an add-on.
+
+Answered: only approved accounts, the directory, rejecting a wrong `client_id`, business
+details as the setup step, modules turned on per business.
 
 ## Changes
 
@@ -274,3 +315,7 @@ and business details as the setup step.
   `foundation_register_setup_step`, `foundation_setup_status`, `foundation_setup_overview`;
   "Business details" and "Setup list" screens; fake shops get business details, Other Shop in
   Alberta
+- 2026-12-01: modules turned on per business (Derek): `modules` and `client_modules` tables;
+  core always on; add-ons turned on by our side only, checking `requires`; off hides and blocks
+  but deletes nothing; the menu is built from `foundation_my_modules()`; module functions check
+  `foundation_module_is_on`
