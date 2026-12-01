@@ -1,0 +1,16 @@
+{
+  "about": "Kinds of job and the certifications a tech must hold (valid on the day of the work) to be scheduled for one. Loaded by jobs and scheduling (Phase 1). Names in requires match certifications.json.",
+  "version": 1,
+  "rows": [
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "hydraulic-pump-rebuild", "name": "Hydraulic pump rebuild",    "requires": ["Hydraulics repair", "Lockout/tagout"], "usual_labour_minutes": 210},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "cnc-turned-part",        "name": "CNC turned part",           "requires": ["CNC lathe"],                          "usual_labour_minutes": 180},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "cnc-milled-part",        "name": "CNC milled part",           "requires": ["CNC mill"],                           "usual_labour_minutes": 180},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "manual-machining",       "name": "Manual machining",          "requires": ["Manual machining"],                   "usual_labour_minutes": 120},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "weld-repair",            "name": "Weld repair",               "requires": ["Welding"],                            "usual_labour_minutes": 150},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "conveyor-belt-replace",  "name": "Conveyor belt replacement", "requires": ["Lockout/tagout"],                     "usual_labour_minutes": 240},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "bearing-replace",        "name": "Bearing replacement",       "requires": ["Lockout/tagout"],                     "usual_labour_minutes": 120},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "equipment-move",         "name": "Equipment move",            "requires": ["Forklift"],                           "usual_labour_minutes": 90},
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "inspection",             "name": "Inspection",                "requires": [],                                     "usual_labour_minutes": 60},
+    {"client_id": "d2000000-0000-4000-8000-000000000000", "key": "general-repair",         "name": "General repair",            "requires": [],                                     "usual_labour_minutes": 120}
+  ]
+}

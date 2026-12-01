@@ -1,0 +1,42 @@
+{
+  "about": "Business details, add-ons, labour rate and tax for both fake shops. Loaded by foundation (slice d: business details, client_modules) and money (labour rate, tax). Names and ids match seed.sql.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "name": "Grand River Machine & Repair",
+      "legal_name": "Grand River Machine & Repair Ltd.",
+      "street": "120 Riverbend Rd",
+      "city": "Cambridge",
+      "province": "ON",
+      "postal_code": "N1R 0A1",
+      "country": "CA",
+      "phone": "519-555-0142",
+      "tax_number": "123456789RT0001",
+      "tax_registered": true,
+      "setup_done": true,
+      "add_ons": ["inventory", "reports"],
+      "labour_rate_cents_per_h": 11000,
+      "currency": "CAD",
+      "tax": {"name": "HST", "province": "ON", "rate_percent": 13}
+    },
+    {
+      "client_id": "d2000000-0000-4000-8000-000000000000",
+      "name": "Other Shop",
+      "legal_name": "Other Shop Inc.",
+      "street": "8 Sample Ave",
+      "city": "Red Deer",
+      "province": "AB",
+      "postal_code": "T4N 0A1",
+      "country": "CA",
+      "phone": "403-555-0199",
+      "tax_number": "987654321RT0001",
+      "tax_registered": true,
+      "setup_done": true,
+      "add_ons": [],
+      "labour_rate_cents_per_h": 9500,
+      "currency": "CAD",
+      "tax": {"name": "GST", "province": "AB", "rate_percent": 5}
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+"""Check the fake test shop after `npx supabase db reset` (LOCAL stack only).
+
+    python tools/check_seed.py               check the database and the data files
+    python tools/check_seed.py --files-only  only the data files in supabase/seed/data/
+    python tools/check_seed.py --json        JSON summary (CONTRACTS.md §6)
+
+The database part reads through the local API with the service key from
+`npx supabase status -o json` (read at run time, never stored) and refuses any address that
+isn't 127.0.0.1 or localhost. The expected values come from modules/foundation/SPEC.md
+("The fake test shop") and tests/known_answer/SPEC.md.
+
+Exit codes (CONTRACTS.md §6): 0 pass, 2 fail, 3 could not run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from local_stack import CannotRun, api_url_and_keys, call, list_auth_users
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "supabase" / "seed" / "data"
+GR = "d1000000-0000-4000-8000-000000000000"
+OS = "d2000000-0000-4000-8000-000000000000"
+
+CLIENTS = {
+    GR: ("Grand River Machine & Repair", "America/Toronto", "CAD", "team_10"),
+    OS: ("Other Shop", "America/Edmonton", "CAD", "team_5"),
+}
+PEOPLE = {  # email: (client, full name, role)
+    "dana.whitfield@grandriver.test": (GR, "Dana Whitfield", "owner"),
+    "priya.raman@grandriver.test": (GR, "Priya Raman", "office"),
+    "marcus.bell@grandriver.test": (GR, "Marcus Bell", "tech"),
+    "sofia.duarte@grandriver.test": (GR, "Sofia Duarte", "tech"),
+    "tom.kowalczyk@grandriver.test": (GR, "Tom Kowalczyk", "tech"),
+    "aaron.little@grandriver.test": (GR, "Aaron Little", "tech"),
+    "mei.chen@grandriver.test": (GR, "Mei Chen", "tech"),
+    "jordan.price@grandriver.test": (GR, "Jordan Price", "tech"),
+    "olive.other@othershop.test": (OS, "Olive Other", "owner"),
+    "otto.other@othershop.test": (OS, "Otto Other", "tech"),
+}
+DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
+              "parts.json", "jobs.json"]
+
+
+SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
+# One person in seed.sql's seed_people list: ('<user id>', '<client id>', 'Name', 'x@y.test', ...
+SEED_PERSON = re.compile(
+    r"\(\s*'([0-9a-f-]{36})'\s*,\s*'([0-9a-f-]{36})'\s*,\s*'[^']*'\s*,\s*'[^'@]+@[^']+\.test'")
+
+
+def seed_people_clients(sql: str) -> dict[str, str]:
+    """{user id: client id} for every person seed.sql creates."""
+    return {uid: cid for uid, cid in SEED_PERSON.findall(sql)}
+
+
+def check_client_ids(c: "Checks", rows: dict[str, list[dict]], people: dict[str, str]) -> None:
+    """Every row in every data file belongs to one of the two fixed businesses, and each
+    certification belongs to its holder's business. A loader must never have to work out the
+    business from another file: that is one more place for a row to land in the wrong one."""
+    c.that(len(people) == len(PEOPLE), f"seed.sql: expected {len(PEOPLE)} people, read {len(people)}")
+    for name, file_rows in rows.items():
+        bad = [i for i, r in enumerate(file_rows) if r.get("client_id") not in CLIENTS]
+        c.that(not bad, f"{name}: rows {bad[:5]} have no client_id, or not one of the two "
+                        "fixed businesses")
+    for i, r in enumerate(rows.get("certifications.json", [])):
+        holder = people.get(r.get("user_id", ""))
+        c.that(holder is not None and r.get("client_id") == holder,
+               f"certifications.json: row {i} ({r.get('person')}) client_id must be its holder's "
+               f"business in seed.sql ({holder})")
+
+
+class Checks:
+    def __init__(self) -> None:
+        self.passed = 0
+        self.problems: list[str] = []
+
+    def that(self, ok: bool, what: str) -> None:
+        if ok:
+            self.passed += 1
+        else:
+            self.problems.append(what)
+
+
+def check_files(c: Checks) -> None:
+    docs: dict[str, dict] = {}
+    for name in DATA_FILES:
+        path = DATA / name
+        try:
+            docs[name] = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            c.that(False, f"{name}: missing or not valid JSON ({exc})")
+    c.that((DATA / "README.md").exists(), "data/README.md is missing")
+    if len(docs) != len(DATA_FILES):
+        return
+    rows = {name: doc.get("rows", []) for name, doc in docs.items()}
+    try:
+        people = seed_people_clients(SEED_SQL.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise CannotRun(f"can't read {SEED_SQL}: {exc}") from exc
+    check_client_ids(c, rows, people)
+
+    # clients.json
+    cl = {r["client_id"]: r for r in rows["clients.json"]}
+    c.that(set(cl) == {GR, OS}, "clients.json: needs exactly Grand River and Other Shop")
+    if GR in cl:
+        g = cl[GR]
+        c.that((g["legal_name"], g["street"], g["city"], g["province"], g["postal_code"],
+                g["phone"], g["tax_number"], g["tax_registered"]) ==
+               ("Grand River Machine & Repair Ltd.", "120 Riverbend Rd", "Cambridge", "ON",
+                "N1R 0A1", "519-555-0142", "123456789RT0001", True),
+               "clients.json: Grand River business details differ from the spec")
+        c.that(sorted(g["add_ons"]) == ["inventory", "reports"],
+               "clients.json: Grand River add-ons must be inventory and reports")
+        c.that(g["labour_rate_cents_per_h"] == 11000, "clients.json: Grand River labour rate != 11000")
+        c.that(g["tax"] == {"name": "HST", "province": "ON", "rate_percent": 13},
+               "clients.json: Grand River tax must be 13% HST (ON)")
+    if OS in cl:
+        o = cl[OS]
+        c.that((o["legal_name"], o["street"], o["city"], o["province"], o["postal_code"],
+                o["phone"], o["tax_number"], o["tax_registered"], o["add_ons"]) ==
+               ("Other Shop Inc.", "8 Sample Ave", "Red Deer", "AB", "T4N 0A1",
+                "403-555-0199", "987654321RT0001", True, []),
+               "clients.json: Other Shop business details differ from the spec")
+
+    # certifications.json
+    certs = {(r["person"], r["certification"]): r for r in rows["certifications.json"]}
+    tom = certs.get(("Tom Kowalczyk", "Lockout/tagout"))
+    c.that(bool(tom) and tom["expires_day"] == 7,
+           "certifications.json: Tom Kowalczyk's Lockout/tagout must expire at +7 days")
+    mei = certs.get(("Mei Chen", "CNC lathe"))
+    c.that(bool(mei) and mei["expires_day"] == -30,
+           "certifications.json: Mei Chen's CNC lathe must have expired at -30 days")
+    for nobody in ("Priya Raman", "Jordan Price"):
+        c.that(not any(p == nobody for p, _ in certs), f"certifications.json: {nobody} must hold none")
+    known = set(docs["certifications.json"].get("certifications", []))
+    c.that(all(cert in known for _, cert in certs), "certifications.json: a row names an unknown certification")
+
+    # customers.json
+    cust = rows["customers.json"]
+    gr_cust = [r for r in cust if r["client_id"] == GR]
+    c.that(sorted(r["name"] for r in gr_cust) == sorted([
+        "Brant Valley Pumps", "Paris Plains Dairy", "Cambridge Conveyor Co.",
+        "Fergus Feed & Grain", "Caledonia Aggregate"]),
+        "customers.json: Grand River needs exactly the 5 spec customers")
+    for r in gr_cust:
+        n_eq = sum(len(s["equipment"]) for s in r["sites"])
+        c.that(1 <= len(r["sites"]) <= 2 and 2 <= n_eq <= 4,
+               f"customers.json: {r['name']} needs 1-2 sites and 2-4 pieces of equipment")
+    paris = next((r for r in gr_cust if r["name"] == "Paris Plains Dairy"), None)
+    barn = next((s for s in (paris or {}).get("sites", []) if s["name"] == "Main barn"), None)
+    c.that(barn is not None, "customers.json: Paris Plains Dairy needs site 'Main barn'")
+    c.that(barn is not None and any(e["name"] == "Milk pump #2" for e in barn["equipment"]),
+           "customers.json: 'Main barn' needs equipment 'Milk pump #2'")
+    c.that(sum(r["client_id"] == OS for r in cust) == 1, "customers.json: Other Shop needs 1 customer")
+
+    # job_types.json
+    jt = {r["name"]: r for r in rows["job_types.json"] if r["client_id"] == GR}
+    hpr = jt.get("Hydraulic pump rebuild")
+    c.that(bool(hpr) and sorted(hpr["requires"]) == ["Hydraulics repair", "Lockout/tagout"],
+           "job_types.json: 'Hydraulic pump rebuild' must need Hydraulics repair and Lockout/tagout")
+
+    # parts.json
+    parts = rows["parts.json"]
+    gp = [p for p in parts if p["client_id"] == GR]
+    c.that(len(gp) == 40, f"parts.json: Grand River needs 40 parts, has {len(gp)}")
+    c.that(sum(p["stock"] == 0 for p in gp) == 3, "parts.json: exactly 3 Grand River parts at zero stock")
+    c.that(sum(0 < p["stock"] < p["reorder_level"] for p in gp) == 5,
+           "parts.json: exactly 5 more Grand River parts below reorder level")
+    c.that(len({p["part_number"] for p in gp}) == len(gp), "parts.json: part numbers repeat")
+    c.that(all(isinstance(p[k], int) and p[k] >= 0 for p in parts
+               for k in ("cost_cents", "price_cents", "stock", "reorder_level")),
+           "parts.json: money and stock must be whole numbers, 0 or more")
+    sk = next((p for p in gp if p["part_number"] == "SK-220"), None)
+    c.that(bool(sk) and sk["price_cents"] == 6450, "parts.json: seal kit SK-220 must be priced 6450")
+    oil = [p for p in gp if "hydraulic oil" in p["name"].lower() and p["price_cents"] == 925
+           and p["unit"] == "L"]
+    c.that(len(oil) == 1, "parts.json: one hydraulic oil priced 925 per litre")
+    c.that(sum(p["client_id"] == OS for p in parts) == 3, "parts.json: Other Shop needs 3 parts")
+
+    # jobs.json
+    jobs = rows["jobs.json"]
+    gj = [j for j in jobs if j["client_id"] == GR]
+    oj = [j for j in jobs if j["client_id"] == OS]
+    st = Counter(j["status"] for j in gj)
+    c.that(len(gj) == 360, f"jobs.json: Grand River needs 360 jobs, has {len(gj)}")
+    c.that(st["cancelled"] == 10, f"jobs.json: 10 cancelled, has {st['cancelled']}")
+    c.that(st["open"] + st["scheduled"] == 20,
+           f"jobs.json: 20 open or scheduled ahead, has {st['open'] + st['scheduled']}")
+    c.that(st["done"] == 330, f"jobs.json: 330 done, has {st['done']}")
+    c.that(st["done"] > 0 and sum(j["invoiced"] for j in gj) >= st["done"] - 5,
+           "jobs.json: most done jobs must be invoiced")
+    c.that(all(-365 <= j["created_day"] <= -1 for j in gj),
+           "jobs.json: Grand River jobs must be created in the 365 days before the seed day")
+    c.that(all(j["scheduled_day"] >= 1 for j in gj if j["status"] == "scheduled"),
+           "jobs.json: scheduled jobs must be ahead of the seed day")
+    for client, js in ((GR, gj), (OS, oj)):
+        c.that(len({j["number"] for j in js}) == len(js), f"jobs.json: job numbers repeat for {client}")
+    c.that(len(oj) == 5, f"jobs.json: Other Shop needs 5 jobs, has {len(oj)}")
+    keys = {r["key"] for r in cust}
+    keys |= {s["key"] for r in cust for s in r["sites"]}
+    keys |= {e["key"] for r in cust for s in r["sites"] for e in s["equipment"]}
+    keys |= {r["key"] for r in rows["job_types.json"]}
+    pnums = {p["part_number"] for p in parts}
+    c.that(all({j["customer"], j["site"], j["equipment"], j["job_type"]} <= keys for j in jobs),
+           "jobs.json: a job points at a customer, site, equipment or job type that doesn't exist")
+    c.that(all(u["part_number"] in pnums for j in jobs for u in j["parts_used"]),
+           "jobs.json: a job uses a part that isn't in parts.json")
+
+    # jobs.json is exactly what the script makes
+    sys.path.insert(0, str(ROOT / "tools"))
+    import make_fake_jobs  # noqa: E402
+    c.that(make_fake_jobs.render(make_fake_jobs.make_jobs()) ==
+           (DATA / "jobs.json").read_text(encoding="utf-8").replace("\r\n", "\n"),
+           "jobs.json is not what tools/make_fake_jobs.py makes (run it)")
+
+
+def check_database(c: Checks) -> None:
+    api, _anon, service = api_url_and_keys()
+
+    code, clients = call("GET", f"{api}/rest/v1/clients?select=id,name,time_zone,currency,"
+                         "plan_code,status&order=id", service)
+    if code != 200:
+        raise CannotRun(f"reading clients failed: HTTP {code} (did migrations run?)")
+    got = {r["id"]: (r["name"], r["time_zone"], r["currency"], r["plan_code"]) for r in clients}
+    c.that(len(clients) == 2, f"database: 2 clients expected, found {len(clients)}")
+    for cid, want in CLIENTS.items():
+        c.that(got.get(cid) == want, f"database: client {cid} should be {want}, is {got.get(cid)}")
+    c.that(all(r["status"] == "active" for r in clients), "database: both clients must be active")
+
+    code, users = call("GET", f"{api}/rest/v1/users?select=id,client_id,full_name,email,role,"
+                       "status", service)
+    if code != 200:
+        raise CannotRun(f"reading users failed: HTTP {code}")
+    c.that(len(users) == 10, f"database: 10 users expected, found {len(users)}")
+    by_email = {u["email"]: u for u in users}
+    for email, (cid, name, role) in PEOPLE.items():
+        u = by_email.get(email)
+        c.that(bool(u) and (u["client_id"], u["full_name"], u["role"], u["status"]) ==
+               (cid, name, role, "active"), f"database: user {email} should be {name}, {role}, active")
+
+    auth = {(u.get("email") or "").lower(): u for u in list_auth_users(api, service)}
+    for email in PEOPLE:
+        a = auth.get(email)
+        c.that(bool(a) and bool(a.get("email_confirmed_at")),
+               f"database: auth user {email} missing or not confirmed")
+        c.that(bool(a) and bool(by_email.get(email)) and a["id"] == by_email[email]["id"],
+               f"database: auth user and users row for {email} have different ids")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--files-only", action="store_true", help="skip the database checks")
+    ap.add_argument("--json", action="store_true", help="print a JSON summary only")
+    args = ap.parse_args(argv)
+    c = Checks()
+    try:
+        check_files(c)
+        if not args.files_only:
+            check_database(c)
+        code = 2 if c.problems else 0
+        summary = f"{c.passed} passed, {len(c.problems)} failed"
+    except CannotRun as exc:
+        code, summary = 3, str(exc)
+        c.problems.append(str(exc))
+    except Exception as exc:  # an unhandled error is 3, never 0 (CONTRACTS.md §6)
+        code, summary = 3, f"unexpected error: {exc!r}"
+        c.problems.append(repr(exc))
+    status = {0: "pass", 2: "fail", 3: "could_not_run"}[code]
+    if args.json:
+        print(json.dumps({"status": status, "summary": summary,
+                          "counts": {"passed": c.passed, "failed": len(c.problems)},
+                          "problems": c.problems}))
+    else:
+        print(f"check_seed: {status}: {summary}")
+        for p in c.problems:
+            print(f"  - {p}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

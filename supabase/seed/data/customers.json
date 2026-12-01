@@ -1,0 +1,139 @@
+{
+  "about": "Customers, their sites and the equipment at each site. Loaded by customers (Phase 1). Each key is a fixed, readable name other data files use to point at a row (jobs.json uses customer, site and equipment keys).",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "key": "brant-valley-pumps",
+      "name": "Brant Valley Pumps",
+      "contact": "Glen Mercer",
+      "phone": "519-555-0161",
+      "email": "glen@brantvalleypumps.test",
+      "sites": [
+        {
+          "key": "brant-valley-pumps/pump-shop",
+          "name": "Pump shop",
+          "street": "44 Colborne St W", "city": "Brantford", "province": "ON", "postal_code": "N3T 0A1",
+          "equipment": [
+            {"key": "brant-valley-pumps/centrifugal-pump-p-101", "name": "Centrifugal pump P-101", "make": "Goulds", "serial": "GP-101-7731"},
+            {"key": "brant-valley-pumps/gear-pump-gp-7", "name": "Gear pump GP-7", "make": "Viking", "serial": "VK-GP7-2210"},
+            {"key": "brant-valley-pumps/test-stand", "name": "Pump test stand", "make": "Shop built", "serial": "TS-1"}
+          ]
+        }
+      ]
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "key": "paris-plains-dairy",
+      "name": "Paris Plains Dairy",
+      "contact": "Hannah Vos",
+      "phone": "519-555-0177",
+      "email": "hannah@parisplainsdairy.test",
+      "sites": [
+        {
+          "key": "paris-plains-dairy/main-barn",
+          "name": "Main barn",
+          "street": "2310 Paris Plains Church Rd", "city": "Paris", "province": "ON", "postal_code": "N3L 0A1",
+          "equipment": [
+            {"key": "paris-plains-dairy/milk-pump-1", "name": "Milk pump #1", "make": "DeLaval", "serial": "DL-MP-40112"},
+            {"key": "paris-plains-dairy/milk-pump-2", "name": "Milk pump #2", "make": "DeLaval", "serial": "DL-MP-40113"},
+            {"key": "paris-plains-dairy/bulk-tank-agitator", "name": "Bulk tank agitator", "make": "Mueller", "serial": "MU-AG-881"}
+          ]
+        },
+        {
+          "key": "paris-plains-dairy/feed-shed",
+          "name": "Feed shed",
+          "street": "2310 Paris Plains Church Rd", "city": "Paris", "province": "ON", "postal_code": "N3L 0A1",
+          "equipment": [
+            {"key": "paris-plains-dairy/feed-mixer", "name": "Feed mixer", "make": "Jaylor", "serial": "JY-5575"}
+          ]
+        }
+      ]
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "key": "cambridge-conveyor",
+      "name": "Cambridge Conveyor Co.",
+      "contact": "Raj Sandhu",
+      "phone": "519-555-0188",
+      "email": "raj@cambridgeconveyor.test",
+      "sites": [
+        {
+          "key": "cambridge-conveyor/plant-1",
+          "name": "Plant 1",
+          "street": "75 Industrial Rd", "city": "Cambridge", "province": "ON", "postal_code": "N1R 0B2",
+          "equipment": [
+            {"key": "cambridge-conveyor/belt-conveyor-c-3", "name": "Belt conveyor C-3", "make": "Hytrol", "serial": "HY-C3-0990"},
+            {"key": "cambridge-conveyor/roller-conveyor-r-12", "name": "Roller conveyor R-12", "make": "Hytrol", "serial": "HY-R12-1204"}
+          ]
+        }
+      ]
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "key": "fergus-feed-grain",
+      "name": "Fergus Feed & Grain",
+      "contact": "Linda McTavish",
+      "phone": "519-555-0193",
+      "email": "linda@fergusfeed.test",
+      "sites": [
+        {
+          "key": "fergus-feed-grain/elevator",
+          "name": "Elevator",
+          "street": "9 Mill St", "city": "Fergus", "province": "ON", "postal_code": "N1M 0A1",
+          "equipment": [
+            {"key": "fergus-feed-grain/bucket-elevator", "name": "Bucket elevator", "make": "Sukup", "serial": "SK-BE-3307"},
+            {"key": "fergus-feed-grain/grain-dryer-fan", "name": "Grain dryer fan", "make": "GSI", "serial": "GSI-DF-118"}
+          ]
+        },
+        {
+          "key": "fergus-feed-grain/mill",
+          "name": "Mill",
+          "street": "11 Mill St", "city": "Fergus", "province": "ON", "postal_code": "N1M 0A1",
+          "equipment": [
+            {"key": "fergus-feed-grain/hammer-mill", "name": "Hammer mill", "make": "Roskamp", "serial": "RK-HM-650"}
+          ]
+        }
+      ]
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "key": "caledonia-aggregate",
+      "name": "Caledonia Aggregate",
+      "contact": "Pete Okafor",
+      "phone": "905-555-0124",
+      "email": "pete@caledoniaaggregate.test",
+      "sites": [
+        {
+          "key": "caledonia-aggregate/pit-2",
+          "name": "Pit 2",
+          "street": "1450 Haldimand Rd 9", "city": "Caledonia", "province": "ON", "postal_code": "N3W 0A1",
+          "equipment": [
+            {"key": "caledonia-aggregate/jaw-crusher", "name": "Jaw crusher", "make": "Metso", "serial": "MT-JC-2042"},
+            {"key": "caledonia-aggregate/screen-deck", "name": "Screen deck", "make": "Deister", "serial": "DS-SD-771"},
+            {"key": "caledonia-aggregate/loader-hydraulic-pump", "name": "Loader hydraulic pump", "make": "Rexroth", "serial": "RX-A10V-5521"}
+          ]
+        }
+      ]
+    },
+    {
+      "client_id": "d2000000-0000-4000-8000-000000000000",
+      "key": "sample-farms",
+      "name": "Sample Farms Ltd.",
+      "contact": "Sam Sample",
+      "phone": "403-555-0111",
+      "email": "sam@samplefarms.test",
+      "sites": [
+        {
+          "key": "sample-farms/yard",
+          "name": "Yard",
+          "street": "1 Range Rd 270", "city": "Red Deer County", "province": "AB", "postal_code": "T4E 0A1",
+          "equipment": [
+            {"key": "sample-farms/water-pump", "name": "Water pump", "make": "Grundfos", "serial": "GF-WP-100"},
+            {"key": "sample-farms/grain-auger", "name": "Grain auger", "make": "Westfield", "serial": "WF-GA-31"}
+          ]
+        }
+      ]
+    }
+  ]
+}
