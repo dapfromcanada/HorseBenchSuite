@@ -21,7 +21,7 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 | `GUI_Standards.md` | How every screen is built |
 | `docs/` | `PLAN.md`, `CONTRACTS.md` (shared rules), `DEPENDENCIES.md` (who owns what), `DECISIONS.md` |
 | `oversight/` | The overseer's job (`LEAD.md`), where everything stands (`STATUS.md`), findings (`AUDIT_LOG.md`) |
-| `modules/<name>/` | **Everything one module owns:** `MODULE.md`, `CLAUDE.md`, `db/` (tables and tests), `ui/` (screens), `service/` or `firmware/` if it has them. 13 modules |
+| `modules/<name>/` | **Everything one module owns:** `SPEC.md` (what to build), `MODULE.md` (what's built), `CLAUDE.md`, `db/` (tables and tests), `ui/` (screens), `service/` or `firmware/` if it has them. 13 modules |
 | `apps/web/` | The app shell: menus, layout, login; it imports each module's `ui/` (created in Phase 0) |
 | `supabase/` | Generated copies of the modules' `db/` files (`tools/sync_modules.py`), plus `seed/` (the fake test shop) |
 | `packages/db-types/` | TypeScript types generated from the database |

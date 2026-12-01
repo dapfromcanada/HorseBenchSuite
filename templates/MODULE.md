@@ -4,7 +4,7 @@
 **Owner of:** <tables> · **Depends on:** <modules>
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
-Plans go in GitHub issues. Update it on every commit that changes this module.
+What to build is in `SPEC.md`; smaller plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 

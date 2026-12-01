@@ -14,7 +14,8 @@ When in doubt, block and say why. A wrong "OK" is worse than an error.
 ## Before you change anything
 
 1. Find which **module** the change belongs to (see the layout below).
-2. Read that module's `modules/<name>/CLAUDE.md` and do what its "read first" list says.
+2. Read that module's `modules/<name>/CLAUDE.md` and do what its "read first" list says
+   (its `SPEC.md` first, then its `MODULE.md`).
 3. If the change touches more than one module, read each one's `MODULE.md` first.
 4. If you can't tell which module owns something, ask. Don't guess.
 
@@ -35,7 +36,8 @@ When in doubt, block and say why. A wrong "OK" is worse than an error.
 
 ```
 modules/<name>/
-  MODULE.md          what it does, owns, offers; open requests
+  SPEC.md            what to build and how it's tested (changes only when Derek decides)
+  MODULE.md          what is actually built now: what it does, owns, offers; open requests
   CLAUDE.md          read-first list and module rules
   db/migrations/     its database changes: <timestamp>_<what>.sql (add-only)
   db/tests/          its pgTAP tests: <what>.sql
@@ -46,6 +48,17 @@ modules/<name>/
 
 After adding or changing anything in `db/`, run `python tools/sync_modules.py`. The commit
 check fails if `supabase/` is out of date.
+
+**SPEC.md and MODULE.md are different on purpose:**
+
+- **`SPEC.md` = what to build and how it's tested.** Tables, rules, screens, and the tests that
+  prove each rule. It's the plan. It changes only when Derek decides, with a dated line saying
+  why. Template: `templates/SPEC.md`.
+- **`MODULE.md` = what is actually built now.** It describes the code as it is, updated on every
+  commit. Never copy the spec into it; write only what the code really does.
+
+Where they differ, that's either work still to do or a bug. The overseer checks both against
+the code and logs any difference.
 
 ## How we work: module sessions and the overseer
 

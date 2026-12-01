@@ -5,11 +5,12 @@
 
 ## Before you change any code in this module, read:
 
-1. `MODULE.md` (this folder): what this module does, owns and offers
-2. `/docs/CONTRACTS.md`: shared rules (client_id, add-only, ownership, exit codes)
-3. `/docs/DEPENDENCIES.md`: who reads this module's tables and views; check them before changing anything
-4. `/GUI_Standards.md`: if you touch any screen
-5. Open GitHub issues labelled `request` and `to:scheduling`
+1. `SPEC.md` (this folder): what to build and how it's tested
+2. `MODULE.md` (this folder): what is actually built now, what it owns and offers
+3. `/docs/CONTRACTS.md`: shared rules (client_id, add-only, ownership, exit codes)
+4. `/docs/DEPENDENCIES.md`: who reads this module's tables and views; check them before changing anything
+5. `/GUI_Standards.md`: if you touch any screen
+6. Open GitHub issues labelled `request` and `to:scheduling`
 
 ## On every commit
 
