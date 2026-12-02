@@ -47,8 +47,8 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
    give. **Open:** no limit in Phase 0 (local only); put an Edge Function in front before going
    live.
 10. **[confirmed]** `tools/sync_modules.py` copies only `db/` files; Edge Functions in
-    `modules/<m>/functions/` need copying to `supabase/functions/`. **Open:** shell session,
-    before slice (b).
+    `modules/<m>/functions/` need copying to `supabase/functions/`. **Fixed** in `51e43fa`
+    (merged `f4754e8`), 7 tests.
 
 ## 2026-12-01: check of "Before (a)", local Supabase stack (`5b838f3`, shell agent)
 
@@ -58,11 +58,13 @@ Merged into `main`.
 
 11. **[measured]** `supabase/config.jsonc` has `enable_signup: true` and
     `minimum_password_length: 6`. The foundation spec says only approved accounts (no public
-    sign-up) and 10 characters. **Open:** fix in slice (b), with a test.
+    sign-up) and 10 characters. **Fixed** in `cc37a62` (merged `f4754e8`): sign-up gives HTTP
+    422 `signup_disabled`, 9 characters gives 422 `weak_password`, both as e2e tests.
 12. **[measured]** `supabase_vector` (log collector) restarts in a loop on Docker Desktop.
     Harmless locally. **Open**, known limit.
 13. **[measured]** The Supabase CLI isn't pinned (`npx` fetched 3.4.0); a new CLI could change
-    behaviour between runs. **Open:** pin it when `apps/web` gets its `package.json` (slice b).
+    behaviour between runs. **Fixed** in `23e90b3` (merged `f4754e8`): root `package.json` pins
+    3.4.0; `npx supabase --version` gives 3.4.0.
 14. **[confirmed]** The CLI writes `config.jsonc`, not `config.toml`; the task note said
     `config.toml`. No doc or tool depends on the name. **Closed.**
 
@@ -90,3 +92,30 @@ passed, 0 failed. Derek accepted the agent's extra rules (now in the spec). Merg
     has forced row rules; it works because the function's owner bypasses row rules. If that
     ever changes (e.g. on hosted Supabase) it would loop. **Open:** check on the first hosted
     project.
+
+## 2026-12-02: check of slice (b), app shell and sign-in screens (shell agent, merged `f4754e8`)
+
+All **[measured]** on `shell/phase0` before the merge (same tree as `f4754e8`): Playwright 34
+passed, 0 failed (24 screenshots, 10 end to end); pgTAP 138 passed; check_seed 101 passed, 0
+failed; tools 71 passed; sync_modules and check_types match; `npm run build` and Storybook build.
+Service key only in test helpers, read from `npx supabase status` at run time. Derek approved
+the 24 screenshot images as the reference images.
+
+20. **[confirmed]** Signed-out screens show no top bar or menu, but `GUI_Standards.md` §4 says
+    both appear on every screen. **Derek to decide**, then a line in the standards.
+21. **[confirmed]** `tokens.css` adds layout tokens §3 doesn't list (touch target 44px, side menu
+    240px, form width 480px, border 1px, focus outline 2px). **Open:** overseer adds the reason
+    to `docs/DECISIONS.md` and the list to §3.
+22. **[confirmed]** The spec gave no words for some Set password and error messages; the agent
+    chose them (e.g. "The two passwords don't match."). **Derek to decide** (accept or change).
+23. **[confirmed]** "Forgot password?" is a plain text link; §4 has no "link" element.
+    **Derek to decide.**
+24. **[confirmed]** The app can't tell a disabled person from one with no `users` row (row rules
+    hide both); both get the disabled message. **Open:** for slice (c)/(d), foundation may need
+    `foundation_my_status()` if they should differ.
+25. **[confirmed]** Invite links must use `redirect_to = <app>/set-password?kind=invite`.
+    **Open:** goes in the slice (c) task note (with #17 and #18).
+26. **[measured]** The bottom bar with one item fills the whole bar in the selected colour.
+    **Open:** check again in slice (d) when the menu has more items.
+27. **[confirmed]** Screenshot reference images are Windows-only (`-win32`). **Open:** a Linux CI
+    run would need its own set.
