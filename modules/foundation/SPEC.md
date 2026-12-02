@@ -121,6 +121,20 @@ stops with "This business's account is not active. Contact HorseBenchSuite."
 **In Phase 0** there is one local database, so every row points to the same local address. The
 rows are still real, so the fake shops sign in through the lookup like a real client would.
 
+**Two modes (Derek, 2026-12-02): hosted and self-hosted.** The code is free to run yourself, so
+the directory is used only when we host. The app's settings file decides:
+
+- **Hosted (no database address in the settings):** every sign-in and reset goes through
+  `directory_lookup`, as above.
+- **Self-hosted (a database address and public key in the settings):** the app connects straight
+  there and never calls the directory. A self-hosted copy has one database and needs no
+  directory tables or rows.
+
+The client wall is the same in both: every business is kept apart in its database. The settings
+are filled in once at install, never on a screen. A build for our hosting must have the address
+empty: a check fails a hosted build that has one, so nobody is ever sent to one fixed database by
+mistake.
+
 **Owner: `backoffice`.** The directory is our-side data, not client data, so `backoffice` owns
 its tables and its one writer (`modules/backoffice/db/`). It is described here because sign-in
 depends on it; `backoffice`'s own SPEC.md will carry it once written.
@@ -303,6 +317,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
 | Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API and the directory lookup, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
+| Hosted and self-hosted sign-in | Playwright, `apps/web/tests/` | With no address in the settings, sign-in calls `directory_lookup` first; with an address, it connects straight there and never calls the lookup; a hosted build with an address set fails the check |
 | Types up to date | `tools/check_types.sh` | Passes |
 
 ## Build order
@@ -338,8 +353,9 @@ doesn't build.
       `foundation_my_modules()`, with no fixed list in the app
 - [ ] Foundation's setup step is registered in `setup_steps`; the owner of a new business is
       sent to "Business details" and can finish it
-- [ ] Every sign-in goes through `directory_lookup`; the app has no database address built in
-      except the directory's own
+- [ ] Hosted mode: every sign-in goes through `directory_lookup`; self-hosted mode (an address in
+      the settings) connects straight there and never calls the directory; both tested
+- [ ] A hosted build has no database address built in except the directory's own
 - [ ] Creating a business, accepting the owner invite, sign in, sign out and reset work on the
       local stack; there is no public "Create account" page
 - [ ] The known-answer test runs end to end with stubs (see `tests/known_answer/SPEC.md`)
@@ -384,3 +400,4 @@ list (foundation, customers, people, jobs, scheduling, money).
   change their plan or account status; sign-in emails change only on our side; people join only
   by invite; anyone may change their own name, only owners change others; the audit log and the
   last-owner rule also bind our side
+- 2026-12-02: two modes (Derek): self-hosting is allowed, so the directory is used only when we host. An address in the app's settings means self-hosted: sign in straight there, no directory. A hosted build must have no address set (checked)
