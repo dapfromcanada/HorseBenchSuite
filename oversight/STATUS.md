@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Next: slice (c), directory, create-client and invites |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). Next: slice (c) directory (backoffice, task mailed, agent not started yet) |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Next for foundation: slice (c) helpers |
+| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. Next for foundation: the `invite-user` Edge Function, after the directory |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |

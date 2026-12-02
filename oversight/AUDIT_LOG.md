@@ -119,3 +119,33 @@ the 24 screenshot images as the reference images.
     **Open:** check again in slice (d) when the menu has more items.
 27. **[confirmed]** Screenshot reference images are Windows-only (`-win32`). **Open:** a Linux CI
     run would need its own set.
+
+## 2026-12-02: check of slice (c) part 1, create and invite helpers (foundation agent, merged `773f232`)
+
+All **[measured]** on `foundation/phase0` before the merge (same tree as `773f232`): pgTAP 212
+passed, 0 failed (74 new in `create_client.sql`); Playwright 34 passed; check_seed 101 passed, 0
+failed; tools 71 passed; sync_modules and check_types match. The only security-definer function
+in `public` that `anon` or `authenticated` can run is `foundation_current_client_id`.
+
+- #17 (invited -> active): **fixed** in `8e37492`, trigger on `auth.users.encrypted_password`
+  going from empty to set.
+- #18 (undo notes): **fixed** in `8e37492`: undo helpers; audit rows stay, marked "undone";
+  undo order documented in `modules/foundation/MODULE.md`.
+
+28. **[inference]** `foundation_is_our_side()` trusts `current_user` in (`service_role`,
+    `postgres`). Inside any security-definer function owned by `postgres`, `current_user` is
+    `postgres`, so a future definer function that calls a create or undo helper with app-user
+    input would pass the check. None does today [measured above]. **Open:** a contract line:
+    no definer function may call an our-side helper.
+29. **[confirmed]** `plans.max_people` isn't enforced when people are added. **Open:** backoffice
+    or foundation, before paid plans.
+30. **[confirmed]** An outside audit (`Audit/2026-12-02-audit.md`, untracked, by a separate
+    Claude session Derek asked for) raised A1-A8. Tracked here from now on: A1 change-email via
+    Auth, A4 suspended client keeps access, A7 directory optional for self-hosting, A8 self-host
+    first business, all **Derek to decide** before the directory is built. A2, A3, A5, A6 overlap
+    #4, #5 and new items. **Open.**
+31. **[measured]** Audit A1 checked by the overseer: signed in as Jordan Price, `PUT
+    /auth/v1/user` with a new email gave HTTP 200 and set it as a pending `new_email` (Auth email
+    and `public.users.email` unchanged until the link sent to the new address is followed). So a
+    user who controls the new address can move their sign-in email, and Auth, `users` and the
+    directory would disagree. **Open:** block in slice (c); a failing test first.
