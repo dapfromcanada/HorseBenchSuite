@@ -1,0 +1,11 @@
+{
+  "name": "horsebenchsuite",
+  "private": true,
+  "description": "Repo-wide tools. The Supabase CLI is pinned here so `npx supabase` always runs the same version (oversight/AUDIT_LOG.md #13). The web app has its own package.json in apps/web.",
+  "scripts": {
+    "supabase": "supabase"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  }
+}
