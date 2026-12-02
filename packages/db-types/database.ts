@@ -131,17 +131,48 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "foundation_caller_is_owner":
+            "foundation_add_invited_user":
+{ Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
+                           },
+"foundation_auth_facts":
+{ Args: { "auth_id": string }; Returns: {
+              "email": string,"has_signed_in": boolean
+            }[]
+                           },
+"foundation_caller_is_owner":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_check_new_person":
+{ Args: { "auth_id": string,"email": string }; Returns: undefined
+                           },
+"foundation_client_is_owner":
+{ Args: { "auth_id": string }; Returns: {
+              "client_id": string,"is_owner": boolean
+            }[]
+                           },
+"foundation_create_client_rows":
+{ Args: { "client_name": string,"owner_auth_id": string,"owner_email": string,"owner_full_name": string,"plan_code": string,"time_zone": string }; Returns: string
                            },
 "foundation_current_client_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"foundation_is_our_side":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_is_time_zone":
 { Args: { "zone": string }; Returns: boolean
                            },
 "foundation_protect_table":
 { Args: { "target": unknown }; Returns: undefined
+                           },
+"foundation_rows_pointing_at_user":
+{ Args: { "auth_id": string }; Returns: number
+                           },
+"foundation_undo_create_client":
+{ Args: { "client_id": string }; Returns: undefined
+                           },
+"foundation_undo_invited_user":
+{ Args: { "auth_id": string }; Returns: undefined
                            }
           }
           Enums: {

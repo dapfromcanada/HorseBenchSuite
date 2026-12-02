@@ -51,3 +51,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
 | `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |
 | `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |
+| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | foundation | Our side only: new business + invited owner, returns client id | backoffice create-client script |
+| `foundation_undo_create_client(client_id)` | foundation | Our side only: undo a just-created business | backoffice create-client script |
+| `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | foundation | Our side only: add an invited person | foundation `invite-user` Edge Function |
+| `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
+| `foundation_client_is_owner(auth_id)` | foundation | Our side only: (is active owner, client id) | foundation `invite-user` Edge Function |

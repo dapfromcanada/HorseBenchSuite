@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slice (a) built (the client wall) · **Last verified against code:** foundation/phase0, slice (a) commit (2026-12-01)
+**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built (the client wall; create and invite helpers) · **Last verified against code:** foundation/phase0, slice (c) part 1 commit (2026-12-02)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -40,12 +40,33 @@ All from `db/migrations/20261201120000_client_wall.sql`.
 | --- | --- | --- |
 | `foundation_current_client_id()` | none → uuid | Every row rule. Empty when nobody is signed in, the user has no `users` row, or the user is `disabled`. `invited` users get their client |
 | `foundation_protect_table(table)` | a table with `client_id uuid not null` | Every module's migration, once per client-data table. Turns row rules on and forced (read, add, change, delete: own client only; policies `foundation_client_read/add/change/remove`), adds trigger `_foundation_client_id` (fires before other BEFORE triggers), revokes TRUNCATE from the app roles. Safe to run twice. Migrations only (no API execute) |
-| `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id` |
+| `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id`. If the setting `hbs.audit_reason` is set in the transaction, `changes` also gets `"reason"` (the undo helpers set it to "undone: ...") |
+| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` → uuid | our side only (`service_role`, `postgres`); app users: "New businesses are set up by HorseBenchSuite." | backoffice create-client script. Makes the `clients` row (`active`; `time_zone` null → `America/Toronto`) and the owner's `users` row (`owner`, `invited`); returns the new client id. Refuses: no Auth user ("There is no sign-in for this person."), email not the Auth user's, any case ("The email doesn't match this person's sign-in."), person already in a business ("This person already belongs to a business."), plus the table rules (plan, zone, blank name). **Does not turn on the core modules yet**: a marked `SLICE (d)` place in the function waits for `modules`/`client_modules` |
+| `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` → void | our side only, same refusal | `invite-user` Edge Function (part 2). Adds a `users` row (`invited`). Refuses: no such business ("There is no such business."), business not `active` ("This business's account is not active. Contact HorseBenchSuite."), and the same person checks as above |
+| `foundation_client_is_owner(auth_id)` → table (`is_owner`, `client_id`) | `service_role` only (app roles: permission denied) | `invite-user` Edge Function. One row: (true, their client) for an active owner of an active business, else (false, null) |
+| `foundation_undo_create_client(client_id)` → void | `service_role` only | Create-client undo. Deletes the business's `users` rows, then the `clients` row. Refuses ("Can't undo: ...") if any person isn't an invited owner, anyone has signed in, or any other `public` table with `client_id` has rows for it; "Nothing to undo: there is no such business." |
+| `foundation_undo_invited_user(auth_id)` → void | `service_role` only | Invite undo. Deletes the `users` row. Refuses if not `invited`, signed in, rows point at the person (any foreign key to `users.id`), or they are the business's only owner (undo the business instead); "Nothing to undo: this person isn't in a business." |
+| `foundation_is_our_side()`, `foundation_auth_facts(auth_id)`, `foundation_check_new_person`, `foundation_rows_pointing_at_user` | internal | Helpers for the functions above; `foundation_auth_facts` reads `auth.users` (email, signed in yet) for `service_role` |
 | `foundation_caller_is_owner()` | none → boolean | Internal to the owner rules; true if the signed-in user is an active owner |
 | `foundation_is_time_zone(text)` | zone name → boolean | The `clients.time_zone` check |
 
-Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`
-and the slice (c) and (d) functions.
+Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`,
+the `invite-user` Edge Function (slice c part 2) and the slice (d) functions.
+
+**Order callers must use** (`users.id` points at `auth.users` with no cascade):
+
+| Job | Steps | Undo, in this order |
+| --- | --- | --- |
+| Create a business | Auth invite owner → `foundation_create_client_rows` → directory: add client and login | directory: remove → `foundation_undo_create_client` → Auth: delete user |
+| Invite a person | Auth invite → `foundation_add_invited_user` → directory: add login | directory: remove → `foundation_undo_invited_user` → Auth: delete user |
+
+Undo refusals use error code `P0001` (PostgREST answers 400), the person checks `22023`/`23505`/`P0002`.
+Undo leaves the audit rows: the inserts and then deletes marked `"reason": "undone: ..."`.
+
+**Invited → active:** trigger `foundation_activate_invited_user` on `auth.users`, after an update
+of `encrypted_password` from empty to set (the person chose their first password). Only an
+`invited` row changes; `disabled` stays `disabled`. Not `last_sign_in_at`: following the invite
+link alone signs the person in, and email scanners follow links too.
 
 ## Rules it enforces
 
@@ -67,6 +88,9 @@ or `postgres` (migrations, seed).
 | Audit log add-only for everyone: "The audit log can't be changed." on edit, delete or truncate; app users can't add rows: "The audit log is written by the database only." | `foundation_audit_log_guard` | `audit.sql` |
 | Changes to `clients` and `users` are audited | trigger `foundation_audit` on both | `audit.sql` |
 | `roles`, `plans`, `module_versions` read-only | revoked writes; RLS on, select only | `roles.sql`, `isolation.sql` |
+| Only our side creates a business or adds a person: "New businesses are set up by HorseBenchSuite." | `foundation_create_client_rows`, `foundation_add_invited_user` (role check); undo and owner helpers not executable by app roles | `create_client.sql` |
+| Undo is all or nothing and never removes a person or business in use | undo helpers | `create_client.sql` |
+| An invited person becomes active when they set their first password; disabled never does | trigger `foundation_activate_invited_user` on `auth.users` | `create_client.sql` |
 | Every `public` table is protected or on the "not client data" list (`roles`, `plans`, `module_versions`, `modules`, `setup_steps`) | — | `isolation.sql` |
 
 ## Tests
@@ -80,8 +104,12 @@ or `postgres` (migrations, seed).
   table protected. Notes (doesn't fail) a client table with no rows for both test businesses.
 - `roles.sql`: fixed lists, `foundation_current_client_id()` cases, owner-only and last-owner rules.
 - `audit.sql`: what gets written, add-only for app users and our side.
+- `create_client.sql`: every helper refused for anonymous, owner, office and tech; the service
+  key creates a business and invited people; each refusal; `foundation_client_is_owner` cases;
+  invited → active (and not on a link alone, not for disabled); undo leaves nothing but marked
+  audit rows; each undo refusal; Auth user can't go before its `users` row.
 
-Last run: 138 passed, 0 failed.
+Last run, on the seeded database: 212 passed, 0 failed.
 
 ## Screens
 
@@ -95,10 +123,11 @@ None yet.
 ## Known limits
 
 - A refused save is only in the server log, not `audit_log` (it's rolled back with the save).
-- Deleting a business leaves its `audit_log` rows (they can't be deleted). Matters for slice
-  (c)'s "all or nothing" undo.
+- Deleting or undoing a business leaves its `audit_log` rows (they can't be deleted).
 - `users.id` points at `auth.users` with no cascade: an Auth user with a `users` row can't be
   deleted until the row is.
+- `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
+- Nothing checks `plans.max_people` when people are added.
 
 ## Changes
 
@@ -107,3 +136,6 @@ None yet.
   `module_versions`, `audit_log`; `foundation_current_client_id`, `foundation_protect_table`,
   `foundation_audit`; owner-only, last-owner and add-only rules; `isolation.sql`, `roles.sql`,
   `audit.sql` (138 passed)
+- 2026-12-02: slice (c) part 1: `foundation_create_client_rows`, `foundation_add_invited_user`,
+  `foundation_client_is_owner`, undo helpers, invited → active trigger on `auth.users`,
+  audit "reason"; `create_client.sql` (212 passed in all)
