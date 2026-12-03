@@ -175,3 +175,20 @@ active again: all 8 users back.
     `supabase test db` doesn't run it. It is the guard against a Supabase upgrade reopening the
     side door. **Open:** part of audit A2 (one command runs every test); the overseer's run
     includes it meanwhile.
+## 2026-12-03: check of slice (c) part 1, the directory (backoffice agent, merged `c892378`)
+
+All **[measured]** on `backoffice/phase0` at `09b9f56` (same tree as the merge): pgTAP 343 passed,
+0 failed (73 new); Auth API test 2 OK; Playwright 34 passed; check_seed 101 passed, 0 failed; tools
+71 OK; sync and types match. Overseer probes (psql, as each role): anon and authenticated calls
+to `backoffice_directory_write` refused; `directory.write` refused to authenticated; no table in
+`directory` readable or writable by anon, authenticated or service_role; an `sb_secret_` key
+refused as a public key; "Kim@Probe.TEST" with spaces finds its client; unknown and empty emails
+get the default. Security-definer functions in `public` runnable by app roles:
+`directory_lookup`, `foundation_current_client_id`, `foundation_my_status` (authenticated only).
+
+35. **[inference]** `directory_lookup` gives every email the same shape of answer, not the same
+    content: an email of a suspended business comes back `suspended`, and a client on its own
+    address returns that address, so probing can tell an email has an account. The spec accepted
+    "same shape". **Open:** revisit with the lookup call limit (#9) before hosting goes live.
+36. **[confirmed]** Hosted sign-in needs the seed to write the default address and the fake
+    shops' directory rows through `backoffice_directory_write`. **Open:** shell's slice (c) piece.

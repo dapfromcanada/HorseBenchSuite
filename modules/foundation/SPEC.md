@@ -327,7 +327,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | No side door for the sign-in email | a test through the real Supabase Auth API on the local stack (foundation's choice of where), **written first and seen to fail** | An owner, an office user and a tech each call `auth.updateUser({ email })`: refused, and afterwards Auth shows no pending change and the old email still signs in. Our side's Auth admin change still works |
 | Create-client script | `modules/backoffice/service/tests/` (Python) | Creates a business end to end on the local stack; made to fail at each step in turn, it leaves nothing behind and exits 2 naming the step |
 | `invite-user` Edge Function | `modules/foundation/functions/invite-user/` tests | An owner's invite works; an office user, a tech and nobody are refused with "Only an admin can invite people."; a failure at each step leaves nothing behind |
-| Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
+| Directory locked down | `modules/backoffice/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
 | Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API and the directory lookup, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
 | Hosted and self-hosted sign-in | Playwright, `apps/web/tests/` | With no address in the settings, sign-in calls `directory_lookup` first; with an address, it connects straight there and never calls the lookup; a hosted build with an address set fails the check |
@@ -429,3 +429,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-02: a business that isn't active is locked out at the wall (Derek; outside audit A4),
   in both modes and for people already signed in; data kept; the app shows the "not active"
   message, not the "turned off" one
+- 2026-12-03: matching what backoffice built (merged with Derek's OK): the directory test lives in
+  `modules/backoffice/db/tests/directory.sql`; the writer also has `remove_client` (for the
+  create-client undo) and `set_default` (the unknown-email address, kept in the database, not Git)

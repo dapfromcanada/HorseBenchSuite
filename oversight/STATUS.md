@@ -32,7 +32,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | manuals | 5 | not started | none | |
 | stations | 5 | not started | none | |
 | manufacturing | 5 | not started | none | |
-| backoffice | 0 (part) | not started | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Hold lifted 2026-12-03 (go note mailed); agent not started yet: needs Derek at his computer |
+| backoffice | 0 (part) | in progress | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Directory merged `c892378` 2026-12-03 (343 pgTAP passed, 0 failed). Next: the create-client script (with the self-hosted mode), after shell's seed rows |
 
 ## Shared pieces
 
