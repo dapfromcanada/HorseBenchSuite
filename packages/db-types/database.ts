@@ -162,6 +162,9 @@ isOneToOne: false
 "foundation_is_time_zone":
 { Args: { "zone": string }; Returns: boolean
                            },
+"foundation_my_status":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "foundation_protect_table":
 { Args: { "target": unknown }; Returns: undefined
                            },

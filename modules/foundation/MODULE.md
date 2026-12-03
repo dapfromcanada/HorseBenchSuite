@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built (the client wall; create and invite helpers) · **Last verified against code:** foundation/phase0, slice (c) part 1 commit (2026-12-02)
+**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed and the lock-out of inactive businesses · **Last verified against code:** foundation/phase0, 2026-12-03 commit
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -14,13 +14,13 @@ audit log of changes to businesses and users.
 
 ## Tables it owns
 
-All from `db/migrations/20261201120000_client_wall.sql`.
+All from `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261203100000_admin_words.sql`).
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
 | `clients` | One business | `id` uuid; `name`; `time_zone` (a real zone, default `America/Toronto`); `currency` (3 capitals, default `CAD`); `plan_code` → `plans`; `status` `active`/`suspended`/`closed`; `created_at`. No business-details columns yet (slice d) |
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
-| `roles` | One role | `code` key: `owner`, `office`, `tech`; `name`; `description` |
+| `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
 | `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.0.1` |
 | `audit_log` | One change to a watched row | `id` bigint; `client_id` (no foreign key: history outlives the row); `at`; `actor_user_id`; `table_name`; `row_id`; `action`; `changes` jsonb `{old, new}` |
@@ -38,14 +38,15 @@ All from `db/migrations/20261201120000_client_wall.sql`.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `foundation_current_client_id()` | none → uuid | Every row rule. Empty when nobody is signed in, the user has no `users` row, or the user is `disabled`. `invited` users get their client |
+| `foundation_current_client_id()` | none → uuid | Every row rule. Empty when nobody is signed in, the user has no `users` row, the user is `disabled`, or **the business isn't `active`** (suspended or closed: locked out at the wall, sessions already open included; nothing deleted). `invited` users get their client. Two primary-key lookups (`users`, `clients`) |
+| `foundation_my_status()` | none → text | The app shell, after sign-in, to pick the message when the row rules hide everything: `active` (may use the app; person `active` or `invited`, business active), `disabled` (person turned off; checked first), `client_not_active` (business suspended or closed), null (not signed in or no `users` row). Says nothing about any other business. `authenticated` and `service_role` only |
 | `foundation_protect_table(table)` | a table with `client_id uuid not null` | Every module's migration, once per client-data table. Turns row rules on and forced (read, add, change, delete: own client only; policies `foundation_client_read/add/change/remove`), adds trigger `_foundation_client_id` (fires before other BEFORE triggers), revokes TRUNCATE from the app roles. Safe to run twice. Migrations only (no API execute) |
 | `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id`. If the setting `hbs.audit_reason` is set in the transaction, `changes` also gets `"reason"` (the undo helpers set it to "undone: ...") |
 | `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` → uuid | our side only (`service_role`, `postgres`); app users: "New businesses are set up by HorseBenchSuite." | backoffice create-client script. Makes the `clients` row (`active`; `time_zone` null → `America/Toronto`) and the owner's `users` row (`owner`, `invited`); returns the new client id. Refuses: no Auth user ("There is no sign-in for this person."), email not the Auth user's, any case ("The email doesn't match this person's sign-in."), person already in a business ("This person already belongs to a business."), plus the table rules (plan, zone, blank name). **Does not turn on the core modules yet**: a marked `SLICE (d)` place in the function waits for `modules`/`client_modules` |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` → void | our side only, same refusal | `invite-user` Edge Function (part 2). Adds a `users` row (`invited`). Refuses: no such business ("There is no such business."), business not `active` ("This business's account is not active. Contact HorseBenchSuite."), and the same person checks as above |
 | `foundation_client_is_owner(auth_id)` → table (`is_owner`, `client_id`) | `service_role` only (app roles: permission denied) | `invite-user` Edge Function. One row: (true, their client) for an active owner of an active business, else (false, null) |
 | `foundation_undo_create_client(client_id)` → void | `service_role` only | Create-client undo. Deletes the business's `users` rows, then the `clients` row. Refuses ("Can't undo: ...") if any person isn't an invited owner, anyone has signed in, or any other `public` table with `client_id` has rows for it; "Nothing to undo: there is no such business." |
-| `foundation_undo_invited_user(auth_id)` → void | `service_role` only | Invite undo. Deletes the `users` row. Refuses if not `invited`, signed in, rows point at the person (any foreign key to `users.id`), or they are the business's only owner (undo the business instead); "Nothing to undo: this person isn't in a business." |
+| `foundation_undo_invited_user(auth_id)` → void | `service_role` only | Invite undo. Deletes the `users` row. Refuses if not `invited`, signed in, rows point at the person (any foreign key to `users.id`), or they are the business's only admin (undo the business instead); "Nothing to undo: this person isn't in a business." |
 | `foundation_is_our_side()`, `foundation_auth_facts(auth_id)`, `foundation_check_new_person`, `foundation_rows_pointing_at_user` | internal | Helpers for the functions above; `foundation_auth_facts` reads `auth.users` (email, signed in yet) for `service_role` |
 | `foundation_caller_is_owner()` | none → boolean | Internal to the owner rules; true if the signed-in user is an active owner |
 | `foundation_is_time_zone(text)` | zone name → boolean | The `clients.time_zone` check |
@@ -81,13 +82,16 @@ or `postgres` (migrations, seed).
 | `client_id` never changes, our side included: "A record can't be moved to another business." (also logged) | same trigger | `isolation.sql` |
 | Not signed in, no `users` row, or disabled: no client data | `foundation_current_client_id()` | `isolation.sql`, `roles.sql` |
 | App users can't add or delete a business: "New businesses are set up by HorseBenchSuite." on add; delete matches no rows | `foundation_clients_rules`; no add/delete policy | `isolation.sql` |
-| Only an active owner changes business settings, roles, user status, other people's rows, or removes a user: "Only an owner can change this." Anyone may change their own `full_name` | `foundation_clients_rules`, `foundation_users_rules` | `roles.sql` |
+| Only an active admin (`owner` code) changes business settings, roles, user status, other people's rows, or removes a user: "Only an admin can change this." Anyone may change their own `full_name` | `foundation_clients_rules`, `foundation_users_rules` | `roles.sql` |
 | App users (owners too) can't change `clients.plan_code`, `status`, `id`, `created_at` or `users.id`, `email`, `created_at`: "Only HorseBenchSuite can change this." | same triggers | `roles.sql` |
 | App users can't add a `users` row: "New people are added with an invite." | `foundation_users_rules` | `roles.sql` |
-| At least one active owner, our side included: "This business needs at least one owner." (an invited owner doesn't count; one change at a time per business) | `foundation_users_rules` | `roles.sql` |
+| At least one active admin, our side included: "This business needs at least one admin." (an invited admin doesn't count; one change at a time per business) | `foundation_users_rules` | `roles.sql` |
 | Audit log add-only for everyone: "The audit log can't be changed." on edit, delete or truncate; app users can't add rows: "The audit log is written by the database only." | `foundation_audit_log_guard` | `audit.sql` |
 | Changes to `clients` and `users` are audited | trigger `foundation_audit` on both | `audit.sql` |
 | `roles`, `plans`, `module_versions` read-only | revoked writes; RLS on, select only | `roles.sql`, `isolation.sql` |
+| A business that isn't `active` is locked out: its people read 0 rows and every write is refused; our side and other businesses unaffected; back to `active` gives everything back | `foundation_current_client_id()` | `lockout.sql` |
+| No side door for the sign-in email: a signed-in person's own change-email request to Supabase Auth is refused and nothing is left pending; our side's Auth admin change still works | trigger `foundation_refuse_own_email_change` on `auth.users`: refuses any write that puts a value in `email_change` (where Auth keeps a person's own request; an admin change sets `email` directly). The migration also cleared any change already pending | `modules/foundation/tests/test_email_side_door.py` (real Auth API) |
+| People see "Admin", never "owner" | role name; every raised message | `words.sql` |
 | Only our side creates a business or adds a person: "New businesses are set up by HorseBenchSuite." | `foundation_create_client_rows`, `foundation_add_invited_user` (role check); undo and owner helpers not executable by app roles | `create_client.sql` |
 | Undo is all or nothing and never removes a person or business in use | undo helpers | `create_client.sql` |
 | An invited person becomes active when they set their first password; disabled never does | trigger `foundation_activate_invited_user` on `auth.users` | `create_client.sql` |
@@ -109,7 +113,18 @@ or `postgres` (migrations, seed).
   invited → active (and not on a link alone, not for disabled); undo leaves nothing but marked
   audit rows; each undo refusal; Auth user can't go before its `users` row.
 
-Last run, on the seeded database: 212 passed, 0 failed.
+- `lockout.sql`: a business suspended, then closed: its tech and admin (already signed in)
+  read 0 rows from every client table and every write is refused; the other business and our
+  side are unaffected; back to `active`, every row is back; `foundation_my_status()` cases.
+- `words.sql`: the `owner` role is shown as Admin; no foundation message says "owner".
+
+Outside pgTAP, through the real Supabase Auth API on the local stack (needs the seeded fake
+shop and `HBS_TEST_PASSWORD`): `python -m unittest discover -s modules/foundation/tests -v`.
+`test_email_side_door.py`: an admin, an office user and a tech each try to change their own
+email: refused, nothing pending, the emailed link changes nothing, the old email signs in; our
+side's admin change works.
+
+Last run, on the seeded database: pgTAP 270 passed, 0 failed; Auth API 2 tests OK.
 
 ## Screens
 
@@ -128,6 +143,11 @@ None yet.
   deleted until the row is.
 - `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
 - Nothing checks `plans.max_people` when people are added.
+- Email side door: Supabase Auth still emails "Confirm your new email address" (to the old and
+  the new address) before the save is refused; the link is dead ("Email link is invalid or has
+  expired"). The person gets HTTP 500 `unexpected_failure`, "Error sending email change email",
+  not our message. If a future Supabase Auth keeps the request somewhere other than
+  `auth.users.email_change`, the trigger stops working; `test_email_side_door.py` would fail.
 
 ## Changes
 
@@ -139,3 +159,6 @@ None yet.
 - 2026-12-02: slice (c) part 1: `foundation_create_client_rows`, `foundation_add_invited_user`,
   `foundation_client_is_owner`, undo helpers, invited → active trigger on `auth.users`,
   audit "reason"; `create_client.sql` (212 passed in all)
+- 2026-12-03: "Admin" in every word people see (code stays `owner`); email side door closed
+  (trigger on `auth.users`, Auth API test); a business that isn't active is locked out at the
+  wall; `foundation_my_status()`; `lockout.sql`, `words.sql` (270 passed)

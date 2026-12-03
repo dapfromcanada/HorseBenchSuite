@@ -349,7 +349,7 @@ select throws_ok($$select public.foundation_undo_create_client('79999999-0000-40
 select throws_ok($$select public.foundation_undo_invited_user('70000000-0000-4000-8000-000000000003')$$,
                  'P0001', 'Can''t undo: this person is no longer just invited.', 'undo refused: an active person');
 select throws_ok($$select public.foundation_undo_invited_user('71000000-0000-4000-8000-000000000004')$$,
-                 'P0001', 'Can''t undo: this is the business''s only owner. Undo the business instead.',
+                 'P0001', 'Can''t undo: this is the business''s only admin. Undo the business instead.',
                  'undo refused: the business''s only owner');
 select throws_ok($$select public.foundation_undo_invited_user('72000000-0000-4000-8000-000000000004')$$,
                  'P0001', 'Can''t undo: this person already has data.', 'undo refused: rows point at the person');
