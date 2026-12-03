@@ -218,6 +218,7 @@ tooling change, done before slice (b) below).
 | The directory never holds an admin key | A `public_key` value whose key role is anything but the public "anon" role | Refused when saved; test fails, naming the client |
 | The lookup never reveals who has an account | Lookup of an unknown email | Same shape of answer as a known one, no error |
 | Sign-in only for active clients | Sign-in for a `suspended`, `closed` or `moving` client | "This business's account is not active. Contact HorseBenchSuite." |
+| A business that isn't active is locked out at the wall (Derek, 2026-12-02; outside audit A4) | Anyone in a business whose `clients.status` isn't `active` reads or writes anything, in either mode, including someone already signed in when it was suspended | The wall gives them no client, so every client table shows 0 rows and every write is refused. The app signs them out with "This business's account is not active. Contact HorseBenchSuite." (not the "turned off" message, so the app needs a way to tell the two apart: finding #24). Nothing is deleted: setting the business back to `active` gives everything back at once. Our side is not locked out |
 | The web app never holds the service key | `service_role` key anywhere in `apps/` or `modules/*/ui/` | Check fails, naming the file |
 
 ## Screens (in the app shell, `apps/web/`)
@@ -317,6 +318,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Client isolation | `modules/foundation/db/tests/isolation.sql` (pgTAP) | Signed in as Grand River, for **every** table in `public` with a `client_id` (found automatically, so later modules' tables are covered without editing the test): reading Other Shop rows returns 0; changing or deleting them affects 0 rows; adding a row with Other Shop's `client_id` is refused with "This record belongs to another business." and nothing is saved (never saved under Grand River instead); adding a row with no `client_id` saves it under Grand River. And the same the other way round. `clients` checked the same way on `id` |
 | Every table protected | same file | Every table in `public` is either on the "not client data" list or has `client_id`, row rules on and forced, and the fill-in trigger |
 | Anonymous and no-client users | same file | 0 rows from every client table |
+| A business that isn't active is locked out | the isolation tests (pgTAP), plus a Playwright test for the message | A Grand River user reads their rows; set Grand River `suspended`: the same user reads 0 rows and every write is refused, and the other client is unaffected; set it `active` again: the rows are all back. Same for `closed`. In the app, a suspended business's user sees "This business's account is not active. Contact HorseBenchSuite." |
 | Owner-only and last-owner rules | `modules/foundation/db/tests/roles.sql` | Each blocked case in "Rules" is blocked with its message |
 | Setup step | `modules/foundation/db/tests/setup.sql` | A brand-new client's `foundation_setup_status()` says "not done" and lists every missing field; Grand River's and Other Shop's say "done". Each bad value in "Rules" is refused with its message; "registered" with no number is refused. Only an owner can save business details. `foundation_register_setup_step` and writes to `setup_steps` are refused for app users. `foundation_setup_overview()` lists foundation first and won't let a step start before its `after` steps are done |
 | Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the six core modules plus inventory and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
@@ -424,3 +426,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-02: no side door for the sign-in email (Derek; outside audit A1): a signed-in person's
   own change-email request to Supabase Auth is refused and leaves nothing pending; only our side
   changes a sign-in email. Test written first
+- 2026-12-02: a business that isn't active is locked out at the wall (Derek; outside audit A4),
+  in both modes and for people already signed in; data kept; the app shows the "not active"
+  message, not the "turned off" one

@@ -112,7 +112,8 @@ the 24 screenshot images as the reference images.
     **Derek to decide.**
 24. **[confirmed]** The app can't tell a disabled person from one with no `users` row (row rules
     hide both); both get the disabled message. **Open:** for slice (c)/(d), foundation may need
-    `foundation_my_status()` if they should differ.
+    `foundation_my_status()` if they should differ. **2026-12-03:** now needed (a locked-out
+    business must get its own message); mailed to foundation with the A4 lock-out.
 25. **[confirmed]** Invite links must use `redirect_to = <app>/set-password?kind=invite`.
     **Open:** goes in the slice (c) task note (with #17 and #18).
 26. **[measured]** The bottom bar with one item fills the whole bar in the selected colour.
@@ -144,7 +145,9 @@ in `public` that `anon` or `authenticated` can run is `foundation_current_client
     Auth, A4 suspended client keeps access, A7 directory optional for self-hosting, A8 self-host
     first business, all **Derek to decide** before the directory is built. A2, A3, A5, A6 overlap
     #4, #5 and new items. **Decided by Derek:** A7 two modes (b1ead7b); A8 setup script (c5bd9d9);
-    A1 close it (#31). A4 still with Derek. **Open** for A2-A6.
+    A1 close it (#31); A4 lock out a business that isn't active, at the wall (mailed to
+    foundation and shell 2026-12-03). All four design questions answered. **Open** for A2, A3,
+    A5, A6, and until the mailed work is merged.
 31. **[measured]** Audit A1 checked by the overseer: signed in as Jordan Price, `PUT
     /auth/v1/user` with a new email gave HTTP 200 and set it as a pending `new_email` (Auth email
     and `public.users.email` unchanged until the link sent to the new address is followed). So a
