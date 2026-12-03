@@ -1,39 +1,86 @@
 # MODULE: backoffice
 
-**Version:** 0.0.0 · **Status:** not started · **Last verified against code:** none yet
-**Owner of:** (none yet) · **Depends on:** foundation
+**Version:** 0.0.1 · **Status:** slice (c) part 1 built (the directory) · **Last verified against code:** the commit that adds the directory (see Changes)
+**Owner of:** the `directory` schema · **Depends on:** nothing yet (the create-client script, part 3, will use foundation's helpers)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-_Planned:_ Provisioning, update rollout, billing (our side, not client data).
+Keeps the directory: where each hosted business lives, found at sign-in by email, with no client
+business data and never an admin key. (Provisioning, update rollout and billing: not built yet.)
+
+**Hosted only.** A self-hosted copy runs the same migration, so the `directory` schema exists
+there, but it stays empty and the app never calls it. Nothing in a business's own database needs
+a directory row.
 
 ## Tables it owns
 
+All in schema `directory` (migration `db/migrations/20261203120000_directory.sql`). No app role
+(`anon`, `authenticated`) and not even `service_role` can read or write them directly: privileges
+revoked, row rules on with no policies. Only the two functions below get in (they run as the owner).
+
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `directory.clients` | One business and where it lives | `client_id` uuid key; `name`; `api_url` (`http(s)://...`); `public_key` (public key only, checked); `plan_code`; `placement` `own`/`pod`; `pod_name` (empty unless `pod`, required for `pod`); `app_version`; `status` `active`/`suspended`/`closed`/`moving`; `updated_at` |
+| `directory.logins` | One sign-in email and its business | `email_hash` text key (HMAC-SHA256, 64 hex); `client_id` → `directory.clients`. One email, one business |
+| `directory.default_address` | Where an unknown email is sent (at most one row) | `api_url`, `public_key` (checked), `updated_at` |
+| `directory.hash_key` | The email hash key (one row) | `key` bytea, 32 random bytes |
+
+**The email hash key** is made by the migration on the database it runs on
+(`gen_random_bytes(32)`) and kept in `directory.hash_key`, readable only inside the directory's
+own functions. It is never in Git. A `db reset` makes a new key; fine, since no hash is stored
+outside the database. (Vault was not used: a locked table is simpler and just as closed here.)
+
+**The default address** is a row written by `backoffice_directory_write('set_default', ...)`,
+never in Git. Locally the seed should write it (shell's part, with the local public key) along
+with the fake shops' rows. Until it is set, every lookup is refused the same way, known email
+or not ("Sign-in isn't set up yet: the directory has no default address.").
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
+| (none) | | |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
+| `directory_lookup(email text)` returns table (`api_url`, `public_key`, `status`) | Anyone (`anon`, `authenticated`, `service_role`). Always exactly one row. Email is trimmed and lower-cased before hashing. Unknown (or empty) email: the default address with status `active`. No call limit (Phase 0) | app shell sign-in and reset (hosted mode only) |
+| `backoffice_directory_write(action text, args jsonb default '{}')` returns jsonb (`{"ok":true,...}`) | Our side only (`service_role`, or `postgres` for seed/tests). Anyone else: "New businesses are set up by HorseBenchSuite." (42501). Actions and `args` keys below | create-client script (hosted mode), `invite-user` (hosted only), the seed |
+
+`backoffice_directory_write` actions:
+
+| `action` | `args` | Does |
+| --- | --- | --- |
+| `add_client` | `client_id`, `name`, `api_url`, `public_key`, optional `plan_code`, `placement` (`own`), `pod_name`, `app_version`, `status` (`active`) | Adds a business |
+| `set_status` | `client_id`, `status` | Changes its status |
+| `set_address` | `client_id`, any of `api_url`, `public_key`, `placement`, `pod_name` | Changes where it lives |
+| `remove_client` | `client_id` | Removes it; refused while it has logins. For "all or nothing" undo |
+| `add_login` | `client_id`, `email` (plain; hashed inside) | Adds a sign-in email; refused if that email (any case) already has one |
+| `remove_login` | `email` | Removes it (any case) |
+| `set_default` | `api_url`, `public_key` | Sets the default address |
+
+Errors: `22023` bad input or a non-public key; `P0002` no such client or login; `23505` email
+already used; `P0001` remove_client with logins left; `23514` an unknown status or placement.
 
 ## Rules it enforces
 
 | Rule | Where (constraint, function, screen) | Test |
 | --- | --- | --- |
+| Nobody using the app reads or changes `directory.*` directly (service_role neither) | revoked privileges + row rules with no policies | `db/tests/directory.sql` §1 |
+| Only our side writes the directory | `backoffice_directory_write` checks the caller; inside work in schema `directory` the app roles can't reach | §2 |
+| The directory never holds an admin key: `public_key` is an anon JWT (payload `role` = `anon`) or an `sb_publishable_` key; anything else refused, naming the client | trigger `check_public_key` on `clients` and `default_address` (so even a direct postgres write is checked) | §4 |
+| Emails stored only as keyed hashes; any case finds the same business | `directory.email_hash` | §5, §6 |
+| The lookup never shows who has an account: one row of the same shape for every email | `directory_lookup` | §3, §6, §7 |
 
 ## Screens
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
+| (none) | | |
 
 ## Open requests
 
@@ -42,6 +89,13 @@ _Planned:_ Provisioning, update rollout, billing (our side, not client data).
 
 ## Known limits
 
+- No call limit on `directory_lookup` (Phase 0, local only; an Edge Function in front before going live).
+- The JWT check reads the payload's `role` only; it can't verify the signature (no secret here).
+- A known email answers a little slower than an unknown one could in theory (one more join); not measured.
+- Create-client script not built yet (part 3; it needs a self-hosted mode that skips the directory step).
+
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
+- 2026-12-03: the directory: schema `directory`, keyed email hash (key made in the database),
+  `backoffice_directory_write`, public-key check, `directory_lookup`; `db/tests/directory.sql` (73 tests)
