@@ -143,9 +143,14 @@ in `public` that `anon` or `authenticated` can run is `foundation_current_client
     Claude session Derek asked for) raised A1-A8. Tracked here from now on: A1 change-email via
     Auth, A4 suspended client keeps access, A7 directory optional for self-hosting, A8 self-host
     first business, all **Derek to decide** before the directory is built. A2, A3, A5, A6 overlap
-    #4, #5 and new items. **Open.**
+    #4, #5 and new items. **Decided by Derek:** A7 two modes (b1ead7b); A8 setup script (c5bd9d9);
+    A1 close it (#31). A4 still with Derek. **Open** for A2-A6.
 31. **[measured]** Audit A1 checked by the overseer: signed in as Jordan Price, `PUT
     /auth/v1/user` with a new email gave HTTP 200 and set it as a pending `new_email` (Auth email
     and `public.users.email` unchanged until the link sent to the new address is followed). So a
     user who controls the new address can move their sign-in email, and Auth, `users` and the
-    directory would disagree. **Open:** block in slice (c); a failing test first.
+    directory would disagree. **Derek: close it.** Spec and DECISIONS updated; mailed to foundation
+    (test first). **Open** until merged.
+32. **[confirmed]** Derek: people see "Admin" for the top role; the code stays `owner`.
+    Spec and DECISIONS updated; mailed to foundation (role name, SQL messages) and shell (screen
+    words). **Open** until both are merged.

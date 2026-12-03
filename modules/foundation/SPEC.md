@@ -201,6 +201,7 @@ tooling change, done before slice (b) below).
 | A client always has at least one active owner | Removing or disabling the last owner, **our side included** | "This business needs at least one admin." |
 | Only our side changes a business's plan or account status | Anyone using the app, owners too, changes `clients.plan_code`, `status`, `id` or `created_at` | "Only HorseBenchSuite can change this." |
 | A sign-in email changes only on our side | Anyone using the app changes `users.email`, `id` or `created_at` (it must keep matching Supabase Auth and the directory) | "Only HorseBenchSuite can change this." |
+| No side door for the sign-in email (Derek, 2026-12-02; outside audit A1) | Anyone signed in, any role, asks Supabase Auth to change their own email (`auth.updateUser({ email })`) | Refused, and nothing is left pending: the sign-in email, `users.email` and the directory never change. A change made by our side (service key, Auth admin) still works and keeps all three in step |
 | People join only by invite | Anyone using the app adds a `users` row directly | "New people are added with an invite." |
 | Anyone may change their own name; only owners change other people | A non-owner changes another person's row, or anyone's role or status | "Only an admin can change this." |
 | A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your admin." |
@@ -321,6 +322,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Modules per business | `modules/foundation/db/tests/modules.sql` | Grand River's `foundation_my_modules()` lists the six core modules plus inventory and reports; Other Shop's lists the core ones only. App users can't turn modules on or off. Turning on a module whose `requires` are off is refused, naming them. Core modules can't be turned off. A turned-off module's rows are still there after turning it back on. `foundation_module_is_on` is false for an add-on that's off |
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls to `foundation_create_client_rows` and `foundation_add_invited_user` are all refused; a service-key call creates the client, an invited owner and the core modules |
+| No side door for the sign-in email | a test through the real Supabase Auth API on the local stack (foundation's choice of where), **written first and seen to fail** | An owner, an office user and a tech each call `auth.updateUser({ email })`: refused, and afterwards Auth shows no pending change and the old email still signs in. Our side's Auth admin change still works |
 | Create-client script | `modules/backoffice/service/tests/` (Python) | Creates a business end to end on the local stack; made to fail at each step in turn, it leaves nothing behind and exits 2 naming the step |
 | `invite-user` Edge Function | `modules/foundation/functions/invite-user/` tests | An owner's invite works; an office user, a tech and nobody are refused with "Only an admin can invite people."; a failure at each step leaves nothing behind |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
@@ -419,3 +421,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-02: "Owner" becomes "Admin" in every word people see (Derek): role name, screens and
   messages ("Only an admin can change this.", "This business needs at least one admin.", "Ask
   your admin."). The role code stays `owner`; nothing in the database is renamed
+- 2026-12-02: no side door for the sign-in email (Derek; outside audit A1): a signed-in person's
+  own change-email request to Supabase Auth is refused and leaves nothing pending; only our side
+  changes a sign-in email. Test written first
