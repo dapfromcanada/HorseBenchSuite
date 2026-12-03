@@ -148,7 +148,16 @@ the Auth step, then calls SQL helpers for the database part:
 | What | Built as | Where | Steps |
 | --- | --- | --- | --- |
 | Create a business | **Backoffice Python script** (our side, never in the app; `docs/CONTRACTS.md` §6 exit codes and `--json`) | `modules/backoffice/service/create_client.py` | 1. Auth admin: invite the owner's email. 2. `foundation_create_client_rows(...)`. 3. `backoffice_directory_write`: add the client and the owner's login. **All or nothing:** if any step fails, it undoes the steps already done and exits 2, naming the step |
-| Invite a staff member | **Supabase Edge Function** `invite-user` (called by the app with the owner's sign-in) | `modules/foundation/functions/invite-user/` | 1. Check the caller is signed in and an active owner (`foundation_client_is_owner`); otherwise refuse: "Only an owner can invite people." 2. Auth admin: invite the email. 3. `foundation_add_invited_user(...)`. 4. `backoffice_directory_write`: add the login. All or nothing, as above |
+| Invite a staff member | **Supabase Edge Function** `invite-user` (called by the app with the owner's sign-in) | `modules/foundation/functions/invite-user/` | 1. Check the caller is signed in and an active owner (`foundation_client_is_owner`); otherwise refuse: "Only an owner can invite people." 2. Auth admin: invite the email. 3. `foundation_add_invited_user(...)`. 4. `backoffice_directory_write`: add the login (hosted only). All or nothing, as above |
+
+**Self-hosted: the first business (Derek, 2026-12-02).** A self-hoster makes their business and
+first owner by running the same create-client script once on their own computer, in
+self-hosted mode: it does steps 1 and 2 and skips step 3 (no directory). It needs their own
+database's service key, which they own; the key is read from their environment and never goes
+into the app or Git. There is no "create your business" screen in the app in either mode. After
+that, inviting staff works the same way, and `invite-user` skips step 4 when the server's
+settings say there is no directory. One script, one set of helpers, so a business is always made
+the same way.
 
 Edge Functions live in the module's own folder, like its `db/` files. `tools/sync_modules.py`
 must copy `modules/<module>/functions/<name>/` to `supabase/functions/<name>/` (overseer's
@@ -356,6 +365,8 @@ doesn't build.
 - [ ] Hosted mode: every sign-in goes through `directory_lookup`; self-hosted mode (an address in
       the settings) connects straight there and never calls the directory; both tested
 - [ ] A hosted build has no database address built in except the directory's own
+- [ ] Self-hosted mode: the create-client script makes a business and owner with no directory
+      step, and `invite-user` skips the directory; both tested on the local stack
 - [ ] Creating a business, accepting the owner invite, sign in, sign out and reset work on the
       local stack; there is no public "Create account" page
 - [ ] The known-answer test runs end to end with stubs (see `tests/known_answer/SPEC.md`)
@@ -401,3 +412,7 @@ list (foundation, customers, people, jobs, scheduling, money).
   by invite; anyone may change their own name, only owners change others; the audit log and the
   last-owner rule also bind our side
 - 2026-12-02: two modes (Derek): self-hosting is allowed, so the directory is used only when we host. An address in the app's settings means self-hosted: sign in straight there, no directory. A hosted build must have no address set (checked)
+- 2026-12-02: self-hosted first business (Derek): the self-hoster runs the same create-client
+  script once in self-hosted mode (no directory step), with their own service key from their
+  environment; no in-app "create business" screen; `invite-user` skips the directory when there
+  is none
