@@ -131,7 +131,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "foundation_add_invited_user":
+            "backoffice_directory_write":
+{ Args: { "action": string,"args"?: Json }; Returns: Json
+                           },
+"directory_lookup":
+{ Args: { "email": string }; Returns: {
+              "api_url": string,"public_key": string,"status": string
+            }[]
+                           },
+"foundation_add_invited_user":
 { Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
                            },
 "foundation_auth_facts":

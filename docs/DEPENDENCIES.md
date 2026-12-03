@@ -35,7 +35,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | audit_log | foundation | owners of each business (own rows only); written only by `foundation_audit()` |
 | modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
 | setup_steps (planned, Phase 0) | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
-| directory.clients, directory.logins (planned, Phase 0) | backoffice | written only by `backoffice_directory_write`; the app reads only through `directory_lookup` |
+| directory.clients, directory.logins, directory.default_address | backoffice | nobody directly (no app role, not even service_role); written only by `backoffice_directory_write`; the app reads only through `directory_lookup`. Hosted only: a self-hosted copy has the empty schema and never calls it |
+| directory.hash_key | backoffice | nobody: read only inside the directory's own functions |
 | _add tables as they are created_ | | |
 
 ## Views
@@ -57,3 +58,5 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
 | `foundation_my_status()` | foundation | The signed-in person: `active`, `disabled`, `client_not_active` (or null) | the app shell, after sign-in, to choose the sign-out message |
 | `foundation_client_is_owner(auth_id)` | foundation | Our side only: (is active owner, client id) | foundation `invite-user` Edge Function |
+| `backoffice_directory_write(action, args jsonb)` | backoffice | Our side only (service_role): the one directory writer; actions in `modules/backoffice/MODULE.md` | backoffice create-client script (hosted mode); foundation `invite-user` (hosted only); the seed (default address, fake shops) |
+| `directory_lookup(email)` | backoffice | Anyone: (api_url, public_key, status) for the email's business, or the default address | the app shell's sign-in and reset (hosted mode only) |
