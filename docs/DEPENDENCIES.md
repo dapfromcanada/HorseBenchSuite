@@ -55,4 +55,5 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_undo_create_client(client_id)` | foundation | Our side only: undo a just-created business | backoffice create-client script |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | foundation | Our side only: add an invited person | foundation `invite-user` Edge Function |
 | `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
+| `foundation_my_status()` | foundation | The signed-in person: `active`, `disabled`, `client_not_active` (or null) | the app shell, after sign-in, to choose the sign-out message |
 | `foundation_client_is_owner(auth_id)` | foundation | Our side only: (is active owner, client id) | foundation `invite-user` Edge Function |

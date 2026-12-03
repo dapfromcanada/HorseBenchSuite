@@ -98,28 +98,28 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d2');  -- office
 select throws_ok($$update public.users set role = 'office' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t change someone''s role');
+                 '42501', 'Only an admin can change this.', 'office can''t change someone''s role');
 select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t turn a user off');
+                 '42501', 'Only an admin can change this.', 'office can''t turn a user off');
 select throws_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t make themself owner');
+                 '42501', 'Only an admin can change this.', 'office can''t make themself owner');
 select throws_ok($$update public.clients set name = 'Renamed by office'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t change business settings');
+                 '42501', 'Only an admin can change this.', 'office can''t change business settings');
 select throws_ok($$update public.clients set time_zone = 'America/Vancouver'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t change the time zone');
+                 '42501', 'Only an admin can change this.', 'office can''t change the time zone');
 select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
-                 '42501', 'Only an owner can change this.', 'office can''t remove a user');
+                 '42501', 'Only an admin can change this.', 'office can''t remove a user');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d3');  -- tech
 select throws_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
-                 '42501', 'Only an owner can change this.', 'tech can''t make themself owner');
+                 '42501', 'Only an admin can change this.', 'tech can''t make themself owner');
 select throws_ok($$update public.users set full_name = 'Someone Else' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
-                 '42501', 'Only an owner can change this.', 'tech can''t change another person''s name');
+                 '42501', 'Only an admin can change this.', 'tech can''t change another person''s name');
 select throws_ok($$update public.users set status = 'active' where id = 'd0000000-0000-4000-8000-0000000000d5'$$,
-                 '42501', 'Only an owner can change this.', 'tech can''t turn a user back on');
+                 '42501', 'Only an admin can change this.', 'tech can''t turn a user back on');
 select throws_ok($$update public.clients set currency = 'USD'$$,
-                 '42501', 'Only an owner can change this.', 'tech can''t change business settings');
+                 '42501', 'Only an admin can change this.', 'tech can''t change business settings');
 select lives_ok($$update public.users set full_name = 'Daniel Tech' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
                 'tech can fix their own name');
 select pg_temp.sign_out();
@@ -164,17 +164,17 @@ select is((select name from public.clients where id = 'd0000000-0000-4000-8000-0
 -- d1 is the only active owner (d4 is an owner, but only invited).
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
 select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
-                 '23514', 'This business needs at least one owner.', 'the last owner can''t turn themself off');
+                 '23514', 'This business needs at least one admin.', 'the last owner can''t turn themself off');
 select throws_ok($$update public.users set role = 'office' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
-                 '23514', 'This business needs at least one owner.', 'the last owner can''t step down');
+                 '23514', 'This business needs at least one admin.', 'the last owner can''t step down');
 select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
-                 '23514', 'This business needs at least one owner.', 'the last owner can''t remove themself');
+                 '23514', 'This business needs at least one admin.', 'the last owner can''t remove themself');
 select pg_temp.sign_out();
 
 select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
-                 '23514', 'This business needs at least one owner.', 'our side can''t turn off the last owner either');
+                 '23514', 'This business needs at least one admin.', 'our side can''t turn off the last owner either');
 select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-0000000000d1'$$,
-                 '23514', 'This business needs at least one owner.', 'our side can''t remove the last owner either');
+                 '23514', 'This business needs at least one admin.', 'our side can''t remove the last owner either');
 
 -- With a second active owner, the first can step down.
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
@@ -187,7 +187,7 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d2');
 select throws_ok($$update public.users set status = 'disabled' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
-                 '23514', 'This business needs at least one owner.', 'the new last owner can''t turn themself off');
+                 '23514', 'This business needs at least one admin.', 'the new last owner can''t turn themself off');
 select pg_temp.sign_out();
 
 select * from finish();
