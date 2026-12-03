@@ -55,7 +55,7 @@ All in the `public` schema. Times are `timestamptz` (UTC). Money is integer cent
 | --- | --- | --- | --- |
 | `clients` | One business using HorseBenchSuite | `id` uuid key; `name` text, required; `time_zone` text, required, a real zone name, default `America/Toronto`; `currency` text, 3 capital letters, default `CAD`; `plan_code` → `plans`; `status` `active` / `suspended` / `closed`; `created_at`. **Business details** (filled in during setup, empty until then): `legal_name` text; `street`, `city` text; `province` text, a Canadian province or territory code (`ON`, `AB`, ...); `postal_code` text, Canadian format (`A1A 1A1`); `country` text, default `CA`; `phone` text; `tax_number` text, GST/HST format `123456789RT0001`; `tax_registered` boolean (false = not registered for GST/HST, so no tax number); `setup_done_at` | Yes. It is the client: a user sees only the row where `id` is their client |
 | `users` | One person who can sign in | `id` uuid key = the Supabase Auth user; `client_id` → `clients`, required; `full_name` text, required; `email` text, required; `role` → `roles`; `status` `active` / `invited` / `disabled`; `created_at` | Yes |
-| `roles` | One role a user can have | `code` text key (`owner`, `office`, `tech`); `name`; `description` | No: the same list for everyone, read-only to the app |
+| `roles` | One role a user can have | `code` text key (`owner`, `office`, `tech`); `name`; `description`. **People see "Admin" for the `owner` code** (Derek, 2026-12-02): `name` is `Admin`, and every word on a screen or in a message says admin. The code stays `owner` and people never see it | No: the same list for everyone, read-only to the app |
 | `plans` | One price plan | `code` text key (`solo`, `team_5`, `team_10`); `name`; `price_cents` integer; `currency`; `max_people` integer | No: read-only to the app |
 | `module_versions` | One module's version in this database | `module` text key; `version` text (`0.1.0`); `updated_at` | No: written only by migrations |
 | `modules` | One module that exists in HorseBenchSuite | `code` text key (`jobs`, `money`, ...); `name` text; `core` boolean (always on for every business); `requires` text[] (modules that must be on first, e.g. `manufacturing` requires `inventory`) | No: the same list for everyone; written only by migrations through `foundation_register_module` |
@@ -148,7 +148,7 @@ the Auth step, then calls SQL helpers for the database part:
 | What | Built as | Where | Steps |
 | --- | --- | --- | --- |
 | Create a business | **Backoffice Python script** (our side, never in the app; `docs/CONTRACTS.md` §6 exit codes and `--json`) | `modules/backoffice/service/create_client.py` | 1. Auth admin: invite the owner's email. 2. `foundation_create_client_rows(...)`. 3. `backoffice_directory_write`: add the client and the owner's login. **All or nothing:** if any step fails, it undoes the steps already done and exits 2, naming the step |
-| Invite a staff member | **Supabase Edge Function** `invite-user` (called by the app with the owner's sign-in) | `modules/foundation/functions/invite-user/` | 1. Check the caller is signed in and an active owner (`foundation_client_is_owner`); otherwise refuse: "Only an owner can invite people." 2. Auth admin: invite the email. 3. `foundation_add_invited_user(...)`. 4. `backoffice_directory_write`: add the login (hosted only). All or nothing, as above |
+| Invite a staff member | **Supabase Edge Function** `invite-user` (called by the app with the owner's sign-in) | `modules/foundation/functions/invite-user/` | 1. Check the caller is signed in and an active owner (`foundation_client_is_owner`); otherwise refuse: "Only an admin can invite people." 2. Auth admin: invite the email. 3. `foundation_add_invited_user(...)`. 4. `backoffice_directory_write`: add the login (hosted only). All or nothing, as above |
 
 **Self-hosted: the first business (Derek, 2026-12-02).** A self-hoster makes their business and
 first owner by running the same create-client script once on their own computer, in
@@ -195,15 +195,15 @@ tooling change, done before slice (b) below).
 | Not signed in = no client data | Anonymous read of any client table | Nothing returned |
 | Signed in but no client = no client data | A Supabase user with no `users` row | Nothing returned |
 | Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client_rows`, `foundation_add_invited_user` or `backoffice_directory_write` | Refused: "New businesses are set up by HorseBenchSuite." |
-| Only an owner invites | A non-owner (or nobody) calls the `invite-user` Edge Function | Refused: "Only an owner can invite people." |
+| Only an owner invites | A non-owner (or nobody) calls the `invite-user` Edge Function | Refused: "Only an admin can invite people." |
 | Creating or inviting is all or nothing | Any step of the create-client script or `invite-user` fails | Every step already done is undone; nothing half-made is left (no client without an owner, no login without a user) |
-| Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an owner can change this." |
-| A client always has at least one active owner | Removing or disabling the last owner, **our side included** | "This business needs at least one owner." |
+| Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an admin can change this." |
+| A client always has at least one active owner | Removing or disabling the last owner, **our side included** | "This business needs at least one admin." |
 | Only our side changes a business's plan or account status | Anyone using the app, owners too, changes `clients.plan_code`, `status`, `id` or `created_at` | "Only HorseBenchSuite can change this." |
 | A sign-in email changes only on our side | Anyone using the app changes `users.email`, `id` or `created_at` (it must keep matching Supabase Auth and the directory) | "Only HorseBenchSuite can change this." |
 | People join only by invite | Anyone using the app adds a `users` row directly | "New people are added with an invite." |
-| Anyone may change their own name; only owners change other people | A non-owner changes another person's row, or anyone's role or status | "Only an owner can change this." |
-| A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your owner." |
+| Anyone may change their own name; only owners change other people | A non-owner changes another person's row, or anyone's role or status | "Only an admin can change this." |
+| A disabled user can't sign in or read | Disabled user's session | Signed out: "This account is turned off. Ask your admin." |
 | The audit log is add-only | Any edit or delete of an `audit_log` row, **our side included**; any row added through the app | "The audit log can't be changed." / "The audit log is written by the database only." |
 | Business details are real values | A province that isn't a Canadian code, a postal code not in `A1A 1A1` form, a tax number not in `123456789RT0001` form, or `tax_registered` true with no tax number | "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
 | Only our side turns modules on or off | Anyone using the app calls `foundation_turn_module_on`/`_off` or writes `client_modules` | Refused: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." |
@@ -227,9 +227,9 @@ All are **Form** layout (`GUI_Standards.md` §3). No screen says who has an acco
 | --- | --- |
 | Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" No "Create account" link |
 | Forgot password | Email, "Send reset link". Always says: "If that email has an account, we sent a reset link." |
-| Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your owner to send a new one." |
+| Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your admin to send a new one." |
 | Menu | Built after sign-in from `foundation_my_modules()`: one item per module that's on, nothing for modules that are off. Never a fixed list in the app |
-| Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". While setup isn't finished, an owner sees "Finish setting up" with a link to the setup list; others see "Your owner is still setting up the business." Real dashboard later |
+| Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". While setup isn't finished, an owner sees "Finish setting up" with a link to the setup list; others see "Your admin is still setting up the business." Real dashboard later |
 | Setup list | Owner only. Every step from `foundation_setup_overview()` in order: title, done or what's missing, and "Start" only when the steps before it are done. Opens each module's own setup screen |
 
 **Foundation's own screen** (in `modules/foundation/ui/`, per `docs/CONTRACTS.md` §9):
@@ -322,7 +322,7 @@ in Canada don't have to register for GST/HST, and then they have no number and c
 | Audit log add-only | `modules/foundation/db/tests/audit.sql` | Edits and deletes refused; a role change writes one row |
 | Only our side creates a business | `modules/foundation/db/tests/create_client.sql` | Anonymous, owner, office and tech calls to `foundation_create_client_rows` and `foundation_add_invited_user` are all refused; a service-key call creates the client, an invited owner and the core modules |
 | Create-client script | `modules/backoffice/service/tests/` (Python) | Creates a business end to end on the local stack; made to fail at each step in turn, it leaves nothing behind and exits 2 naming the step |
-| `invite-user` Edge Function | `modules/foundation/functions/invite-user/` tests | An owner's invite works; an office user, a tech and nobody are refused with "Only an owner can invite people."; a failure at each step leaves nothing behind |
+| `invite-user` Edge Function | `modules/foundation/functions/invite-user/` tests | An owner's invite works; an office user, a tech and nobody are refused with "Only an admin can invite people."; a failure at each step leaves nothing behind |
 | Directory locked down | `modules/foundation/db/tests/directory.sql` | Anonymous and signed-in users can't read or change `directory.*`; a non-public key is refused; a lookup of a known and an unknown email give the same shape of answer; creating a business and inviting a user add their login rows |
 | Create, invite, set password, sign in, reset | known-answer test step 1 (`tests/known_answer/SPEC.md`) | Through the real Supabase API and the directory lookup, with the mail catcher |
 | No service key in the web app | a check in `tools/` | Finds none |
@@ -416,3 +416,6 @@ list (foundation, customers, people, jobs, scheduling, money).
   script once in self-hosted mode (no directory step), with their own service key from their
   environment; no in-app "create business" screen; `invite-user` skips the directory when there
   is none
+- 2026-12-02: "Owner" becomes "Admin" in every word people see (Derek): role name, screens and
+  messages ("Only an admin can change this.", "This business needs at least one admin.", "Ask
+  your admin."). The role code stays `owner`; nothing in the database is renamed
