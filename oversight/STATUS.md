@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. Mailed 2026-12-03 (one piece, test first): "Admin" words, close the email side door, lock out a business that isn't active. Then the `invite-user` Edge Function, after the directory |
+| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. 2026-12-03: "Admin" words, email side door closed, inactive businesses locked out, `foundation_my_status()`: merged `21be728` (270 pgTAP passed, 0 failed; Auth API test 2 OK). Next: the `invite-user` Edge Function, after the directory |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |

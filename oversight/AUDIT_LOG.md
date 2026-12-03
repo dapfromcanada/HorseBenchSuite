@@ -113,7 +113,8 @@ the 24 screenshot images as the reference images.
 24. **[confirmed]** The app can't tell a disabled person from one with no `users` row (row rules
     hide both); both get the disabled message. **Open:** for slice (c)/(d), foundation may need
     `foundation_my_status()` if they should differ. **2026-12-03:** now needed (a locked-out
-    business must get its own message); mailed to foundation with the A4 lock-out.
+    business must get its own message). **Fixed** in foundation (`foundation_my_status()`, merged `21be728`); shell
+    still to use it.
 25. **[confirmed]** Invite links must use `redirect_to = <app>/set-password?kind=invite`.
     **Open:** goes in the slice (c) task note (with #17 and #18).
 26. **[measured]** The bottom bar with one item fills the whole bar in the selected colour.
@@ -153,7 +154,24 @@ in `public` that `anon` or `authenticated` can run is `foundation_current_client
     and `public.users.email` unchanged until the link sent to the new address is followed). So a
     user who controls the new address can move their sign-in email, and Auth, `users` and the
     directory would disagree. **Derek: close it.** Spec and DECISIONS updated; mailed to foundation
-    (test first). **Open** until merged.
+    (test first). **Fixed:** merged `21be728` (trigger on `auth.users.email_change`).
 32. **[confirmed]** Derek: people see "Admin" for the top role; the code stays `owner`.
     Spec and DECISIONS updated; mailed to foundation (role name, SQL messages) and shell (screen
-    words). **Open** until both are merged.
+    words). Foundation part merged `21be728`. **Open** until shell's words are merged.
+## 2026-12-03: check of foundation's Admin words, email side door, lock-out (merged `21be728`)
+
+All **[measured]** on `foundation/phase0` at `e127445` (same tree as the merge): pgTAP 270
+passed, 0 failed; `modules/foundation/tests` (Auth API) 2 OK; Playwright 34 passed; check_seed 101
+passed, 0 failed; tools 71 OK; sync and types match. Overseer probes as Jordan Price: own email
+change HTTP 500, nothing pending; Grand River suspended with the session open: 0 users, 0 clients,
+a rename changed nothing, `foundation_my_status` = `client_not_active`; Other Shop unaffected;
+active again: all 8 users back.
+
+33. **[measured]** A refused email change still makes Supabase Auth send "confirm your new email"
+    mails (to the old and new address) before the save is refused; the links are dead. The app
+    gets HTTP 500 "Error sending email change email". **Open:** shell shows "Only HorseBenchSuite
+    can change this." if the app ever calls it; no database fix for the mails.
+34. **[confirmed]** `modules/foundation/tests/test_email_side_door.py` isn't pgTAP, so
+    `supabase test db` doesn't run it. It is the guard against a Supabase upgrade reopening the
+    side door. **Open:** part of audit A2 (one command runs every test); the overseer's run
+    includes it meanwhile.
