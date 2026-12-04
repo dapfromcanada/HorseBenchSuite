@@ -1,15 +1,16 @@
 # MODULE: backoffice
 
-**Version:** 0.0.1 · **Status:** slice (c) part 1 built (the directory) · **Last verified against code:** the commit that adds the directory (see Changes)
-**Owner of:** the `directory` schema · **Depends on:** nothing yet (the create-client script, part 3, will use foundation's helpers)
+**Version:** 0.0.2 · **Status:** slice (c) built: the directory and the create-client script · **Last verified against code:** the commit that adds the create-client script (see Changes)
+**Owner of:** the `directory` schema · **Depends on:** foundation (create and undo helpers, plans, time zone check)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-Keeps the directory: where each hosted business lives, found at sign-in by email, with no client
-business data and never an admin key. (Provisioning, update rollout and billing: not built yet.)
+Keeps the directory (where each hosted business lives, found at sign-in by email, with no client
+business data and never an admin key) and creates businesses with their first Admin (the
+create-client script). Update rollout and billing: not built yet.
 
 **Hosted only.** A self-hosted copy runs the same migration, so the `directory` schema exists
 there, but it stays empty and the app never calls it. Nothing in a business's own database needs
@@ -34,15 +35,16 @@ own functions. It is never in Git. A `db reset` makes a new key; fine, since no 
 outside the database. (Vault was not used: a locked table is simpler and just as closed here.)
 
 **The default address** is a row written by `backoffice_directory_write('set_default', ...)`,
-never in Git. Locally the seed should write it (shell's part, with the local public key) along
-with the fake shops' rows. Until it is set, every lookup is refused the same way, known email
+never in Git. Locally `tools/set_local_directory.py` writes it (with the local public key) along
+with the fake shops' rows, after each `db reset`. Until it is set, every lookup is refused the same way, known email
 or not ("Sign-in isn't set up yet: the directory has no default address.").
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
-| (none) | | |
+| `foundation_create_client_rows(...)`, `foundation_undo_create_client(client_id)` | foundation | create-client steps 2 and its undo |
+| `plans` (`code`), `foundation_is_time_zone(zone)` | foundation | create-client checks the plan and time zone before anything is made |
 
 ## What it offers other modules
 
@@ -66,6 +68,33 @@ or not ("Sign-in isn't set up yet: the directory has no default address.").
 Errors: `22023` bad input or a non-public key; `P0002` no such client or login; `23505` email
 already used; `P0001` remove_client with logins left; `23514` an unknown status or placement.
 
+## The create-client script
+
+`service/create_client.py`: our side only, never in the app. Makes a business and invites its
+first Admin (the role code stays `owner`). Tests: `service/tests/test_create_client.py`.
+
+    python modules/backoffice/service/create_client.py --name "..." --admin-email ... \
+        --admin-name "..." --plan solo [--time-zone America/Toronto] [--mode hosted|self-hosted]
+        [--app-url http://...] [--json]
+
+- **Settings, environment only:** `HBS_MODE` (`hosted` | `self-hosted`; `--mode` overrides),
+  `HBS_APP_URL` (the app's address, no path; `--app-url` overrides), `SUPABASE_URL` (https
+  unless 127.0.0.1/localhost), `SUPABASE_SERVICE_ROLE_KEY` (never an argument, never printed),
+  `SUPABASE_ANON_KEY` (hosted only: the public key saved in the directory). Same names as
+  `invite-user`.
+- **Steps:** (1) Auth admin **create user**, then invite that id only, link
+  `<app>/set-password?kind=invite`; an email with any sign-in is refused here before any email
+  goes out: "This email can't be invited. Contact HorseBenchSuite if this is wrong." (2)
+  `foundation_create_client_rows`. (3) Hosted only: directory `add_client` then `add_login`.
+  Self-hosted mode never calls the directory.
+- **All or nothing:** a failure undoes, in reverse, only what this run made (directory login,
+  directory client, `foundation_undo_create_client`, the Auth user it created) and exits 2 with
+  `step` = `auth_invite` | `create_rows` | `directory`. If an undo fails, `left_behind` lists it.
+- **Exit codes:** 0 made; 1 bad input (`step` = `input`, nothing done); 2 refused or failed at
+  a step; 3 settings missing or wrong (nothing done) or unexpected error. `--json` prints one
+  object: `status`, `summary`, `counts`, `problems`, `step`, and on success `client_id`,
+  `admin_user_id`, `admin_email`, `mode`. Raw Auth or database messages go to stderr only.
+
 ## Rules it enforces
 
 | Rule | Where (constraint, function, screen) | Test |
@@ -75,6 +104,7 @@ already used; `P0001` remove_client with logins left; `23514` an unknown status 
 | The directory never holds an admin key: `public_key` is an anon JWT (payload `role` = `anon`) or an `sb_publishable_` key; anything else refused, naming the client | trigger `check_public_key` on `clients` and `default_address` (so even a direct postgres write is checked) | §4 |
 | Emails stored only as keyed hashes; any case finds the same business | `directory.email_hash` | §5, §6 |
 | The lookup never shows who has an account: one row of the same shape for every email | `directory_lookup` | §3, §6, §7 |
+| Creating a business is all or nothing, and never re-sends, changes or deletes a sign-in it didn't create | `service/create_client.py` | `service/tests/test_create_client.py` (forced failure at each step; pending invitee, signed-up and bare sign-ins untouched) |
 
 ## Screens
 
@@ -92,10 +122,13 @@ already used; `P0001` remove_client with logins left; `23514` an unknown status 
 - No call limit on `directory_lookup` (Phase 0, local only; an Edge Function in front before going live).
 - The JWT check reads the payload's `role` only; it can't verify the signature (no secret here).
 - A known email answers a little slower than an unknown one could in theory (one more join); not measured.
-- Create-client script not built yet (part 3; it needs a self-hosted mode that skips the directory step).
+- Create-client: a business's `api_url` in the directory is `SUPABASE_URL` (one database per run); pods and moving a client come later.
+- Create-client: an invite email sent at step 1 can't be recalled if a later step fails; its link then leads nowhere (tested).
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-03: the directory: schema `directory`, keyed email hash (key made in the database),
   `backoffice_directory_write`, public-key check, `directory_lookup`; `db/tests/directory.sql` (73 tests)
+- 2026-12-04: the create-client script (`service/create_client.py`), hosted and self-hosted, all or
+  nothing, create-first (never re-sends); `service/tests/test_create_client.py` (15 tests)
