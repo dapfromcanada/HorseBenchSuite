@@ -115,7 +115,7 @@ the directory free of personal data while still finding the client.
 
 **Sign-in, step by step:** the user types email and password → the app calls
 `directory_lookup(email)` → connects to the returned address → signs in with Supabase Auth
-there. Password reset uses the same lookup first. A `suspended` or `closed` client: sign-in
+there. Password reset uses the same lookup first. A `suspended`, `closed` or `moving` client: sign-in
 stops with "This business's account is not active. Contact HorseBenchSuite."
 
 **In Phase 0** there is one local database, so every row points to the same local address. The
@@ -432,3 +432,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-03: matching what backoffice built (merged with Derek's OK): the directory test lives in
   `modules/backoffice/db/tests/directory.sql`; the writer also has `remove_client` (for the
   create-client undo) and `set_default` (the unknown-email address, kept in the database, not Git)
+- 2026-12-04: matching what shell built (merged with Derek's OK): `moving` stops sign-in like
+  `suspended` and `closed` (the rules table already said so); Forgot password for a business
+  that isn't active sends no email and shows the usual words, so it reveals nothing

@@ -192,3 +192,20 @@ get the default. Security-definer functions in `public` runnable by app roles:
     "same shape". **Open:** revisit with the lookup call limit (#9) before hosting goes live.
 36. **[confirmed]** Hosted sign-in needs the seed to write the default address and the fake
     shops' directory rows through `backoffice_directory_write`. **Open:** shell's slice (c) piece.
+## 2026-12-04: check of slice (c), shell's sign-in through the directory (merged `4a4ec7e`)
+
+All **[measured]** on `shell/phase0` at `68a92e0` (same tree as the merge), after `supabase stop`
+and `start` (its `config.jsonc` adds a redirect URL): pgTAP 343 passed, 0 failed; Playwright 43
+passed (24 screenshots unchanged); Auth API test 2 OK; tools 82 OK; check_seed 117 passed, 0 failed
+after `tools/set_local_directory.py` (it fails the 16 directory checks without it, as designed);
+sync and types match. Overseer checks: no JWT, `sb_secret_`, real `sb_publishable_` key or the test
+password in the diff; `vite build` with both modes set, and with a secret directory key, each stop
+with a plain message. #36 **fixed** (rows written after each reset, key read at run time).
+
+37. **[confirmed]** With no `users` row the app now says "This account isn't set up yet. Ask your
+    admin." (words chosen by shell). **Derek to decide** (keep or change), with #22.
+38. **[confirmed]** Hosted mode does one `directory_lookup` per page load and can't reload into
+    the app while the directory is down. **Open:** size the lookup call limit (#9) for it before
+    hosting goes live.
+39. **[confirmed]** Invite senders must use `redirect_to = <app>/set-password?kind=invite` (#25).
+    **Open:** goes in the `invite-user` and create-client task notes.

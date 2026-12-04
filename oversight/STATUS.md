@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). Next: slice (c) directory (backoffice, task mailed, agent not started yet) |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Slice (c) left: foundation's `invite-user`, backoffice's create-client script |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -44,6 +44,6 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Agent copies (`.agent-copies\<name>\`) | in progress | Inside the main folder, gitignored; `foundation` (marker) and `shell` (no marker) set up 2026-12-01 |
 | Local Supabase stack | done | 2026-12-01, `5b838f3` (shell agent): CLI 3.4.0, `supabase/config.jsonc`, project `HorseBenchSuite`, Postgres 17. Checked by the overseer: no keys committed, 50 passed, 0 failed |
 | Shared mailbox (`mail\`) | done | 2026-12-01, `059af39`; first task and report went through it |
-| Web app shell (`apps/web/`) | done | 2026-12-02, shell agent, merged `f4754e8`: frame, tokens, lint rule, Sign in / Forgot password / Set password / Home. Playwright 34 passed, 0 failed; 24 reference images approved by Derek. Menu holds only Home until slice (d) |
+| Web app shell (`apps/web/`) | done | 2026-12-02, shell agent, merged `f4754e8`: frame, tokens, lint rule, Sign in / Forgot password / Set password / Home. Playwright 34 passed, 0 failed; 24 reference images approved by Derek. Menu holds only Home until slice (d). 2026-12-04, merged `4a4ec7e`: hosted and self-hosted sign-in through the directory, build check, `foundation_my_status` messages, Admin words; Playwright 43 passed |
 | Fake test shop (`supabase/seed/`) | done | 2026-12-01, shell agent (`ecf482d`, `900c540`), merged `0ee7c11`: Grand River (8 people, 5 customers, 40 parts, 360 jobs) and Other Shop. On main: db reset clean, 138 pgTAP, check_seed 101 passed, 0 failed, tools 64 passed |
 | End-to-end known-answer test | not started | Phase 0; spec approved 2026-12-01 (`tests/known_answer/SPEC.md`) |
