@@ -52,8 +52,8 @@ Anything else in `modules/<name>/` goes through a request by mail.
    work yourself: its branch, its diff, and every test, run here.
 4. Good: merge into `main`, update `STATUS.md`, refresh the other copies from `main`, move the
    reply to `mail\overseer\done\`. Not good: send a new note saying exactly what to fix.
-   Merging needs no OK from Derek once your own checks pass; tell him after (his call,
-   2026-12-04). Pushing to GitHub still waits for his yes.
+   Merging and pushing `main` need no OK from Derek once your own checks pass; tell him after
+   (his call, 2026-12-04). Never push agent branches or force-push.
 
 ## Agent copies
 
