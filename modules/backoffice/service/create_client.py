@@ -184,36 +184,46 @@ def check_input(s: dict[str, str], name: str, email: str, admin_name: str, plan:
 # ------------------------------------------------------------------ the steps
 
 def undo(s: dict[str, str], done: dict[str, object]) -> list[str]:
-    """Undo in reverse order. Only what this run made. Returns what could NOT be undone."""
+    """Undo in reverse order, only what this run made. Returns what could NOT be undone.
+
+    Never raises: an undo step that fails, or can't reach the database, is listed and the later
+    steps are still tried where that's safe. The directory client waits for its login (it is
+    refused while one is left); the Auth user waits for the business rows (users.id points at it).
+    The business rows don't depend on the directory, so they are tried either way."""
     left: list[str] = []
+
+    def attempt(what: str, do) -> bool:  # noqa: ANN001
+        try:
+            code, body = do()
+        except Exception as exc:  # noqa: BLE001 - CannotRun or anything else: report, go on
+            log(f"undo {what}: {exc}")
+            left.append(what)
+            return False
+        if code >= 300:
+            log(f"undo {what}: {raw_message(code, body)}")
+            left.append(what)
+            return False
+        return True
+
+    login_gone = True
     if done.get("login"):
-        code, body = rpc(s, "backoffice_directory_write",
-                         {"action": "remove_login", "args": {"email": done["email"]}})
-        if code >= 300:
-            log(f"undo directory login: {raw_message(code, body)}")
-            left.append("directory login")
-    if done.get("directory_client") and "directory login" not in left:
-        code, body = rpc(s, "backoffice_directory_write",
-                         {"action": "remove_client", "args": {"client_id": done["client_id"]}})
-        if code >= 300:
-            log(f"undo directory client: {raw_message(code, body)}")
+        login_gone = attempt("directory login", lambda: rpc(
+            s, "backoffice_directory_write",
+            {"action": "remove_login", "args": {"email": done["email"]}}))
+    if done.get("directory_client"):
+        if login_gone:
+            attempt("directory client", lambda: rpc(
+                s, "backoffice_directory_write",
+                {"action": "remove_client", "args": {"client_id": done["client_id"]}}))
+        else:
             left.append("directory client")
-    elif done.get("directory_client"):
-        left.append("directory client")
-    rows_ok = True
+    rows_gone = True
     if done.get("client_id"):
-        code, body = rpc(s, "foundation_undo_create_client", {"client_id": done["client_id"]})
-        if code >= 300:
-            log(f"undo business: {raw_message(code, body)}")
-            left.append("business and Admin rows")
-            rows_ok = False
+        rows_gone = attempt("business and Admin rows", lambda: rpc(
+            s, "foundation_undo_create_client", {"client_id": done["client_id"]}))
     if done.get("auth_id"):
-        # users.id points at the Auth user, so it can go only once the rows are gone.
-        if rows_ok:
-            code, body = call(s, "DELETE", f"/auth/v1/admin/users/{done['auth_id']}")
-            if code >= 300:
-                log(f"undo Auth user {done['auth_id']}: {raw_message(code, body)}")
-                left.append("Auth user")
+        if rows_gone:
+            attempt("Auth user", lambda: call(s, "DELETE", f"/auth/v1/admin/users/{done['auth_id']}"))
         else:
             left.append("Auth user")
     return left
@@ -292,33 +302,22 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     except StepFailed as exc:
         if exc.detail:
             log(f"{exc.step} failed: {exc.detail}")
-        left = undo(s, done) if s and done.get("auth_id") else []
-        words = f"{exc.message} ({STEP_WORDS[exc.step]})"
-        if exc.message == CANT_INVITE:
-            words = exc.message
+        words = exc.message if exc.message == CANT_INVITE else f"{exc.message} ({STEP_WORDS[exc.step]})"
         result.update(status="fail", exit=2, step=exc.step, summary=words, problems=[words])
-        if left:
-            result["left_behind"] = left
-            result["problems"] = [words, f"Undo incomplete: {', '.join(left)}."]
-            log(f"{exc.step} failed and the undo was incomplete: {', '.join(left)}")
     except CannotRun as exc:
-        left = undo(s, done) if s and done.get("auth_id") else []
         result.update(status="could_not_run", exit=3, summary=str(exc), problems=[str(exc)])
-        if left:
-            result["left_behind"] = left
-    except Exception as exc:  # an unhandled error is 3, never 0 (CONTRACTS.md section 6)
+    except Exception as exc:  # an unhandled error is 3, never 0 or 1 (CONTRACTS.md section 6)
         log(f"unexpected error: {exc!r}")
-        left = []
-        if s and done.get("auth_id"):
-            try:
-                left = undo(s, done)
-            except Exception as again:  # noqa: BLE001
-                log(f"undo after an unexpected error failed: {again!r}")
-                left = ["unknown: check the Auth user, business and directory"]
         result.update(status="could_not_run", exit=3, summary="Unexpected error (see stderr).",
                       problems=["Unexpected error (see stderr)."])
+    # Anything this run made and didn't finish is undone, whatever went wrong. undo() never
+    # raises; what it couldn't undo is reported, never hidden (finding #42).
+    if result.get("exit") != 0 and s and done.get("auth_id"):
+        left = undo(s, done)
         if left:
             result["left_behind"] = left
+            result["problems"] = [*result["problems"], f"Undo incomplete: {', '.join(left)}."]
+            log(f"failed and the undo was incomplete: {', '.join(left)}")
     return result
 
 

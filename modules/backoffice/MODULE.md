@@ -71,7 +71,8 @@ already used; `P0001` remove_client with logins left; `23514` an unknown status 
 ## The create-client script
 
 `service/create_client.py`: our side only, never in the app. Makes a business and invites its
-first Admin (the role code stays `owner`). Tests: `service/tests/test_create_client.py`.
+first Admin (the role code stays `owner`). Tests: `service/tests/test_create_client.py` (local stack) and `test_create_client_undo.py`
+(no database: the database dropping mid-run).
 
     python modules/backoffice/service/create_client.py --name "..." --admin-email ... \
         --admin-name "..." --plan solo [--time-zone America/Toronto] [--mode hosted|self-hosted]
@@ -89,7 +90,10 @@ first Admin (the role code stays `owner`). Tests: `service/tests/test_create_cli
   Self-hosted mode never calls the directory.
 - **All or nothing:** a failure undoes, in reverse, only what this run made (directory login,
   directory client, `foundation_undo_create_client`, the Auth user it created) and exits 2 with
-  `step` = `auth_invite` | `create_rows` | `directory`. If an undo fails, `left_behind` lists it.
+  `step` = `auth_invite` | `create_rows` | `directory`. The undo also runs when the database drops
+  mid-run (exit 3) or on an unexpected error (exit 3). It never stops on its own errors: each undo
+  step it can't do goes in `left_behind`, and later steps are still tried where safe (the directory
+  client waits for its login, the Auth user for the business rows).
 - **Exit codes:** 0 made; 1 bad input (`step` = `input`, nothing done); 2 refused or failed at
   a step; 3 settings missing or wrong (nothing done) or unexpected error. `--json` prints one
   object: `status`, `summary`, `counts`, `problems`, `step`, and on success `client_id`,
@@ -132,3 +136,5 @@ first Admin (the role code stays `owner`). Tests: `service/tests/test_create_cli
   `backoffice_directory_write`, public-key check, `directory_lookup`; `db/tests/directory.sql` (73 tests)
 - 2026-12-04: the create-client script (`service/create_client.py`), hosted and self-hosted, all or
   nothing, create-first (never re-sends); `service/tests/test_create_client.py` (15 tests)
+- 2026-12-04: create-client undo can't crash (#42): a database drop or error during the undo is
+  listed in `left_behind` with exit 2 or 3, never Python's 1; `test_create_client_undo.py` (7 tests)
