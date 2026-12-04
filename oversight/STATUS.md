@@ -9,7 +9,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Foundation's `invite-user` merged `228ea21`. Slice (c) left: backoffice's create-client script |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Foundation's `invite-user` merged `228ea21`. Backoffice's create-client script merged `75a3ad1`: **slice (c) done**. Next: slices (d) and (e), then the known-answer test |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -32,7 +32,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | manuals | 5 | not started | none | |
 | stations | 5 | not started | none | |
 | manufacturing | 5 | not started | none | |
-| backoffice | 0 (part) | in progress | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Directory merged `c892378` 2026-12-03 (343 pgTAP passed, 0 failed). Next: the create-client script (self-hosted mode, create first like `invite-user`, `kind=invite`) |
+| backoffice | 0 (part) | in progress | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Directory merged `c892378` 2026-12-03 (343 pgTAP passed, 0 failed). 2026-12-04: the create-client script (hosted and self-hosted, create first, undo reports `left_behind`) merged `75a3ad1` (350 pgTAP passed; backoffice Python 22 OK). Phase 0 part done; rest later |
 
 ## Shared pieces
 

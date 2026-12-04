@@ -265,3 +265,21 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 
     **Open:** sent back to backoffice, failing test first. Any error during the undo must give a
     contract exit (2 or 3) with `left_behind`, never a crash.
+
+## 2026-12-04: check of the create-client fix (backoffice agent, `0089c9f`, merged `75a3ad1`)
+
+- **#42 fixed [measured].** The same no-database probe now gives exit 3, `could_not_run`, and
+  `left_behind: ["business and Admin rows", "Auth user"]`, with one JSON object and no crash.
+  Backoffice added 7 tests with no database needed; 6 of them failed before the fix.
+- **#39 fixed [confirmed].** The create-client script also sends `kind=invite`.
+- Full run on the branch after a fresh reset [measured]:
+  - pgTAP 350 passed
+  - check_seed 117 passed, 0 failed
+  - Playwright 43 passed
+  - foundation Python 30 OK
+  - backoffice Python 22 OK
+  - tools OK
+  - sync, types and build pass
+
+  The merged tree differs from the tested one only in this file.
+- **Slice (c) is complete.**
