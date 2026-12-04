@@ -209,3 +209,16 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     hosting goes live.
 39. **[confirmed]** Invite senders must use `redirect_to = <app>/set-password?kind=invite` (#25).
     **Open:** goes in the `invite-user` and create-client task notes.
+## 2026-12-04: check of `invite-user` (foundation agent, `a16f8fe`): sent back, not merged
+
+40. **[measured]** Cross-business: Other Shop invited `pending-…@othershop.test` (Auth invite plus
+    `foundation_add_invited_user`, not yet accepted). Grand River's admin then called `invite-user`
+    with the same email. Supabase Auth re-sent the invite (HTTP 200, same Auth id, a second "You've
+    been invited" email, `invited_at` changed); step 2 refused ("already belongs to a business");
+    the undo then tried to **delete Other Shop's person's Auth user**. Only the foreign key from
+    `users.id` stopped it (HTTP 500, `left_behind: Auth user`). Its tests only tried people who had
+    already accepted, which Auth refuses cleanly. **Open:** sent back to foundation, failing test
+    first: never re-send, change or delete an Auth user the function didn't create.
+41. **[confirmed]** `invite-user` returns the raw Auth or database message in `detail`, and "This
+    email already belongs to a business." tells any admin that an email is signed up somewhere.
+    **Open:** with #40: `detail` to the server log only; neutral wording.
