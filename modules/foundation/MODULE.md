@@ -1,7 +1,7 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function (slice c part 2) · **Last verified against code:** foundation/phase0, 2026-12-04 commit
-**Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
+**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed, the lock-out of inactive businesses, the `invite-user` Edge Function (slice c part 2), and slice (d): modules per business, setup steps, business details and their screen · **Last verified against code:** foundation/phase0, 2026-12-05 commit (slice d)
+**Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 Plans go in GitHub issues. Update it on every commit that changes this module.
@@ -10,22 +10,33 @@ Plans go in GitHub issues. Update it on every commit that changes this module.
 
 Holds each business (`clients`) and the people who sign in to it (`users`), walls every
 business's rows off from every other business's in the database itself, and keeps an add-only
-audit log of changes to businesses and users.
+audit log of changes to businesses and users. Says which modules each business has on, and
+runs foundation's setup step (business details) and the setup list every module joins.
 
 ## Tables it owns
 
-All from `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261203100000_admin_words.sql`).
+From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261203100000_admin_words.sql`); business details, `modules`, `client_modules`, `setup_steps` from `20261205100000_modules_and_setup.sql`.
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
-| `clients` | One business | `id` uuid; `name`; `time_zone` (a real zone, default `America/Toronto`); `currency` (3 capitals, default `CAD`); `plan_code` → `plans`; `status` `active`/`suspended`/`closed`; `created_at`. No business-details columns yet (slice d) |
+| `clients` | One business | `id` uuid; `name`; `time_zone` (a real zone, default `America/Toronto`); `currency` (3 capitals, default `CAD`); `plan_code` → `plans`; `status` `active`/`suspended`/`closed`; `created_at`. **Business details** (empty until setup): `legal_name`, `street`, `city`, `province` (one of the 13 codes), `postal_code` (`A1A 1A1`), `country` (always `CA`), `phone`, `tax_number` (`123456789RT0001`), `tax_registered` (null = not chosen yet), `setup_done_at` (set by the database) |
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
 | `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.0.1` |
+| `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]. Not client data: read by all, written only by migrations through `foundation_register_module` |
+| `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
+| `setup_steps` | One module's setup step | `module` key → `modules`; `title`; `required`; `after` text[]; `screen` (route); `add_on`. Not client data: read by all, migrations only |
 | `audit_log` | One change to a watched row | `id` bigint; `client_id` (no foreign key: history outlives the row); `at`; `actor_user_id`; `table_name`; `row_id`; `action`; `changes` jsonb `{old, new}` |
 
-`roles`, `plans`, `module_versions`: same for everyone, readable by all, no writes by `anon`,
+**The module list.** Foundation's migration registers every module the spec names, so the menu
+and tests have real rows now (only `foundation` exists as code): core `foundation`, `customers`,
+`people`, `jobs`, `scheduling`, `money`; add-ons `inventory`, `reports`, `ai`, `manuals`,
+`stations`, `manufacturing` (requires `inventory`). `backoffice` is our side only and isn't one.
+Each module updates its own row later with `foundation_register_module` in its own migration.
+Foundation's step: "Business details", required, first, route `/setup/business-details`.
+
+`roles`, `plans`, `module_versions`, `modules`, `setup_steps`: same for everyone, readable by all, no writes by `anon`,
 `authenticated` or `service_role` (written by migrations only).
 
 ## What it reads from other modules
@@ -42,17 +53,26 @@ All from `db/migrations/20261201120000_client_wall.sql` (role name changed in `2
 | `foundation_my_status()` | none → text | The app shell, after sign-in, to pick the message when the row rules hide everything: `active` (may use the app; person `active` or `invited`, business active), `disabled` (person turned off; checked first), `client_not_active` (business suspended or closed), null (not signed in or no `users` row). Says nothing about any other business. `authenticated` and `service_role` only |
 | `foundation_protect_table(table)` | a table with `client_id uuid not null` | Every module's migration, once per client-data table. Turns row rules on and forced (read, add, change, delete: own client only; policies `foundation_client_read/add/change/remove`), adds trigger `_foundation_client_id` (fires before other BEFORE triggers), revokes TRUNCATE from the app roles. Safe to run twice. Migrations only (no API execute) |
 | `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id`. If the setting `hbs.audit_reason` is set in the transaction, `changes` also gets `"reason"` (the undo helpers set it to "undone: ...") |
-| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` → uuid | our side only (`service_role`, `postgres`); app users: "New businesses are set up by HorseBenchSuite." | backoffice create-client script. Makes the `clients` row (`active`; `time_zone` null → `America/Toronto`) and the owner's `users` row (`owner`, `invited`); returns the new client id. Refuses: no Auth user ("There is no sign-in for this person."), email not the Auth user's, any case ("The email doesn't match this person's sign-in."), person already in a business ("This person already belongs to a business."), plus the table rules (plan, zone, blank name). **Does not turn on the core modules yet**: a marked `SLICE (d)` place in the function waits for `modules`/`client_modules` |
+| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` → uuid | our side only (`service_role`, `postgres`); app users: "New businesses are set up by HorseBenchSuite." | backoffice create-client script. Makes the `clients` row (`active`; `time_zone` null → `America/Toronto`), the owner's `users` row (`owner`, `invited`) and turns on the six core modules (`client_modules`); returns the new client id. Refuses: no Auth user ("There is no sign-in for this person."), email not the Auth user's, any case ("The email doesn't match this person's sign-in."), person already in a business ("This person already belongs to a business."), plus the table rules (plan, zone, blank name) |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` → void | our side only, same refusal | `invite-user` Edge Function (part 2). Adds a `users` row (`invited`). Refuses: no such business ("There is no such business."), business not `active` ("This business's account is not active. Contact HorseBenchSuite."), and the same person checks as above |
 | `foundation_client_is_owner(auth_id)` → table (`is_owner`, `client_id`) | `service_role` only (app roles: permission denied) | `invite-user` Edge Function. One row: (true, their client) for an active owner of an active business, else (false, null) |
-| `foundation_undo_create_client(client_id)` → void | `service_role` only | Create-client undo. Deletes the business's `users` rows, then the `clients` row. Refuses ("Can't undo: ...") if any person isn't an invited owner, anyone has signed in, or any other `public` table with `client_id` has rows for it; "Nothing to undo: there is no such business." |
+| `foundation_undo_create_client(client_id)` → void | `service_role` only | Create-client undo. Deletes the business's `client_modules` rows, `users` rows, then the `clients` row. Refuses ("Can't undo: ...") if any person isn't an invited owner, anyone has signed in, or any other `public` table with `client_id` has rows for it; "Nothing to undo: there is no such business." |
 | `foundation_undo_invited_user(auth_id)` → void | `service_role` only | Invite undo. Deletes the `users` row. Refuses if not `invited`, signed in, rows point at the person (any foreign key to `users.id`), or they are the business's only admin (undo the business instead); "Nothing to undo: this person isn't in a business." |
 | `foundation_is_our_side()`, `foundation_auth_facts(auth_id)`, `foundation_check_new_person`, `foundation_rows_pointing_at_user` | internal | Helpers for the functions above; `foundation_auth_facts` reads `auth.users` (email, signed in yet) for `service_role` |
 | `foundation_caller_is_owner()` | none → boolean | Internal to the owner rules; true if the signed-in user is an active owner |
 | `foundation_is_time_zone(text)` | zone name → boolean | The `clients.time_zone` check |
 
-Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`
-and the slice (d) functions.
+| `foundation_my_modules()` | none → table (`code`, `name`, `core`) | The app shell: menu, home, setup list. Modules on for the signed-in person's business; core ones always (with or without a `client_modules` row); core first, then by name. Nobody signed in, disabled, or business not active: no rows |
+| `foundation_module_is_on(module)` | code → boolean | Every module's database functions, before new work. Core: true; add-on: its `client_modules` row is on; unknown module or nobody signed in: false |
+| `foundation_turn_module_on(client_id, module)` / `_off` | our side only; app users (who may call it): "Add-ons are turned on by HorseBenchSuite. Ask us to add it." | backoffice (later), tests, the seed. On: needs every required add-on on ("Turn on Inventory first."); already on: nothing changes. Off: core refused ("Core modules can't be turned off."); refused while an on module needs it ("Turn off Manufacturing first.", **a rule foundation added**: needs Derek's OK for the spec); only the switch changes, no data. Unknown business or module: "There is no such business." / "There is no such module." (`P0002`) |
+| `foundation_register_module(code, name, core, requires)` | migrations only (not `anon`, `authenticated`, `service_role`) | Every module's first migration. Adds or updates the row; a required module must exist (`23503`) |
+| `foundation_register_setup_step(module, title, required, after, screen, add_on)` | migrations only | Every module's migration (CONTRACTS §9). Adds or updates the row; the module and each `after` module must exist (`23503`) |
+| `foundation_setup_status()` | none → one row (`done`, `missing` text[]) | The setup list. Signed-in business's details: done when all are filled in (values are checked on save); `missing` in screen order: "Add your legal business name.", "Add your street address.", "Add your city.", "Choose your province or territory.", "Add your postal code.", "Add your phone number.", "Add your GST/HST number, or tick 'Not registered for GST/HST'." No row if nobody is signed in |
+| `foundation_setup_overview()` | none → table (`step_no`, `module`, `title`, `required`, `after`, `screen`, `add_on`, `done`, `missing`, `can_start`) | The app shell's setup list. Steps whose module is on, ordered so each comes after its `after` steps (ties by title); each with its module's `<module>_setup_status()` (none yet: not done, "This step isn't ready yet."); `can_start` when every `after` step in the list is done. An `after` module that's off or has no step holds nothing up; steps in an `after` loop come last and can't start |
+| `foundation_client_v1` (view) | `id`, `name`, `time_zone`, `currency`, `status` | All modules. Signed-in person's business only (`security_invoker`, row rules); read-only; `authenticated`, `service_role` |
+| `foundation_business_v1` (view) | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` | `money`, `reports`. Same rules |
+| `foundation_user_v1` (view) | `id`, `client_id`, `full_name`, `email`, `role`, `status` | All modules. People in the signed-in person's business. Same rules |
+| `foundation_provinces()`, `foundation_details_missing(clients)` | internal | The 13 province codes and names; the missing list for one row |
 
 **Edge Function `invite-user`** (`functions/invite-user/index.ts`, copied to
 `supabase/functions/` by `sync_modules.py`; plain `fetch`, no packages). The app calls
@@ -136,6 +156,10 @@ or `postgres` (migrations, seed).
 | Only our side creates a business or adds a person: "New businesses are set up by HorseBenchSuite." | `foundation_create_client_rows`, `foundation_add_invited_user` (role check); undo and owner helpers not executable by app roles | `create_client.sql` |
 | Undo is all or nothing and never removes a person or business in use | undo helpers | `create_client.sql` |
 | An invited person becomes active when they set their first password; disabled never does | trigger `foundation_activate_invited_user` on `auth.users` | `create_client.sql` |
+| Business details are real values, for everyone (the seed too): "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." (Canada Post letters: no D F I O Q U, no W Z first) / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." (registered, no number) / "Leave the GST/HST number empty when you're not registered for GST/HST." (**added by foundation**: needs Derek's OK for the spec). Saved tidied: trimmed, blank = empty, capitals, postal space added, GST/HST spaces removed. `setup_done_at` set by the database when complete, emptied when something required is cleared; the app can't set it. Only an admin saves them (the `clients` admin rule) | trigger `foundation_clients_rules_details` (after `foundation_clients_rules`) | `setup.sql` |
+| Only our side turns modules on or off; app users can't write `client_modules` at all: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." (another business's `client_id` gets the wall's message first). For our side too: core can't be off, requires checked both ways | trigger `foundation_client_modules_rules`; the turn functions | `modules.sql` |
+| Turning off deletes nothing; turned back on, the rows are there | only `is_on` and the times change | `modules.sql` |
+| Only migrations add modules or setup steps (the service key can't either) | register functions; writes revoked from `anon`, `authenticated`, `service_role` | `modules.sql`, `setup.sql` |
 | Every `public` table is protected or on the "not client data" list (`roles`, `plans`, `module_versions`, `modules`, `setup_steps`) | — | `isolation.sql` |
 
 ## Tests
@@ -158,6 +182,23 @@ or `postgres` (migrations, seed).
   read 0 rows from every client table and every write is refused; the other business and our
   side are unaffected; back to `active`, every row is back; `foundation_my_status()` cases.
 - `words.sql`: the `owner` role is shown as Admin; no foundation message says "owner".
+- `modules.sql`: the module list; Grand River's `foundation_my_modules()` = 6 core + inventory +
+  reports, Other Shop's = core only (seed shops; Grand River's add-ons turned on in the test until
+  the seed has them); `foundation_module_is_on`; app users and the service key can't register
+  modules; app users can't turn modules on or off or write `client_modules`; requires, core and
+  "needed by" refusals; off and back on keeps the rows; a new business gets exactly the core
+  modules and the undo removes them.
+- `setup.sql`: fake shops "done" (details filled in inside the test until the seed has them); a
+  brand-new business lists every missing field; each bad value refused with its message;
+  tidying; only an admin saves; another business's row untouched; `setup_done_at` the
+  database's; `setup_steps` and its register function refused for app users and the service
+  key; the overview's order, `can_start`, modules off left out; the three views.
+
+`isolation.sql` and `lockout.sql` turn on a module for each of their businesses, so
+`client_modules` has rows to check.
+
+`tests/business_details.test.ts` (`node --test modules/foundation/tests/business_details.test.ts`):
+the screen's field checks, tidying, and that every message is word for word the migration's.
 
 Outside pgTAP, through the real Supabase Auth API on the local stack (needs the seeded fake
 shop and `HBS_TEST_PASSWORD`): `python -m unittest discover -s modules/foundation/tests -v`.
@@ -181,16 +222,32 @@ answer has a `detail`. Takes a few minutes (three server starts).
 chosen one; not on following the link, the same hash written back, or a cleared hash;
 disabled and active unchanged.
 
-Last run, on the seeded database (2026-12-04): `npx supabase test db` 343 passed (all modules); `modules/foundation/tests` 22 tests OK (2 side door, 20 invite-user).
+Last run: see the newest line under Changes.
 
 ## Screens
 
-None yet.
+`ui/` (imported by the shell as `@modules/foundation/ui`): `BusinessDetails` (component, prop
+`onSaved?: () => void`) and `BUSINESS_DETAILS_ROUTE` = `/setup/business-details` (same as
+`setup_steps.screen`). Form layout. Admin only (others see "Only an admin can change business
+details. Ask your admin."). Legal name, Street address, City, Province or territory (list of
+the 13), Postal code, Phone, GST/HST number, "Not registered for GST/HST" tick box (disables
+the number). Each field checked on leaving and again on Save with the spec's words
+(`ui/businessDetailsRules.ts`); on Save, an error box with "Copy details" lists every problem;
+a database refusal shows its own message. "Save business details" (disabled and "Saving…"
+while saving); "Saved." only after the database returns the row. Loading, load-failed ("Try
+again") states. Closing the tab with unsaved changes asks first (in-app leaving: the shell's
+router). `ui/fields.tsx`: `SelectField` and `CheckboxField`, built like `Field`; asked the shell
+to move them to `components/app/` with stories. The shell wires the route, menu and Setup list.
+**For the app to bundle any module screen, the shell's Vite config needs `resolve.dedupe`** for
+the app's packages (measured: without it Rollup can't find `react/jsx-runtime` from `modules/`;
+with it the screen builds). Type-check and lint of `ui/` pass with the app's settings.
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
+| seed rows | foundation → shell | The fake shops' business details and module rows (mail 2026-12-04) | sent |
+| app wiring | foundation → shell | Vite `resolve.dedupe`, route, Setup list, move `SelectField`/`CheckboxField` (mail 2026-12-04) | sent |
 
 ## Known limits
 
@@ -198,13 +255,16 @@ None yet.
 - Deleting or undoing a business leaves its `audit_log` rows (they can't be deleted).
 - `users.id` points at `auth.users` with no cascade: an Auth user with a `users` row can't be
   deleted until the row is.
-- `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
 - Nothing checks `plans.max_people` when people are added.
 - `invite-user`: if step 2 or 3 fails, the invite email is already sent; its link is dead after
   the undo. The refusal for an email with a sign-in still differs from success (by design: the
   admin has to know the invite didn't go), but it no longer says where the email is. Our side's
   create-client script still uses Auth's plain invite, which re-sends to an unconfirmed user
   (backoffice's script must check first). Nothing checks `plans.max_people` yet.
+
+- Turning modules on or off isn't audited yet (`client_modules` has no audit trigger).
+- Nothing checks the plan when an add-on is turned on (billing is backoffice's, later).
+- The phone number is only checked for being filled in.
 
 ## Deploy notes
 
@@ -237,3 +297,8 @@ None yet.
   (finding #40): create the Auth user first (atomic), invite only that one, undo only that one;
   neutral refusal "This email can't be invited. ..."; raw messages to the server log only
   (finding #41). Invited → active on any chosen password (new migration); `invite_password.sql`
+- 2026-12-05: slice (d): business details on `clients` (checked, tidied, `setup_done_at` by the
+  database); `modules` (every module registered), `client_modules`, `setup_steps`; my_modules,
+  module_is_on, turn on/off, register module/step, setup_status, setup_overview; the three views;
+  new businesses get the core modules; Business details screen in `ui/`; `modules.sql`,
+  `setup.sql`, `business_details.test.ts`
