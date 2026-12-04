@@ -283,3 +283,35 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 
   The merged tree differs from the tested one only in this file.
 - **Slice (c) is complete.**
+
+## 2026-12-04: check of slice (d), foundation's part (`6b70bdd`, merged `91451cc`)
+
+- **Full run on the branch after a fresh reset [measured]:**
+  - pgTAP 485 passed
+  - check_seed 117 passed, 0 failed
+  - Playwright 43 passed
+  - foundation Python 30 OK
+  - backoffice Python 22 OK
+  - screen rule tests (`node --test`) 8 passed
+  - tools OK; sync, types and build pass
+  - The merged tree is the tested tree.
+- **Existing tests [confirmed]:** `isolation.sql` and `lockout.sql` gained 3 setup lines each, so
+  `client_modules` has rows to check. No expected answer changed.
+- **Overseer probe, 35 checks, all held [measured]:**
+  - Anon and app users can't turn modules on (function or direct writes, insert, update or delete
+    on `client_modules`), and can't register modules or setup steps.
+  - An owner can't save another business's details (0 rows), can't forge `setup_done_at`, and
+    still can't change the plan.
+  - Bad province, postal code and GST, and "registered" with no number, are refused with the
+    spec's messages.
+  - Office users can't save details.
+  - Disabled people and suspended businesses see no modules.
+  - Core modules can't go off; manufacturing needs inventory.
+  - Anon is denied the views outright.
+43. **[confirmed]** Two rules foundation added beyond the spec: "Turn off Manufacturing first."
+    (a module another one needs can't go off) and "Leave the GST/HST number empty when you're not
+    registered for GST/HST." **Derek to decide** (add both to the spec, or not).
+44. **[measured by foundation]** Vite couldn't bundle any module screen (`react/jsx-runtime` not
+    found from `modules/`). **Open:** shell adds `resolve.dedupe` in its slice (d) part.
+45. **[confirmed]** `client_modules.client_id` is `on delete cascade`. Only our side can delete a
+    business, and data tables never cascade. Accepted.
