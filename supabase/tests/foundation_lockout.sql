@@ -124,6 +124,9 @@ select public.foundation_protect_table('public.lockout_probe');
 insert into public.lockout_probe (client_id, note) values
   ('60000000-0000-4000-8000-000000000000', 'L row'),
   ('61000000-0000-4000-8000-000000000000', 'M row');
+-- client_modules rows for both businesses (our side turns modules on), so that table has rows too.
+select public.foundation_turn_module_on('60000000-0000-4000-8000-000000000000', 'inventory');
+select public.foundation_turn_module_on('61000000-0000-4000-8000-000000000000', 'reports');
 
 -- ---------------------------------------------------------------- foundation_my_status, all active
 

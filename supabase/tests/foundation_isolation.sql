@@ -157,6 +157,9 @@ select public.foundation_protect_table('public.isolation_probe');
 insert into public.isolation_probe (client_id, note) values
   ('a0000000-0000-4000-8000-00000000000a', 'A row'),
   ('b0000000-0000-4000-8000-00000000000b', 'B row');
+-- client_modules rows for both businesses (our side turns modules on), so its checks aren't empty.
+select public.foundation_turn_module_on('a0000000-0000-4000-8000-00000000000a', 'inventory');
+select public.foundation_turn_module_on('b0000000-0000-4000-8000-00000000000b', 'reports');
 
 -- Every client table must hold rows for both businesses, or the read/change/delete checks
 -- below prove nothing for it. Tables from later modules get rows from their own tests or the

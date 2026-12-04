@@ -27,14 +27,14 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | Table | Owner | Read by (through which view) |
 | --- | --- | --- |
-| clients | foundation | all (`foundation_client_v1`, planned); the app shell reads its own row directly until then |
-| users | foundation | all (`foundation_user_v1`, planned); row rules call `foundation_current_client_id()` |
+| clients | foundation | all (`foundation_client_v1`); business details: `money`, `reports` (`foundation_business_v1`); the app shell reads its own row directly (name, status); foundation's Business details screen writes the details |
+| users | foundation | all (`foundation_user_v1`); row rules call `foundation_current_client_id()` |
 | roles | foundation | all (read-only, same for everyone) |
 | plans | foundation | backoffice (create-client script checks the plan code; billing, later); read-only to the app |
 | module_versions | foundation | backoffice |
 | audit_log | foundation | owners of each business (own rows only); written only by `foundation_audit()` |
-| modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
-| setup_steps (planned, Phase 0) | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
+| modules, client_modules | foundation | all modules (each updates its row with `foundation_register_module`; checks `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off with `foundation_turn_module_on/_off`); the seed (fake shops' modules) |
+| setup_steps | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins, directory.default_address | backoffice | nobody directly (no app role, not even service_role); written only by `backoffice_directory_write`; the app reads only through `directory_lookup`. Hosted only: a self-hosted copy has the empty schema and never calls it |
 | directory.hash_key | backoffice | nobody: read only inside the directory's own functions |
 | _add tables as they are created_ | | |
@@ -43,6 +43,9 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | View | Owner | Columns promised | Used by |
 | --- | --- | --- | --- |
+| `foundation_client_v1` | foundation | `id`, `name`, `time_zone`, `currency`, `status` (the signed-in person's business only) | all modules |
+| `foundation_business_v1` | foundation | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` (own business only) | `money` (invoices, tax rates), `reports` |
+| `foundation_user_v1` | foundation | `id`, `client_id`, `full_name`, `email`, `role`, `status` (own business's people only) | all modules |
 | _add views as they are created_ | | | |
 
 ## Database functions other modules may call
@@ -52,12 +55,19 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
 | `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |
 | `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |
-| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | foundation | Our side only: new business + invited owner, returns client id | backoffice create-client script |
+| `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | foundation | Our side only: new business + invited owner + the core modules on, returns client id | backoffice create-client script |
 | `foundation_undo_create_client(client_id)` | foundation | Our side only: undo a just-created business | backoffice create-client script |
 | `foundation_is_time_zone(zone)` | foundation | true if Postgres knows the time zone name | backoffice create-client script (checks the input before anything is made) |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | foundation | Our side only: add an invited person | foundation `invite-user` Edge Function |
 | `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
 | `foundation_my_status()` | foundation | The signed-in person: `active`, `disabled`, `client_not_active` (or null) | the app shell (`apps/web/src/lib/session.tsx`), after every sign-in and reload, both modes: `disabled` and `client_not_active` sign out with their messages |
+| `foundation_my_modules()` | foundation | Modules on for the signed-in person's business (core always): `code`, `name`, `core` | the app shell: menu, home, setup list (slice d, shell's part) |
+| `foundation_module_is_on(module)` | foundation | true/false for the signed-in person's business | every module's database functions, before new work |
+| `foundation_turn_module_on(client_id, module)` / `foundation_turn_module_off(client_id, module)` | foundation | Our side only: turn an add-on on (checks `requires`) or off (data kept; core refused) | backoffice (later); the seed; tests |
+| `foundation_register_module(code, name, core, requires)` | foundation | Migrations only: add or update a module's row | every module's first migration |
+| `foundation_register_setup_step(module, title, required, after, screen, add_on)` | foundation | Migrations only: add or update a module's setup step | every module's migration (CONTRACTS §9) |
+| `foundation_setup_status()` | foundation | Foundation's own check: (`done`, `missing`) | `foundation_setup_overview()`; the setup list |
+| `foundation_setup_overview()` | foundation | The setup list in order, each step with its `<module>_setup_status()` and `can_start` | the app shell's Setup list |
 | `foundation_client_is_owner(auth_id)` | foundation | Our side only: (is active owner, client id) | foundation `invite-user` Edge Function |
 | `backoffice_directory_write(action, args jsonb)` | backoffice | Our side only (service_role): the one directory writer; actions in `modules/backoffice/MODULE.md` | backoffice create-client script (hosted mode); foundation `invite-user` (hosted only); `tools/set_local_directory.py` after each local `db reset` (default address, fake shops; holds the local public key, so never in the seed or Git) |
 | Edge Function `invite-user` (`POST /functions/v1/invite-user`, `{email, full_name, role}`) | foundation | An active admin invites a person to their own business: Auth invite → `foundation_add_invited_user` → hosted only `backoffice_directory_write('add_login')`, all or nothing. Settings `HBS_MODE`, `HBS_APP_URL` (answers in `modules/foundation/MODULE.md`) | the app shell's invite screen (planned), with the signed-in admin's token |

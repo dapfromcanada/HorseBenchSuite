@@ -37,16 +37,48 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"clients": {
+                },"client_modules": {
                   Row: {
-                    "created_at": string,"currency": string,"id": string,"name": string,"plan_code": string,"status": string,"time_zone": string
+                    "client_id": string,"is_on": boolean,"module": string,"turned_off_at": string | null,"turned_on_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency"?: string,"id"?: string,"name": string,"plan_code": string,"status"?: string,"time_zone"?: string
+                    "client_id": string,"is_on"?: boolean,"module": string,"turned_off_at"?: string | null,"turned_on_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"id"?: string,"name"?: string,"plan_code"?: string,"status"?: string,"time_zone"?: string
+                    "client_id"?: string,"is_on"?: boolean,"module"?: string,"turned_off_at"?: string | null,"turned_on_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_modules_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_modules_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_modules_module_fkey"
+      columns: ["module"]
+isOneToOne: false
+      referencedRelation: "modules"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"clients": {
+                  Row: {
+                    "city": string | null,"country": string,"created_at": string,"currency": string,"id": string,"legal_name": string | null,"name": string,"phone": string | null,"plan_code": string,"postal_code": string | null,"province": string | null,"setup_done_at": string | null,"status": string,"street": string | null,"tax_number": string | null,"tax_registered": boolean | null,"time_zone": string,"foundation_details_missing": (string)[] | null
+                  }
+                  ComputedFields: "foundation_details_missing"
+                  Insert: {
+                    "city"?: string | null,"country"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"legal_name"?: string | null,"name": string,"phone"?: string | null,"plan_code": string,"postal_code"?: string | null,"province"?: string | null,"setup_done_at"?: string | null,"status"?: string,"street"?: string | null,"tax_number"?: string | null,"tax_registered"?: boolean | null,"time_zone"?: string
+                  }
+                  Update: {
+                    "city"?: string | null,"country"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"legal_name"?: string | null,"name"?: string,"phone"?: string | null,"plan_code"?: string,"postal_code"?: string | null,"province"?: string | null,"setup_done_at"?: string | null,"status"?: string,"street"?: string | null,"tax_number"?: string | null,"tax_registered"?: boolean | null,"time_zone"?: string
                   }
                   Relationships: [
                     {
@@ -67,6 +99,20 @@ isOneToOne: false
                   }
                   Update: {
                     "module"?: string,"updated_at"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"modules": {
+                  Row: {
+                    "code": string,"core": boolean,"name": string,"requires": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"core"?: boolean,"name": string,"requires"?: (string)[]
+                  }
+                  Update: {
+                    "code"?: string,"core"?: boolean,"name"?: string,"requires"?: (string)[]
                   }
                   Relationships: [
                     
@@ -99,6 +145,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"setup_steps": {
+                  Row: {
+                    "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "add_on"?: boolean,"after"?: (string)[],"module": string,"required"?: boolean,"screen": string,"title": string
+                  }
+                  Update: {
+                    "add_on"?: boolean,"after"?: (string)[],"module"?: string,"required"?: boolean,"screen"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "setup_steps_module_fkey"
+      columns: ["module"]
+isOneToOne: true
+      referencedRelation: "modules"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"users": {
                   Row: {
                     "client_id": string,"created_at": string,"email": string,"full_name": string,"id": string,"role": string,"status": string
@@ -118,6 +184,12 @@ isOneToOne: false
       referencedRelation: "clients"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "users_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "users_role_fkey"
       columns: ["role"]
 isOneToOne: false
@@ -128,7 +200,67 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "foundation_business_v1": {
+                  Row: {
+                    "city": string | null,"country": string,"legal_name": string | null,"phone": string | null,"postal_code": string | null,"province": string | null,"street": string | null,"tax_number": string | null,"tax_registered": boolean | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "city"?: string | null,"country"?: string | null,"legal_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"tax_number"?: string | null,"tax_registered"?: boolean | null
+                         }
+                        Update: {
+                           "city"?: string | null,"country"?: string | null,"legal_name"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"tax_number"?: string | null,"tax_registered"?: boolean | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"foundation_client_v1": {
+                  Row: {
+                    "currency": string,"id": string,"name": string,"status": string,"time_zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "currency"?: string | null,"id"?: string | null,"name"?: string | null,"status"?: string | null,"time_zone"?: string | null
+                         }
+                        Update: {
+                           "currency"?: string | null,"id"?: string | null,"name"?: string | null,"status"?: string | null,"time_zone"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"foundation_user_v1": {
+                  Row: {
+                    "client_id": string,"email": string,"full_name": string,"id": string,"role": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "client_id"?: string | null,"email"?: string | null,"full_name"?: string | null,"id"?: string | null,"role"?: string | null,"status"?: string | null
+                         }
+                        Update: {
+                           "client_id"?: string | null,"email"?: string | null,"full_name"?: string | null,"id"?: string | null,"role"?: string | null,"status"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "users_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "users_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "users_role_fkey"
+      columns: ["role"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["code"]
+    }
+                  ]
+                }
           }
           Functions: {
             "backoffice_directory_write":
@@ -164,11 +296,22 @@ isOneToOne: false
 "foundation_current_client_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"foundation_details_missing":
+{ Args: { "c": Omit<Database["public"]['Tables']["clients"]['Row'], Database["public"]['Tables']["clients"]['ComputedFields']> }; Returns: (string)[]
+                           },
 "foundation_is_our_side":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_is_time_zone":
 { Args: { "zone": string }; Returns: boolean
+                           },
+"foundation_module_is_on":
+{ Args: { "module": string }; Returns: boolean
+                           },
+"foundation_my_modules":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "code": string,"core": boolean,"name": string
+            }[]
                            },
 "foundation_my_status":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -176,8 +319,35 @@ isOneToOne: false
 "foundation_protect_table":
 { Args: { "target": unknown }; Returns: undefined
                            },
+"foundation_provinces":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "code": string,"name": string
+            }[]
+                           },
+"foundation_register_module":
+{ Args: { "code": string,"core": boolean,"name": string,"requires": (string)[] }; Returns: undefined
+                           },
+"foundation_register_setup_step":
+{ Args: { "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string }; Returns: undefined
+                           },
 "foundation_rows_pointing_at_user":
 { Args: { "auth_id": string }; Returns: number
+                           },
+"foundation_setup_overview":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "add_on": boolean,"after": (string)[],"can_start": boolean,"done": boolean,"missing": (string)[],"module": string,"required": boolean,"screen": string,"step_no": number,"title": string
+            }[]
+                           },
+"foundation_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"foundation_turn_module_off":
+{ Args: { "client_id": string,"module": string }; Returns: undefined
+                           },
+"foundation_turn_module_on":
+{ Args: { "client_id": string,"module": string }; Returns: undefined
                            },
 "foundation_undo_create_client":
 { Args: { "client_id": string }; Returns: undefined
