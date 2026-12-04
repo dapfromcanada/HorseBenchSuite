@@ -61,11 +61,21 @@ and the slice (d) functions.
 
 - **Caller:** `GET /auth/v1/user` with their token, then `foundation_client_is_owner`. Only an
   active admin of an active business; the business is theirs (a `client_id` in the body is ignored).
-- **Steps:** Auth admin invite (link `redirect_to` = `<HBS_APP_URL>/set-password?kind=invite`,
-  `data.full_name`) → `foundation_add_invited_user` → hosted only:
-  `backoffice_directory_write('add_login', {client_id, email})`. A failed step undoes the done
-  ones in the order below (the directory login is last, so it is never there to remove) and the
-  answer names the step. Undo itself failing: HTTP 500 with `left_behind`, and a server log line.
+- **Steps:** (1a) Auth admin **create user** (`user_metadata.full_name`). Auth's unique email
+  makes this the one atomic check: if the email has ANY Auth user (another business's pending
+  invitee, our own, one with no `users` row, or another admin inviting it this same moment) it
+  fails and the function stops, touching nothing. (1b) Auth invite for that new user only (link
+  `redirect_to` = `<HBS_APP_URL>/set-password?kind=invite`); the answer's id must match. (2)
+  `foundation_add_invited_user`. (3) hosted only: `backoffice_directory_write('add_login',
+  {client_id, email})`. A failed step undoes the done ones in the order below (the directory
+  login is last, so it is never there to remove); **only the Auth user created in step 1a is
+  ever deleted**; an existing one is never re-invited, changed or deleted. Undo itself failing:
+  HTTP 500 with `left_behind` (`users row`, `Auth user`). Raw Auth or database messages go to the
+  server log (`invite-user: ...`), never into an answer.
+- **Two admins, same new email, same moment:** both creates race on Auth's unique email key;
+  one wins, the other gets an error (500 from Auth). On any failed create the function asks Auth
+  whether the email has a sign-in now (admin list, filtered, exact match; if that lookup fails it
+  assumes yes); if so, the neutral refusal. The loser made nothing, so it undoes nothing.
 - **Settings** (server only, never from the request; hosted: `supabase secrets set`; locally:
   `npx supabase functions serve --env-file <file>`; blanks in `functions/invite-user/.env.example`):
   `HBS_MODE` = `hosted` | `self-hosted`, `HBS_APP_URL` = the app's http(s) address, no path.
@@ -78,8 +88,8 @@ and the slice (d) functions.
 | No key and no token | 401 | (gateway) | `Missing authorization header` (Supabase's words, `code` `UNAUTHORIZED_NO_AUTH_HEADER`) |
 | Public key only, office, tech, disabled admin, admin of a business not active | 403 | `caller` | Only an admin can invite people. |
 | Bad email / empty name / unknown role / not JSON | 400 | `input` | Enter a valid email address. / Enter the person's full name. / Choose a role: Admin, Office or Tech. / Send the email, full name and role as JSON. |
-| Email already has a sign-in (any business) | 409 | `auth_invite` (or `add_user`) | This email already belongs to a business. |
-| A step failed, undone | 502 | `auth_invite` / `add_user` / `directory` | The invite couldn't be sent (step 1: Auth invite). / The person couldn't be added (step 2: add the person). / The sign-in couldn't be added to the directory (step 3: directory). Plus `detail` |
+| Email has any sign-in: this business, another, or none (same answer, so no probing) | 409 | `auth_invite` | This email can't be invited. Contact HorseBenchSuite if this is wrong. |
+| A step failed, undone | 502 | `auth_invite` / `add_user` / `directory` | The invite couldn't be sent (step 1: Auth invite). / The person couldn't be added (step 2: add the person). / The sign-in couldn't be added to the directory (step 3: directory). |
 | Settings missing | 500 | `settings` | Inviting isn't set up on this server. |
 
 **Order callers must use** (`users.id` points at `auth.users` with no cascade):
@@ -93,7 +103,10 @@ Undo refusals use error code `P0001` (PostgREST answers 400), the person checks 
 Undo leaves the audit rows: the inserts and then deletes marked `"reason": "undone: ..."`.
 
 **Invited → active:** trigger `foundation_activate_invited_user` on `auth.users`, after an update
-of `encrypted_password` from empty to set (the person chose their first password). Only an
+that changes `encrypted_password` to a different, non-empty value (the person chose their
+password; `20261204100000_activate_on_chosen_password.sql`). Before 2026-12-04 it was "empty →
+set" only; Auth's admin "create user" (used by `invite-user`) stores a random hash nobody knows,
+so that never fired for those people. Writing the same hash back, or clearing it, doesn't count. Only an
 `invited` row changes; `disabled` stays `disabled`. Not `last_sign_in_at`: following the invite
 link alone signs the person in, and email scanners follow links too.
 
@@ -159,7 +172,14 @@ only), the email in the mail catcher with the right `redirect_to`, the link → 
 Auth user, `users` row or directory login: the TEST adds a temporary trigger (as `postgres`,
 docker exec into the local database) refusing one throwaway email on `auth.users`,
 `public.users` or `directory.logins`, and drops it after; the function has no failure switch.
-Takes a few minutes (three server starts).
+Never touching someone else's sign-in: another business's pending invitee, our own pending
+invitee, and an Auth user with no `users` row are each refused with the neutral answer, and the
+Auth user (id, `invited_at`, metadata), its row and its mail are unchanged; two admins inviting
+the same new email at once (3 rounds): one 200, one neutral 409, one Auth user, one row. No
+answer has a `detail`. Takes a few minutes (three server starts).
+`db/tests/invite_password.sql` (pgTAP): invited → active when a random hash is replaced by a
+chosen one; not on following the link, the same hash written back, or a cleared hash;
+disabled and active unchanged.
 
 Last run, on the seeded database (2026-12-04): `npx supabase test db` 343 passed (all modules); `modules/foundation/tests` 22 tests OK (2 side door, 20 invite-user).
 
@@ -180,12 +200,17 @@ None yet.
   deleted until the row is.
 - `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
 - Nothing checks `plans.max_people` when people are added.
-- `invite-user`: "This email already belongs to a business." tells an admin that an email has a
-  sign-in somewhere in HorseBenchSuite (any business), and an Auth user with no `users` row gets
-  the same answer. If step 2 or 3 fails, the invite email is already sent; its link is dead after
-  the undo. `detail` in a failure answer is the raw Auth or database message. Hosted Supabase
-  Auth must list `HBS_APP_URL/**` in its redirect URLs, or it quietly sends people to its Site URL.
-  Nothing checks `plans.max_people` yet.
+- `invite-user`: if step 2 or 3 fails, the invite email is already sent; its link is dead after
+  the undo. The refusal for an email with a sign-in still differs from success (by design: the
+  admin has to know the invite didn't go), but it no longer says where the email is. Our side's
+  create-client script still uses Auth's plain invite, which re-sends to an unconfirmed user
+  (backoffice's script must check first). Nothing checks `plans.max_people` yet.
+
+## Deploy notes
+
+- `invite-user`: set `HBS_MODE` and `HBS_APP_URL` with `supabase secrets set`. Hosted Supabase
+  Auth must list `<HBS_APP_URL>/**` in its redirect URLs, or it quietly sends invited people to
+  its Site URL instead of the Set password screen. Keep the gateway's JWT check on (the default).
 - Email side door: Supabase Auth still emails "Confirm your new email address" (to the old and
   the new address) before the save is refused; the link is dead ("Email link is invalid or has
   expired"). The person gets HTTP 500 `unexpected_failure`, "Error sending email change email",
@@ -208,3 +233,7 @@ None yet.
 - 2026-12-04: `invite-user` Edge Function (hosted and self-hosted modes, settings `HBS_MODE`,
   `HBS_APP_URL`), all or nothing with undo; `tests/test_invite_user.py` (20 tests, forced failure at
   each step by a test-only trigger)
+- 2026-12-04: `invite-user` never re-sends, changes or deletes a sign-in it didn't create
+  (finding #40): create the Auth user first (atomic), invite only that one, undo only that one;
+  neutral refusal "This email can't be invited. ..."; raw messages to the server log only
+  (finding #41). Invited → active on any chosen password (new migration); `invite_password.sql`

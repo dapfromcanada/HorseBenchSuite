@@ -8,11 +8,15 @@
 // foundation_client_is_owner. The business is the caller's own, never taken from the request.
 //
 // Steps, all or nothing:
-//   1. Supabase Auth admin: invite the email (link -> <HBS_APP_URL>/set-password?kind=invite)
+//   1. Supabase Auth admin: create the sign-in (refused if the email has ANY Auth user: pending
+//      invite, any business, or none), then send the invite for THAT user only
+//      (link -> <HBS_APP_URL>/set-password?kind=invite)
 //   2. foundation_add_invited_user(...)                         -> the users row (invited)
 //   3. backoffice_directory_write('add_login', ...)             -> hosted mode only
 // If a step fails, what's done is undone in this order: directory login (never needed: step 3
 // is last), foundation_undo_invited_user, then delete the Auth user. The answer names the step.
+// Only an Auth user created by THIS call is ever undone; an existing one is never invited again,
+// changed or deleted. Raw Auth or database messages go to the server log, never the answer.
 //
 // Server settings (never from the request; `supabase secrets set` when hosted, an env file
 // locally; see .env.example). Missing or wrong: every call is refused, nothing is done.
@@ -22,6 +26,8 @@
 // key never leaves this function.
 
 const ADMIN_ONLY = "Only an admin can invite people.";
+// The same answer whether the email is in this business, another one, or none: no probing.
+const CANT_INVITE = "This email can't be invited. Contact HorseBenchSuite if this is wrong.";
 const ROLES = new Set(["owner", "office", "tech"]);
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -103,18 +109,33 @@ function message(body: any): string {
   return String(body ?? "");
 }
 
+// Does this email have a Supabase Auth user? (Admin list, filtered; exact match checked here.)
+// If the lookup itself fails, say yes: refusing is safer than a wrong "nothing there".
+async function hasSignIn(email: string): Promise<boolean> {
+  const r = await api(`/auth/v1/admin/users?filter=${encodeURIComponent(email)}&per_page=50`,
+                      { method: "GET" });
+  if (r.status !== 200 || !r.body || !Array.isArray(r.body.users)) return true;
+  return r.body.users.some((u: any) => String(u?.email ?? "").toLowerCase() === email);
+}
+
 // Undo in the order MODULE.md gives. Returns what could NOT be undone (empty when clean).
 async function undo(done: { authId?: string; usersRow?: boolean }): Promise<string[]> {
   const left: string[] = [];
   if (done.usersRow && done.authId) {
     const r = await rpc("foundation_undo_invited_user", { auth_id: done.authId });
-    if (r.status >= 300) left.push(`users row (${message(r.body)})`);
+    if (r.status >= 300) {
+      console.error(`invite-user: undo users row ${done.authId}: ${message(r.body)}`);
+      left.push("users row");
+    }
   }
   if (done.authId && left.length === 0) {
     const r = await api(`/auth/v1/admin/users/${done.authId}`, { method: "DELETE" });
-    if (r.status >= 300) left.push(`Auth user (HTTP ${r.status})`);
+    if (r.status >= 300) {
+      console.error(`invite-user: undo Auth user ${done.authId}: HTTP ${r.status} ${message(r.body)}`);
+      left.push("Auth user");
+    }
   } else if (done.authId) {
-    left.push("Auth user (kept: its users row is still there)");
+    left.push("Auth user");
   }
   return left;
 }
@@ -122,13 +143,14 @@ async function undo(done: { authId?: string; usersRow?: boolean }): Promise<stri
 async function failed(step: Step, error: string, detail: string,
                       done: { authId?: string; usersRow?: boolean }, appUrl: string,
                       status = 502): Promise<Response> {
+  console.error(`invite-user: ${step} failed: ${detail}`);
   const left = await undo(done);
   if (left.length) {
     console.error(`invite-user: ${step} failed and the undo was incomplete: ${left.join("; ")}`);
-    return refuse(500, step, `${error} Undo incomplete: ${left.join("; ")}.`, appUrl,
-                  { detail, left_behind: left });
+    return refuse(500, step, `${error} Undo incomplete: ${left.join(", ")}.`, appUrl,
+                  { left_behind: left });
   }
-  return refuse(status, step, error, appUrl, { detail });
+  return refuse(status, step, error, appUrl);
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -174,33 +196,44 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   if (!ROLES.has(role)) return refuse(400, "input", "Choose a role: Admin, Office or Tech.", appUrl);
 
-  // ---- step 1: Auth invite
+  // ---- step 1a: create the sign-in. Auth's unique email makes this the one atomic check: if
+  // the email has any Auth user (another business's pending invitee, our own, one with no users
+  // row, or a second admin inviting the same email at this moment), it fails and we stop here,
+  // before any invite is sent. Nothing existing is touched.
+  const created = await api("/auth/v1/admin/users", {
+    method: "POST", body: { email, user_metadata: { full_name: fullName } },
+  });
+  if (created.status !== 200 || !created.body || typeof created.body.id !== "string") {
+    // Nothing was made, so nothing is undone. If the email has a sign-in now (it was there
+    // already: Auth says 422; or another call made it a moment ago: Auth's unique email key
+    // refused ours with a 500), it belongs to someone else: the neutral refusal.
+    if (created.status === 422 || await hasSignIn(email)) {
+      console.error(`invite-user: refused, the email has a sign-in. Auth said: HTTP ` +
+                    `${created.status} ${message(created.body)}`);
+      return refuse(409, "auth_invite", CANT_INVITE, appUrl);
+    }
+    return failed("auth_invite", "The invite couldn't be sent (step 1: Auth invite).",
+                  `HTTP ${created.status} ${message(created.body)}`, {}, settings.appUrl);
+  }
+  const authId: string = created.body.id; // ours: the only Auth user this call may undo
+
+  // ---- step 1b: send the invite for the user we just made (it has no password yet)
   const redirect = `${settings.appUrl}/set-password?kind=invite`;
   const invited = await api(`/auth/v1/invite?redirect_to=${encodeURIComponent(redirect)}`, {
     method: "POST", body: { email, data: { full_name: fullName } },
   });
-  if (invited.status !== 200 || !invited.body || typeof invited.body.id !== "string") {
-    const code = invited.body && typeof invited.body === "object" ? invited.body.error_code : null;
-    if (code === "email_exists" || invited.status === 422) {
-      return refuse(409, "auth_invite", "This email already belongs to a business.", appUrl);
-    }
+  if (invited.status !== 200 || !invited.body || invited.body.id !== authId) {
     return failed("auth_invite", "The invite couldn't be sent (step 1: Auth invite).",
-                  message(invited.body), {}, settings.appUrl);
+                  `HTTP ${invited.status} ${message(invited.body)}`, { authId }, settings.appUrl);
   }
-  const authId: string = invited.body.id;
 
   // ---- step 2: the users row
   const added = await rpc("foundation_add_invited_user", {
     client_id: clientId, auth_id: authId, email, full_name: fullName, role,
   });
   if (added.status >= 300) {
-    const why = message(added.body);
-    if (why === "This person already belongs to a business.") {
-      return failed("add_user", "This email already belongs to a business.", why,
-                    { authId }, settings.appUrl, 409);
-    }
-    return failed("add_user", "The person couldn't be added (step 2: add the person).", why,
-                  { authId }, settings.appUrl);
+    return failed("add_user", "The person couldn't be added (step 2: add the person).",
+                  message(added.body), { authId }, settings.appUrl);
   }
 
   // ---- step 3: the directory login (hosted only)

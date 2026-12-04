@@ -62,6 +62,8 @@ OTHER_SHOP = "d2000000-0000-4000-8000-000000000000"
 ADMIN = "dana.whitfield@grandriver.test"
 OFFICE = "priya.raman@grandriver.test"
 TECH = "marcus.bell@grandriver.test"
+OTHER_ADMIN = "olive.other@othershop.test"
+CANT_INVITE = "This email can't be invited. Contact HorseBenchSuite if this is wrong."
 
 
 def sql_text(value: str) -> str:
@@ -185,7 +187,7 @@ class InviteChecks:
         by_email = {(u.get("email") or "").lower(): u["id"]
                     for u in list_auth_users(cls.api, cls.service)}
         cls.ids = {}
-        for email in (ADMIN, OFFICE, TECH):
+        for email in (ADMIN, OFFICE, TECH, OTHER_ADMIN):
             if email not in by_email:
                 raise unittest.SkipTest(f"{email} not found: run `npx supabase db reset` first")
             cls.ids[email] = by_email[email]
@@ -234,10 +236,22 @@ class InviteChecks:
         print(f"\n  [{self.MODE}] invite {body.get('email')!r} -> HTTP {code}: {parsed}")
         return code, parsed
 
-    def as_admin(self, email: str, role: str = "office", **extra: object) -> tuple[int, dict]:
+    def as_admin(self, email: str, role: str = "office", admin: str = ADMIN,
+                 **extra: object) -> tuple[int, dict]:
         self.made.append(email)
         return self.invite({"email": email, "full_name": "New Person", "role": role, **extra},
-                           self.token(ADMIN))
+                           self.token(admin))
+
+    def auth_user(self, email: str) -> dict | None:
+        found = [u for u in list_auth_users(self.api, self.service)
+                 if (u.get("email") or "").lower() == email]
+        self.assertLessEqual(len(found), 1)
+        return found[0] if found else None
+
+    def mail_count(self, email: str) -> int:
+        with urllib.request.urlopen(f"{self.mailpit}/api/v1/search?query="
+                                    f"{urllib.parse.quote('to:' + email)}", timeout=30) as r:
+            return len(json.loads(r.read()).get("messages", []))
 
     def left_behind(self, email: str) -> dict[str, object]:
         """What exists for this email: Auth user, users row, directory login."""
@@ -394,8 +408,8 @@ class InviteChecks:
         for email in (OFFICE, "Otto.Other@othershop.test"):
             with self.subTest(email=email):
                 code, body = self.invite({"email": email, "full_name": "X", "role": "tech"}, token)
-                self.assertEqual((code, body.get("error")),
-                                 (409, "This email already belongs to a business."))
+                self.assertEqual((code, body.get("error")), (409, CANT_INVITE))
+                self.assertNotIn("detail", body)
         rows = local_sql("select client_id, status from public.users where email = "
                          "'otto.other@othershop.test'")
         self.assertEqual(rows, [[OTHER_SHOP, "active"]], "the other shop's person was changed")
@@ -409,11 +423,97 @@ class InviteChecks:
         self.assertEqual(body.get("step"), step, body)
         self.assertGreaterEqual(code, 500, body)
         self.assertNotIn("left_behind", body, body)
+        self.assertNotIn("detail", body, "raw messages belong in the server log only")
+        self.assertNotIn("forced failure", json.dumps(body))
         self.assert_nothing_left(email)
         # An invite email may already be out (step 1 sends it). Its link must lead nowhere.
         for link in self.mail_links(email) if step != "auth_invite" else []:
             self.follow(link)
         self.assert_nothing_left(email)
+
+    # ---------------------------------------------------------------- never touch someone else's sign-in
+
+    def existing_sign_in_untouched(self, email: str, client: str | None) -> None:
+        """`email` already has an Auth user (pending invite of `client`, or no users row if
+        None). Grand River's admin invites it: refused, and the Auth user, its row and its mail
+        are exactly as before."""
+        self.made.append(email)
+        before = self.auth_user(email)
+        assert before is not None
+        rows_before = self.left_behind(email)["users"]
+        mails_before = self.mail_count(email)
+        code, body = self.invite({"email": email, "full_name": "Someone Else", "role": "tech"},
+                                 self.token(ADMIN))
+        self.assertEqual((code, body.get("error")), (409, CANT_INVITE))
+        self.assertNotIn("detail", body)
+        self.assertNotIn("left_behind", body)
+        after = self.auth_user(email)
+        self.assertIsNotNone(after, "the existing sign-in was deleted")
+        assert after is not None
+        for key in ("id", "invited_at", "user_metadata", "email", "confirmed_at", "updated_at"):
+            self.assertEqual(after.get(key), before.get(key), f"{key} changed")
+        self.assertEqual(self.left_behind(email)["users"], rows_before)
+        if client is not None:
+            self.assertEqual(rows_before, [[client, "invited", "tech"]])
+        time.sleep(2)  # let any mail arrive before counting
+        self.assertEqual(self.mail_count(email), mails_before, "a new email went out")
+
+    def pending_invitee(self, client: str) -> str:
+        """Our side invites a person to `client` (Auth invite + users row); not accepted."""
+        email = new_email("pending")
+        code, body = call("POST", f"{self.api}/auth/v1/invite", self.service,
+                          {"email": email, "data": {"full_name": "Pending Person"}})
+        self.assertEqual(code, 200, body)
+        assert isinstance(body, dict)
+        code, answer = call("POST", f"{self.api}/rest/v1/rpc/foundation_add_invited_user",
+                            self.service, {"client_id": client, "auth_id": body["id"],
+                                           "email": email, "full_name": "Pending Person",
+                                           "role": "tech"})
+        self.assertLess(code, 300, answer)
+        self.mail_links(email)  # wait for the first invite email to land
+        return email
+
+    def test_other_business_pending_invitee_untouched(self) -> None:
+        self.existing_sign_in_untouched(self.pending_invitee(OTHER_SHOP), OTHER_SHOP)
+
+    def test_own_business_pending_invitee_untouched(self) -> None:
+        self.existing_sign_in_untouched(self.pending_invitee(GRAND_RIVER), GRAND_RIVER)
+
+    def test_sign_in_with_no_users_row_untouched(self) -> None:
+        email = new_email("bare")
+        code, body = call("POST", f"{self.api}/auth/v1/admin/users", self.service,
+                          {"email": email, "user_metadata": {"full_name": "Bare"}})
+        self.assertEqual(code, 200, body)
+        self.existing_sign_in_untouched(email, None)
+
+    def test_two_admins_invite_the_same_new_email_at_once(self) -> None:
+        for _ in range(3):
+            email = new_email("race")
+            self.made.append(email)
+            tokens = {ADMIN: self.token(ADMIN), OTHER_ADMIN: self.token(OTHER_ADMIN)}
+            answers: dict[str, tuple[int, dict]] = {}
+            start = threading.Barrier(2)
+
+            def go(admin: str) -> None:
+                start.wait()
+                answers[admin] = self.invite(
+                    {"email": email, "full_name": "Race", "role": "tech"}, tokens[admin])
+
+            threads = [threading.Thread(target=go, args=(a,)) for a in tokens]
+            for th in threads:
+                th.start()
+            for th in threads:
+                th.join()
+            codes = sorted(code for code, _ in answers.values())
+            self.assertEqual(codes, [200, 409], answers)
+            winner = next(a for a, (code, _) in answers.items() if code == 200)
+            loser_body = next(b for code, b in answers.values() if code != 200)
+            self.assertEqual(loser_body.get("error"), CANT_INVITE)
+            client = GRAND_RIVER if winner == ADMIN else OTHER_SHOP
+            found = self.left_behind(email)
+            self.assertEqual(len(found["auth"]), 1, found)
+            self.assertEqual(found["auth"][0]["id"], answers[winner][1].get("user_id"))
+            self.assertEqual(found["users"], [[client, "invited", "tech"]])
 
     def test_forced_failure_at_auth_invite_leaves_nothing(self) -> None:
         self.forced("auth_invite")
