@@ -30,7 +30,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | clients | foundation | all (`foundation_client_v1`, planned); the app shell reads its own row directly until then |
 | users | foundation | all (`foundation_user_v1`, planned); row rules call `foundation_current_client_id()` |
 | roles | foundation | all (read-only, same for everyone) |
-| plans | foundation | backoffice (billing, later); read-only to the app |
+| plans | foundation | backoffice (create-client script checks the plan code; billing, later); read-only to the app |
 | module_versions | foundation | backoffice |
 | audit_log | foundation | owners of each business (own rows only); written only by `foundation_audit()` |
 | modules, client_modules (planned, Phase 0) | foundation | all modules (register in `modules`; check `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off) |
@@ -54,6 +54,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |
 | `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | foundation | Our side only: new business + invited owner, returns client id | backoffice create-client script |
 | `foundation_undo_create_client(client_id)` | foundation | Our side only: undo a just-created business | backoffice create-client script |
+| `foundation_is_time_zone(zone)` | foundation | true if Postgres knows the time zone name | backoffice create-client script (checks the input before anything is made) |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | foundation | Our side only: add an invited person | foundation `invite-user` Edge Function |
 | `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
 | `foundation_my_status()` | foundation | The signed-in person: `active`, `disabled`, `client_not_active` (or null) | the app shell (`apps/web/src/lib/session.tsx`), after every sign-in and reload, both modes: `disabled` and `client_not_active` sign out with their messages |
