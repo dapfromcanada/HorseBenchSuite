@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { arrivedWith, type LinkInfo } from "@/lib/link";
 import { useSession } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { currentClient } from "@/lib/supabase";
 
 const SCREEN = "Set password";
 export const MIN_LENGTH = 10;
 export const RESET_EXPIRED = "This link has expired. Ask for a new one.";
-export const INVITE_EXPIRED = "This invite has expired. Ask your owner to send a new one.";
+export const INVITE_EXPIRED = "This invite has expired. Ask your admin to send a new one.";
 
 /**
  * Set password (modules/foundation/SPEC.md, "Screens"): reached from an invite email or a reset
@@ -36,7 +36,11 @@ export function SetPassword({ link = arrivedWith }: { link?: LinkInfo }) {
   const mismatch = again !== password ? "The two passwords don't match." : null;
 
   if (!fromLink) {
-    const expired = makeError(isInvite ? INVITE_EXPIRED : RESET_EXPIRED, isInvite ? "INVITE-EXPIRED" : "RESET-EXPIRED", SCREEN, business);
+    // A link for a business that isn't active (or a turned-off person) says so, not "expired".
+    const notice = state.status === "signed-out" ? state.notice : null;
+    const expired = notice
+      ? makeError(notice, "SETPW-ACCOUNT", SCREEN, business)
+      : makeError(isInvite ? INVITE_EXPIRED : RESET_EXPIRED, isInvite ? "INVITE-EXPIRED" : "RESET-EXPIRED", SCREEN, business);
     return (
       <FormPage
         title="Set password"
@@ -61,7 +65,9 @@ export function SetPassword({ link = arrivedWith }: { link?: LinkInfo }) {
     if (tooShort || mismatch) return;
     setBusy(true);
     try {
-      const { error: e } = await supabase.auth.updateUser({ password });
+      const client = currentClient();
+      if (!client) throw new Error("not connected");
+      const { error: e } = await client.auth.updateUser({ password });
       if (!e) {
         void navigate("/", { replace: true });
         return;

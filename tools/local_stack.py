@@ -1,6 +1,6 @@
 """Shared helpers for tools that talk to the LOCAL Supabase stack (never a live one).
 
-Used by tools/set_test_passwords.py and tools/check_seed.py.
+Used by tools/set_test_passwords.py, tools/set_local_directory.py and tools/check_seed.py.
 
 - `api_url_and_keys()` asks `npx supabase status -o json` for the address and keys at run time.
   Keys are only held in memory; nothing here writes them anywhere.
@@ -124,3 +124,98 @@ def list_auth_users(api: str, service: str) -> list[dict]:
         if len(batch) < 200:
             return users
         page += 1
+
+# ------------------------------------------------------------------ the local directory (hosted mode)
+
+DIRECTORY_STATUSES = {"active", "suspended", "closed", "moving"}
+
+
+def directory_plan(api: str, anon: str, clients: list[dict], users: list[dict]) -> list[tuple[str, dict]]:
+    """The backoffice_directory_write calls that make the local directory match the database.
+
+    Phase 0 has one local database, so the default address and every business point at it, with
+    its PUBLIC key. One login per users row. Nothing here is ever written to a file.
+    """
+    require_local(api)
+    plan: list[tuple[str, dict]] = [("set_default", {"api_url": api, "public_key": anon})]
+    for c in sorted(clients, key=lambda r: r["id"]):
+        status = c.get("status") if c.get("status") in DIRECTORY_STATUSES else "active"
+        plan.append(("add_client", {"client_id": c["id"], "name": c["name"], "api_url": api,
+                                    "public_key": anon, "status": status}))
+    for u in sorted(users, key=lambda r: (r["email"] or "").lower()):
+        plan.append(("add_login", {"client_id": u["client_id"], "email": u["email"]}))
+    return plan
+
+
+def directory_write(api: str, service: str, action: str, args: dict) -> tuple[int, object]:
+    """One call to backoffice_directory_write, as our side (service key), locally only."""
+    return call("POST", f"{api}/rest/v1/rpc/backoffice_directory_write", service,
+                {"action": action, "args": args})
+
+
+def _already_there(code: int, body: object) -> bool:
+    return code == 409 or (isinstance(body, dict) and body.get("code") == "23505")
+
+
+def write_local_directory(api: str, anon: str, service: str) -> dict[str, int]:
+    """Write the default address, both fake shops and all their logins. Safe to run again:
+    an existing business gets its address and status set, an existing login is replaced."""
+    require_local(api)
+    code, clients = call("GET", f"{api}/rest/v1/clients?select=id,name,status", service)
+    if code != 200 or not isinstance(clients, list):
+        raise CannotRun(f"reading clients failed: HTTP {code} (did migrations run?)")
+    code, users = call("GET", f"{api}/rest/v1/users?select=email,client_id", service)
+    if code != 200 or not isinstance(users, list):
+        raise CannotRun(f"reading users failed: HTTP {code}")
+    if not clients or not users:
+        raise CannotRun("no clients or users: run npx supabase db reset first")
+
+    counts = {"default": 0, "clients": 0, "logins": 0}
+    for action, args in directory_plan(api, anon, clients, users):
+        code, body = directory_write(api, service, action, args)
+        if code != 200 and _already_there(code, body):
+            if action == "add_client":
+                cid = args["client_id"]
+                steps = [("set_address", {"client_id": cid, "api_url": api, "public_key": anon}),
+                         ("set_status", {"client_id": cid, "status": args["status"]})]
+            else:
+                steps = [("remove_login", {"email": args["email"]}), (action, args)]
+            for again, again_args in steps:
+                code, body = directory_write(api, service, again, again_args)
+                if code != 200:
+                    break
+        if code != 200:
+            what = args.get("email") or args.get("client_id") or "default address"
+            message = body.get("message") if isinstance(body, dict) else body
+            raise CannotRun(f"directory {action} for {what} failed: HTTP {code} {message}")
+        counts[{"set_default": "default", "add_client": "clients", "add_login": "logins"}[action]] += 1
+    return counts
+
+
+def project_id() -> str:
+    """The local stack's project_id, from supabase/config.jsonc."""
+    import re
+    text = (ROOT / "supabase" / "config.jsonc").read_text(encoding="utf-8")
+    m = re.search(r'"project_id"\s*:\s*"([^"]+)"', text)
+    if not m:
+        raise CannotRun("supabase/config.jsonc has no project_id")
+    return m.group(1)
+
+
+def local_sql(sql: str) -> list[list[str]]:
+    """Run SQL as postgres inside the LOCAL database container (docker exec; never a remote
+    database). Returns rows as lists of text. For checks that the app roles can't make, such as
+    reading the locked `directory` schema."""
+    docker = shutil.which("docker")
+    if not docker:
+        raise CannotRun("docker not found (the local Supabase stack runs in docker)")
+    container = f"supabase_db_{project_id()}"
+    try:
+        done = subprocess.run([docker, "exec", "-i", container, "psql", "-U", "postgres", "-d",
+                               "postgres", "-At", "-F", "\t", "-v", "ON_ERROR_STOP=1"],
+                              input=sql, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CannotRun(f"psql in {container} failed: {exc}") from exc
+    if done.returncode != 0:
+        raise CannotRun(f"psql in {container} failed: {done.stderr.strip()[:300]}")
+    return [line.split("\t") for line in done.stdout.splitlines() if line.strip()]

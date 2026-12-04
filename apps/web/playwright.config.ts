@@ -6,6 +6,7 @@ import { defineConfig } from "@playwright/test";
  *   npm test               every project: screenshots + end to end
  *   npm run test:screens   the four screens on desktop, tablet and phone, light and dark
  *   npm run test:e2e       sign in, sign out, reset with the mail catcher, isolation, auth rules
+ *   npm run test:modes     hosted vs self-hosted sign-in, lock-out messages, the settings check
  *
  * Before: the database is reset and seeded and test passwords set (tests/global-setup.ts).
  * After: reset again, so other tests start clean (tests/global-teardown.ts).
@@ -24,13 +25,26 @@ export default defineConfig({
   globalSetup: "./tests/global-setup.ts",
   globalTeardown: "./tests/global-teardown.ts",
   use: { baseURL: BASE, trace: "retain-on-failure", browserName: "chromium" },
-  webServer: {
-    // .env.local first, so Vite starts with the local address and anon key.
-    command: "npm run env:local && npm run dev",
-    url: `${BASE}/sign-in`,
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  // Two copies of the app, each with its own settings folder (HBS_ENV_DIR, gitignored .env.d/):
+  // hosted on 3000 (sign-in through the directory; every suite but "modes" uses it) and
+  // self-hosted on 3001 (straight to the database). Never reuse a server already running: it
+  // could be in the other mode.
+  webServer: [
+    {
+      command: "node scripts/write-env-local.mjs --dir .env.d/hosted && npm run dev",
+      env: { HBS_ENV_DIR: ".env.d/hosted" },
+      url: `${BASE}/sign-in`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: "node scripts/write-env-local.mjs --self-hosted --dir .env.d/self-hosted && npm run dev -- --port 3001",
+      env: { HBS_ENV_DIR: ".env.d/self-hosted" },
+      url: "http://127.0.0.1:3001/sign-in",
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
   projects: [
     {
       name: "screens-desktop",
@@ -50,6 +64,12 @@ export default defineConfig({
     {
       name: "e2e",
       testMatch: /e2e\.spec\.ts/,
+      use: { viewport: { width: 1280, height: 800 } },
+    },
+    {
+      // Hosted vs self-hosted sign-in, the lock-out messages, and the settings check.
+      name: "modes",
+      testMatch: /modes\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
   ],

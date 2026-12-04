@@ -6,7 +6,9 @@
 
 The database part reads through the local API with the service key from
 `npx supabase status -o json` (read at run time, never stored) and refuses any address that
-isn't 127.0.0.1 or localhost. The expected values come from modules/foundation/SPEC.md
+isn't 127.0.0.1 or localhost. It also checks the directory rows that
+`tools/set_local_directory.py` writes (read as postgres inside the local database container,
+since no app role may read the `directory` schema). The expected values come from modules/foundation/SPEC.md
 ("The fake test shop") and tests/known_answer/SPEC.md.
 
 Exit codes (CONTRACTS.md §6): 0 pass, 2 fail, 3 could not run.
@@ -21,7 +23,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from local_stack import CannotRun, api_url_and_keys, call, list_auth_users
+from local_stack import CannotRun, api_url_and_keys, call, list_auth_users, local_sql
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "supabase" / "seed" / "data"
@@ -221,7 +223,7 @@ def check_files(c: Checks) -> None:
 
 
 def check_database(c: Checks) -> None:
-    api, _anon, service = api_url_and_keys()
+    api, _anon, service = api_url_and_keys()  # _anon: for the directory checks
 
     code, clients = call("GET", f"{api}/rest/v1/clients?select=id,name,time_zone,currency,"
                          "plan_code,status&order=id", service)
@@ -251,6 +253,49 @@ def check_database(c: Checks) -> None:
                f"database: auth user {email} missing or not confirmed")
         c.that(bool(a) and bool(by_email.get(email)) and a["id"] == by_email[email]["id"],
                f"database: auth user and users row for {email} have different ids")
+
+    check_directory(c, api, _anon)
+
+
+def directory_sql(emails: list[str]) -> str:
+    """Read the locked directory as postgres. Emails are the fixed PEOPLE above."""
+    quoted = ", ".join("'" + e.replace("'", "''") + "'" for e in emails)
+    return (
+        "select 'default', api_url, public_key from directory.default_address;\n"
+        "select 'client', client_id, name, api_url, public_key, status from directory.clients "
+        "order by client_id;\n"
+        "select 'login', e, coalesce((select l.client_id::text from directory.logins l "
+        "where l.email_hash = directory.email_hash(e)), '') "
+        f"from unnest(array[{quoted}]) e;\n"
+        "select 'logins', count(*) from directory.logins;\n"
+    )
+
+
+def check_directory(c: Checks, api: str, anon: str) -> None:
+    """The local directory rows written by tools/set_local_directory.py (hosted-mode sign-in)."""
+    rows = local_sql(directory_sql(list(PEOPLE)))
+    default = [r for r in rows if r[0] == "default"]
+    c.that(len(default) == 1 and default[0][1:] == [api, anon],
+           "directory: the default address must be the local API with its public key "
+           "(run python tools/set_local_directory.py)")
+    clients = {r[1]: r[2:] for r in rows if r[0] == "client"}
+    c.that(len(clients) == 2, f"directory: 2 businesses expected, found {len(clients)}")
+    for cid, want in CLIENTS.items():
+        c.that(clients.get(cid) == [want[0], api, anon, "active"],
+               f"directory: business {cid} should be {want[0]}, local address, public key, active")
+    logins = {r[1]: r[2] for r in rows if r[0] == "login"}
+    for email, (cid, _name, _role) in PEOPLE.items():
+        c.that(logins.get(email) == cid, f"directory: login {email} should point to {cid}")
+    total = [r[1] for r in rows if r[0] == "logins"]
+    c.that(total == ["10"], f"directory: 10 logins expected, found {total[0] if total else 0}")
+
+    # The app's own path: the public key, before sign-in.
+    code, body = call("POST", f"{api}/rest/v1/rpc/directory_lookup", anon,
+                      {"email": "Priya.Raman@GrandRiver.test"})
+    row = body[0] if code == 200 and isinstance(body, list) and body else {}
+    c.that(row.get("api_url") == api and row.get("public_key") == anon and
+           row.get("status") == "active",
+           f"directory: lookup of Priya (any case) should give the local address (HTTP {code})")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -192,8 +192,9 @@
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
     // The web app (apps/web, `npm run dev`) runs on 127.0.0.1:3000; invite and reset links
-    // land on its Set password page.
-    "additional_redirect_urls": ["http://127.0.0.1:3000/**", "http://localhost:3000/**"],
+    // land on its Set password page. 127.0.0.1:3001 is the self-hosted copy the Playwright
+    // tests run beside it (apps/web/playwright.config.ts).
+    "additional_redirect_urls": ["http://127.0.0.1:3000/**", "http://localhost:3000/**", "http://127.0.0.1:3001/**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
