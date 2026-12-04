@@ -11,16 +11,22 @@ import { fileURLToPath } from "node:url";
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const MAILPIT = "http://127.0.0.1:54324";
 
+/** The two test copies of the app (playwright.config.ts): hosted on 3000, self-hosted on 3001. */
+export const HOSTED = "http://127.0.0.1:3000";
+export const SELF_HOSTED = "http://127.0.0.1:3001";
+
 export const PEOPLE = {
   priya: { email: "priya.raman@grandriver.test", name: "Priya Raman", role: "Office" },
   marcus: { email: "marcus.bell@grandriver.test", name: "Marcus Bell", role: "Tech" },
   aaron: { email: "aaron.little@grandriver.test", name: "Aaron Little", role: "Tech" },
-  olive: { email: "olive.other@othershop.test", name: "Olive Other", role: "Owner" },
+  olive: { email: "olive.other@othershop.test", name: "Olive Other", role: "Admin" },
   otto: { id: "d2000000-0000-4000-8000-000000000002", email: "otto.other@othershop.test", name: "Otto Other", role: "Tech" },
 } as const;
 
 export const GRAND_RIVER = "Grand River Machine & Repair";
 export const OTHER_SHOP = "Other Shop";
+export const GRAND_RIVER_ID = "d1000000-0000-4000-8000-000000000000";
+export const OTHER_SHOP_ID = "d2000000-0000-4000-8000-000000000000";
 
 function requireLocal(url: string): void {
   const host = new URL(url).hostname;
@@ -131,7 +137,19 @@ export async function linkFromMail(to: string, timeoutMs = 20_000): Promise<stri
   throw new Error(`no email with a link reached ${to} in ${timeoutMs} ms`);
 }
 
-/** Reset the database (migrations + seed) and set the test passwords again. */
+/** One write to the local directory, as our side (backoffice_directory_write, service key). */
+export async function directoryWrite(action: string, args: Record<string, unknown>): Promise<void> {
+  const r = await api("/rest/v1/rpc/backoffice_directory_write", { method: "POST", key: "service", body: { action, args } });
+  if (r.status !== 200) throw new Error(`directory ${action} failed: HTTP ${r.status} ${JSON.stringify(r.body)}`);
+}
+
+/** A business's status in its own database (foundation's clients.status), as our side. */
+export async function setBusinessStatus(clientId: string, status: "active" | "suspended" | "closed"): Promise<void> {
+  const r = await api(`/rest/v1/clients?id=eq.${clientId}`, { method: "PATCH", key: "service", body: { status } });
+  if (r.status !== 200) throw new Error(`setting ${clientId} ${status} failed: HTTP ${r.status}`);
+}
+
+/** Reset the database (migrations + seed), set the test passwords and write the local directory rows. */
 export function resetDatabase(): void {
   execFileSync("npx", ["supabase", "db", "reset"], {
     cwd: REPO,
@@ -144,6 +162,9 @@ export function resetDatabase(): void {
   for (let i = 0; ; i++) {
     try {
       execFileSync("python", ["tools/set_test_passwords.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
+      // Hosted sign-in needs the directory rows; they hold the local public key, so they are
+      // written here, never in the seed or Git (finding #36).
+      execFileSync("python", ["tools/set_local_directory.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
       return;
     } catch (e) {
       if (i >= 9) throw e;

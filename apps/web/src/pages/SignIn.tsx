@@ -5,14 +5,15 @@ import { Field, FORM_ID, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
-import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { CANT_REACH_MESSAGE, connect, connectFor, LookupError, mode, NOT_ACTIVE_MESSAGE } from "@/lib/supabase";
 
 const SCREEN = "Sign in";
 
 /**
  * Sign in (modules/foundation/SPEC.md, "Screens"): email, password, "Sign in". Wrong email or
  * password: "Email or password is wrong." A "Forgot password?" link. No "Create account".
- * Phase 0 signs in straight to the local database; slice (c) asks directory_lookup first.
+ * Hosted: asks directory_lookup(email) first and signs in at the address it gives; a business that
+ * isn't active stops here. Self-hosted: straight to the settings' database, no lookup.
  */
 export function SignIn() {
   const navigate = useNavigate();
@@ -23,7 +24,8 @@ export function SignIn() {
   const [error, setError] = useState<AppError | null>(null);
 
   const notice = state.status === "signed-out" ? state.notice : null;
-  const shown: AppError | null = !supabaseConfigured
+  const configured = mode.kind !== "broken";
+  const shown: AppError | null = !configured
     ? makeError("This app isn't set up yet: its connection settings are missing. Tell HorseBenchSuite.", "CONFIG-MISSING", SCREEN)
     : (error ?? (notice ? makeError(notice, "SIGNIN-ACCOUNT-OFF", SCREEN) : null));
 
@@ -37,7 +39,20 @@ export function SignIn() {
     }
     setBusy(true);
     try {
-      const { error: e } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      let client;
+      if (mode.kind === "hosted") {
+        const found = await connectFor(email.trim());
+        if ("stopped" in found) {
+          setError(makeError(NOT_ACTIVE_MESSAGE, "SIGNIN-NOT-ACTIVE", SCREEN));
+          return;
+        }
+        client = found.client;
+      } else if (mode.kind === "self-hosted") {
+        client = connect(mode.url, mode.key, null);
+      } else {
+        return;
+      }
+      const { error: e } = await client.auth.signInWithPassword({ email: email.trim(), password });
       if (e) {
         const wrong = e.code === "invalid_credentials" || e.status === 400;
         setError(
@@ -47,8 +62,8 @@ export function SignIn() {
         );
       }
       // Success: the session listener loads the account; the router moves on from here.
-    } catch {
-      setError(makeError("We can't reach the server. Check your connection and try again.", "SIGNIN-NETWORK", SCREEN));
+    } catch (e) {
+      setError(makeError(CANT_REACH_MESSAGE, e instanceof LookupError ? `SIGNIN-${e.code}` : "SIGNIN-NETWORK", SCREEN));
     } finally {
       setBusy(false);
     }
@@ -60,7 +75,7 @@ export function SignIn() {
       testId="screen-sign-in"
       onSubmit={() => void signIn()}
       actions={
-        <Button variant="main" type="submit" form={FORM_ID} disabled={busy || !supabaseConfigured}>
+        <Button variant="main" type="submit" form={FORM_ID} disabled={busy || !configured}>
           Sign in
         </Button>
       }

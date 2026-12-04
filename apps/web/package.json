@@ -15,6 +15,7 @@
     "build-storybook": "storybook build -o storybook-static --quiet",
     "test:screens": "playwright test --project=screens-desktop --project=screens-tablet --project=screens-phone",
     "test:e2e": "playwright test --project=e2e",
+    "test:modes": "playwright test --project=modes",
     "test": "playwright test"
   },
   "dependencies": {

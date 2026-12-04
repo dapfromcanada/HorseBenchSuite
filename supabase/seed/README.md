@@ -11,6 +11,7 @@ What it holds: `modules/foundation/SPEC.md`, "The fake test shop".
 ```
 npx supabase db reset                  migrations, then seed.sql
 python tools/set_test_passwords.py     give every .test user HBS_TEST_PASSWORD from .env
+python tools/set_local_directory.py    the directory rows hosted sign-in needs (see below)
 python tools/check_seed.py             check the database and the data files
 ```
 
@@ -21,5 +22,9 @@ python tools/check_seed.py             check the database and the data files
 - `data/`: the rest of the shop, for tables that don't exist yet. See `data/README.md`.
   `data/jobs.json` is made by `python tools/make_fake_jobs.py` (fixed random seed).
 
-Not loaded yet, waiting for their tables: business details and modules turned on (slice d),
-directory rows (slice c).
+- **Directory rows** (hosted-mode sign-in): the default address, both clients and all 10 logins,
+  written by `tools/set_local_directory.py` through `backoffice_directory_write`. Not in
+  `seed.sql`: every row holds the local public key, which must not go in Git (finding #36).
+  `check_seed.py` checks them.
+
+Not loaded yet, waiting for their tables: business details and modules turned on (slice d).

@@ -122,6 +122,9 @@ test("an Other Shop person sees Other Shop, never Grand River", async ({ page })
   await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
   await expect(page.getByTestId("home-business")).toHaveText(OTHER_SHOP);
   await expect(page.locator("body")).not.toContainText("Grand River");
+  // The top role reads "Admin" (roles.name), never the code "owner".
+  await expect(page.getByTestId("home-role")).toHaveText("Admin");
+  await expect(page.locator("body")).not.toContainText(/owner/i);
 
   // And underneath the screen: her sign-in reads only Other Shop's rows.
   const token = await tokenFor(PEOPLE.olive.email, testPassword());
@@ -141,7 +144,7 @@ test("a disabled person is signed out with the spec's message", async ({ page })
   expect(off.status).toBe(200);
   await signIn(page, PEOPLE.otto.email, testPassword());
   await expect(page.getByTestId("screen-sign-in")).toBeVisible();
-  await expect(page.getByTestId("error-message")).toHaveText("This account is turned off. Ask your owner.");
+  await expect(page.getByTestId("error-message")).toHaveText("This account is turned off. Ask your admin.");
   await page.goto("/");
   await expect(page.getByTestId("screen-sign-in")).toBeVisible();
 });
