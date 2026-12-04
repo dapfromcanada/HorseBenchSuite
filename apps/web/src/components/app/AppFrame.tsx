@@ -1,9 +1,9 @@
 import { Ellipsis } from "lucide-react";
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { NavLink } from "react-router";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { NavLink, useLocation } from "react-router";
 import { useLayout, useLeftHanded, type Layout } from "@/lib/device";
 import { cn } from "@/lib/cn";
-import { BOTTOM_BAR_MAX, MENU, type MenuItem } from "./menu";
+import { BOTTOM_BAR_MAX, type MenuItem } from "./menu";
 
 /**
  * The frame around every screen (GUI_Standards.md §4, §6).
@@ -13,6 +13,8 @@ import { BOTTOM_BAR_MAX, MENU, type MenuItem } from "./menu";
  *   side menu); a page's buttons sit just above it, on the right in thumb reach, or on the left
  *   for a left-handed person.
  * Desktop or touch is decided by touch, not screen size (src/lib/device.ts).
+ * The menu items are given by the caller: the app builds them from foundation_my_modules()
+ * (src/components/app/menu.ts). There is no fixed list here.
  *
  * The frame is one full-height column: top bar, the page (scrolls), and on touch the bottom
  * stack. Nothing floats over the page, so nothing can hide a field.
@@ -47,7 +49,7 @@ function itemClass(active: boolean): string {
   );
 }
 
-export function SideMenu({ items = MENU }: { items?: MenuItem[] }) {
+export function SideMenu({ items }: { items: MenuItem[] }) {
   return (
     <nav aria-label="Menu" className="w-menu shrink-0 border-r border-border bg-surface p-3">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -64,24 +66,44 @@ export function SideMenu({ items = MENU }: { items?: MenuItem[] }) {
   );
 }
 
-export function BottomBar({ items = MENU }: { items?: MenuItem[] }) {
+function barItemClass(active: boolean): string {
+  return cn(
+    "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control text-note",
+    active ? "bg-primary text-on-primary" : "text-text",
+  );
+}
+
+/**
+ * Touch menu: at most 5 places. With more items, the first 4 show and "More" opens the rest in
+ * a list just above the bar, in the same order and words as the side menu (§6).
+ */
+export function BottomBar({ items }: { items: MenuItem[] }) {
   const more = items.length > BOTTOM_BAR_MAX;
   const shown = more ? items.slice(0, BOTTOM_BAR_MAX - 1) : items;
+  const rest = more ? items.slice(BOTTOM_BAR_MAX - 1) : [];
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const inRest = rest.some((r) => r.to === pathname);
+  // Going somewhere closes the "More" list.
+  useEffect(() => setOpen(false), [pathname]);
   return (
     <nav aria-label="Menu" className="border-t border-border bg-surface px-2 py-1">
+      {open ? (
+        <ul id="menu-more" data-testid="menu-more" className="m-0 flex list-none flex-col gap-1 border-b border-border p-0 pb-1">
+          {rest.map(({ label, to, icon: Icon }) => (
+            <li key={to}>
+              <NavLink to={to} end className={({ isActive }) => itemClass(isActive)}>
+                <Icon aria-hidden="true" className="size-4" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <ul className="m-0 flex list-none justify-around gap-1 p-0">
         {shown.map(({ label, to, icon: Icon }) => (
           <li key={to} className="flex-1">
-            <NavLink
-              to={to}
-              end
-              className={({ isActive }) =>
-                cn(
-                  "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control text-note",
-                  isActive ? "bg-primary text-on-primary" : "text-text",
-                )
-              }
-            >
+            <NavLink to={to} end className={({ isActive }) => barItemClass(isActive)}>
               <Icon aria-hidden="true" className="size-4" />
               {label}
             </NavLink>
@@ -89,18 +111,22 @@ export function BottomBar({ items = MENU }: { items?: MenuItem[] }) {
         ))}
         {more ? (
           <li className="flex-1">
-            {/* The "More" list arrives with the sixth menu item (slice d). */}
-            <span className="flex min-h-touch flex-col items-center justify-center gap-1 text-note text-text">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls="menu-more"
+              onClick={() => setOpen((o) => !o)}
+              className={cn("w-full border-0 bg-transparent", barItemClass(inRest && !open))}
+            >
               <Ellipsis aria-hidden="true" className="size-4" />
               More
-            </span>
+            </button>
           </li>
         ) : null}
       </ul>
     </nav>
   );
 }
-
 function Frame({
   top,
   menu,
@@ -108,7 +134,7 @@ function Frame({
   layout,
 }: {
   top: ReactNode;
-  menu: boolean;
+  menu: MenuItem[] | null;
   children: ReactNode;
   layout?: Layout;
 }) {
@@ -126,7 +152,7 @@ function Frame({
         {top}
         {mode === "desktop" ? (
           <div className="flex min-h-0 flex-1">
-            {menu ? <SideMenu /> : null}
+            {menu ? <SideMenu items={menu} /> : null}
             <main className="min-w-0 flex-1 overflow-auto p-8">{children}</main>
           </div>
         ) : (
@@ -142,7 +168,7 @@ function Frame({
                   leftHanded ? "flex-row-reverse justify-end" : "justify-end",
                 )}
               />
-              {menu ? <BottomBar /> : null}
+              {menu ? <BottomBar items={menu} /> : null}
             </div>
           </>
         )}
@@ -152,9 +178,19 @@ function Frame({
 }
 
 /** Signed-in frame. `layout` is only passed by stories and tests; the app detects it. */
-export function AppFrame({ user, children, layout }: { user: FrameUser; children: ReactNode; layout?: Layout }) {
+export function AppFrame({
+  user,
+  menu,
+  children,
+  layout,
+}: {
+  user: FrameUser;
+  menu: MenuItem[];
+  children: ReactNode;
+  layout?: Layout;
+}) {
   return (
-    <Frame top={<TopBar user={user} />} menu layout={layout}>
+    <Frame top={<TopBar user={user} />} menu={menu} layout={layout}>
       {children}
     </Frame>
   );
@@ -164,7 +200,7 @@ export function AppFrame({ user, children, layout }: { user: FrameUser; children
  *  business or person for a top bar, and no menu. */
 export function SignedOutFrame({ children, layout }: { children: ReactNode; layout?: Layout }) {
   return (
-    <Frame top={null} menu={false} layout={layout}>
+    <Frame top={null} menu={null} layout={layout}>
       {children}
     </Frame>
   );

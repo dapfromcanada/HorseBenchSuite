@@ -46,6 +46,8 @@ PEOPLE = {  # email: (client, full name, role)
     "olive.other@othershop.test": (OS, "Olive Other", "owner"),
     "otto.other@othershop.test": (OS, "Otto Other", "tech"),
 }
+LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
+ADD_ONS = {GR: {"inventory", "reports"}, OS: set()}  # on top of every core module
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
               "parts.json", "jobs.json"]
 
@@ -254,7 +256,36 @@ def check_database(c: Checks) -> None:
         c.that(bool(a) and bool(by_email.get(email)) and a["id"] == by_email[email]["id"],
                f"database: auth user and users row for {email} have different ids")
 
+    check_details_and_modules(c, api, service)
     check_directory(c, api, _anon)
+
+
+def check_details_and_modules(c: Checks, api: str, service: str) -> None:
+    """Slice (d): both businesses' details are complete (the database set setup_done_at) and the
+    right modules are on: core for both, plus inventory and reports for Grand River."""
+    code, rows = call("GET", f"{api}/rest/v1/clients?select=id,legal_name,setup_done_at", service)
+    if code != 200 or not isinstance(rows, list):
+        raise CannotRun(f"reading business details failed: HTTP {code}")
+    details = {r["id"]: r for r in rows}
+    for cid, legal in LEGAL_NAMES.items():
+        r = details.get(cid) or {}
+        c.that(r.get("legal_name") == legal, f"database: {cid} legal name should be {legal!r}")
+        c.that(bool(r.get("setup_done_at")), f"database: {cid} business details not done "
+               "(setup_done_at empty)")
+
+    code, core = call("GET", f"{api}/rest/v1/modules?select=code&core=is.true", service)
+    if code != 200 or not isinstance(core, list):
+        raise CannotRun(f"reading modules failed: HTTP {code}")
+    core_codes = {m["code"] for m in core}
+    c.that(len(core_codes) == 6, f"database: 6 core modules expected, found {len(core_codes)}")
+    code, on = call("GET", f"{api}/rest/v1/client_modules?select=client_id,module&is_on=is.true",
+                    service)
+    if code != 200 or not isinstance(on, list):
+        raise CannotRun(f"reading client_modules failed: HTTP {code}")
+    for cid, add_ons in ADD_ONS.items():
+        got = {m["module"] for m in on if m["client_id"] == cid}
+        want = core_codes | add_ons
+        c.that(got == want, f"database: {cid} modules on should be {sorted(want)}, are {sorted(got)}")
 
 
 def directory_sql(emails: list[str]) -> str:

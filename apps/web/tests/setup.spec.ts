@@ -1,0 +1,159 @@
+/**
+ * Slice (d) end to end on the seeded LOCAL stack (modules/foundation/SPEC.md, "Screens"): the menu
+ * comes from foundation_my_modules(); the Setup list and Business details are for admins only and
+ * only for signed-in people; a business that isn't set up sends its admin to "Finish setting up",
+ * and finishing Business details marks the step done. Hosted copy (3000).
+ */
+import { expect, test, type Page } from "@playwright/test";
+import {
+  api,
+  GRAND_RIVER,
+  OTHER_SHOP,
+  OTHER_SHOP_DETAILS,
+  OTHER_SHOP_ID,
+  PEOPLE,
+  setBusinessDetails,
+  testPassword,
+  tokenFor,
+} from "./local";
+
+test.describe.configure({ mode: "serial" });
+
+const ADMIN_ONLY = "Only an admin can change business details. Ask your admin.";
+const SETUP_ADMIN_ONLY = "Only an admin can see the setup list. Ask your admin.";
+const STILL_SETTING_UP = "Your admin is still setting up the business.";
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(testPassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByTestId("screen-sign-in")).toBeVisible();
+}
+
+/** The menu's words, in order. */
+async function menuWords(page: Page): Promise<string[]> {
+  return (await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allInnerTexts()).map((t) => t.trim());
+}
+
+/** What foundation_my_modules() gives this person: the names, in its order. */
+async function myModules(email: string): Promise<string[]> {
+  const token = await tokenFor(email, testPassword());
+  const r = await api("/rest/v1/rpc/foundation_my_modules", { method: "POST", bearer: token, body: {} });
+  expect(r.status).toBe(200);
+  return (r.body as { name: string }[]).map((m) => m.name);
+}
+
+test("Dana's menu is Home, Setup, then exactly her business's modules from the database", async ({ page }) => {
+  const modules = await myModules(PEOPLE.dana.email);
+  expect(modules).toContain("Inventory");
+  expect(modules).toContain("Reports");
+  expect(modules).toHaveLength(8); // six core + inventory + reports (the seed)
+  await signIn(page, PEOPLE.dana.email);
+  await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
+  expect(await menuWords(page)).toEqual(["Home", "Setup", ...modules]);
+  // Set up already (the seed): no "Finish setting up".
+  await expect(page.getByTestId("home-setup")).toHaveCount(0);
+
+  // A module item opens that module's page; a module that is off has no page.
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Inventory" }).click();
+  await expect(page.getByTestId("screen-module")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByText("This part of HorseBenchSuite isn't built yet.")).toBeVisible();
+  await page.goto("/m/manufacturing");
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+  await signOut(page);
+});
+
+test("Olive's menu has the core modules only; Priya (not an admin) has no Setup item", async ({ page }) => {
+  const olive = await myModules(PEOPLE.olive.email);
+  expect(olive).toHaveLength(6);
+  expect(olive).not.toContain("Inventory");
+  await signIn(page, PEOPLE.olive.email);
+  await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
+  expect(await menuWords(page)).toEqual(["Home", "Setup", ...olive]);
+  await signOut(page);
+
+  await signIn(page, PEOPLE.priya.email);
+  expect(await menuWords(page)).toEqual(["Home", ...(await myModules(PEOPLE.priya.email))]);
+  await signOut(page);
+});
+
+test("Setup and Business details need a signed-in admin", async ({ page }) => {
+  // Signed out: both addresses go to Sign in.
+  for (const path of ["/setup", "/setup/business-details", "/m/jobs"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("screen-sign-in")).toBeVisible();
+  }
+  // Signed in, not an admin: plain words, no form.
+  await signIn(page, PEOPLE.priya.email);
+  await page.goto("/setup/business-details");
+  await expect(page.getByTestId("screen-business-details")).toBeVisible();
+  await expect(page.getByText(ADMIN_ONLY)).toBeVisible();
+  await expect(page.getByLabel("Legal name")).toHaveCount(0);
+  await page.goto("/setup");
+  await expect(page.getByText(SETUP_ADMIN_ONLY)).toBeVisible();
+  await signOut(page);
+});
+
+test("a business that isn't set up: its admin finishes Business details and the step is done", async ({ page }) => {
+  // e2e.spec.ts turns Otto off ("a disabled person"); this test needs him on.
+  const on = await api(`/rest/v1/users?id=eq.${PEOPLE.otto.id}`, { method: "PATCH", key: "service", body: { status: "active" } });
+  expect(on.status).toBe(200);
+  // Undo Other Shop's setup: with no legal name, the database empties setup_done_at.
+  await setBusinessDetails(OTHER_SHOP_ID, { legal_name: null });
+  try {
+    // Otto (tech) is told to wait.
+    await signIn(page, PEOPLE.otto.email);
+    await expect(page.getByTestId("home-setup")).toHaveText(STILL_SETTING_UP);
+    await signOut(page);
+
+    // Olive (admin) is sent to the Setup list.
+    await signIn(page, PEOPLE.olive.email);
+    await page.getByRole("button", { name: "Finish setting up" }).click();
+    await expect(page.getByTestId("screen-setup")).toBeVisible();
+    const step = page.getByTestId("setup-step-foundation");
+    await expect(step.getByTestId("setup-status-foundation")).toHaveText("Not done");
+    await step.getByRole("button", { name: "Start Business details" }).click();
+
+    await expect(page.getByTestId("screen-business-details")).toBeVisible();
+    await expect(page.getByLabel("Street address")).toHaveValue(OTHER_SHOP_DETAILS.street);
+    await page.getByLabel("Legal name").fill(OTHER_SHOP_DETAILS.legal_name);
+    await page.getByRole("button", { name: "Save business details" }).click();
+
+    // Saved: back on the Setup list, the step is done; Home no longer asks.
+    await expect(page.getByTestId("screen-setup")).toBeVisible();
+    await expect(page.getByTestId("setup-status-foundation")).toHaveText("Done");
+    await expect(page.getByTestId("setup-step-foundation").getByRole("button", { name: "Change Business details" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Home" }).click();
+    await expect(page.getByTestId("home-setup")).toHaveCount(0);
+    await signOut(page);
+  } finally {
+    await setBusinessDetails(OTHER_SHOP_ID, OTHER_SHOP_DETAILS);
+  }
+});
+
+test.describe("touch", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test("the bottom bar shows 4 items and More; More opens the rest in the same order", async ({ page }) => {
+    const modules = await myModules(PEOPLE.dana.email);
+    const all = ["Home", "Setup", ...modules];
+    await signIn(page, PEOPLE.dana.email);
+    await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "touch");
+    const bar = page.getByRole("navigation", { name: "Menu" });
+    expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(all.slice(0, 4));
+    await bar.getByRole("button", { name: "More" }).click();
+    await expect(page.getByTestId("menu-more")).toBeVisible();
+    expect((await page.getByTestId("menu-more").getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(all.slice(4));
+    await page.getByTestId("menu-more").getByRole("link", { name: "Reports" }).click();
+    await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
+    await expect(page.getByTestId("menu-more")).toHaveCount(0);
+  });
+});

@@ -27,4 +27,6 @@ python tools/check_seed.py             check the database and the data files
   `seed.sql`: every row holds the local public key, which must not go in Git (finding #36).
   `check_seed.py` checks them.
 
-Not loaded yet, waiting for their tables: business details and modules turned on (slice d).
+- `seed.sql` also fills in both businesses' details (so their "Business details" setup step is
+  done) and turns on their modules: the core ones for both, plus `inventory` and `reports` for
+  Grand River. `check_seed.py` checks both.

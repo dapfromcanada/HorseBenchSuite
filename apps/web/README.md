@@ -30,6 +30,21 @@ dropped. A business whose directory status isn't `active` stops at Sign in.
 everything: "This account is turned off. Ask your admin." or "This business's account is not
 active. Contact HorseBenchSuite."
 
+## Menu, Setup and module screens
+
+- **The menu** is built after sign-in from `foundation_my_modules()` (`src/components/app/menu.ts`):
+  Home, Setup (admins), then one item per module that is on, with the database's name and order.
+  There is no fixed module list in the app. Each module item opens `/m/<code>`; until a module has
+  screens, that page says it isn't built yet. On touch the bottom bar shows 4 items and "More".
+- **Setup** (`/setup`, admins) lists `foundation_setup_overview()`: each step's status, what's
+  missing, and "Start" (or "Change" once done) only when the steps before it are done.
+- **Module screens** come from `modules/<name>/ui/` through `@modules/<name>/ui` (foundation's
+  Business details at `/setup/business-details`). Because those folders have no `node_modules`
+  above them, `vite.config.ts` (`resolve.dedupe`) and `tsconfig.app.json` (`paths`) point their
+  packages at this folder, and `src/styles/index.css` (`@source`) scans them for classes. A module
+  screen that needs another package adds it to both lists.
+- Every signed-in route needs a signed-in person: signed out, every address goes to Sign in.
+
 ## Run it (local stack only)
 
 From the repo root, once: `npm install` (pins the Supabase CLI), `npx supabase start`, copy
@@ -71,7 +86,7 @@ Approved screenshots live in `tests/screens.spec.ts-snapshots/`. Update them onl
 | `src/styles/tokens.css` | Every colour and size (§3). Skins are blocks of values; Standard only so far |
 | `src/styles/index.css` | Tailwind, limited to the tokens (its own palette and scales are cleared) |
 | `src/components/ui/` | shadcn-style controls: Button, Input, Label |
-| `src/components/app/` | AppFrame (top bar, side menu, bottom bar), FormPage, ErrorBox |
+| `src/components/app/` | AppFrame (top bar, side menu, bottom bar with More), menu, FormPage, ChoiceFields (pick-one list, tick box), ListPage (table or cards), StatusBadge, ErrorBox |
 | `src/lib/` | Settings check (`app-mode.ts`), connection and directory lookup (`supabase.ts`), session, links, theme, touch detection |
-| `src/pages/` | Sign in, Forgot password, Set password, Home |
+| `src/pages/` | Sign in, Forgot password, Set password, Home, Setup list, module page |
 | `tests/` | Playwright: screenshots and end to end |

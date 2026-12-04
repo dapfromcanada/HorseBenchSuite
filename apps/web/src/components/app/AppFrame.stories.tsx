@@ -2,8 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@/components/ui/button";
 import { AppFrame, BottomBar, SideMenu, SignedOutFrame, TopBar } from "./AppFrame";
 import { FORM_ID, FormPage, ReadOnlyField } from "./FormPage";
+import { buildMenu } from "./menu";
 
 const user = { businessName: "Grand River Machine & Repair", fullName: "Priya Raman", roleName: "Office" };
+
+// Made-up modules: the app's real list only ever comes from foundation_my_modules().
+const sample = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ code: `sample${i + 1}`, name: `Module ${i + 1}`, core: i < 3 }));
+const short = buildMenu(sample(2), false);
+const long = buildMenu(sample(8), true);
 
 function Page() {
   return (
@@ -20,10 +27,13 @@ export default meta;
 type Story = StoryObj<typeof AppFrame>;
 
 /** Desktop (mouse): top bar and side menu. */
-export const Desktop: Story = { render: () => <AppFrame user={user} layout="desktop"><Page /></AppFrame> };
+export const Desktop: Story = { render: () => <AppFrame user={user} menu={long} layout="desktop"><Page /></AppFrame> };
 
 /** Touch: top bar, the page's buttons above the bottom bar, on the right. */
-export const Touch: Story = { render: () => <AppFrame user={user} layout="touch"><Page /></AppFrame> };
+export const Touch: Story = { render: () => <AppFrame user={user} menu={short} layout="touch"><Page /></AppFrame> };
+
+/** Touch with more than 5 items: the first 4, then "More" (tap it to open the rest). */
+export const TouchWithMore: Story = { render: () => <AppFrame user={user} menu={long} layout="touch"><Page /></AppFrame> };
 
 /** Signed out (Sign in and the password screens): no top bar, no menu. */
 export const SignedOutDesktop: Story = {
@@ -47,5 +57,6 @@ export const SignedOutTouch: Story = {
 };
 
 export const TopBarOnly: Story = { render: () => <TopBar user={user} /> };
-export const SideMenuOnly: Story = { render: () => <SideMenu /> };
-export const BottomBarOnly: Story = { render: () => <BottomBar /> };
+export const SideMenuOnly: Story = { render: () => <SideMenu items={long} /> };
+export const BottomBarOnly: Story = { render: () => <BottomBar items={short} /> };
+export const BottomBarWithMore: Story = { render: () => <BottomBar items={long} /> };

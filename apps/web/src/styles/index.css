@@ -6,6 +6,8 @@
  */
 @import "tailwindcss";
 @import "./tokens.css";
+/* Module screens live outside apps/web (modules/<name>/ui/): scan them for classes too. */
+@source "../../../../modules/*/ui";
 
 @theme inline {
   --color-*: initial;

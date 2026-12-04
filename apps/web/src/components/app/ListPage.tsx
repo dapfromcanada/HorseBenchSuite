@@ -1,0 +1,99 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { useFrame } from "./AppFrame";
+
+/**
+ * The List page layout (GUI_Standards.md §8): title (and the page's main button, if it has one),
+ * then a table on desktop or cards on touch (§6). Search, filters and paging are added by the
+ * first list that needs them; a short fixed list (like Setup) has none.
+ *
+ * The page gives both forms of each row: `table` (desktop) and `cards` (touch), with the same
+ * rows and facts (§8 "Cards").
+ */
+export function ListPage({
+  title,
+  intro,
+  table,
+  cards,
+  empty,
+  actions,
+  testId,
+}: {
+  title: string;
+  /** One short line under the title, if the page needs it. */
+  intro?: ReactNode;
+  table: ReactNode;
+  cards: ReactNode;
+  /** Shown instead of the rows when there are none: plain words inviting the first action. */
+  empty?: ReactNode;
+  actions?: ReactNode;
+  testId?: string;
+}) {
+  const { layout } = useFrame();
+  return (
+    <section data-testid={testId} className="flex w-full flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
+        {actions ? <div className="flex gap-3">{actions}</div> : null}
+      </div>
+      {intro ? <p className="m-0 text-body text-text-muted">{intro}</p> : null}
+      {empty ?? (layout === "touch" ? cards : table)}
+    </section>
+  );
+}
+
+/** A desktop table with a header that stays visible when scrolling (§8). */
+export function ListTable({ head, children }: { head: string[]; children: ReactNode }) {
+  return (
+    <table className="w-full border-collapse text-left text-body">
+      <thead>
+        <tr>
+          {head.map((h) => (
+            <th
+              key={h}
+              scope="col"
+              className="sticky top-0 border-b border-border bg-background px-3 py-2 text-note font-semibold text-text-muted"
+            >
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+export function ListCell({ children, className }: { children?: ReactNode; className?: string }) {
+  return <td className={cn("border-b border-border px-3 py-3 align-middle", className)}>{children}</td>;
+}
+
+/** One touch card: the first line (name and status badge), then up to two facts, then buttons. */
+export function ListCard({
+  title,
+  badge,
+  facts,
+  actions,
+  testId,
+}: {
+  title: ReactNode;
+  badge?: ReactNode;
+  facts?: ReactNode;
+  actions?: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <li data-testid={testId} className="flex flex-col gap-2 rounded-control border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-emphasis font-semibold text-text">{title}</span>
+        {badge}
+      </div>
+      {facts ? <div className="text-body text-text-muted">{facts}</div> : null}
+      {actions ? <div className="flex justify-end gap-3">{actions}</div> : null}
+    </li>
+  );
+}
+
+export function ListCards({ children }: { children: ReactNode }) {
+  return <ul className="m-0 flex list-none flex-col gap-3 p-0">{children}</ul>;
+}

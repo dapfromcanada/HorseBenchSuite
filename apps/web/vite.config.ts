@@ -33,6 +33,21 @@ export default defineConfig({
   envDir,
   plugins: [appModeCheck(), react(), tailwindcss()],
   resolve: {
+    // Module screens (modules/<name>/ui/) sit outside apps/web, with no node_modules above them:
+    // resolve these packages from apps/web, one copy each (measured by foundation: without it
+    // Rollup can't find "react/jsx-runtime" from modules/foundation/ui).
+    dedupe: [
+      "react",
+      "react-dom",
+      "react-router",
+      "@supabase/supabase-js",
+      "@radix-ui/react-label",
+      "@radix-ui/react-slot",
+      "lucide-react",
+      "clsx",
+      "tailwind-merge",
+      "class-variance-authority",
+    ],
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       // Module screens live in modules/<name>/ui/ (root CLAUDE.md).
