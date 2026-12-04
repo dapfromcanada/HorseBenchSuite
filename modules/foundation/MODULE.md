@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed and the lock-out of inactive businesses · **Last verified against code:** foundation/phase0, 2026-12-03 commit
+**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function (slice c part 2) · **Last verified against code:** foundation/phase0, 2026-12-04 commit
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -51,8 +51,36 @@ All from `db/migrations/20261201120000_client_wall.sql` (role name changed in `2
 | `foundation_caller_is_owner()` | none → boolean | Internal to the owner rules; true if the signed-in user is an active owner |
 | `foundation_is_time_zone(text)` | zone name → boolean | The `clients.time_zone` check |
 
-Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`,
-the `invite-user` Edge Function (slice c part 2) and the slice (d) functions.
+Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`
+and the slice (d) functions.
+
+**Edge Function `invite-user`** (`functions/invite-user/index.ts`, copied to
+`supabase/functions/` by `sync_modules.py`; plain `fetch`, no packages). The app calls
+`POST /functions/v1/invite-user` with the signed-in person's token and
+`{email, full_name, role}` (`owner`/`office`/`tech`). Gateway JWT check left on.
+
+- **Caller:** `GET /auth/v1/user` with their token, then `foundation_client_is_owner`. Only an
+  active admin of an active business; the business is theirs (a `client_id` in the body is ignored).
+- **Steps:** Auth admin invite (link `redirect_to` = `<HBS_APP_URL>/set-password?kind=invite`,
+  `data.full_name`) → `foundation_add_invited_user` → hosted only:
+  `backoffice_directory_write('add_login', {client_id, email})`. A failed step undoes the done
+  ones in the order below (the directory login is last, so it is never there to remove) and the
+  answer names the step. Undo itself failing: HTTP 500 with `left_behind`, and a server log line.
+- **Settings** (server only, never from the request; hosted: `supabase secrets set`; locally:
+  `npx supabase functions serve --env-file <file>`; blanks in `functions/invite-user/.env.example`):
+  `HBS_MODE` = `hosted` | `self-hosted`, `HBS_APP_URL` = the app's http(s) address, no path.
+  Missing or wrong: every call refused, nothing done. Also uses Supabase's own
+  `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+- **Answers** (JSON `{ok, step, error}`; success `{ok: true, user_id, email, role, mode}`):
+
+| Case | HTTP | `step` | `error` |
+| --- | --- | --- | --- |
+| No key and no token | 401 | (gateway) | `Missing authorization header` (Supabase's words, `code` `UNAUTHORIZED_NO_AUTH_HEADER`) |
+| Public key only, office, tech, disabled admin, admin of a business not active | 403 | `caller` | Only an admin can invite people. |
+| Bad email / empty name / unknown role / not JSON | 400 | `input` | Enter a valid email address. / Enter the person's full name. / Choose a role: Admin, Office or Tech. / Send the email, full name and role as JSON. |
+| Email already has a sign-in (any business) | 409 | `auth_invite` (or `add_user`) | This email already belongs to a business. |
+| A step failed, undone | 502 | `auth_invite` / `add_user` / `directory` | The invite couldn't be sent (step 1: Auth invite). / The person couldn't be added (step 2: add the person). / The sign-in couldn't be added to the directory (step 3: directory). Plus `detail` |
+| Settings missing | 500 | `settings` | Inviting isn't set up on this server. |
 
 **Order callers must use** (`users.id` points at `auth.users` with no cascade):
 
@@ -123,8 +151,17 @@ shop and `HBS_TEST_PASSWORD`): `python -m unittest discover -s modules/foundatio
 `test_email_side_door.py`: an admin, an office user and a tech each try to change their own
 email: refused, nothing pending, the emailed link changes nothing, the old email signs in; our
 side's admin change works.
+`test_invite_user.py` (no `HBS_TEST_PASSWORD` needed; random passwords): runs the real function
+with `npx supabase functions serve --env-file <temp file>` in hosted mode, self-hosted mode and
+with no settings. An admin's invite: row in the admin's business, directory login (hosted
+only), the email in the mail catcher with the right `redirect_to`, the link → set password →
+`active` → signs in. Refusals as in the table above. A forced failure at each step leaves no
+Auth user, `users` row or directory login: the TEST adds a temporary trigger (as `postgres`,
+docker exec into the local database) refusing one throwaway email on `auth.users`,
+`public.users` or `directory.logins`, and drops it after; the function has no failure switch.
+Takes a few minutes (three server starts).
 
-Last run, on the seeded database: pgTAP 270 passed, 0 failed; Auth API 2 tests OK.
+Last run, on the seeded database (2026-12-04): `npx supabase test db` 343 passed (all modules); `modules/foundation/tests` 22 tests OK (2 side door, 20 invite-user).
 
 ## Screens
 
@@ -143,6 +180,12 @@ None yet.
   deleted until the row is.
 - `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
 - Nothing checks `plans.max_people` when people are added.
+- `invite-user`: "This email already belongs to a business." tells an admin that an email has a
+  sign-in somewhere in HorseBenchSuite (any business), and an Auth user with no `users` row gets
+  the same answer. If step 2 or 3 fails, the invite email is already sent; its link is dead after
+  the undo. `detail` in a failure answer is the raw Auth or database message. Hosted Supabase
+  Auth must list `HBS_APP_URL/**` in its redirect URLs, or it quietly sends people to its Site URL.
+  Nothing checks `plans.max_people` yet.
 - Email side door: Supabase Auth still emails "Confirm your new email address" (to the old and
   the new address) before the save is refused; the link is dead ("Email link is invalid or has
   expired"). The person gets HTTP 500 `unexpected_failure`, "Error sending email change email",
@@ -162,3 +205,6 @@ None yet.
 - 2026-12-03: "Admin" in every word people see (code stays `owner`); email side door closed
   (trigger on `auth.users`, Auth API test); a business that isn't active is locked out at the
   wall; `foundation_my_status()`; `lockout.sql`, `words.sql` (270 passed)
+- 2026-12-04: `invite-user` Edge Function (hosted and self-hosted modes, settings `HBS_MODE`,
+  `HBS_APP_URL`), all or nothing with undo; `tests/test_invite_user.py` (20 tests, forced failure at
+  each step by a test-only trigger)
