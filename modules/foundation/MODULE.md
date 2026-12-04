@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed and the lock-out of inactive businesses · **Last verified against code:** foundation/phase0, 2026-12-03 commit
+**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function (slice c part 2) · **Last verified against code:** foundation/phase0, 2026-12-04 commit
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -51,8 +51,46 @@ All from `db/migrations/20261201120000_client_wall.sql` (role name changed in `2
 | `foundation_caller_is_owner()` | none → boolean | Internal to the owner rules; true if the signed-in user is an active owner |
 | `foundation_is_time_zone(text)` | zone name → boolean | The `clients.time_zone` check |
 
-Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`,
-the `invite-user` Edge Function (slice c part 2) and the slice (d) functions.
+Not offered yet: the views `foundation_client_v1`, `foundation_user_v1`, `foundation_business_v1`
+and the slice (d) functions.
+
+**Edge Function `invite-user`** (`functions/invite-user/index.ts`, copied to
+`supabase/functions/` by `sync_modules.py`; plain `fetch`, no packages). The app calls
+`POST /functions/v1/invite-user` with the signed-in person's token and
+`{email, full_name, role}` (`owner`/`office`/`tech`). Gateway JWT check left on.
+
+- **Caller:** `GET /auth/v1/user` with their token, then `foundation_client_is_owner`. Only an
+  active admin of an active business; the business is theirs (a `client_id` in the body is ignored).
+- **Steps:** (1a) Auth admin **create user** (`user_metadata.full_name`). Auth's unique email
+  makes this the one atomic check: if the email has ANY Auth user (another business's pending
+  invitee, our own, one with no `users` row, or another admin inviting it this same moment) it
+  fails and the function stops, touching nothing. (1b) Auth invite for that new user only (link
+  `redirect_to` = `<HBS_APP_URL>/set-password?kind=invite`); the answer's id must match. (2)
+  `foundation_add_invited_user`. (3) hosted only: `backoffice_directory_write('add_login',
+  {client_id, email})`. A failed step undoes the done ones in the order below (the directory
+  login is last, so it is never there to remove); **only the Auth user created in step 1a is
+  ever deleted**; an existing one is never re-invited, changed or deleted. Undo itself failing:
+  HTTP 500 with `left_behind` (`users row`, `Auth user`). Raw Auth or database messages go to the
+  server log (`invite-user: ...`), never into an answer.
+- **Two admins, same new email, same moment:** both creates race on Auth's unique email key;
+  one wins, the other gets an error (500 from Auth). On any failed create the function asks Auth
+  whether the email has a sign-in now (admin list, filtered, exact match; if that lookup fails it
+  assumes yes); if so, the neutral refusal. The loser made nothing, so it undoes nothing.
+- **Settings** (server only, never from the request; hosted: `supabase secrets set`; locally:
+  `npx supabase functions serve --env-file <file>`; blanks in `functions/invite-user/.env.example`):
+  `HBS_MODE` = `hosted` | `self-hosted`, `HBS_APP_URL` = the app's http(s) address, no path.
+  Missing or wrong: every call refused, nothing done. Also uses Supabase's own
+  `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+- **Answers** (JSON `{ok, step, error}`; success `{ok: true, user_id, email, role, mode}`):
+
+| Case | HTTP | `step` | `error` |
+| --- | --- | --- | --- |
+| No key and no token | 401 | (gateway) | `Missing authorization header` (Supabase's words, `code` `UNAUTHORIZED_NO_AUTH_HEADER`) |
+| Public key only, office, tech, disabled admin, admin of a business not active | 403 | `caller` | Only an admin can invite people. |
+| Bad email / empty name / unknown role / not JSON | 400 | `input` | Enter a valid email address. / Enter the person's full name. / Choose a role: Admin, Office or Tech. / Send the email, full name and role as JSON. |
+| Email has any sign-in: this business, another, or none (same answer, so no probing) | 409 | `auth_invite` | This email can't be invited. Contact HorseBenchSuite if this is wrong. |
+| A step failed, undone | 502 | `auth_invite` / `add_user` / `directory` | The invite couldn't be sent (step 1: Auth invite). / The person couldn't be added (step 2: add the person). / The sign-in couldn't be added to the directory (step 3: directory). |
+| Settings missing | 500 | `settings` | Inviting isn't set up on this server. |
 
 **Order callers must use** (`users.id` points at `auth.users` with no cascade):
 
@@ -65,7 +103,10 @@ Undo refusals use error code `P0001` (PostgREST answers 400), the person checks 
 Undo leaves the audit rows: the inserts and then deletes marked `"reason": "undone: ..."`.
 
 **Invited → active:** trigger `foundation_activate_invited_user` on `auth.users`, after an update
-of `encrypted_password` from empty to set (the person chose their first password). Only an
+that changes `encrypted_password` to a different, non-empty value (the person chose their
+password; `20261204100000_activate_on_chosen_password.sql`). Before 2026-12-04 it was "empty →
+set" only; Auth's admin "create user" (used by `invite-user`) stores a random hash nobody knows,
+so that never fired for those people. Writing the same hash back, or clearing it, doesn't count. Only an
 `invited` row changes; `disabled` stays `disabled`. Not `last_sign_in_at`: following the invite
 link alone signs the person in, and email scanners follow links too.
 
@@ -123,8 +164,24 @@ shop and `HBS_TEST_PASSWORD`): `python -m unittest discover -s modules/foundatio
 `test_email_side_door.py`: an admin, an office user and a tech each try to change their own
 email: refused, nothing pending, the emailed link changes nothing, the old email signs in; our
 side's admin change works.
+`test_invite_user.py` (no `HBS_TEST_PASSWORD` needed; random passwords): runs the real function
+with `npx supabase functions serve --env-file <temp file>` in hosted mode, self-hosted mode and
+with no settings. An admin's invite: row in the admin's business, directory login (hosted
+only), the email in the mail catcher with the right `redirect_to`, the link → set password →
+`active` → signs in. Refusals as in the table above. A forced failure at each step leaves no
+Auth user, `users` row or directory login: the TEST adds a temporary trigger (as `postgres`,
+docker exec into the local database) refusing one throwaway email on `auth.users`,
+`public.users` or `directory.logins`, and drops it after; the function has no failure switch.
+Never touching someone else's sign-in: another business's pending invitee, our own pending
+invitee, and an Auth user with no `users` row are each refused with the neutral answer, and the
+Auth user (id, `invited_at`, metadata), its row and its mail are unchanged; two admins inviting
+the same new email at once (3 rounds): one 200, one neutral 409, one Auth user, one row. No
+answer has a `detail`. Takes a few minutes (three server starts).
+`db/tests/invite_password.sql` (pgTAP): invited → active when a random hash is replaced by a
+chosen one; not on following the link, the same hash written back, or a cleared hash;
+disabled and active unchanged.
 
-Last run, on the seeded database: pgTAP 270 passed, 0 failed; Auth API 2 tests OK.
+Last run, on the seeded database (2026-12-04): `npx supabase test db` 343 passed (all modules); `modules/foundation/tests` 22 tests OK (2 side door, 20 invite-user).
 
 ## Screens
 
@@ -143,6 +200,17 @@ None yet.
   deleted until the row is.
 - `foundation_create_client_rows` doesn't turn on core modules yet (slice d).
 - Nothing checks `plans.max_people` when people are added.
+- `invite-user`: if step 2 or 3 fails, the invite email is already sent; its link is dead after
+  the undo. The refusal for an email with a sign-in still differs from success (by design: the
+  admin has to know the invite didn't go), but it no longer says where the email is. Our side's
+  create-client script still uses Auth's plain invite, which re-sends to an unconfirmed user
+  (backoffice's script must check first). Nothing checks `plans.max_people` yet.
+
+## Deploy notes
+
+- `invite-user`: set `HBS_MODE` and `HBS_APP_URL` with `supabase secrets set`. Hosted Supabase
+  Auth must list `<HBS_APP_URL>/**` in its redirect URLs, or it quietly sends invited people to
+  its Site URL instead of the Set password screen. Keep the gateway's JWT check on (the default).
 - Email side door: Supabase Auth still emails "Confirm your new email address" (to the old and
   the new address) before the save is refused; the link is dead ("Email link is invalid or has
   expired"). The person gets HTTP 500 `unexpected_failure`, "Error sending email change email",
@@ -162,3 +230,10 @@ None yet.
 - 2026-12-03: "Admin" in every word people see (code stays `owner`); email side door closed
   (trigger on `auth.users`, Auth API test); a business that isn't active is locked out at the
   wall; `foundation_my_status()`; `lockout.sql`, `words.sql` (270 passed)
+- 2026-12-04: `invite-user` Edge Function (hosted and self-hosted modes, settings `HBS_MODE`,
+  `HBS_APP_URL`), all or nothing with undo; `tests/test_invite_user.py` (20 tests, forced failure at
+  each step by a test-only trigger)
+- 2026-12-04: `invite-user` never re-sends, changes or deletes a sign-in it didn't create
+  (finding #40): create the Auth user first (atomic), invite only that one, undo only that one;
+  neutral refusal "This email can't be invited. ..."; raw messages to the server log only
+  (finding #41). Invited → active on any chosen password (new migration); `invite_password.sql`
