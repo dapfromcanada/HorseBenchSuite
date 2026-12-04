@@ -3,13 +3,13 @@
 Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
 **blocked**. Every change gets the date and one line of why.
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-04
 
 ## Phases (from `docs/PLAN.md`)
 
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
-| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Slice (c) left: foundation's `invite-user`, backoffice's create-client script |
+| 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | in progress | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Foundation's `invite-user` merged `228ea21`. Slice (c) left: backoffice's create-client script |
 | 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
@@ -20,7 +20,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
-| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. 2026-12-03: "Admin" words, email side door closed, inactive businesses locked out, `foundation_my_status()`: merged `21be728` (270 pgTAP passed, 0 failed; Auth API test 2 OK). Next: the `invite-user` Edge Function, after the directory |
+| foundation | 0 | in progress | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. 2026-12-03: "Admin" words, email side door closed, inactive businesses locked out, `foundation_my_status()`: merged `21be728` (270 pgTAP passed, 0 failed; Auth API test 2 OK). 2026-12-04: the `invite-user` Edge Function (create first, neutral 409) merged `228ea21` (350 pgTAP passed, 0 failed; Python 30 OK). Next: slice (d) |
 | customers | 1 | not started | none | |
 | people | 1 | not started | none | |
 | scheduling | 1 | not started | none | |
@@ -32,7 +32,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | manuals | 5 | not started | none | |
 | stations | 5 | not started | none | |
 | manufacturing | 5 | not started | none | |
-| backoffice | 0 (part) | in progress | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Directory merged `c892378` 2026-12-03 (343 pgTAP passed, 0 failed). Next: the create-client script (with the self-hosted mode), after shell's seed rows |
+| backoffice | 0 (part) | in progress | none | Phase 0 part: the directory and the create-client script (foundation spec, slice (c)); rest later. Directory merged `c892378` 2026-12-03 (343 pgTAP passed, 0 failed). Next: the create-client script (self-hosted mode, create first like `invite-user`, `kind=invite`) |
 
 ## Shared pieces
 

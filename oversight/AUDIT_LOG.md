@@ -222,3 +222,21 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 41. **[confirmed]** `invite-user` returns the raw Auth or database message in `detail`, and "This
     email already belongs to a business." tells any admin that an email is signed up somewhere.
     **Open:** with #40: `detail` to the server log only; neutral wording.
+
+## 2026-12-04: check of `invite-user` fix (foundation agent, `1c05ec4`, merged `228ea21`)
+
+- **#40 fixed [measured].** The same probe again: Grand River's call got 409 "This email can't be
+  invited. Contact HorseBenchSuite if this is wrong."; Other Shop's person kept the same Auth id
+  and the same `invited` row; one invite email only. The function now creates the Auth user first
+  (Auth's unique email key is the check) and undoes only the id it made.
+- **#41 fixed [confirmed].** No `detail` field; raw messages go to the server log only; one
+  neutral 409 for every email that already has a sign-in.
+- **#39 partly fixed [confirmed].** `invite-user` sends `kind=invite`. **Open:** backoffice's
+  create-client script, in its task note.
+- New migration `20261204100000_activate_on_chosen_password.sql`: created sign-ins get a random
+  password hash, so "invited -> active" now fires when the hash changes to a new non-empty value.
+  Disabled stays disabled; 7 pgTAP tests [confirmed].
+- Full run on the branch after a fresh reset [measured]: pgTAP 350 passed, check_seed 117 passed,
+  0 failed, Playwright 43 passed, foundation Python 30 OK, tools 82 OK, sync and types pass. The
+  merged tree differs from the tested one only in this file.
+- Merged without asking first: Derek's standing rule from 2026-12-04 (see `LEAD.md`).
