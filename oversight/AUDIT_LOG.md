@@ -240,3 +240,28 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
   0 failed, Playwright 43 passed, foundation Python 30 OK, tools 82 OK, sync and types pass. The
   merged tree differs from the tested one only in this file.
 - Merged without asking first: Derek's standing rule from 2026-12-04 (see `LEAD.md`).
+
+## 2026-12-04: check of the create-client script (backoffice agent, `898efc9`): sent back, not merged
+
+- Full run on the branch after a fresh reset [measured]: pgTAP 350 passed; check_seed 117
+  passed, 0 failed; Playwright 43 passed; foundation Python 30 OK; backoffice Python 15 OK;
+  tools OK; sync, types and build pass.
+- My probes on the local stack [measured]:
+  - Another business's pending invitee, in the same case and in upper case: exit 2 at
+    `auth_invite` with the neutral wording. Auth, `public` and `directory` were unchanged.
+  - Self-hosted with the directory emptied first: exit 0. The business and an invited Admin
+    were made, and the directory was untouched.
+  - No key appeared in the output.
+
+42. **[measured]** If the database can't be reached after step 1 made the sign-in, the script
+    crashes:
+    - The `CannotRun` handler calls `undo()`, whose own calls raise `CannotRun` again. It isn't
+      caught, so Python exits **1**.
+    - Exit 1 means "bad input, nothing done", but a sign-in (and maybe a business) can be left
+      behind, with no `left_behind` and no JSON.
+    - The `StepFailed` path has the same hole if the undo hits a network error.
+    - Probe: patch `create` to set `auth_id` and raise `CannotRun`. Result: an uncaught
+      `CannotRun`.
+
+    **Open:** sent back to backoffice, failing test first. Any error during the undo must give a
+    contract exit (2 or 3) with `left_behind`, never a crash.
