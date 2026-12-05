@@ -67,7 +67,9 @@ marker; the shell agent's copy has none. Nothing goes outside `E:\HorseBenchSuit
   then bring the other copies up to date from `main`.
 - **Remove one** only after its work is merged: `git worktree remove .agent-copies\<name>`.
 - **One database:** all copies share the one local Supabase stack, so only one agent runs
-  database tests at a time.
+  database tests at a time. Since 2026-12-05 (two module sessions at once) that is a lock file,
+  `mail\db-lock`: create it before any reset or database test, delete it after; never delete
+  another session's lock. The overseer takes it too.
 
 ## A check-up, step by step
 

@@ -10,7 +10,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Phase | What | Status | Note |
 | --- | --- | --- | --- |
 | 0. Foundation | Database, clients, login, isolation, fake test shop, app shell, commit checks | **done** (2026-12-05) | 2026-12-01: "Before (a)" done (`5b838f3`); slice (a) first half, the client wall, done (`a4f0389`, merged `98d9192`); the fake shop seed done (merged `0ee7c11`); slice (b) app shell and sign-in screens done (merged `f4754e8`, 2026-12-02). Slice (c) part 1, foundation's create and invite helpers, done (merged `773f232`, 2026-12-02). 2026-12-04: the directory merged `c892378`; shell's sign-in through it merged `4a4ec7e`. Foundation's `invite-user` merged `228ea21`. Backoffice's create-client script merged `75a3ad1`: **slice (c) done**. Slice (d): foundation's part merged `91451cc`; shell's part (seed, menu from the database, Setup list; no Foundation menu item, Derek 2026-12-05) merged `62b6869`: **slice (d) done**. 2026-12-05: the known-answer runner merged `bc4e9c9`: **slice (e) done** (exit 1: 11 checks, 0 failed, 3 real, 8 stub). Foundation's wrap-up (version 0.1.0) merged `a89fb89`: **Phase 0 done**, every item on foundation's 'Done when' list met. Next: Phase 1 (people, scheduling, jobs, customers) once Derek approves their specs and the known-answer test |
-| 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | 2026-12-05: the four specs drafted and the build order added to `docs/PLAN.md`; approved by Derek 2026-12-05. Next: slice (f), people and customers |
+| 1. Core you can demo | people, scheduling with the cert check, jobs, customers | not started | 2026-12-05: the four specs drafted and the build order added to `docs/PLAN.md`; approved by Derek 2026-12-05. Slice (f) started 2026-12-05: people and customers sessions building side by side (copies on `people/phase1`, `customers/phase1`) |
 | 2. Field | Offline tablet work orders | not started | |
 | 3. Stock and money | inventory, money | not started | |
 | 4. AI | AI reports, agents with approvals, metering | not started | |
@@ -21,8 +21,8 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | Module | Phase | Status | SPEC.md | Note |
 | --- | --- | --- | --- | --- |
 | foundation | 0 | done | approved | Slice (a) wall built 2026-12-01: 6 tables, protect-table helper, 138 pgTAP passed, 0 failed; overseer probes 25 passed, 0 failed. Slice (c) part 1 (create, invite, undo helpers; invited -> active) merged `773f232` 2026-12-02: 212 pgTAP passed, 0 failed. 2026-12-03: "Admin" words, email side door closed, inactive businesses locked out, `foundation_my_status()`: merged `21be728` (270 pgTAP passed, 0 failed; Auth API test 2 OK). 2026-12-04: the `invite-user` Edge Function (create first, neutral 409) merged `228ea21` (350 pgTAP passed, 0 failed; Python 30 OK). Slice (d) part (modules per business, setup steps, Business details screen) merged `91451cc` (485 pgTAP passed, 0 failed; overseer probe 35 held). 2026-12-05: Phase 0 wrap-up merged `a89fb89`: version 0.1.0, stopgap test lines out, shared ChoiceFields (485 pgTAP passed; known-answer 0 failed) |
-| customers | 1 | not started | approved (2026-12-05) | |
-| people | 1 | not started | approved (2026-12-05) | |
+| customers | 1 | in progress | approved (2026-12-05) | 2026-12-05: slice (f) started in `.agent-copies\customers\` |
+| people | 1 | in progress | approved (2026-12-05) | 2026-12-05: slice (f) started in `.agent-copies\people\` |
 | scheduling | 1 | not started | approved (2026-12-05) | |
 | jobs | 1 | not started | approved (2026-12-05) | |
 | inventory | 3 | not started | none | |
