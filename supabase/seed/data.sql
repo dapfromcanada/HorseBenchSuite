@@ -4,6 +4,20 @@
 -- rules still apply.
 
 -- ---------------------------------------------------------------------------- people
+-- certifications.json "settings": people_settings, one row per business.
+insert into public.people_settings (client_id, tracks_certifications)
+select (r ->> 'client_id')::uuid, (r ->> 'tracks_certifications')::boolean
+from jsonb_array_elements($json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "tracks_certifications": true
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "tracks_certifications": true
+ }
+]$json$::jsonb) r;
+
 -- certifications.json: one kind per business and name used in the rows; dates are the seed day
 -- plus the file's day offsets.
 do $load$

@@ -298,12 +298,14 @@ def check_details_and_modules(c: Checks, api: str, service: str) -> None:
 # Lockout/tagout expires 7 days after the seed day: step 4b).
 KINDS = {GR: 7, OS: 1}
 PERSON_CERTS = 16
+PEOPLE_SETTINGS = {GR: "true", OS: "true"}  # tracks_certifications
 TOM = "d1000000-0000-4000-8000-000000000005"
 CUSTOMER_COUNTS = {GR: (5, 7, 15), OS: (1, 1, 2)}  # customers, sites, machines
 
 
 def people_customers_sql() -> str:
     return (
+        "select 'setting', client_id, tracks_certifications::text from public.people_settings;\n"
         "select 'kind', client_id, name from public.certification_kinds;\n"
         "select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - current_date)::text,"
         " coalesce((pc.expires_on - current_date)::text, '') from public.person_certifications pc"
@@ -324,6 +326,10 @@ def check_people_and_customers(c: Checks) -> None:
     certs_file = json.loads((DATA / "certifications.json").read_text(encoding="utf-8"))["rows"]
     customers_file = json.loads((DATA / "customers.json").read_text(encoding="utf-8"))["rows"]
 
+    settings = {r[1]: r[2] for r in rows if r[0] == "setting"}
+    c.that(len([r for r in rows if r[0] == "setting"]) == 2 and settings == PEOPLE_SETTINGS,
+           f"database: people_settings should be one row per fake shop, both tracking "
+           f"certifications (found {settings})")
     kinds = [r for r in rows if r[0] == "kind"]
     for cid, n in KINDS.items():
         got = sum(r[1] == cid for r in kinds)

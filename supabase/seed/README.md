@@ -20,11 +20,12 @@ python tools/check_seed.py             check the database and the data files
   get **no usable password**: passwords never go in Git. Copy `.env.example` to `.env` and set
   `HBS_TEST_PASSWORD` (10 characters or more) before running `set_test_passwords.py`.
 - `data.sql` (**generated**, never edit): the data files whose tables exist now, loaded after
-  `seed.sql`: people's certification kinds and certifications (`data/certifications.json`)
+  `seed.sql`: people's settings (one per shop), certification kinds and certifications (`data/certifications.json`)
   and customers' customers, sites and equipment (`data/customers.json`). Made by
   `python tools/make_seed_data_sql.py`; `check_seed.py` fails if it is out of date, and checks
   the rows (8 kinds, 16 certifications with Tom's Lockout/tagout expiring on the seed day + 7;
-  6 customers, 8 sites, 17 machines, each machine at its named site).
+  6 customers, 8 sites, 17 machines, each machine at its named site; 2 people_settings rows,
+  both tracking certifications).
 - `data/`: the rest of the shop. See `data/README.md`.
   `data/jobs.json` is made by `python tools/make_fake_jobs.py` (fixed random seed).
 
