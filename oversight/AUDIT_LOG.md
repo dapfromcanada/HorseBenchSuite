@@ -118,7 +118,7 @@ the 24 screenshot images as the reference images.
 25. **[confirmed]** Invite links must use `redirect_to = <app>/set-password?kind=invite`.
     **Open:** goes in the slice (c) task note (with #17 and #18).
 26. **[measured]** The bottom bar with one item fills the whole bar in the selected colour.
-    **Open:** check again in slice (d) when the menu has more items.
+    **Open:** check again in slice (d) when the menu has more items. **Closed 2026-12-05.**
 27. **[confirmed]** Screenshot reference images are Windows-only (`-win32`). **Open:** a Linux CI
     run would need its own set.
 
@@ -312,6 +312,32 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     (a module another one needs can't go off) and "Leave the GST/HST number empty when you're not
     registered for GST/HST." **Derek to decide** (add both to the spec, or not).
 44. **[measured by foundation]** Vite couldn't bundle any module screen (`react/jsx-runtime` not
-    found from `modules/`). **Open:** shell adds `resolve.dedupe` in its slice (d) part.
+    found from `modules/`). **Open:** shell adds `resolve.dedupe` in its slice (d) part. **Fixed** (merged `62b6869`).
 45. **[confirmed]** `client_modules.client_id` is `on delete cascade`. Only our side can delete a
     business, and data tables never cascade. Accepted.
+
+## 2026-12-05: check of slice (d), shell's part (`0976c42`, merged `62b6869`)
+
+- **Derek's call [confirmed]:** "Foundation" gets no menu item (foundation SPEC, Changes line
+  2026-12-05, `fb53655`). Shell skips that one named module; every other item still comes from
+  `foundation_my_modules()`, and `/m/foundation` goes Home.
+- **Full run on the branch after a fresh reset [measured]:**
+  - pgTAP 485 passed
+  - Playwright 62 passed (2 new tests: no "Foundation" on desktop or phone)
+  - check_seed 124 passed, 0 failed
+  - foundation Python 30 OK; backoffice Python OK
+  - node screen tests 8 passed, 0 failed
+  - tools OK; sync, types and build pass
+  - The merged tree is the tested tree.
+- **SQL check [measured]:** Dana's menu is the core modules plus Inventory and Reports; Olive's
+  is the core only; Olive sees no Grand River details.
+- **Walk of a brand-new business [measured]:** `create_client.py` (hosted) made "Walk Shop"; its
+  Admin signed in (test password set locally in place of the invite link), had the core six on,
+  setup not done with all 7 missing items listed, a bad postal code refused, details saved and
+  tidied, setup done, 0 other businesses visible.
+- **24 reference images** (home, set-password, setup, business-details; light and dark; desktop,
+  tablet and phone) approved by Derek 2026-12-05.
+- **#44 fixed:** `resolve.dedupe` is in `apps/web/vite.config.ts`; foundation's screen builds.
+- **#26 closed:** with several items the bottom bar shows only the selected item in the
+  selected colour.
+- **Slice (d) is complete.**
