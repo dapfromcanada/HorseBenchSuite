@@ -1,0 +1,65 @@
+{
+  "step": "1",
+  "title": "New business",
+  "source": "tests/known_answer/SPEC.md, step 1",
+  "answer": {
+    "app_side_refusal": "New businesses are set up by HorseBenchSuite.",
+    "app_side_business_rows_refused": true,
+    "businesses_named_known_answer_before": 0,
+    "client": {
+      "name": "Known Answer Co.",
+      "status": "active"
+    },
+    "directory": {
+      "placement": "own",
+      "status": "active",
+      "address": "the local address"
+    },
+    "directory_login_for_owner": true,
+    "lookup": {
+      "address": "the local address",
+      "status": "active"
+    },
+    "owner_before_password": {
+      "role": "owner",
+      "status": "invited"
+    },
+    "owner": {
+      "role": "owner",
+      "status": "active"
+    },
+    "owner_sees": {
+      "clients": [
+        "Known Answer Co."
+      ],
+      "users": 1
+    },
+    "setup_before": {
+      "done": false,
+      "missing": [
+        "legal name",
+        "street",
+        "city",
+        "province",
+        "postal code",
+        "phone",
+        "GST/HST"
+      ]
+    },
+    "details_saved": {
+      "legal_name": "Known Answer Co.",
+      "street": "1 Test St",
+      "city": "Guelph",
+      "province": "ON",
+      "postal_code": "N1H 0A1",
+      "phone": "519-555-0100",
+      "tax_registered": false,
+      "tax_number": null
+    },
+    "setup_after": {
+      "done": true,
+      "missing": []
+    },
+    "other_business_rows_seen": 0
+  }
+}

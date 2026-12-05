@@ -1,0 +1,17 @@
+{
+  "step": "7",
+  "title": "Check in",
+  "source": "tests/known_answer/SPEC.md, step 7 (everything on the job exactly once)",
+  "answer": {
+    "status": "done",
+    "labour_h": "3.5",
+    "parts_used": {
+      "SK-220": 1,
+      "HYD-OIL-46": 4
+    },
+    "photos": 1,
+    "notes": [
+      "Replaced shaft seal, pressure tested OK"
+    ]
+  }
+}

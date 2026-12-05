@@ -1,0 +1,19 @@
+{
+  "step": "9",
+  "title": "Isolation spot-check",
+  "source": "tests/known_answer/SPEC.md, step 9; jobs, schedules and invoices have no tables in Phase 0",
+  "answer": {
+    "sees": {
+      "Known Answer Co.": 0,
+      "its people": 0,
+      "its modules": 0
+    },
+    "rows_changed": 0,
+    "database_unchanged": true,
+    "not_checked_yet": [
+      "the new job",
+      "its schedule",
+      "the invoice"
+    ]
+  }
+}

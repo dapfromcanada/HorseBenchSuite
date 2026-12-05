@@ -1,0 +1,17 @@
+{
+  "step": "3",
+  "title": "Create a job",
+  "source": "tests/known_answer/SPEC.md, step 3; Grand River's highest seed job number is 1360 (supabase/seed/data/README.md), so the next is 1361",
+  "answer": {
+    "customer": "Paris Plains Dairy",
+    "site": "Main barn",
+    "equipment": "Milk pump #2",
+    "job_type": "Hydraulic pump rebuild",
+    "needs": [
+      "Hydraulics repair",
+      "Lockout/tagout"
+    ],
+    "status": "open",
+    "job_number": 1361
+  }
+}

@@ -1,0 +1,520 @@
+"""The known-answer steps (tests/known_answer/SPEC.md, "The steps").
+
+Each step has a STUB (passes data along in memory, from the fake shop's data files) and, when its
+module has shipped the function, a REAL version (calls the owning module through the API the way
+the app does). `USE` below says which one runs. Switching a step to real never changes its
+expected answer (`expected/<step>.json`).
+
+Every step returns only BUSINESS VALUES: names, statuses, amounts, counts and relative dates
+("today+2"). Never ids or clock times; the runner refuses a result that has one.
+
+Real steps sign in the app's way: `directory_lookup(email)` first, then the Supabase API at the
+address it returns, with the public key it returns. The service key is used for one thing only:
+step 1 runs backoffice's create-client script with it (our side, as on the real system). It is
+handed to that script in its environment and never printed or written anywhere.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from local_stack import CannotRun, call, local_sql, require_local  # noqa: E402
+
+DATA = ROOT / "supabase" / "seed" / "data"
+CREATE_CLIENT = ROOT / "modules" / "backoffice" / "service" / "create_client.py"
+
+# ---------------------------------------------------------------------------------------------
+# Which version of each step runs. A step switches to "real" when its module ships the function.
+# ---------------------------------------------------------------------------------------------
+USE: dict[str, str] = {
+    "1": "real",    # foundation, Phase 0
+    "2": "real",    # foundation, Phase 0
+    "3": "stub",    # jobs, Phase 1
+    "4a": "stub",   # scheduling, Phase 1
+    "4b": "stub",   # scheduling, Phase 1
+    "4c": "stub",   # scheduling, Phase 1
+    "5": "stub",    # jobs 2, inventory 3
+    "6": "stub",    # jobs, Phase 2
+    "7": "stub",    # jobs, Phase 2
+    "8": "stub",    # money, Phase 3
+    "9": "real",    # foundation, Phase 0 (for the tables that exist)
+}
+
+# The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
+GRAND_RIVER = "d1000000-0000-4000-8000-000000000000"
+KA_NAME = "Known Answer Co."
+KA_OWNER_EMAIL = "kat-owner@kat.test"
+KA_OWNER_NAME = "Kat Owner"
+KA_DETAILS = {  # what the owner saves on Business details (SPEC step 1)
+    "legal_name": "Known Answer Co.", "street": "1 Test St", "city": "Guelph", "province": "ON",
+    "postal_code": "N1H 0A1", "phone": "519-555-0100", "tax_registered": False, "tax_number": None,
+}
+GR_OWNER = "dana.whitfield@grandriver.test"
+PRIYA = "priya.raman@grandriver.test"
+OLIVE = "olive.other@othershop.test"
+APP_URL = "http://127.0.0.1:3000"  # the hosted app copy; in supabase/config.jsonc redirect URLs
+
+# The details foundation_setup_status() can say are missing, by a word each message names
+# (modules/foundation/SPEC.md, business details table). Order is the screen's.
+DETAILS = [("legal name", "legal"), ("street", "street"), ("city", "city"),
+           ("province", "province"), ("postal code", "postal code"), ("phone", "phone"),
+           ("GST/HST", "gst/hst")]
+
+
+@dataclass
+class Context:
+    """What the steps share. `api`, `anon`, `service`, `mailpit`, `password` are only set for a
+    run against the local stack; stubs never need them. `data` carries results along."""
+    api: str = ""
+    anon: str = ""
+    service: str = ""
+    mailpit: str = ""
+    password: str = ""
+    data: dict = field(default_factory=dict)
+
+
+class StepFailed(Exception):
+    """A real step met something its expected answer can't describe (e.g. a sign-in refused)."""
+
+
+# ---------------------------------------------------------------------------------------------
+# The fake shop's data files (stubs read these; they are what the modules will load)
+# ---------------------------------------------------------------------------------------------
+
+def rows(name: str) -> list[dict]:
+    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))["rows"]
+
+
+def gr(rows_: list[dict]) -> list[dict]:
+    return [r for r in rows_ if r["client_id"] == GRAND_RIVER]
+
+
+def person(name: str) -> str:
+    for r in rows("certifications"):
+        if r["person"] == name:
+            return r["user_id"]
+    raise StepFailed(f"{name} isn't in certifications.json")
+
+
+def certs_on(user_name: str, day: int) -> set[str]:
+    """Certifications a person holds that are still valid on `day` (offset from today)."""
+    return {r["certification"] for r in rows("certifications")
+            if r["person"] == user_name and r["issued_day"] <= day
+            and (r["expires_day"] is None or r["expires_day"] >= day)}
+
+
+def expiry(user_name: str, cert: str) -> int | None:
+    for r in rows("certifications"):
+        if r["person"] == user_name and r["certification"] == cert:
+            return r["expires_day"]
+    return None
+
+
+def day(offset: int) -> str:
+    return f"today{offset:+d}" if offset else "today"
+
+
+def cents(amount: Decimal) -> int:
+    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+# ---------------------------------------------------------------------------------------------
+# Stubs: steps 3 to 8 (data passed along in memory)
+# ---------------------------------------------------------------------------------------------
+
+JOB_INPUT = {"customer": "Paris Plains Dairy", "site": "Main barn", "equipment": "Milk pump #2",
+             "job_type": "Hydraulic pump rebuild"}
+PARTS_OUT = {"SK-220": 1, "HYD-OIL-46": 4}
+LABOUR_H = Decimal("3.5")
+NOTE = "Replaced shaft seal, pressure tested OK"
+
+
+def stub_create_job(ctx: Context) -> dict:
+    cust = next(c for c in gr(rows("customers")) if c["name"] == JOB_INPUT["customer"])
+    site = next(s for s in cust["sites"] if s["name"] == JOB_INPUT["site"])
+    equip = next(e for e in site["equipment"] if e["name"] == JOB_INPUT["equipment"])
+    jtype = next(t for t in gr(rows("job_types")) if t["name"] == JOB_INPUT["job_type"])
+    number = max(j["number"] for j in gr(rows("jobs"))) + 1
+    job = {"customer": cust["name"], "site": site["name"], "equipment": equip["name"],
+           "job_type": jtype["name"], "needs": sorted(jtype["requires"]), "status": "open",
+           "job_number": number}
+    ctx.data["job"] = dict(job)
+    return job
+
+
+def _try_schedule(ctx: Context, who: str, offset: int) -> dict:
+    job = ctx.data["job"]
+    missing = sorted(set(job["needs"]) - certs_on(who, offset))
+    if missing:
+        out: dict = {"blocked": True, "tech": who, "day": day(offset), "missing": missing}
+        expired = {m: expiry(who, m) for m in missing if expiry(who, m) is not None}
+        if expired:
+            out["expires"] = {m: day(d) for m, d in expired.items()}
+        return out
+    job.update(status="scheduled", assigned_to=who, scheduled=day(offset))
+    return {"blocked": False, "status": "scheduled", "assigned_to": who, "day": day(offset)}
+
+
+def stub_schedule_no_certs(ctx: Context) -> dict:
+    return _try_schedule(ctx, "Jordan Price", 2)
+
+
+def stub_schedule_expired(ctx: Context) -> dict:
+    return _try_schedule(ctx, "Tom Kowalczyk", 10)
+
+
+def stub_schedule_certified(ctx: Context) -> dict:
+    return _try_schedule(ctx, "Tom Kowalczyk", 2)
+
+
+def stub_check_out(ctx: Context) -> dict:
+    job = ctx.data["job"]
+    stock = {p["part_number"]: p["stock"] for p in gr(rows("parts"))}
+    after = {n: stock[n] - q for n, q in PARTS_OUT.items()}
+    job.update(status="checked_out", parts=dict(PARTS_OUT))
+    ctx.data["stock_after"] = after
+    return {"status": "checked_out", "parts_allocated": dict(PARTS_OUT),
+            "stock_change": {n: after[n] - stock[n] for n in PARTS_OUT}}
+
+
+def stub_work_offline(ctx: Context) -> dict:
+    device = {"labour_h": str(LABOUR_H), "parts_used": dict(PARTS_OUT), "photos": 1,
+              "notes": [NOTE], "synced": False}
+    ctx.data["device"] = device
+    return {"saved_on_device": True, **device}
+
+
+def stub_check_in(ctx: Context) -> dict:
+    job, device = ctx.data["job"], ctx.data["device"]
+    job.update(status="done", labour_h=device["labour_h"], parts_used=device["parts_used"],
+               photos=device["photos"], notes=list(device["notes"]))
+    device["synced"] = True
+    return {"status": "done", "labour_h": job["labour_h"], "parts_used": job["parts_used"],
+            "photos": job["photos"], "notes": job["notes"]}
+
+
+def stub_invoice(ctx: Context) -> dict:
+    job = ctx.data["job"]
+    shop = next(c for c in rows("clients") if c["client_id"] == GRAND_RIVER)
+    price = {p["part_number"]: p["price_cents"] for p in gr(rows("parts"))}
+    lines = {"labour": cents(Decimal(job["labour_h"]) * shop["labour_rate_cents_per_h"])}
+    for part, qty in job["parts_used"].items():
+        lines[part] = cents(Decimal(qty) * price[part])
+    subtotal = sum(lines.values())
+    tax = cents(Decimal(subtotal) * Decimal(shop["tax"]["rate_percent"]) / 100)
+    return {"lines": lines, "subtotal": subtotal, "tax_name": shop["tax"]["name"],
+            "tax": tax, "total": subtotal + tax, "currency": shop["currency"],
+            "invoice_number": "next for Grand River"}
+
+
+# ---------------------------------------------------------------------------------------------
+# Real steps: 1, 2 and 9 (the local stack, signed in the app's way)
+# ---------------------------------------------------------------------------------------------
+
+@dataclass
+class Session:
+    api: str
+    key: str
+    token: str
+    email: str
+
+    def get(self, path: str) -> list[dict]:
+        code, body = call("GET", f"{self.api}/rest/v1/{path}", self.key, bearer=self.token)
+        if code != 200 or not isinstance(body, list):
+            raise StepFailed(f"{self.email}: GET {path.split('?')[0]} gave HTTP {code}")
+        return body
+
+    def rpc(self, name: str, body: dict | None = None) -> tuple[int, object]:
+        return call("POST", f"{self.api}/rest/v1/rpc/{name}", self.key, body or {},
+                    bearer=self.token)
+
+    def patch(self, path: str, body: dict) -> tuple[int, object]:
+        """A PATCH that returns the changed rows (as supabase-js .update().select() does)."""
+        require_local(self.api)
+        req = urllib.request.Request(
+            f"{self.api}/rest/v1/{path}", data=json.dumps(body).encode(), method="PATCH",
+            headers={"apikey": self.key, "Authorization": f"Bearer {self.token}",
+                     "Content-Type": "application/json", "Prefer": "return=representation"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            try:
+                return exc.code, json.loads(raw)
+            except ValueError:
+                return exc.code, raw.decode("utf-8", "replace")
+
+
+def lookup(ctx: Context, email: str) -> tuple[str, str, str]:
+    """directory_lookup(email), as the app does before signing in: (address, public key, status)."""
+    code, body = call("POST", f"{ctx.api}/rest/v1/rpc/directory_lookup", ctx.anon, {"email": email})
+    if code != 200 or not isinstance(body, list) or len(body) != 1:
+        raise StepFailed(f"directory_lookup({email}) gave HTTP {code}")
+    row = body[0]
+    return row["api_url"].rstrip("/"), row["public_key"], row["status"]
+
+
+def sign_in(ctx: Context, email: str, password: str) -> Session:
+    """The app's way: look the email up, then sign in at the address the directory gives."""
+    api, key, status = lookup(ctx, email)
+    require_local(api)  # the directory can only send us to the local stack
+    if status != "active":
+        raise StepFailed(f"{email}: the directory says the business is {status}")
+    code, body = call("POST", f"{api}/auth/v1/token?grant_type=password", key,
+                      {"email": email, "password": password})
+    if code != 200 or not isinstance(body, dict) or "access_token" not in body:
+        raise StepFailed(f"{email} couldn't sign in (HTTP {code})")
+    return Session(api, key, body["access_token"], email)
+
+
+def where_lookup_sends(ctx: Context, address: str) -> str:
+    return "the local address" if address == ctx.api else address
+
+
+def missing_details(messages: list[str]) -> list[str]:
+    """Which business details foundation_setup_status() says are missing, by name."""
+    named: list[str] = []
+    for msg in messages:
+        hit = [name for name, word in DETAILS if word in msg.lower()]
+        named.append(hit[0] if len(hit) == 1 else f"unrecognized: {msg}")
+    return named
+
+
+def clear_mail(ctx: Context, email: str) -> None:
+    """Delete earlier runs' emails to this address from the LOCAL mail catcher (a db reset
+    doesn't empty it), so the one invite found later is this run's."""
+    require_local(ctx.mailpit)
+    q = urllib.parse.quote(f"to:{email}")
+    req = urllib.request.Request(f"{ctx.mailpit}/api/v1/search?query={q}", method="DELETE")
+    try:
+        with urllib.request.urlopen(req, timeout=30):
+            pass
+    except (urllib.error.URLError, OSError) as exc:
+        raise CannotRun(f"can't reach the local mail catcher: {exc}") from exc
+
+
+def mail_link(ctx: Context, email: str, wait_s: int = 30) -> str:
+    """The one invite link in the local mail catcher for this email."""
+    require_local(ctx.mailpit)
+    for _ in range(wait_s):
+        q = urllib.parse.quote(f"to:{email}")
+        with urllib.request.urlopen(f"{ctx.mailpit}/api/v1/search?query={q}", timeout=30) as r:
+            found = json.loads(r.read())
+        links: list[str] = []
+        for msg in found.get("messages", []):
+            with urllib.request.urlopen(f"{ctx.mailpit}/api/v1/message/{msg['ID']}", timeout=30) as r:
+                links += re.findall(r"http\S+/verify\S+", json.loads(r.read()).get("Text", ""))
+        if len(links) > 1:
+            raise StepFailed(f"{len(links)} invite emails for {email}; expected one")
+        if links:
+            return links[0]
+        time.sleep(1)
+    raise StepFailed(f"no invite email for {email} in the mail catcher")
+
+
+def accept_invite(ctx: Context, link: str, password: str) -> None:
+    """Follow the invite link (as a browser would, stopping at the app), then set a password with
+    the session the link gives, the way the Set password screen does."""
+    require_local(link)
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):  # noqa: ANN002, ANN003
+            return None
+
+    try:
+        with urllib.request.build_opener(NoRedirect).open(link, timeout=30) as resp:
+            location = resp.headers.get("Location", "")
+    except urllib.error.HTTPError as exc:
+        location = exc.headers.get("Location", "")
+        exc.close()
+    if not location.startswith(f"{APP_URL}/set-password"):
+        raise StepFailed("the invite link doesn't lead to the app's Set password screen")
+    fragment = urllib.parse.parse_qs(urllib.parse.urlparse(location).fragment)
+    token = (fragment.get("access_token") or [""])[0]
+    if not token:
+        raise StepFailed("the invite link gave no session")
+    code, _ = call("PUT", f"{ctx.api}/auth/v1/user", ctx.anon, {"password": password}, bearer=token)
+    if code != 200:
+        raise StepFailed(f"setting the owner's password failed (HTTP {code})")
+
+
+def sql_text(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def run_create_client(ctx: Context) -> dict:
+    """backoffice's create-client script, hosted mode, on the LOCAL stack. The service key goes
+    to the script's environment only."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("HBS_", "SUPABASE_"))}
+    env.update({"HBS_MODE": "hosted", "HBS_APP_URL": APP_URL, "SUPABASE_URL": ctx.api,
+                "SUPABASE_SERVICE_ROLE_KEY": ctx.service, "SUPABASE_ANON_KEY": ctx.anon})
+    done = subprocess.run(
+        [sys.executable, str(CREATE_CLIENT), "--name", KA_NAME, "--admin-email", KA_OWNER_EMAIL,
+         "--admin-name", KA_OWNER_NAME, "--plan", "solo", "--json"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+    lines = [ln for ln in done.stdout.splitlines() if ln.strip()]
+    try:
+        result = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        result = {}
+    if done.returncode != 0:
+        raise StepFailed(f"create_client.py exited {done.returncode}: {result.get('summary', '?')}")
+    return result
+
+
+def real_new_business(ctx: Context) -> dict:
+    out: dict = {}
+
+    # The app can't make a business: the same directory write, signed in as Grand River's owner.
+    dana = sign_in(ctx, GR_OWNER, ctx.password)
+    code, body = dana.rpc("backoffice_directory_write", {"action": "add_client", "args": {
+        "client_id": str(uuid.uuid4()), "name": KA_NAME, "api_url": ctx.api, "public_key": ctx.anon}})
+    out["app_side_refusal"] = (body.get("message") if isinstance(body, dict) and code >= 400
+                               else f"not refused (HTTP {code})")
+    code, _ = dana.rpc("foundation_create_client_rows", {
+        "client_name": KA_NAME, "time_zone": None, "plan_code": "solo",
+        "owner_auth_id": str(uuid.uuid4()), "owner_email": KA_OWNER_EMAIL,
+        "owner_full_name": KA_OWNER_NAME})
+    out["app_side_business_rows_refused"] = code >= 400
+    out["businesses_named_known_answer_before"] = int(local_sql(
+        f"select count(*) from public.clients where name = {sql_text(KA_NAME)}")[0][0])
+
+    # Our side makes it.
+    clear_mail(ctx, KA_OWNER_EMAIL)
+    made = run_create_client(ctx)
+    client_id = made.get("client_id", "")
+    ctx.data["ka_client_id"] = client_id
+    rows_ = local_sql(f"select name, status from public.clients where id = {sql_text(client_id)}")
+    out["client"] = {"name": rows_[0][0], "status": rows_[0][1]} if rows_ else None
+    d = local_sql("select placement, status, api_url from directory.clients "
+                  f"where client_id = {sql_text(client_id)}")
+    out["directory"] = ({"placement": d[0][0], "status": d[0][1],
+                         "address": where_lookup_sends(ctx, d[0][2])} if d else None)
+    out["directory_login_for_owner"] = bool(local_sql(
+        "select 1 from directory.logins where client_id = " + sql_text(client_id) +
+        " and email_hash = directory.email_hash(" + sql_text(KA_OWNER_EMAIL) + ")"))
+    address, _, status = lookup(ctx, KA_OWNER_EMAIL)
+    out["lookup"] = {"address": where_lookup_sends(ctx, address), "status": status}
+    u = local_sql(f"select role, status from public.users where client_id = {sql_text(client_id)} "
+                  f"and lower(email) = {sql_text(KA_OWNER_EMAIL)}")
+    out["owner_before_password"] = {"role": u[0][0], "status": u[0][1]} if u else None
+
+    # The owner opens the invite email, sets a password and signs in.
+    accept_invite(ctx, mail_link(ctx, KA_OWNER_EMAIL), ctx.password)
+    kat = sign_in(ctx, KA_OWNER_EMAIL, ctx.password)
+    clients = kat.get("clients?select=id,name")
+    users = kat.get("users?select=client_id,email,role,status")
+    me = [r for r in users if r["email"].lower() == KA_OWNER_EMAIL]
+    out["owner"] = {"role": me[0]["role"], "status": me[0]["status"]} if me else None
+    out["owner_sees"] = {"clients": [c["name"] for c in clients], "users": len(users)}
+
+    status_rows = kat.rpc("foundation_setup_status")[1]
+    before = status_rows[0] if isinstance(status_rows, list) and status_rows else {}
+    out["setup_before"] = {"done": before.get("done"),
+                           "missing": missing_details(before.get("missing") or [])}
+
+    # Business details, saved through the same call the screen makes (clients update, return row).
+    code, saved = kat.patch(f"clients?id=eq.{client_id}&select=legal_name,street,city,province,"
+                            "postal_code,phone,tax_registered,tax_number", KA_DETAILS)
+    out["details_saved"] = saved[0] if code == 200 and isinstance(saved, list) and saved else None
+    status_rows = kat.rpc("foundation_setup_status")[1]
+    after = status_rows[0] if isinstance(status_rows, list) and status_rows else {}
+    out["setup_after"] = {"done": after.get("done"), "missing": missing_details(after.get("missing") or [])}
+
+    # Nothing of the other businesses, in any table it can read.
+    seen = 0
+    for table in ("clients?select=id", "users?select=client_id", "client_modules?select=client_id"):
+        for r in kat.get(table):
+            seen += (r.get("id") or r.get("client_id")) != client_id
+    out["other_business_rows_seen"] = seen
+    return out
+
+
+def real_sign_in_at_the_shop(ctx: Context) -> dict:
+    priya = sign_in(ctx, PRIYA, ctx.password)
+    clients = priya.get("clients?select=name")
+    me = [r for r in priya.get("users?select=email,role") if r["email"].lower() == PRIYA]
+    return {"signed_in": True, "client": [c["name"] for c in clients],
+            "role": me[0]["role"] if me else None}
+
+
+def real_isolation(ctx: Context) -> dict:
+    """Olive (Other Shop) can't see or change Known Answer Co. Jobs, schedules and invoices have
+    no tables yet (Phase 1 and 3): listed as not checked, never counted as seen-nothing."""
+    ka = ctx.data.get("ka_client_id")
+    if not ka:
+        raise StepFailed("step 1 made no business to check against")
+    before = local_sql(f"select phone from public.clients where id = {sql_text(ka)};"
+                       f"select full_name from public.users where client_id = {sql_text(ka)}")
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    names = [c["name"] for c in olive.get("clients?select=name")]
+    sees = {
+        "Known Answer Co.": names.count(KA_NAME),
+        "its people": sum(r["email"].lower() == KA_OWNER_EMAIL for r in olive.get("users?select=email")),
+        "its modules": len(olive.get(f"client_modules?select=module&client_id=eq.{ka}")),
+    }
+    changed = 0
+    for path, body in ((f"clients?id=eq.{ka}", {"phone": "519-555-0199"}),
+                       (f"users?client_id=eq.{ka}", {"full_name": "Changed By Olive"})):
+        code, rows_ = olive.patch(path, body)
+        changed += len(rows_) if code == 200 and isinstance(rows_, list) else 0
+    after = local_sql(f"select phone from public.clients where id = {sql_text(ka)};"
+                      f"select full_name from public.users where client_id = {sql_text(ka)}")
+    return {"sees": sees, "rows_changed": changed, "database_unchanged": before == after,
+            "not_checked_yet": ["the new job", "its schedule", "the invoice"]}
+
+
+# ---------------------------------------------------------------------------------------------
+# The list
+# ---------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Step:
+    id: str
+    title: str
+    stub: Callable[[Context], dict]
+    real: Callable[[Context], dict] | None = None
+    blocking: bool = False  # a check that must block something: a stub of it is never a PASS
+
+
+def stub_unused(ctx: Context) -> dict:  # steps 1, 2, 9 are real from Phase 0
+    raise StepFailed("this step has no stub: it is real from Phase 0")
+
+
+STEPS: list[Step] = [
+    Step("1", "New business", stub_unused, real_new_business),
+    Step("2", "Sign in at the shop", stub_unused, real_sign_in_at_the_shop),
+    Step("3", "Create a job", stub_create_job),
+    Step("4a", "Schedule: no certs", stub_schedule_no_certs, blocking=True),
+    Step("4b", "Schedule: cert expired by then", stub_schedule_expired, blocking=True),
+    Step("4c", "Schedule: certified", stub_schedule_certified),
+    Step("5", "Check out", stub_check_out),
+    Step("6", "Work offline", stub_work_offline),
+    Step("7", "Check in", stub_check_in),
+    Step("8", "Invoice", stub_invoice),
+    Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
+]
+
+
+def version(step: Step) -> str:
+    return USE.get(step.id, "stub")
+
+
+__all__ = ["STEPS", "USE", "Step", "Context", "StepFailed", "CannotRun", "version"]

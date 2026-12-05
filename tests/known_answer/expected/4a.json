@@ -1,0 +1,14 @@
+{
+  "step": "4a",
+  "title": "Schedule: no certs",
+  "source": "tests/known_answer/SPEC.md, step 4a",
+  "answer": {
+    "blocked": true,
+    "tech": "Jordan Price",
+    "day": "today+2",
+    "missing": [
+      "Hydraulics repair",
+      "Lockout/tagout"
+    ]
+  }
+}
