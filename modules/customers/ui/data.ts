@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useState } from "react";
+import { makeError, type AppError } from "@/lib/errors";
+import { useSession } from "@/lib/session";
+import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
+import { isDatabaseMessage } from "./rules";
+
+/**
+ * Reading and writing customers' own tables from the screens. Row rules give only the signed-in
+ * person's business; the database checks every rule again on save.
+ */
+
+export type CustomerRow = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  archived_at: string | null;
+};
+export type SiteRow = {
+  id: string;
+  customer_id: string;
+  name: string;
+  street: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+  notes: string | null;
+  archived_at: string | null;
+};
+export type EquipmentRow = {
+  id: string;
+  site_id: string;
+  name: string;
+  make: string | null;
+  model: string | null;
+  serial: string | null;
+  notes: string | null;
+  archived_at: string | null;
+};
+
+export const CUSTOMER_COLUMNS = "id, name, contact_name, phone, email, notes, archived_at";
+export const SITE_COLUMNS = "id, customer_id, name, street, city, province, postal_code, notes, archived_at";
+export const EQUIPMENT_COLUMNS = "id, site_id, name, make, model, serial, notes, archived_at";
+
+/** The page's words when the jobs view doesn't exist yet (SPEC "History"; overseer, slice f). */
+export const JOBS_LATER = "Jobs come in a later step";
+
+export function db() {
+  const client = currentClient();
+  if (!client) throw new Error("not connected");
+  return client;
+}
+
+/** Who may add, change, archive and delete: an Admin (role code owner) or office person. */
+export function useCanChange(): boolean {
+  const { state } = useSession();
+  const role = state.status === "signed-in" ? state.me.role : null;
+  return role === "owner" || role === "office";
+}
+
+export function useBusiness(): string | null {
+  const { state } = useSession();
+  return state.status === "signed-in" ? state.me.businessName : null;
+}
+
+/**
+ * Turns a refused save into the words the person sees: the database's own message when it is one
+ * of the spec's, otherwise plain "couldn't save" words with the database's code to copy.
+ */
+export function saveError(
+  e: { message: string; code?: string } | null,
+  what: string,
+  code: string,
+  screen: string,
+  business: string | null,
+): AppError {
+  if (e && isDatabaseMessage(e.message)) return makeError(e.message, `${code}-REFUSED`, screen, business);
+  return makeError(`We couldn't save the ${what}. Try again.`, `${code}-${e?.code ?? "FAILED"}`, screen, business);
+}
+
+export type Loaded<T> = { status: "loading" } | { status: "failed"; error: AppError } | { status: "ready"; data: T };
+
+/** Loads once (and again on reload()), with the shared "can't reach" error on failure. */
+export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: string, notFound: string) {
+  const business = useBusiness();
+  const [state, setState] = useState<Loaded<T>>({ status: "loading" });
+  const run = useCallback(async () => {
+    setState({ status: "loading" });
+    try {
+      const data = await load();
+      if (data === null) {
+        setState({ status: "failed", error: makeError(notFound, `${code}-NOT-FOUND`, screen, business) });
+      } else {
+        setState({ status: "ready", data });
+      }
+    } catch {
+      setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
+    }
+  }, [load, code, screen, notFound, business]);
+  useEffect(() => {
+    void run();
+  }, [run]);
+  return { state, reload: run };
+}
+
+/** Asks before leaving (closing or reloading the tab) while a form has unsaved changes (§10). */
+export function useAskBeforeLeaving(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+}
+
+/** Throws the Supabase error, if any, so callers can treat both kinds the same way. */
+export function must<T>(r: { data: T | null; error: { message: string; code?: string } | null }): T | null {
+  if (r.error) throw r.error;
+  return r.data;
+}
