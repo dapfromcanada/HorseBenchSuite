@@ -89,6 +89,10 @@ All client data, set up with `foundation_protect_table`, audited.
 | Done is final in Phase 1 | Any change to a done or cancelled job | "This job is done and can't be changed." / "This job is cancelled and can't be changed." |
 | A job type's certifications are the business's own, not archived | Adding an archived or another business's kind | people's messages; the wall's "This record belongs to another business." |
 | Need setup first | New job before any job type exists | "Add a job type first." |
+| Cancel only unscheduled jobs here | `jobs_cancel` on a scheduled job (the Job screen uses `scheduling_cancel_job`, which takes it off the schedule first) | "Take this job off the schedule before cancelling it." |
+| Jobs and job types aren't deleted | Deleting a job or a job type from the app | "Jobs can't be deleted. Cancel it instead." / "Job types can't be deleted. Archive it instead." |
+| The next job number is sensible | Below 1, or at or below a number already given | "The first job number must be 1 or more." / "Job numbers already go up to 1360. Choose a number above 1360." |
+| Job type names are unique | A second type with the same name, ignoring case, archived ones included | "There's already a job type called Hydraulic pump rebuild." |
 
 ## Screens
 
@@ -148,3 +152,6 @@ None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, ca
 - 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
   `tests/known_answer/SPEC.md`
 - 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here
+- 2026-12-05: four rules and their messages added (Derek): cancel only unscheduled jobs through
+  `jobs_cancel`; jobs and job types aren't deleted; the next job number's limits; job type names
+  unique including archived ones. Found by the jobs session in slice (g) (`e89fa45`)
