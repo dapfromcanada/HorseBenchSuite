@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (Phase 0 wrap-up)
+**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (lockout/setup tests hold with other modules)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -181,6 +181,8 @@ or `postgres` (migrations, seed).
 - `lockout.sql`: a business suspended, then closed: its tech and admin (already signed in)
   read 0 rows from every client table and every write is refused; the other business and our
   side are unaffected; back to `active`, every row is back; `foundation_my_status()` cases.
+  Before the lock-out it checks only the tables where our side sees rows for the business (always
+  foundation's own), so other modules' client tables with no rows for it don't break it.
 - `words.sql`: the `owner` role is shown as Admin; no foundation message says "owner".
 - `modules.sql`: the module list; Grand River's `foundation_my_modules()` = 6 core + inventory +
   reports, Other Shop's = core only (from the seed); `foundation_module_is_on`; app users and the service key can't register
@@ -191,7 +193,8 @@ or `postgres` (migrations, seed).
   brand-new business lists every missing field; each bad value refused with its message;
   tidying; only an admin saves; another business's row untouched; `setup_done_at` the
   database's; `setup_steps` and its register function refused for app users and the service
-  key; the overview's order, `can_start`, modules off left out; the three views.
+  key; the overview's order, `can_start`, modules off left out (comparing only the foundation
+  and inventory steps, so core modules' own steps don't break it); the three views.
 
 `isolation.sql` and `lockout.sql` turn on a module for each of their businesses, so
 `client_modules` has rows to check.
@@ -303,3 +306,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 - 2026-12-05: Phase 0 wrap-up: `module_versions` foundation 0.1.0 (new migration; `roles.sql` now
   expects 0.1.0); seed-stopgap lines out of `modules.sql`/`setup.sql`; Business details uses the
   shared `ChoiceFields`, `ui/fields.tsx` deleted (pgTAP 485 passed, 0 failed; Playwright 62 passed)
+- 2026-12-05: `lockout.sql` test 5 and `setup.sql` tests 43, 49 no longer assume foundation is the
+  only module (people's and customers' requests); same meaning, each still fails when its rule is broken

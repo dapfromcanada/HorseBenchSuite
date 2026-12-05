@@ -220,7 +220,9 @@ select pg_temp.make_user('5f000000-0000-4000-8000-0000000005f1', '5f000000-0000-
 select public.foundation_turn_module_on('5f000000-0000-4000-8000-00000000005f', 'inventory');
 
 select pg_temp.sign_in('5f000000-0000-4000-8000-0000000005f1');
-select is((select array_agg(module order by step_no) from public.foundation_setup_overview()),
+-- Only the steps this test is about: core modules (people, customers, ...) add their own steps.
+select is((select array_agg(module order by step_no) from public.foundation_setup_overview()
+           where module in ('foundation', 'inventory')),
           array['foundation', 'inventory'], 'the setup list: foundation first, then the inventory step');
 select ok((select can_start and not done from public.foundation_setup_overview() where module = 'foundation'),
           'foundation''s step can start right away and isn''t done');
@@ -239,7 +241,8 @@ select pg_temp.sign_out();
 
 -- A business with inventory off doesn't get the inventory step.
 select pg_temp.sign_in('5e000000-0000-4000-8000-0000000005e1');
-select is((select array_agg(module order by step_no) from public.foundation_setup_overview()),
+select is((select array_agg(module order by step_no) from public.foundation_setup_overview()
+           where module in ('foundation', 'inventory')),
           array['foundation'], 'a module that''s off has no step in the setup list');
 select pg_temp.sign_out();
 

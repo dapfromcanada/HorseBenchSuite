@@ -59,6 +59,17 @@ begin
   return query select 'public.clients'::text, count(*) from public.clients;
 end $$;
 
+-- What our side sees of one business: its rows per client table, plus its clients row. Run as
+-- postgres (no row rules), so it's the truth to compare the signed-in caller against.
+create function pg_temp.business_counts(client uuid) returns table (tbl text, n bigint) language plpgsql as $$
+declare t regclass;
+begin
+  for t in select * from pg_temp.client_tables() loop
+    return query execute format('select %L::text, count(*) from %s where client_id = %L', t::text, t, client);
+  end loop;
+  return query select 'public.clients'::text, count(*) from public.clients where id = client;
+end $$;
+
 create temp table seen (who text, phase text, tbl text, n bigint);
 grant all on seen to public;
 
@@ -145,8 +156,15 @@ select pg_temp.record('M admin', 'active');
 select pg_temp.sign_out();
 select is(public.foundation_my_status(), null, 'my_status: nobody signed in gets nothing');
 
-select ok((select bool_and(n > 0) from seen where who = 'L tech' and phase = 'active'),
-          'before: L''s tech sees rows in every client table and their business');
+-- Only the tables where L has rows (as our side sees them): other modules' tables may have none
+-- for L. Foundation's own always do. The lock-out checks below still cover every client table.
+insert into seen select 'our side', 'active', tbl, n from pg_temp.business_counts('60000000-0000-4000-8000-000000000000');
+select ok((select count(*) from seen where who = 'our side' and n > 0
+             and tbl in ('users', 'client_modules', 'lockout_probe', 'public.clients')) = 4
+          and not exists (select 1 from seen o where o.who = 'our side' and o.n > 0
+                          and not exists (select 1 from seen s where s.who = 'L tech' and s.phase = 'active'
+                                                                 and s.tbl = o.tbl and s.n > 0)),
+          'before: L''s tech sees rows in every client table where L has rows, and their business');
 
 -- ---------------------------------------------------------------- suspended, then closed
 
