@@ -230,7 +230,7 @@ All are **Form** layout (`GUI_Standards.md` §3). No screen says who has an acco
 | Sign in | Email, password, "Sign in". Wrong email or password: "Email or password is wrong." Link to "Forgot password?" No "Create account" link |
 | Forgot password | Email, "Send reset link". Always says: "If that email has an account, we sent a reset link." |
 | Set password | From an invite email or a reset email. New password twice (10 characters or more), "Save password". Then signed in. Reset link older than 1 hour: "This link has expired. Ask for a new one." Invite link expired: "This invite has expired. Ask your admin to send a new one." |
-| Menu | Built after sign-in from `foundation_my_modules()`: one item per module that's on, nothing for modules that are off. Never a fixed list in the app |
+| Menu | Built after sign-in from `foundation_my_modules()`: one item per module that's on, nothing for modules that are off. Never a fixed list in the app. Foundation itself gets no menu item: it is the behind-the-scenes part, and its Business details screen is reached from the Setup list |
 | Home (placeholder) | After sign-in: business name, your name, your role, "Sign out". While setup isn't finished, an owner sees "Finish setting up" with a link to the setup list; others see "Your admin is still setting up the business." Real dashboard later |
 | Setup list | Owner only. Every step from `foundation_setup_overview()` in order: title, done or what's missing, and "Start" only when the steps before it are done. Opens each module's own setup screen |
 
@@ -435,3 +435,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-04: matching what shell built (merged with Derek's OK): `moving` stops sign-in like
   `suspended` and `closed` (the rules table already said so); Forgot password for a business
   that isn't active sends no email and shows the usual words, so it reveals nothing
+- 2026-12-05: no "Foundation" menu item (Derek): it isn't something a shop works in, and on a
+  phone it took one of the four bottom spots. Foundation stays on for every business; only its
+  menu item goes
