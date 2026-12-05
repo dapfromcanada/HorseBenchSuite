@@ -1,0 +1,154 @@
+import { currentClient } from "@/lib/supabase";
+import { isDatabaseMessage } from "./peopleRules";
+
+/**
+ * People's reads and writes. Everything goes through the row rules, so only the signed-in
+ * person's business is ever read. The people themselves come from foundation's
+ * foundation_user_v1 (docs/DEPENDENCIES.md); the business's time zone from foundation_client_v1.
+ */
+
+export type Person = { id: string; fullName: string; role: string; status: string };
+export type Kind = { id: string; name: string; notes: string | null; archived: boolean };
+export type Cert = {
+  id: string;
+  userId: string;
+  kindId: string;
+  issuedOn: string;
+  expiresOn: string | null;
+  note: string | null;
+};
+export type Matrix = {
+  timeZone: string;
+  people: Person[];
+  kinds: Kind[];
+  certs: Cert[];
+  /** null = not chosen yet; false = "We don't track certifications". */
+  tracks: boolean | null;
+};
+
+/** A database refusal with one of people's own messages, or null for anything else. */
+export class Refused extends Error {}
+
+function client() {
+  const c = currentClient();
+  if (!c) throw new Error("not connected");
+  return c;
+}
+
+type KindRow = { id: string; name: string; notes: string | null; archived_at: string | null };
+type CertRow = {
+  id: string;
+  user_id: string;
+  kind_id: string;
+  issued_on: string;
+  expires_on: string | null;
+  note: string | null;
+};
+
+const toKind = (r: KindRow): Kind => ({ id: r.id, name: r.name, notes: r.notes, archived: r.archived_at !== null });
+const toCert = (r: CertRow): Cert => ({
+  id: r.id,
+  userId: r.user_id,
+  kindId: r.kind_id,
+  issuedOn: r.issued_on,
+  expiresOn: r.expires_on,
+  note: r.note,
+});
+
+const KIND_COLUMNS = "id, name, notes, archived_at";
+const CERT_COLUMNS = "id, user_id, kind_id, issued_on, expires_on, note";
+
+/** Everything the people screens show, in one go. */
+export async function loadMatrix(): Promise<Matrix> {
+  const c = client();
+  const [biz, people, kinds, certs, settings] = await Promise.all([
+    c.from("foundation_client_v1").select("time_zone").maybeSingle(),
+    c.from("foundation_user_v1").select("id, full_name, role, status").order("full_name"),
+    c.from("certification_kinds").select(KIND_COLUMNS).order("name"),
+    c.from("person_certifications").select(CERT_COLUMNS),
+    c.from("people_settings").select("tracks_certifications").maybeSingle(),
+  ]);
+  for (const r of [biz, people, kinds, certs, settings]) if (r.error) throw r.error;
+  if (!biz.data) throw new Error("no business");
+  return {
+    timeZone: (biz.data as { time_zone: string }).time_zone,
+    people: ((people.data ?? []) as Array<{ id: string; full_name: string; role: string; status: string }>).map((p) => ({
+      id: p.id,
+      fullName: p.full_name,
+      role: p.role,
+      status: p.status,
+    })),
+    kinds: ((kinds.data ?? []) as KindRow[]).map(toKind),
+    certs: ((certs.data ?? []) as CertRow[]).map(toCert),
+    tracks: settings.data ? (settings.data as { tracks_certifications: boolean }).tracks_certifications : null,
+  };
+}
+
+/** Throws Refused with the database's own words when it is one of people's messages. */
+function check(e: { message: string } | null): void {
+  if (!e) return;
+  if (isDatabaseMessage(e.message)) throw new Refused(e.message);
+  throw new Error(e.message);
+}
+
+export async function addCert(userId: string, row: Omit<CertRow, "id" | "user_id">): Promise<Cert> {
+  const { data, error } = await client()
+    .from("person_certifications")
+    .insert({ user_id: userId, ...row })
+    .select(CERT_COLUMNS)
+    .single();
+  check(error);
+  return toCert(data as CertRow);
+}
+
+export async function changeCert(id: string, row: Omit<CertRow, "id" | "user_id">): Promise<Cert> {
+  const { data, error } = await client()
+    .from("person_certifications")
+    .update(row)
+    .eq("id", id)
+    .select(CERT_COLUMNS)
+    .maybeSingle();
+  check(error);
+  if (!data) throw new Error("no row");
+  return toCert(data as CertRow);
+}
+
+export async function addKind(name: string, notes: string | null): Promise<Kind> {
+  const { data, error } = await client()
+    .from("certification_kinds")
+    .insert({ name, notes })
+    .select(KIND_COLUMNS)
+    .single();
+  check(error);
+  return toKind(data as KindRow);
+}
+
+export async function setArchived(id: string, archived: boolean): Promise<Kind> {
+  const { data, error } = await client()
+    .from("certification_kinds")
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select(KIND_COLUMNS)
+    .maybeSingle();
+  check(error);
+  if (!data) throw new Error("no row");
+  return toKind(data as KindRow);
+}
+
+/** The setup choice: true = we track certifications, false = "We don't track certifications". */
+export async function setTracks(tracks: boolean): Promise<boolean> {
+  const c = client();
+  const { data: existing, error: e0 } = await c.from("people_settings").select("id").maybeSingle();
+  check(e0);
+  const { data, error } = existing
+    ? await c
+        .from("people_settings")
+        .update({ tracks_certifications: tracks })
+        .eq("id", (existing as { id: string }).id)
+        .select("tracks_certifications")
+        .maybeSingle()
+    : await c.from("people_settings").insert({ tracks_certifications: tracks }).select("tracks_certifications").single();
+  check(error);
+  if (!data) throw new Error("no row");
+  return (data as { tracks_certifications: boolean }).tracks_certifications;
+}
