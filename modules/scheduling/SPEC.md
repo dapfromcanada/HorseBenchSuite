@@ -1,6 +1,6 @@
 # SPEC: scheduling, Phase 1
 
-**Status:** draft (2026-12-05), waiting for Derek's OK · **Phase:** 1 (assigning and the
+**Status:** approved by Derek 2026-12-05 · **Phase:** 1 (assigning and the
 certification check; recall is Phase 2) · **Depends on:** foundation, people, jobs, customers
 
 SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
@@ -19,9 +19,9 @@ unless that person holds every certification the job type needs, valid on that d
 | The certification check **blocks**; it never only warns | "Work let through that should have been blocked" is one of the two worst bugs; known answer 4a and 4b say **Blocked** | root `CLAUDE.md`; `tests/known_answer/SPEC.md` |
 | Checked against **the day of the work**, using people's `people_missing_certifications` | A cert valid today but expired by the job day must block (Tom, known answer 4b) | business plan ("Cert check against the job date", Decided); `modules/scheduling/CLAUDE.md` |
 | The check is in the database, not only the screen | Direct database calls must be refused too | business plan ("cert checks" in SQL) |
-| One person per job in Phase 1 | The fake shop's jobs each have one person; enough to demo | this spec (open question 1) |
+| One person per job in Phase 1 | The fake shop's jobs each have one person; enough to demo | this spec |
 | An assignment is checked again whenever it matters (shown live, and before mark done), not only when it's made | Certs can be changed, removed or archived after a job is scheduled | this spec |
-| Views in Phase 1 use the four layouts in `GUI_Standards.md`: the schedule is a List page by day. A calendar or Gantt view needs a new layout, so it waits for Derek's OK | `GUI_Standards.md` §8 | open question 3 |
+| Views in Phase 1 use the four layouts in `GUI_Standards.md`: the schedule is a List page by day. A calendar or Gantt view needs a new layout, so it comes later | `GUI_Standards.md` §8; Derek 2026-12-05 |
 
 ## In scope / not in scope
 
@@ -34,9 +34,9 @@ unless that person holds every certification the job type needs, valid on that d
 
 **Not in (and where it goes instead):**
 - Recall of a checked-out job: Phase 2 (with check-out).
-- Calendar and Gantt views, map and route planning: later (open question 3).
+- Calendar and Gantt views, map and route planning: later.
 - Time off, working hours and capacity: later.
-- Several people on one job: later (open question 1).
+- Several people on one job: later.
 - Recurring jobs: later.
 
 ## Tables
@@ -58,7 +58,7 @@ never by a plain insert or update from the app.
 | `scheduling_check_assignment(job_id, on_day)` | | One row per problem (people's rows, plus `not_assigned`); no rows = fine | `jobs_mark_done`; later check-out (Phase 2) |
 | `scheduling_who_can_do(job_id, on_day)` | | Active people of the business with no problem for that job type that day | the Schedule form's person list |
 | `scheduling_assignment_v1` (view) | | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` (live, from people's check for `work_on`) | `jobs` (lists, checks), `reports` |
-| `scheduling_setup_status()` | none | Always done in Phase 1 (nothing to set up yet) | `foundation_setup_overview()` (no step registered; see open question 4) |
+| `scheduling_setup_status()` | none | Always done in Phase 1 (nothing to set up yet) | `foundation_setup_overview()` (no step registered in Phase 1; Derek 2026-12-05) |
 
 ## Rules to enforce
 
@@ -71,7 +71,7 @@ Dates in messages follow `GUI_Standards.md` ("Dec 7, 2026").
 | Not yet valid | A certification issued after `work_on` | "… Welding isn't valid until Jan 4, 2027." |
 | Active people only | A disabled or invited person, or someone from another business | "Otto Other can't be scheduled: not an active member of this business." (another business's person is never named: "This person can't be scheduled.") |
 | Only open or scheduled jobs | Assigning a done or cancelled job | "This job is done and can't be scheduled." / "… cancelled …" |
-| No past days | `work_on` before today in the business's time zone | "Choose today or a later day." (open question 2) |
+| No past days | `work_on` before today in the business's time zone | "Choose today or a later day." |
 | Only the office schedules | A tech assigns, moves or removes | "Only an admin or office staff can change the schedule." |
 | Only through the functions | A plain insert, update or delete on `assignments` | "Use Schedule to change the schedule." |
 | The job type changed | A job type's certifications change after scheduling | Not blocked at the time; the assignment shows its problem in `problems`, the Schedule list's Problems filter, and mark done refuses it |
@@ -93,8 +93,8 @@ Techs see the Schedule list for themselves ("My schedule") read-only.
 **Required?** no step in Phase 1 · **After:** — · **Add-on:** no
 
 Scheduling has no settings in Phase 1 (no working hours or time off yet), so it registers no step
-and `scheduling_setup_status()` always says done. A step comes with working hours (open
-question 4).
+and `scheduling_setup_status()` always says done. A step comes with working hours, later
+(Derek, 2026-12-05).
 
 ## Tests: how "done" is checked
 
@@ -121,13 +121,10 @@ question 4).
 
 ## Open questions for Derek
 
-1. One person per job in Phase 1, or several (a lead and a helper) now?
-2. Refuse scheduling on a past day, as drafted? (Entering yesterday's work after the fact would
-   then go through "Mark done" only.)
-3. Is a list by day enough for Phase 1, or do you want a calendar view now (a new page layout)?
-4. Scheduling has nothing to set up in Phase 1, so no setup step yet. OK?
+None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no scheduling on past days; a list by day for Phase 1, calendar later; no setup step for scheduling in Phase 1.
 
 ## Changes
 
 - 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
   `tests/known_answer/SPEC.md`
+- 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here

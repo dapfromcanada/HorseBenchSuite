@@ -1,6 +1,6 @@
 # SPEC: jobs, Phase 1
 
-**Status:** draft (2026-12-05), waiting for Derek's OK · **Phase:** 1 (office part; check-out,
+**Status:** approved by Derek 2026-12-05 · **Phase:** 1 (office part; check-out,
 offline work and check-in are Phase 2) · **Depends on:** foundation, customers, people;
 `scheduling` for "scheduled" and "done"
 
@@ -20,10 +20,10 @@ with the time worked, never by someone who wasn't certified on the day.
 | --- | --- | --- |
 | Job types belong to `jobs` and say which certification kinds the work needs (from `people`) | The plan: "required certs per job type"; scheduling and check-out both read it | business plan (Decided); `supabase/seed/data/job_types.json` |
 | Job numbers count up per business, given by the database, never typed; unique per business | `docs/CONTRACTS.md` §1; known answer step 3 ("next after the seed's highest") | CONTRACTS §1 |
-| Statuses in Phase 1: `open` → `scheduled` → `done`, and `cancelled`. `checked_out` is added in Phase 2 | The plan names no statuses; these match the fake shop's 365 jobs and the known-answer steps | this spec (open question 1) |
+| Statuses in Phase 1: `open` → `scheduled` → `done`, and `cancelled`. `checked_out` is added in Phase 2 | The plan names no statuses; these match the fake shop's 365 jobs and the known-answer steps | this spec |
 | Status changes only through jobs' functions, never by editing the column | So every change runs its checks (a wrong "OK" is worse than an error) | this spec |
 | Marking a job done re-runs the certification check for the person on the day the work was done, through scheduling | Certs can be changed or removed after the job was scheduled | `modules/jobs/CLAUDE.md`; root `CLAUDE.md` worst bug #2 |
-| No free-form "extra fields" (JSON) for add-ons in Phase 1 | The plan lists it as Proposed, not agreed | business plan; open question 4 |
+| No free-form "extra fields" (JSON) for add-ons in Phase 1 | The plan lists it as Proposed, not agreed | business plan; Derek 2026-12-05 |
 
 ## In scope / not in scope
 
@@ -42,7 +42,7 @@ with the time worked, never by someone who wasn't certified on the day.
 - Parts on a job: Phase 3 (inventory). Invoices: Phase 3 (money).
 - Photos, documents, templates and forms, PDF report, AI intake: later (plan: Planned).
 - Recurring jobs and maintenance plans: later.
-- Reopening a done job: not in Phase 1 (open question 2).
+- Reopening a done job: not in Phase 1.
 
 ## Tables
 
@@ -57,7 +57,7 @@ All client data, set up with `foundation_protect_table`, audited.
 
 - Foreign keys to `customers` and `people` tables only point at ids; those modules never delete a
   row a job points at (they archive). This is the one way jobs depends on their tables besides
-  their views [inference: Derek to confirm with the spec; see open question 5].
+  their views.
 - Numbers are given inside the insert's transaction from `job_numbers`, locked for the business,
   so two people saving at once can never get the same number or skip one.
 
@@ -141,17 +141,10 @@ first job number."
 
 ## Open questions for Derek
 
-1. Statuses `open`, `scheduled`, `done`, `cancelled` for Phase 1 (with `checked_out` in Phase 2):
-   right words and enough?
-2. Can a done job be reopened (and by whom), or is done final?
-3. Can techs see every job in the business, or only jobs assigned to them?
-4. The plan's "flexible extra fields (JSON) for add-ons" is marked Proposed. Leave it out of
-   Phase 1, as drafted?
-5. Jobs points at customers' and people's rows by id (they then archive instead of deleting).
-   OK, or should jobs read only through their views with no direct link?
-6. First job number: chosen by the Admin in setup, as drafted, or start everyone at 1?
+None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, cancelled (checked_out in Phase 2); done is final in Phase 1; techs see every job in the business; no JSON extra fields in Phase 1; jobs links to customers' and people's rows by id, and those are archived, never deleted; the Admin chooses the first job number in setup.
 
 ## Changes
 
 - 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
   `tests/known_answer/SPEC.md`
+- 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here

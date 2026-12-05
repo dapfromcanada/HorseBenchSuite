@@ -1,6 +1,6 @@
 # SPEC: customers, Phase 1
 
-**Status:** draft (2026-12-05), waiting for Derek's OK · **Phase:** 1 · **Depends on:** foundation
+**Status:** approved by Derek 2026-12-05 · **Phase:** 1 · **Depends on:** foundation
 
 SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
 now**. The overseer compares the two. A spec changes only when Derek decides; record the change
@@ -17,9 +17,9 @@ customer's and each machine's job history.
 | Decision | Why | Where it's recorded |
 | --- | --- | --- |
 | Three levels: customer → site → equipment. A customer has at least one site; equipment is optional | Matches the fake shop data and the plan's "Customers, sites, contacts" and "Equipment and assets at customer sites" | business plan (Draft / Planned rows); `supabase/seed/data/customers.json` |
-| Equipment at sites is part of core customers, not a trades add-on | Phase 1's known-answer job names "Milk pump #2"; the plan rates equipment at sites "High" | this spec (Derek to confirm, open question 1) |
+| Equipment at sites is part of core customers, not a trades add-on | Phase 1's known-answer job names "Milk pump #2"; the plan rates equipment at sites "High" | this spec |
 | Customers, sites and equipment are archived, never deleted, once a job points at them | Job history must keep pointing at real rows | this spec |
-| One main contact (name, phone, email) on each customer in Phase 1; more contacts later | The fake shop has one contact per customer; enough to demo | this spec (open question 2) |
+| One main contact (name, phone, email) on each customer in Phase 1; more contacts later | The fake shop has one contact per customer; enough to demo | this spec |
 | Import is a CSV file with a preview of every problem before anything is saved, all or nothing | `docs/CONTRACTS.md` §9 ("Imports belong to the module whose data it is") | CONTRACTS §9 |
 
 ## In scope / not in scope
@@ -34,7 +34,7 @@ customer's and each machine's job history.
 - Loading `supabase/seed/data/customers.json` into the fake shop (shell session).
 
 **Not in (and where it goes instead):**
-- Several contacts per customer: later (open question 2).
+- Several contacts per customer: later.
 - Customer portal, online booking, reminder texts: later (plan: Planned).
 - Recurring jobs and maintenance plans at sites: later, jobs/scheduling (plan: Planned).
 - Anonymizing a customer: later (plan: Proposed).
@@ -129,12 +129,9 @@ archived and has a site. Missing: "Add your first customer, or import your custo
 
 ## Open questions for Derek
 
-1. Equipment at customer sites in core (every business), as drafted, or only in the trades add-on
-   the plan lists it under?
-2. One main contact per customer for Phase 1, or several contacts now?
-3. Is the setup step required (a business must add a customer before using jobs), or optional as
-   drafted?
+None right now. Answered (Derek, 2026-12-05): equipment at sites is core, for every business; one main contact per customer in Phase 1; the setup step is optional.
 
 ## Changes
 
 - 2026-12-05: first draft (overseer), from the business plan and the fake shop data
+- 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here

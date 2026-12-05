@@ -1,6 +1,6 @@
 # SPEC: people, Phase 1
 
-**Status:** draft (2026-12-05), waiting for Derek's OK · **Phase:** 1 · **Depends on:** foundation
+**Status:** approved by Derek 2026-12-05 · **Phase:** 1 · **Depends on:** foundation
 
 SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
 now**. The overseer compares the two. A spec changes only when Derek decides; record the change
@@ -18,10 +18,10 @@ day?" and get a plain answer naming anything missing or expired.
 | --- | --- | --- |
 | The people themselves are foundation's `users` rows. This module adds certifications to them; it never copies names, emails or roles | One list of staff; foundation already owns sign-in, roles and invites | `docs/DEPENDENCIES.md` (users: foundation) |
 | A certification's expiry is checked against **the day of the work**, never today | A cert that is valid today but expires before the job date must still block | `modules/people/CLAUDE.md`; `tests/known_answer/SPEC.md` step 4b |
-| Issue and expiry are **dates** (`date`), in the business's own time zone. "Expires Dec 12" means valid on Dec 12, not valid on Dec 13 | Certificates carry a day, not a time | this spec [inference: Derek to confirm with the spec] |
+| Issue and expiry are **dates** (`date`), in the business's own time zone. "Expires Dec 12" means valid on Dec 12, not valid on Dec 13 | Certificates carry a day, not a time | this spec |
 | No expiry date means it never expires | Some certifications don't lapse (a trade ticket) | this spec |
 | Certification kinds are archived, never deleted, once anyone holds one or a job type needs one | Deleting a kind a job type needs would make the check pass with nothing to check: a wrong "OK" | this spec; root `CLAUDE.md` (worst bug #2) |
-| Only an Admin or office person enters certifications; a tech can see their own but never change them | A person must not be able to certify themselves | this spec (Derek to confirm, open question 1) |
+| Only an Admin or office person enters certifications; a tech can see their own but never change them | A person must not be able to certify themselves | this spec |
 
 ## In scope / not in scope
 
@@ -38,8 +38,8 @@ day?" and get a plain answer naming anything missing or expired.
 **Not in (and where it goes instead):**
 - Inviting people, roles, disabling someone: foundation (already built; the People screen links
   to them when foundation's invite screen exists).
-- Uploading a photo or PDF of the certificate: later (needs file storage; open question 2).
-- Expiry reminders by email: later (needs a scheduled job on our side; open question 3).
+- Uploading a photo or PDF of the certificate: later (needs file storage; Derek 2026-12-05).
+- Expiry reminders by email: later (needs a scheduled job on our side; Derek 2026-12-05).
 - Timesheets: Phase 2 with field work.
 - Time off and availability: scheduling, later.
 
@@ -101,7 +101,7 @@ All in `modules/people/ui/`, added to the app shell's routes. Words follow `GUI_
 | Certifications | List page | The kinds: name, how many people hold it (valid today), archived or not. "Add certification type"; Archive / Bring back |
 | Training matrix | List page | One row per person, one column per kind, each cell Valid / Expires soon / Expired / blank. On touch, one card per person listing what they hold. Filter: show only expired or expiring |
 
-"Expires soon" means within 30 days of today [inference: Derek to confirm the number].
+"Expires soon" means within 30 days of today.
 
 ## Setup step (onboarding, `docs/CONTRACTS.md` §9)
 
@@ -140,13 +140,10 @@ certifications your people hold, or say you don't track them."
 
 ## Open questions for Derek
 
-1. Who can enter certifications: Admin and office (this draft), or Admin only?
-2. Should a certification hold a photo or PDF of the certificate? (Not in this draft; it needs
-   file storage.)
-3. Expiry reminders (email the Admin 30 days before)? Not in this draft.
-4. Is "expires soon" 30 days?
+None right now. Answered (Derek, 2026-12-05): Admin and office enter certifications, techs only view; no certificate photos or PDFs yet; no expiry reminder emails yet; "expires soon" is 30 days.
 
 ## Changes
 
 - 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
   `tests/known_answer/SPEC.md`
+- 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here

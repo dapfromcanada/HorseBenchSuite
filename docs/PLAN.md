@@ -22,10 +22,10 @@ a client signs up; a job is created; it is scheduled to a certified tech; checke
 offline; checked in; an invoice comes out. Each phase replaces stubs with real modules inside
 a test that already passes.
 
-## Phase 1 build order (draft 2026-12-05, with the four module specs)
+## Phase 1 build order (approved by Derek 2026-12-05, with the four module specs)
 
 Specs: `modules/people/SPEC.md`, `modules/customers/SPEC.md`, `modules/jobs/SPEC.md`,
-`modules/scheduling/SPEC.md` (drafts until Derek approves them). Each slice ends with every test
+`modules/scheduling/SPEC.md` (approved 2026-12-05). Each slice ends with every test
 passing, a merge and `oversight/STATUS.md` updated.
 
 | Slice | What | Who | Done when |
