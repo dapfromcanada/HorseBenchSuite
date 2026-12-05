@@ -34,7 +34,8 @@ active. Contact HorseBenchSuite."
 
 - **The menu** is built after sign-in from `foundation_my_modules()` (`src/components/app/menu.ts`):
   Home, Setup (admins), then one item per module that is on, with the database's name and order.
-  There is no fixed module list in the app. Each module item opens `/m/<code>`; until a module has
+  There is no fixed module list in the app. One named exception: foundation (always on) gets no
+  item and no `/m/` page (Derek, 2026-12-05); Business details is reached from Setup. Each module item opens `/m/<code>`; until a module has
   screens, that page says it isn't built yet. On touch the bottom bar shows 4 items and "More".
 - **Setup** (`/setup`, admins) lists `foundation_setup_overview()`: each step's status, what's
   missing, and "Start" (or "Change" once done) only when the steps before it are done.

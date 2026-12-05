@@ -42,19 +42,30 @@ async function menuWords(page: Page): Promise<string[]> {
   return (await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allInnerTexts()).map((t) => t.trim());
 }
 
-/** What foundation_my_modules() gives this person: the names, in its order. */
-async function myModules(email: string): Promise<string[]> {
+/** What foundation_my_modules() gives this person, in its order. */
+async function myModuleRows(email: string): Promise<{ code: string; name: string }[]> {
   const token = await tokenFor(email, testPassword());
   const r = await api("/rest/v1/rpc/foundation_my_modules", { method: "POST", bearer: token, body: {} });
   expect(r.status).toBe(200);
-  return (r.body as { name: string }[]).map((m) => m.name);
+  return r.body as { code: string; name: string }[];
+}
+
+/**
+ * The module items this person's menu should show: foundation_my_modules() in its order, except
+ * foundation itself (SPEC.md, Menu row, 2026-12-05: it gets no menu item). Checks that foundation
+ * IS on, so the menu leaving it out is the rule and not a missing row.
+ */
+async function myModules(email: string): Promise<string[]> {
+  const rows = await myModuleRows(email);
+  expect(rows.map((m) => m.code)).toContain("foundation");
+  return rows.filter((m) => m.code !== "foundation").map((m) => m.name);
 }
 
 test("Dana's menu is Home, Setup, then exactly her business's modules from the database", async ({ page }) => {
   const modules = await myModules(PEOPLE.dana.email);
   expect(modules).toContain("Inventory");
   expect(modules).toContain("Reports");
-  expect(modules).toHaveLength(8); // six core + inventory + reports (the seed)
+  expect(modules).toHaveLength(7); // six core + inventory + reports (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...modules]);
@@ -73,7 +84,7 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
 
 test("Olive's menu has the core modules only; Priya (not an admin) has no Setup item", async ({ page }) => {
   const olive = await myModules(PEOPLE.olive.email);
-  expect(olive).toHaveLength(6);
+  expect(olive).toHaveLength(5); // the six core, less foundation
   expect(olive).not.toContain("Inventory");
   await signIn(page, PEOPLE.olive.email);
   await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
@@ -82,6 +93,22 @@ test("Olive's menu has the core modules only; Priya (not an admin) has no Setup 
 
   await signIn(page, PEOPLE.priya.email);
   expect(await menuWords(page)).toEqual(["Home", ...(await myModules(PEOPLE.priya.email))]);
+  await signOut(page);
+});
+
+test("Foundation has no menu item; the other items still come from foundation_my_modules()", async ({ page }) => {
+  const rows = await myModuleRows(PEOPLE.dana.email);
+  const foundation = rows.find((m) => m.code === "foundation");
+  expect(foundation?.name).toBe("Foundation"); // on, by the seed
+  await signIn(page, PEOPLE.dana.email);
+  const words = await menuWords(page);
+  expect(words).not.toContain("Foundation");
+  expect(words).toEqual(["Home", "Setup", ...rows.filter((m) => m.code !== "foundation").map((m) => m.name)]);
+  // No page of its own either; Business details is reached from the Setup list.
+  await page.goto("/m/foundation");
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Setup" }).click();
+  await expect(page.getByTestId("setup-step-foundation").getByRole("button", { name: "Change Business details" })).toBeVisible();
   await signOut(page);
 });
 
@@ -155,5 +182,22 @@ test.describe("touch", () => {
     await page.getByTestId("menu-more").getByRole("link", { name: "Reports" }).click();
     await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
     await expect(page.getByTestId("menu-more")).toHaveCount(0);
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the bottom bar and More have no Foundation item; the rest come from foundation_my_modules()", async ({ page }) => {
+    const all = ["Home", "Setup", ...(await myModules(PEOPLE.dana.email))];
+    await signIn(page, PEOPLE.dana.email);
+    await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "touch");
+    const bar = page.getByRole("navigation", { name: "Menu" });
+    const onBar = (await bar.getByRole("link").allInnerTexts()).map((t) => t.trim());
+    await bar.getByRole("button", { name: "More" }).click();
+    const inMore = (await page.getByTestId("menu-more").getByRole("link").allInnerTexts()).map((t) => t.trim());
+    expect([...onBar, ...inMore]).not.toContain("Foundation");
+    expect(onBar).toEqual(all.slice(0, 4));
+    expect(inMore).toEqual(all.slice(4));
   });
 });
