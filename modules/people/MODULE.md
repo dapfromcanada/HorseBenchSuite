@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones and ConfirmDialog in use · **Last verified against code:** people/phase1, 2026-12-05 commit (shared parts)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (Person on DetailPage)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -83,7 +83,7 @@ StatusBadge: Valid / In use / Active green (`done`); Expires soon / Invited / Tu
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
 | People `/m/people`: name, status, role, "3 certifications, 1 expiring soon"; search by name; buttons to the matrix and types | List | `PeopleScreens.tsx` |
-| Person `/m/people/person/:id`: status badge, role, certifications (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change", "Delete" (shared ConfirmDialog: "Delete Tom Becker's Lockout/tagout?") for admin/office | List (until a shared Detail page with tabs exists) | `PeopleScreens.tsx` |
+| Person `/m/people/person/:id`: name and status badge; side panel Role and "2 certifications, 1 expiring soon"; tab "Certifications": (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change", "Delete" (shared ConfirmDialog: "Delete Tom Becker's Lockout/tagout?") for admin/office | Detail (shared `DetailPage`; loading and "not yours" show just the title and message) | `PeopleScreens.tsx` |
 | Certification form `.../add`, `.../certification/:certId`: kind, issued, expires ("Leave blank if it never expires."), note; checked on leave and Save | Form | `CertificationForm.tsx` |
 | Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today; Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
 | Add certification type `/m/people/certifications/add` | Form | `Certifications.tsx` |
@@ -98,11 +98,10 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 | --- | --- | --- | --- |
 | foundation tests | people → foundation | `lockout.sql` test 5, `setup.sql` tests 43, 49 | done (`bcd0fb0`, on main) |
 | wiring + seed | people → shell | route, seed, Playwright screens | done (`00fc11c`, on main) |
-| components | people → shell | StatusBadge danger, DetailPage, ConfirmDialog | done (`00fc11c`); DetailPage not used yet |
+| components | people → shell | StatusBadge danger, DetailPage, ConfirmDialog | done (`00fc11c`) |
 
 ## Known limits
 
-- The Person page is still a List page; the shared DetailPage (with tabs) isn't used yet.
 - No certificate photos, expiry reminders or timesheets (SPEC: later).
 
 ## Changes
@@ -114,3 +113,5 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-05: shared parts: Expired red (danger), Archived plain (
 eutral), Delete a person's
   certification with the shared ConfirmDialog; the UNTIL THE SEED HAS THEM test rows taken out
+- 2026-12-05: Person page moved to the shared DetailPage (side panel: role, certification count;
+  one tab, Certifications)
