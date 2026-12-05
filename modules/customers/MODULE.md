@@ -1,6 +1,6 @@
 # MODULE: customers
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), not merged · **Last verified against code:** see the latest commit on `customers/phase1`
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/phase1`
 **Owner of:** `customers`, `customer_sites`, `customer_equipment` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -65,8 +65,7 @@ functions); the screens check the same with the same words first.
 ## Screens
 
 All in `ui/`, exported by `ui/index.ts` as `customersRoutes` (the shell adds the routes).
-`ui/parts.tsx` holds first copies of DetailPage, SearchRow and ConfirmDialog until shell moves
-them to `components/app/`.
+Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Archived is tone `neutral`) from `apps/web/src/components/app/`; `ui/parts.tsx` keeps only `Note`.
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
@@ -79,8 +78,8 @@ them to `components/app/`.
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail `foundation/2026-12-05-customers-tests-assume-no-modules.md` | customers → foundation | `lockout.sql` 5 and `setup.sql` 43, 49 fail once any module adds a client table or setup step | open |
-| mail `shell/2026-12-05-customers-screens-and-seed.md` | customers → shell | routes, seed rows, shared components, screenshot and import Playwright tests | open |
+| mail `foundation/2026-12-05-customers-tests-assume-no-modules.md` | customers → foundation | `lockout.sql` 5 and `setup.sql` 43, 49 fail once any module adds a client table or setup step | done (bcd0fb0) |
+| mail `shell/2026-12-05-customers-screens-and-seed.md` | customers → shell | routes, seed rows, shared components, screenshot and import Playwright tests | done (00fc11c) |
 
 ## Known limits
 
@@ -88,6 +87,7 @@ them to `components/app/`.
   jobs' view (`jobs_job_v1`).
 - The list loads every customer, site and serial of the business and searches in the browser.
   Fine for hundreds of customers; paging comes when a shop needs it.
+- The pgTAP tests use the seeded fake-shop customers (`supabase/seed/data/customers.json`).
 - foundation's `isolation.sql` has no rows of ours for its two test businesses, so its
   read/change/delete checks are empty for our tables; `rules.sql` checks Other Shop against Grand
   River's rows instead.
@@ -96,3 +96,4 @@ them to `components/app/`.
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-05: Phase 1 (slice f): three tables, rules, views, place check, setup step, import, screens; version 0.1.0
+- 2026-12-05: screens switched to shell's shared DetailPage, SearchRow, ConfirmDialog; Archived badge is `neutral`; tests use the seed (stopgap loaders removed)
