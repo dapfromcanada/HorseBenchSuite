@@ -5,6 +5,7 @@
  * - The menu's Customers and People items open their lists (the menu still comes only from
  *   foundation_my_modules()).
  * - A tech (Marcus) reads both, changes nothing, and sees only his own People row.
+ * - Slice (g): the menu's Jobs opens the list of seeded jobs; a tech reads it and changes nothing.
  * - The certification form shows each rule's message.
  * - Delete certification asks first (Cancel focused; Cancel or Escape keeps it); "Delete
  *   certification" removes it. A tech sees no Delete button.
@@ -140,6 +141,35 @@ test("the certification form shows each rule's message", async ({ page }) => {
 
   const after = await api(`/rest/v1/person_certifications?select=id&user_id=eq.${TOM_ID}`, { key: "service" });
   expect((after.body as unknown[]).length).toBe((before.body as unknown[]).length);
+});
+
+test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing", async ({ page, browser }) => {
+  await signIn(page, PEOPLE.priya.email);
+  await menu(page).getByRole("link", { name: "Jobs" }).click();
+  await expect(page).toHaveURL(/\/m\/jobs$/);
+  await expect(page.getByTestId("screen-jobs")).toBeVisible();
+  await expect(page.getByTestId("job-row")).toHaveCount(360); // Grand River's year of jobs
+  await expect(page.getByTestId("job-row").first()).toContainText("1360"); // newest first
+  await expect(page.getByRole("button", { name: "Add job" })).toBeVisible();
+  await page.goto("/m/jobs/types");
+  await expect(page.getByTestId("job-type-row")).toHaveCount(9);
+  await expect(page.locator("#next-number")).toHaveValue("1361");
+  await expect(page.getByTestId("next-number")).toContainText("Your jobs go up to 1360.");
+  await expect(menu(page).getByRole("link", { name: "Jobs" })).toHaveAttribute("aria-current", "page");
+
+  // Marcus, in a browser of his own.
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const tech = await other.newPage();
+    await signIn(tech, PEOPLE.marcus.email);
+    await tech.goto("/m/jobs");
+    await expect(tech.getByTestId("job-row")).toHaveCount(360);
+    await expect(tech.getByRole("button", { name: "Add job" })).toHaveCount(0);
+    await tech.goto("/m/jobs/new");
+    await expect(tech.getByText("Only an admin or office staff can change jobs. Ask your admin.")).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });
 
 type CertRow = { id: string; client_id: string; user_id: string; kind_id: string; issued_on: string; expires_on: string | null };

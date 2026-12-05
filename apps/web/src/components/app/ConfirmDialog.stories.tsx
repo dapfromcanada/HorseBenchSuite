@@ -19,6 +19,12 @@ const base = {
 /** Asks first and names the thing. */
 export const Default: Story = { args: base };
 
+/** Its own words for both buttons, where Cancel would be unclear (cancelling a job). */
+export const OwnCancelWords: Story = {
+  args: { ...base, title: "Cancel job 1001?", message: "The job stays in the list, marked Cancelled.",
+          confirmLabel: "Cancel job", cancelLabel: "Keep job" },
+};
+
 /** While the delete runs: both buttons wait. */
 export const Busy: Story = { args: { ...base, busy: true } };
 

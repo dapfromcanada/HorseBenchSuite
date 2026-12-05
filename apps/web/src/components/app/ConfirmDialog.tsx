@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button";
  * by accident; Escape cancels. Both buttons wait while the delete runs. If the delete is refused,
  * pass the error box as children and the dialog stays open.
  *
- * First built by customers (modules/customers/ui/parts.tsx); same props, plus `busyLabel`.
+ * First built by customers (modules/customers/ui/parts.tsx); same props, plus `busyLabel` and
+ * `cancelLabel` ("Keep job" where Cancel would be unclear next to "Cancel job").
  */
 export function ConfirmDialog({
   title,
   message,
   confirmLabel,
   busyLabel = "Deleting…",
+  cancelLabel = "Cancel",
   busy,
   onConfirm,
   onCancel,
@@ -25,6 +27,8 @@ export function ConfirmDialog({
   /** Verb first, names the thing: "Delete equipment". */
   confirmLabel: string;
   busyLabel?: string;
+  /** The button that closes without doing it. */
+  cancelLabel?: string;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -60,7 +64,7 @@ export function ConfirmDialog({
         {children}
         <div className="flex justify-end gap-3">
           <Button data-confirm="cancel" variant="neutral" onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant="main" onClick={onConfirm} disabled={busy}>
             {busy ? busyLabel : confirmLabel}

@@ -5,6 +5,8 @@
   the columns the tables store.
 - Each customer and its sites are loaded in the same block (a customer must have a site when the
   transaction ends).
+- Job types with their certifications, and every job with names for its keys, a description, and
+  done or cancel details only on done or cancelled jobs.
 
 Run from the repo root:  python -m unittest discover -s tests/tools -v
 """
@@ -45,7 +47,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(self.quiet(["--check"]), 2)
 
     def test_holds_every_row_of_the_data_files(self) -> None:
-        settings, certs, customers = embedded(gen.render())
+        settings, certs, customers, _types, _jobs = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         self.assertEqual(sorted((s["client_id"], s["tracks_certifications"]) for s in settings),
                          [("d1000000-0000-4000-8000-000000000000", True), ("d2000000-0000-4000-8000-000000000000", True)])
@@ -59,18 +61,42 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
 
     def test_only_the_stored_columns(self) -> None:
-        settings, certs, customers = embedded(gen.render())
+        settings, certs, customers, types, jobs = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
+        assert isinstance(types, list) and isinstance(jobs, list)
+        self.assertEqual({k for t in types for k in t}, set(gen.JOB_TYPE_KEYS))
+        self.assertEqual({k for j in jobs for k in j}, set(gen.JOB_KEYS))
         self.assertEqual({k for s in settings for k in s}, set(gen.SETTINGS_KEYS))
         self.assertEqual({k for c in certs for k in c}, set(gen.CERT_KEYS))
         self.assertEqual({k for c in customers for k in c}, set(gen.CUSTOMER_KEYS) | {"sites"})
 
     def test_customer_and_sites_in_one_block(self) -> None:
         sql = gen.render()
-        block = sql[sql.index("-- customers.json"):]
+        block = sql[sql.index("-- customers.json"):sql.index("-- job_types.json")]
         self.assertEqual(block.count("do $load$"), 1)
         self.assertLess(block.index("insert into public.customers"), block.index("insert into public.customer_sites"))
         self.assertLess(block.index("insert into public.customer_sites"), block.index("end\n$load$;"))
+
+    def test_job_types_and_jobs(self) -> None:
+        _s, _c, _cu, types, jobs = embedded(gen.render())
+        assert isinstance(types, list) and isinstance(jobs, list)
+        self.assertEqual(len(types), 10)
+        general = [t for t in types if t["name"] == "General repair"]
+        self.assertEqual([t["requires"] for t in general], [["Welding"]])  # Other Shop has a row too
+        self.assertEqual(len(jobs), 365)
+        by_status = {st: sum(j["status"] == st for j in jobs) for st in ("done", "cancelled", "open", "scheduled")}
+        self.assertEqual(by_status, {"done": 333, "cancelled": 10, "open": 9, "scheduled": 13})
+        first = next(j for j in jobs if j["client_id"].startswith("d1") and j["number"] == 1001)
+        self.assertEqual((first["customer"], first["site"], first["machine"], first["job_type"]),
+                         ("Brant Valley Pumps", "Pump shop", "Pump test stand", "Hydraulic pump rebuild"))
+        self.assertEqual(first["description"], "Hydraulic pump rebuild: Pump test stand")
+        for j in jobs:
+            done = j["status"] == "done"
+            self.assertEqual(j["done_day"] is not None, done, j["number"])
+            self.assertEqual(j["labour_minutes"] is not None, done, j["number"])
+            self.assertEqual(j["done_by"] is not None, done, j["number"])
+            self.assertEqual(j["cancel_reason"] is not None, j["status"] == "cancelled", j["number"])
+        self.assertEqual(max(j["number"] for j in jobs if j["client_id"].startswith("d1")), 1360)
 
 
 if __name__ == "__main__":
