@@ -1,0 +1,18 @@
+{
+  "step": "8",
+  "title": "Invoice",
+  "source": "tests/known_answer/SPEC.md, step 8; amounts in cents CAD, 13% HST on the subtotal rounded half up",
+  "answer": {
+    "lines": {
+      "labour": 38500,
+      "SK-220": 6450,
+      "HYD-OIL-46": 3700
+    },
+    "subtotal": 48650,
+    "tax_name": "HST",
+    "tax": 6325,
+    "total": 54975,
+    "currency": "CAD",
+    "invoice_number": "next for Grand River"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "step": "2",
+  "title": "Sign in at the shop",
+  "source": "tests/known_answer/SPEC.md, step 2",
+  "answer": {
+    "signed_in": true,
+    "client": [
+      "Grand River Machine & Repair"
+    ],
+    "role": "office"
+  }
+}

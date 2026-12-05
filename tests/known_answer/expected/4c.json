@@ -1,0 +1,11 @@
+{
+  "step": "4c",
+  "title": "Schedule: certified",
+  "source": "tests/known_answer/SPEC.md, step 4c",
+  "answer": {
+    "blocked": false,
+    "status": "scheduled",
+    "assigned_to": "Tom Kowalczyk",
+    "day": "today+2"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "step": "4b",
+  "title": "Schedule: cert expired by then",
+  "source": "tests/known_answer/SPEC.md, step 4b; Tom's Lockout/tagout expires at today+7 (seed)",
+  "answer": {
+    "blocked": true,
+    "tech": "Tom Kowalczyk",
+    "day": "today+10",
+    "missing": [
+      "Lockout/tagout"
+    ],
+    "expires": {
+      "Lockout/tagout": "today+7"
+    }
+  }
+}

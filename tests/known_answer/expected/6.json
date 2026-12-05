@@ -1,0 +1,18 @@
+{
+  "step": "6",
+  "title": "Work offline",
+  "source": "tests/known_answer/SPEC.md, step 6",
+  "answer": {
+    "saved_on_device": true,
+    "labour_h": "3.5",
+    "parts_used": {
+      "SK-220": 1,
+      "HYD-OIL-46": 4
+    },
+    "photos": 1,
+    "notes": [
+      "Replaced shaft seal, pressure tested OK"
+    ],
+    "synced": false
+  }
+}
