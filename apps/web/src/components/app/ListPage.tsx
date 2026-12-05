@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useFrame } from "./AppFrame";
+import { PageActions } from "./PageActions";
 
 /**
- * The List page layout (GUI_Standards.md §8): title (and the page's main button, if it has one),
+ * The List page layout (GUI_Standards.md §8): title (and the page's main button, if it has one:
+ * beside the title on desktop, bottom right in thumb reach on touch, §6),
  * then the search and filter row if the list has one (search: a SearchRow, §4), then a table on
  * desktop or cards on touch (§6). Paging is added by the first list that needs it; a short fixed
  * list (like Setup) has no search row.
@@ -30,6 +32,7 @@ export function ListPage({
   cards: ReactNode;
   /** Shown instead of the rows when there are none: plain words inviting the first action. */
   empty?: ReactNode;
+  /** The page's buttons, main button last. */
   actions?: ReactNode;
   testId?: string;
 }) {
@@ -38,7 +41,7 @@ export function ListPage({
     <section data-testid={testId} className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
-        {actions ? <div className="flex gap-3">{actions}</div> : null}
+        <PageActions>{actions}</PageActions>
       </div>
       {intro ? <p className="m-0 text-body text-text-muted">{intro}</p> : null}
       {search}

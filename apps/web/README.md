@@ -56,6 +56,9 @@ active. Contact HorseBenchSuite."
   `search` slot for `SearchRow`), `DetailPage` (title, badge, tabs, facts panel; first card on
   touch), `ConfirmDialog` (asks before deleting, names the thing), `StatusBadge` (`done`, `todo`,
   `danger` for "Expired", `neutral` for "Archived"), `ChoiceFields`, `FormPage`, `ErrorBox`.
+  **The page's buttons** (main button last) go through `PageActions`: beside the title on desktop;
+  on touch, in the bottom area above the menu, bottom right in thumb reach (bottom left when
+  left-handed, `hbs.hand`) (§6). FormPage, ListPage and DetailPage all use it.
 
 ## Run it (local stack only)
 

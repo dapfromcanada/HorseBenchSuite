@@ -171,7 +171,7 @@ function Frame({
                 ref={setActionsTarget}
                 data-testid="touch-actions"
                 className={cn(
-                  "flex gap-3 px-4 empty:hidden",
+                  "flex flex-wrap gap-3 px-4 empty:hidden",
                   menu ? "py-3" : "pt-3 pb-6",
                   leftHanded ? "flex-row-reverse justify-end" : "justify-end",
                 )}
