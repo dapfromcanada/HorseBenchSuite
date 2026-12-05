@@ -380,3 +380,47 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 - **#47 fixed.** Foundation's "Done when" list is met item by item (its report, checked against
   this run).
 - **Phase 0 is done.**
+## 2026-12-05: foundation's tests with other modules (`bcd0fb0`, merged `21ebf6f`)
+
+- People and customers each hit 3 failures in foundation's tests: `lockout.sql` test 5 wanted rows
+  in every client table for its test business, and `setup.sql` 43 and 49 compared the whole setup
+  list. Foundation now compares against what our side sees and filters to its own steps. Run on
+  the branch [measured]: every suite passed (pgTAP 485, Playwright 62, check_seed 124). No
+  expected answer about foundation itself changed.
+
+## 2026-12-05: check of slice (f), people and customers (shell/phase1 `00fc11c`, merged `2110c4f`)
+
+- **Full run on the branch after a fresh reset [measured]:** pgTAP 17 files, 864 tests, PASS;
+  Playwright 115 passed; check_seed 134 passed, 0 failed; tools 109 OK; foundation Python 30 OK;
+  backoffice Python 22 OK; node 27 passed (customers 10, foundation 8, people 9); sync, types and
+  build pass; known-answer 11 checks, 0 failed, exit 1 (stubs). The merged tree is the tested tree.
+- **Overseer probes, 38 of 38 [measured]** (`probe_slice_f.sql`, all rolled back): Tom's pump job
+  certs fine on today+2 and on the expiry day (today+7), Lockout/tagout `expired` on today+8;
+  Jordan both `missing`; Mei's CNC lathe `expired`; an unknown kind id and another business's kind
+  id each give a problem row (never a silent OK); an Other Shop person gives `not_active` with no
+  names; null day refused; nobody signed in refused; an archived kind gives `archived` and can't be
+  given out. Priya sees no Other Shop rows in the 5 new tables or the views and can't write any;
+  Marcus (tech) can't extend, add or delete his own certification, add a kind, or add, rename or
+  delete a customer, but reads Grand River's 5 customers. Place check: fits, wrong machine, wrong
+  site and Other Shop's site each answered with the SPEC's words; equipment and sites can't move
+  to another customer.
+- **Screenshots:** 48 new and 12 changed, approved by Derek 2026-12-05.
+- **Slice (f) is done.**
+
+48. **[confirmed]** Foundation's `isolation.sql` puts no rows in people's or customers' tables
+    for its own test businesses, so its read/change/delete checks on those tables check nothing
+    (customers' report; diag only). Covered for now by customers' `rules.sql` and the overseer's
+    probe (Grand River vs Other Shop), but the isolation test is the guard for worst bug #1 and
+    should fail on its own if a new table leaks. **Open:** request to foundation.
+49. **[confirmed]** "Expired" shows with the warning (yellow) badge in people's screens; GUI
+    Standards §7 lock status colours and red means danger. Shell's shared `StatusBadge` now has
+    `danger`. **Open:** people switches to the shared components; images re-approved then.
+50. **[confirmed]** Customers added a rule the SPEC doesn't have: "A site can't move to another
+    customer." (it stops machines changing customer through their site). **Open:** Derek's OK,
+    then a dated line in customers' SPEC.
+51. **[measured]** `.claude/hooks/module_guard.py` line 14 gives a Python SyntaxWarning (invalid
+    escape sequence). The guard still works (own module and mail allowed, others blocked). **Open,
+    minor:** overseer to fix the string.
+52. **[confirmed]** Known gaps against the SPECs, waiting on jobs: customers' list has no "open
+    jobs" column and its Jobs tabs say "Jobs come in a later step". Correct for now (a column of
+    zeros would be a wrong answer). **Open:** with slice (g).
