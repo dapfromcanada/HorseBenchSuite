@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (lockout/setup tests hold with other modules)
+**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (isolation with real rows)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -170,7 +170,10 @@ or `postgres` (migrations, seed).
   `isolation_probe` table protected inside the test. For A→B, A's tech→B and B→A: read,
   change, delete 0 rows, add with the other's `client_id` refused; row counts unchanged;
   anonymous, no-`users`-row and disabled users read 0 rows; fill-in and no-move checks; every
-  table protected. Notes (doesn't fail) a client table with no rows for both test businesses.
+  table protected. Then the same wall checks with the seed's fake shops (Grand River's admin
+  and tech against Other Shop, and back), which have rows in every client table: **a client
+  table with no rows for both fake shops fails, naming the table**, so every module's tables
+  are checked with real rows. Needs the seed (a new client table needs seed rows for both shops).
 - `roles.sql`: fixed lists, `foundation_current_client_id()` cases, owner-only and last-owner rules.
 - `audit.sql`: what gets written, add-only for app users and our side.
 - `create_client.sql`: every helper refused for anonymous, owner, office and tech; the service
@@ -308,3 +311,6 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   shared `ChoiceFields`, `ui/fields.tsx` deleted (pgTAP 485 passed, 0 failed; Playwright 62 passed)
 - 2026-12-05: `lockout.sql` test 5 and `setup.sql` tests 43, 49 no longer assume foundation is the
   only module (people's and customers' requests); same meaning, each still fails when its rule is broken
+- 2026-12-05: `isolation.sql` also runs the wall checks with the seed's fake shops and fails on a
+  client table with no rows for both (finding #48). It found one: the seed has no `people_settings`
+  rows, so pgTAP shows 1 failure until the seed has them

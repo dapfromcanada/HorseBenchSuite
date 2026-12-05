@@ -1,10 +1,14 @@
 -- Client isolation: the wall between businesses (worst bug #1).
 --
--- Makes its own two businesses inside the test (no seed needed) and finds every table in
--- `public` with a client_id by itself, so tables added by later modules are covered without
--- editing this file. Everything is rolled back at the end.
+-- Finds every table in `public` with a client_id by itself, so tables added by later modules are
+-- covered without editing this file. Everything is rolled back at the end.
 --
---   A = "Wall Test A", B = "Wall Test B". Each has an owner and a tech.
+-- Two rounds:
+--   A = "Wall Test A", B = "Wall Test B": made here; each has an owner and a tech. Covers the
+--   fill-in trigger, disabled and no-business users, and foundation's own tables.
+--   The seed's fake shops, Grand River against Other Shop: the round with real rows in EVERY
+--   client table, whatever module owns it. A client table with no rows for both shops FAILS
+--   (naming it): a wall check with no rows to check can never fail. Needs the seed.
 --   isolation_probe: a scratch table made here and protected with foundation_protect_table,
 --   so the fill-in trigger is tested on a table with no other rules.
 
@@ -156,14 +160,15 @@ create table public.isolation_probe (
 select public.foundation_protect_table('public.isolation_probe');
 insert into public.isolation_probe (client_id, note) values
   ('a0000000-0000-4000-8000-00000000000a', 'A row'),
-  ('b0000000-0000-4000-8000-00000000000b', 'B row');
+  ('b0000000-0000-4000-8000-00000000000b', 'B row'),
+  ('d1000000-0000-4000-8000-000000000000', 'Grand River row'),
+  ('d2000000-0000-4000-8000-000000000000', 'Other Shop row');
 -- client_modules rows for both businesses (our side turns modules on), so its checks aren't empty.
 select public.foundation_turn_module_on('a0000000-0000-4000-8000-00000000000a', 'inventory');
 select public.foundation_turn_module_on('b0000000-0000-4000-8000-00000000000b', 'reports');
 
--- Every client table must hold rows for both businesses, or the read/change/delete checks
--- below prove nothing for it. Tables from later modules get rows from their own tests or the
--- seed; here an empty table is only noted, not failed.
+-- A and B have rows in foundation's tables only; other modules' tables are checked for real in
+-- the fake-shop round below. Here an empty table is only noted.
 select diag(format('%s has no rows for both test businesses: read/change/delete checks are empty for it', t))
 from pg_temp.client_tables() t
 where (select count(distinct client) from pg_temp.row_counts() rc
@@ -221,6 +226,37 @@ select pg_temp.sign_out();
 select pg_temp.sign_in('b0000000-0000-4000-8000-0000000000b1');
 select pg_temp.wall_checks('b0000000-0000-4000-8000-00000000000b',
                            'a0000000-0000-4000-8000-00000000000a', 'B''s owner');
+select pg_temp.sign_out();
+
+-- ---------------------------------------------------------------- the fake shops, every table with rows
+
+-- Grand River (Dana, admin; Marcus, tech) against Other Shop (Olive, admin; Otto, tech).
+select ok((select count(distinct client) from counts_before rc
+           where rc.tbl = t::text
+             and rc.client in ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000')) = 2,
+          format('%s has rows for both fake shops (so its wall checks have rows to check)', t))
+from pg_temp.client_tables() t;
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+select is(public.foundation_current_client_id(), 'd1000000-0000-4000-8000-000000000000'::uuid,
+          'Dana (Grand River''s admin) belongs to Grand River');
+select pg_temp.wall_checks('d1000000-0000-4000-8000-000000000000',
+                           'd2000000-0000-4000-8000-000000000000', 'Grand River''s admin');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+select pg_temp.wall_checks('d1000000-0000-4000-8000-000000000000',
+                           'd2000000-0000-4000-8000-000000000000', 'Grand River''s tech');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
+select pg_temp.wall_checks('d2000000-0000-4000-8000-000000000000',
+                           'd1000000-0000-4000-8000-000000000000', 'Other Shop''s admin');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000002');
+select pg_temp.wall_checks('d2000000-0000-4000-8000-000000000000',
+                           'd1000000-0000-4000-8000-000000000000', 'Other Shop''s tech');
 select pg_temp.sign_out();
 
 -- Nothing was saved by any refused add, and nothing was changed or deleted
