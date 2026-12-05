@@ -37,6 +37,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | setup_steps | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins, directory.default_address | backoffice | nobody directly (no app role, not even service_role); written only by `backoffice_directory_write`; the app reads only through `directory_lookup`. Hosted only: a self-hosted copy has the empty schema and never calls it |
 | directory.hash_key | backoffice | nobody: read only inside the directory's own functions |
+| certification_kinds, person_certifications | people | scheduling, jobs (planned) through `people_certification_v1`, `people_certification_kind_v1` and `people_missing_certifications`; people's own screens directly |
+| people_settings | people | `people_setup_status()` (the setup list); people's Certifications screen |
 | _add tables as they are created_ | | |
 
 ## Views
@@ -46,6 +48,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_client_v1` | foundation | `id`, `name`, `time_zone`, `currency`, `status` (the signed-in person's business only) | all modules |
 | `foundation_business_v1` | foundation | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` (own business only) | `money` (invoices, tax rates), `reports` |
 | `foundation_user_v1` | foundation | `id`, `client_id`, `full_name`, `email`, `role`, `status` (own business's people only) | all modules |
+| `people_certification_v1` | people | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business only) | `jobs` (who can do a job type), `scheduling` (the "who can do this job" picker), `reports` (planned) |
+| `people_certification_kind_v1` | people | `id`, `name`, `archived` (own business only) | `jobs` (a job type's required certifications, planned) |
 | _add views as they are created_ | | | |
 
 ## Database functions other modules may call
@@ -69,6 +73,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_setup_status()` | foundation | Foundation's own check: (`done`, `missing`) | `foundation_setup_overview()`; the setup list; `tests/known_answer/run.py` step 1 (as the new owner, before and after saving business details) |
 | `foundation_setup_overview()` | foundation | The setup list in order, each step with its `<module>_setup_status()` and `can_start` | the app shell (`session.tsx`, after sign-in and after each Business details save): Home's "Finish setting up" (any required step not `done`) and the Setup list (`src/pages/SetupList.tsx`) |
 | `foundation_client_is_owner(auth_id)` | foundation | Our side only: (is active owner, client id) | foundation `invite-user` Edge Function |
+| `people_missing_certifications(user_id, kind_ids, on_day)` | people | One row per problem (`kind_id`, `kind_name`, `problem` missing/expired/not_yet_valid/archived/not_active, `expires_on`) for that person on the day of the work; no rows = certified. Refused with no one signed in or a null day | `scheduling` (every assign and reschedule), `jobs` (before done, later check-out), planned |
+| `people_setup_status()` | people | People's setup check: (`done`, `missing`) | `foundation_setup_overview()` |
 | `backoffice_directory_write(action, args jsonb)` | backoffice | Our side only (service_role): the one directory writer; actions in `modules/backoffice/MODULE.md` | backoffice create-client script (hosted mode); foundation `invite-user` (hosted only); `tools/set_local_directory.py` after each local `db reset` (default address, fake shops; holds the local public key, so never in the seed or Git); `tests/known_answer/run.py` step 1 calls it signed in as Grand River's owner, to prove the app is refused |
 | Edge Function `invite-user` (`POST /functions/v1/invite-user`, `{email, full_name, role}`) | foundation | An active admin invites a person to their own business: Auth invite → `foundation_add_invited_user` → hosted only `backoffice_directory_write('add_login')`, all or nothing. Settings `HBS_MODE`, `HBS_APP_URL` (answers in `modules/foundation/MODULE.md`) | the app shell's invite screen (planned), with the signed-in admin's token |
 | `directory_lookup(email)` | backoffice | Anyone: (api_url, public_key, status) for the email's business, or the default address | the app shell (hosted mode only): Sign in, Forgot password, every reload (the saved session's email) and every invite or reset link (the email in the link's token); `tools/check_seed.py`; `tests/known_answer/run.py` (before every sign-in, as the app does) |

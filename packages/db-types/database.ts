@@ -37,6 +37,32 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"certification_kinds": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"created_at": string,"id": string,"name": string,"notes": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"name": string,"notes"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certification_kinds_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certification_kinds_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_modules": {
                   Row: {
                     "client_id": string,"is_on": boolean,"module": string,"turned_off_at": string | null,"turned_on_at": string | null
@@ -116,6 +142,82 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"people_settings": {
+                  Row: {
+                    "client_id": string,"id": string,"tracks_certifications": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"id"?: string,"tracks_certifications": boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "client_id"?: string,"id"?: string,"tracks_certifications"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "people_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "people_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"person_certifications": {
+                  Row: {
+                    "client_id": string,"created_at": string,"expires_on": string | null,"id": string,"issued_on": string,"kind_id": string,"note": string | null,"updated_at": string,"updated_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on": string,"kind_id": string,"note"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on"?: string,"kind_id"?: string,"note"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "certification_kinds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "people_certification_kind_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"plans": {
                   Row: {
@@ -260,6 +362,52 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"people_certification_kind_v1": {
+                  Row: {
+                    "archived": boolean | null,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived"?: never,"id"?: string | null,"name"?: string | null
+                         }
+                        Update: {
+                           "archived"?: never,"id"?: string | null,"name"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"people_certification_v1": {
+                  Row: {
+                    "archived": boolean | null,"expires_on": string | null,"issued_on": string,"kind_id": string,"kind_name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "certification_kinds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "people_certification_kind_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
@@ -354,6 +502,22 @@ isOneToOne: false
                            },
 "foundation_undo_invited_user":
 { Args: { "auth_id": string }; Returns: undefined
+                           },
+"people_caller_can_edit":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"people_check_app_writer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"people_missing_certifications":
+{ Args: { "kind_ids": (string)[],"on_day": string,"user_id": string }; Returns: {
+              "expires_on": string,"kind_id": string,"kind_name": string,"problem": string
+            }[]
+                           },
+"people_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
                            }
           }
           Enums: {
