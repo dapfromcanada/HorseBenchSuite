@@ -363,5 +363,20 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 47. **[measured]** Foundation's Phase 0 "done when" isn't all met: `module_versions` says
     foundation `0.0.1` (spec: `0.1.0`); 4 "until the seed" lines remain in its tests;
     `modules/foundation/ui/fields.tsx` still exists although shell's ChoiceFields replace it.
-    **Open:** foundation's Phase 0 wrap-up.
+    **Open:** foundation's Phase 0 wrap-up. **Fixed** (merged `a89fb89`).
 - **Slice (e) is complete.** All five slices of Phase 0 are merged.
+## 2026-12-05: check of foundation's Phase 0 wrap-up (`16f01aa`, merged `a89fb89`)
+
+- **Full run on the branch after a fresh reset [measured]:** pgTAP 485 passed; `module_versions`
+  shows foundation `0.1.0`; check_seed 124 passed, 0 failed; Playwright 62 passed, no image
+  changed; tools OK; foundation Python 30 OK; backoffice Python 22 OK; node 8 passed; sync, types
+  and build pass; known-answer runner 11 checks, 0 failed, exit 1 (stubs). The merged tree is the
+  tested tree.
+- **One expected answer moved [confirmed]:** `roles.sql` test 3 now expects `0.1.0` instead of
+  `0.0.1`. The approved SPEC's "Done when" sets 0.1.0 at the end of Phase 0, and the old migration
+  said "0.0.1 until Phase 0 is finished (then 0.1.0)". Accepted; told Derek.
+- **Removed stopgap lines [confirmed]:** they only filled rows the seed now has; no expected
+  answer changed.
+- **#47 fixed.** Foundation's "Done when" list is met item by item (its report, checked against
+  this run).
+- **Phase 0 is done.**
