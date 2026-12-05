@@ -39,6 +39,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | directory.hash_key | backoffice | nobody: read only inside the directory's own functions |
 | certification_kinds, person_certifications | people | scheduling, jobs (planned) through `people_certification_v1`, `people_certification_kind_v1` and `people_missing_certifications`; people's own screens directly |
 | people_settings | people | `people_setup_status()` (the setup list); people's Certifications screen |
+| customers, customer_sites, customer_equipment | customers | jobs, money, reports, scheduling (`customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`); jobs' rows point at them by id (foreign keys), which blocks deleting them; customers' own screens read and write them directly (row rules); `tools/check_seed.py` and the seed (shell) load `supabase/seed/data/customers.json` |
 | _add tables as they are created_ | | |
 
 ## Views
@@ -50,6 +51,9 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_user_v1` | foundation | `id`, `client_id`, `full_name`, `email`, `role`, `status` (own business's people only) | all modules |
 | `people_certification_v1` | people | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business only) | `jobs` (who can do a job type), `scheduling` (the "who can do this job" picker), `reports` (planned) |
 | `people_certification_kind_v1` | people | `id`, `name`, `archived` (own business only) | `jobs` (a job type's required certifications, planned) |
+| `customers_customer_v1` | customers | `id`, `name`, `contact_name`, `phone`, `email`, `archived` (own business only) | `jobs`, `money`, `reports` |
+| `customers_site_v1` | customers | `id`, `customer_id`, `name`, `street`, `city`, `province`, `postal_code`, `archived` | `jobs`, `scheduling`, `money` |
+| `customers_equipment_v1` | customers | `id`, `site_id`, `customer_id`, `name`, `make`, `model`, `serial`, `archived` | `jobs` |
 | _add views as they are created_ | | | |
 
 ## Database functions other modules may call
@@ -78,3 +82,6 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `backoffice_directory_write(action, args jsonb)` | backoffice | Our side only (service_role): the one directory writer; actions in `modules/backoffice/MODULE.md` | backoffice create-client script (hosted mode); foundation `invite-user` (hosted only); `tools/set_local_directory.py` after each local `db reset` (default address, fake shops; holds the local public key, so never in the seed or Git); `tests/known_answer/run.py` step 1 calls it signed in as Grand River's owner, to prove the app is refused |
 | Edge Function `invite-user` (`POST /functions/v1/invite-user`, `{email, full_name, role}`) | foundation | An active admin invites a person to their own business: Auth invite → `foundation_add_invited_user` → hosted only `backoffice_directory_write('add_login')`, all or nothing. Settings `HBS_MODE`, `HBS_APP_URL` (answers in `modules/foundation/MODULE.md`) | the app shell's invite screen (planned), with the signed-in admin's token |
 | `directory_lookup(email)` | backoffice | Anyone: (api_url, public_key, status) for the email's business, or the default address | the app shell (hosted mode only): Sign in, Forgot password, every reload (the saved session's email) and every invite or reset link (the email in the link's token); `tools/check_seed.py`; `tests/known_answer/run.py` (before every sign-in, as the app does) |
+| `customers_check_place(customer_id, site_id, equipment_id)` | customers | Nothing when they fit together, are the caller's business's and aren't archived; otherwise refuses with the spec's message ("That site isn't one of this customer's.", "That equipment isn't at this site.", "X is archived. Bring it back first.", "This record belongs to another business.", "Choose a customer." / "Choose a site.") | jobs (every job create and change) |
+| `customers_setup_status()` | customers | (`done`, `missing`) for the signed-in business: an active customer with an active site | `foundation_setup_overview()` |
+| `customers_add_customer(...)`, `customers_delete(what, id)`, `customers_import(rows, save)`, `customers_import_equipment(rows, save)` | customers | A new customer with its first site; delete with no job history; the CSV imports (preview, all or nothing) | customers' own screens only |

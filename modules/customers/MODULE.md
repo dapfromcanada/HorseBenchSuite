@@ -1,47 +1,98 @@
 # MODULE: customers
 
-**Version:** 0.0.0 · **Status:** not started · **Last verified against code:** none yet
-**Owner of:** (none yet) · **Depends on:** foundation
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), not merged · **Last verified against code:** see the latest commit on `customers/phase1`
+**Owner of:** `customers`, `customer_sites`, `customer_equipment` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
-Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-_Planned:_ Customers, sites, contacts, customer assets.
+Each business keeps its customers, each customer's sites and the equipment at each site, and
+`customers_check_place()` tells jobs whether a customer, site and machine fit together.
 
 ## Tables it owns
 
+All client data: `foundation_protect_table`, `foundation_audit()` (every change in `audit_log`).
+
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `customers` | A business or person the shop works for | `name` (unique per business ignoring case among non-archived), `contact_name`, `phone`, `email`, `notes`, `archived_at` |
+| `customer_sites` | A place the work happens | `customer_id`, `name` (unique per customer, non-archived), `street`, `city`, `province`, `postal_code`, `notes`, `archived_at` |
+| `customer_equipment` | One machine at a site | `site_id`, `name` (unique per site, non-archived), `make`, `model`, `serial`, `notes`, `archived_at` |
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
+| `foundation_current_client_id()`, `foundation_protect_table`, `foundation_audit()` | foundation | the wall, audit |
+| `foundation_provinces()` | foundation | the 13 province codes (site addresses) |
+| `foundation_register_module`, `foundation_register_setup_step` | foundation | module row (core), setup step "Customers" |
+| `users` (own row, through its row rules) | foundation | who may change: role `owner` (Admin) or `office`, active |
+| Any table with a foreign key to our rows (found from the catalog) | jobs, later | "has jobs": refuse delete |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
+| `customers_customer_v1` | `id`, `name`, `contact_name`, `phone`, `email`, `archived` | jobs, money, reports |
+| `customers_site_v1` | `id`, `customer_id`, `name`, `street`, `city`, `province`, `postal_code`, `archived` | jobs, scheduling, money |
+| `customers_equipment_v1` | `id`, `site_id`, `customer_id`, `name`, `make`, `model`, `serial`, `archived` | jobs |
+| `customers_check_place(customer_id, site_id, equipment_id)` | equipment may be null; returns nothing or refuses | jobs (every job create and change) |
+| `customers_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
+| `customers_add_customer(...)`, `customers_delete(what, id)`, `customers_import(rows, save)`, `customers_import_equipment(rows, save)` | | customers' own screens |
 
 ## Rules it enforces
 
-| Rule | Where (constraint, function, screen) | Test |
+All in the database (triggers `customers_rules`, constraint trigger `customers_needs_site`,
+functions); the screens check the same with the same words first.
+
+| Rule | Where | Test |
 | --- | --- | --- |
+| "Add a name." (customer, site, equipment) | `customers_rules` triggers | `db/tests/rules.sql` |
+| "There's already a customer called X." (sites, equipment: same idea per customer / site) | triggers + partial unique indexes | rules.sql, import.sql |
+| "Add at least one site: where the work happens." | `customers_needs_site` (deferred: checked at the end of the save), `customers_delete('site')` | rules.sql |
+| Province / postal code (foundation's words), tidied like foundation | `customers_sites_rules` | rules.sql, `tests/rules.test.ts` |
+| "Email looks like name@example.com." | `customers_customers_rules` | rules.sql |
+| Place fits; archived takes no new work; "Choose a customer." / "Choose a site." | `customers_check_place` | `db/tests/place.sql` |
+| "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (with a stand-in table) |
+| "Only an admin or office staff can change customers." | every trigger and function | rules.sql, import.sql |
+| "Equipment can only move between this customer's sites." | `customers_equipment_rules` | rules.sql |
+| "A site can't move to another customer." (not in the SPEC; see Known limits) | `customers_sites_rules` | rules.sql |
+| "This record belongs to another business." | foundation's wall + parent checks in the triggers, `customers_check_place` | rules.sql, place.sql, foundation's isolation.sql |
+| Setup step done: an active customer with an active site | `customers_setup_status()` | `db/tests/setup.sql` |
+| Import: preview every problem, all or nothing, max 2000 rows | `customers_import`, `customers_import_equipment` | `db/tests/import.sql` |
 
 ## Screens
 
-| Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
+All in `ui/`, exported by `ui/index.ts` as `customersRoutes` (the shell adds the routes).
+`ui/parts.tsx` holds first copies of DetailPage, SearchRow and ConfirmDialog until shell moves
+them to `components/app/`.
+
+| Screen | Layout | File in `ui/` |
 | --- | --- | --- |
+| Customers (`/customers`, also the setup step) | List page | `CustomersList.tsx` |
+| Customer, Site, Equipment | Detail page | `Details.tsx` |
+| Customer (with first site), site, equipment forms | Form | `Forms.tsx` |
+| Import customers (two files, templates downloadable) | Form, then a preview list | `ImportCustomers.tsx`, `csv.ts` |
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
+| mail `foundation/2026-12-05-customers-tests-assume-no-modules.md` | customers → foundation | `lockout.sql` 5 and `setup.sql` 43, 49 fail once any module adds a client table or setup step | open |
+| mail `shell/2026-12-05-customers-screens-and-seed.md` | customers → shell | routes, seed rows, shared components, screenshot and import Playwright tests | open |
 
 ## Known limits
+
+- Jobs tabs say "Jobs come in a later step"; the list has no "open jobs" column yet. Both need
+  jobs' view (`jobs_job_v1`).
+- The list loads every customer, site and serial of the business and searches in the browser.
+  Fine for hundreds of customers; paging comes when a shop needs it.
+- foundation's `isolation.sql` has no rows of ours for its two test businesses, so its
+  read/change/delete checks are empty for our tables; `rules.sql` checks Other Shop against Grand
+  River's rows instead.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
+- 2026-12-05: Phase 1 (slice f): three tables, rules, views, place check, setup step, import, screens; version 0.1.0
