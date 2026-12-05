@@ -132,5 +132,57 @@ class LocalOnly(unittest.TestCase):
         self.assertIn("10 characters", json.loads(done.stdout)["summary"])
 
 
+class DetailsAndModulesCheckTests(unittest.TestCase):
+    """check_seed's slice (d) checks: business details done and the right modules on."""
+
+    CORE = [{"code": c} for c in ("foundation", "customers", "people", "jobs", "scheduling", "money")]
+
+    def run_check(self, clients, on):
+        from unittest import mock
+
+        def fake_call(method, url, key, body=None, bearer=None):
+            if "/clients" in url:
+                return 200, clients
+            if "/modules" in url and "client_modules" not in url:
+                return 200, self.CORE
+            return 200, on
+
+        c = check_seed.Checks()
+        with mock.patch.object(check_seed, "call", fake_call):
+            check_seed.check_details_and_modules(c, "http://127.0.0.1:54321", "k")
+        return c
+
+    def good(self):
+        clients = [{"id": check_seed.GR, "legal_name": "Grand River Machine & Repair Ltd.", "setup_done_at": "x"},
+                   {"id": check_seed.OS, "legal_name": "Other Shop Inc.", "setup_done_at": "x"}]
+        on = [{"client_id": cid, "module": m["code"]} for cid in (check_seed.GR, check_seed.OS)
+              for m in self.CORE]
+        on += [{"client_id": check_seed.GR, "module": "inventory"},
+               {"client_id": check_seed.GR, "module": "reports"}]
+        return clients, on
+
+    def test_the_seeded_shape_passes(self):
+        c = self.run_check(*self.good())
+        self.assertEqual(c.problems, [])
+        self.assertEqual(c.passed, 7)
+
+    def test_details_not_done_fails(self):
+        clients, on = self.good()
+        clients[1]["setup_done_at"] = None
+        c = self.run_check(clients, on)
+        self.assertTrue(any("not done" in p for p in c.problems))
+
+    def test_an_add_on_for_other_shop_fails(self):
+        clients, on = self.good()
+        on.append({"client_id": check_seed.OS, "module": "inventory"})
+        c = self.run_check(clients, on)
+        self.assertTrue(any(check_seed.OS in p and "modules on" in p for p in c.problems))
+
+    def test_a_missing_core_module_fails(self):
+        clients, on = self.good()
+        on = [r for r in on if not (r["client_id"] == check_seed.GR and r["module"] == "money")]
+        c = self.run_check(clients, on)
+        self.assertTrue(any(check_seed.GR in p for p in c.problems))
+
 if __name__ == "__main__":
     unittest.main()

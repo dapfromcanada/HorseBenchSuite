@@ -12,9 +12,10 @@
 -- No passwords in Git: every auth user gets an empty encrypted_password, which can never
 -- match. `python tools/set_test_passwords.py` sets HBS_TEST_PASSWORD from .env after a reset.
 --
--- Not loaded here yet (their tables don't exist): business details on clients (slice d),
--- modules turned on (slice d), directory rows (slice c), and everything in data/ (each owning
--- module loads its own part). See data/README.md.
+-- Also here: both businesses' details (so their "Business details" setup step is done) and the
+-- modules each has on (slice d). Not here: the directory rows (they hold the local public key,
+-- so tools/set_local_directory.py writes them after a reset) and everything in data/ (each
+-- owning module loads its own part). See data/README.md.
 
 -- ---------------------------------------------------------------------------- clients
 
@@ -72,3 +73,32 @@ select p.id, p.client_id, p.full_name, p.email, p.role, 'active'
 from seed_people p;
 
 drop table seed_people;
+
+-- ---------------------------------------------------------------------------- business details
+
+-- modules/foundation/SPEC.md, "The fake test shop". Real values: the database checks and tidies
+-- them like anyone's. setup_done_at is set by the database once the details are complete; it is
+-- never written here.
+update public.clients set
+  legal_name = 'Grand River Machine & Repair Ltd.', street = '120 Riverbend Rd', city = 'Cambridge',
+  province = 'ON', postal_code = 'N1R 0A1', phone = '519-555-0142',
+  tax_number = '123456789RT0001', tax_registered = true
+where id = 'd1000000-0000-4000-8000-000000000000';
+
+update public.clients set
+  legal_name = 'Other Shop Inc.', street = '8 Sample Ave', city = 'Red Deer',
+  province = 'AB', postal_code = 'T4N 0A1', phone = '403-555-0199',
+  tax_number = '987654321RT0001', tax_registered = true
+where id = 'd2000000-0000-4000-8000-000000000000';
+
+-- ---------------------------------------------------------------------------- modules on
+
+-- The core modules for both (as foundation_create_client_rows does for a new business), plus the
+-- add-ons inventory and reports for Grand River. Other Shop: core only. Through foundation's own
+-- switch, so its rules (requires, core) apply here too.
+select public.foundation_turn_module_on(c.id, m.code)
+from public.clients c, public.modules m
+where c.id in ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000')
+  and m.core;
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'inventory');
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'reports');

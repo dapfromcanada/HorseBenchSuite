@@ -16,6 +16,7 @@ export const HOSTED = "http://127.0.0.1:3000";
 export const SELF_HOSTED = "http://127.0.0.1:3001";
 
 export const PEOPLE = {
+  dana: { email: "dana.whitfield@grandriver.test", name: "Dana Whitfield", role: "Admin" },
   priya: { email: "priya.raman@grandriver.test", name: "Priya Raman", role: "Office" },
   marcus: { email: "marcus.bell@grandriver.test", name: "Marcus Bell", role: "Tech" },
   aaron: { email: "aaron.little@grandriver.test", name: "Aaron Little", role: "Tech" },
@@ -149,6 +150,23 @@ export async function setBusinessStatus(clientId: string, status: "active" | "su
   if (r.status !== 200) throw new Error(`setting ${clientId} ${status} failed: HTTP ${r.status}`);
 }
 
+/** Other Shop's business details as the seed has them (supabase/seed/seed.sql). */
+export const OTHER_SHOP_DETAILS = {
+  legal_name: "Other Shop Inc.",
+  street: "8 Sample Ave",
+  city: "Red Deer",
+  province: "AB",
+  postal_code: "T4N 0A1",
+  phone: "403-555-0199",
+  tax_number: "987654321RT0001",
+  tax_registered: true,
+};
+
+/** Change a business's details as our side (service key). Clearing a required one undoes setup. */
+export async function setBusinessDetails(clientId: string, details: Record<string, unknown>): Promise<void> {
+  const r = await api(`/rest/v1/clients?id=eq.${clientId}`, { method: "PATCH", key: "service", body: details });
+  if (r.status !== 200) throw new Error(`changing ${clientId} details failed: HTTP ${r.status} ${JSON.stringify(r.body)}`);
+}
 /** Reset the database (migrations + seed), set the test passwords and write the local directory rows. */
 export function resetDatabase(): void {
   execFileSync("npx", ["supabase", "db", "reset"], {
