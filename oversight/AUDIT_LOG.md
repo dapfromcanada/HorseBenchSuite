@@ -411,10 +411,10 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     for its own test businesses, so its read/change/delete checks on those tables check nothing
     (customers' report; diag only). Covered for now by customers' `rules.sql` and the overseer's
     probe (Grand River vs Other Shop), but the isolation test is the guard for worst bug #1 and
-    should fail on its own if a new table leaks. **Open:** request to foundation.
+    should fail on its own if a new table leaks. **Open:** request to foundation. **Fixed** (`3cb2941`, merged `7a2fde9`): checks now also run Grand River vs Other Shop on every client table, and a table with no rows for both fake shops fails by name. Foundation showed a leaky probe policy on `customer_equipment` fails 10 tests naming the table.
 49. **[confirmed]** "Expired" shows with the warning (yellow) badge in people's screens; GUI
     Standards §7 lock status colours and red means danger. Shell's shared `StatusBadge` now has
-    `danger`. **Open:** people switches to the shared components; images re-approved then.
+    `danger`. **Open:** people switches to the shared components; images re-approved then. **Fixed** (`c4f6e6e`, merged `7a2fde9`; images approved by Derek).
 50. **[confirmed]** Customers added a rule the SPEC doesn't have: "A site can't move to another
     customer." (it stops machines changing customer through their site). **Open:** Derek's OK,
     then a dated line in customers' SPEC. **Closed:** Derek kept it 2026-12-05; added to the SPEC.
@@ -424,3 +424,26 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 52. **[confirmed]** Known gaps against the SPECs, waiting on jobs: customers' list has no "open
     jobs" column and its Jobs tabs say "Jobs come in a later step". Correct for now (a column of
     zeros would be a wrong answer). **Open:** with slice (g).
+## 2026-12-05: check of the slice (f) cleanup (shell/phase1 `9b1cf23`, merged `7a2fde9`)
+
+- **What it holds:** foundation `3cb2941` (isolation with real rows), customers `8b15598` and people
+  `c4f6e6e`/`6a55cbf`/`6223554` (shared components, stopgap test lines out, Person on DetailPage,
+  Delete with ConfirmDialog), shell `7d4bbd4` (people_settings seed, both shops tracking) and
+  `9b1cf23` (Delete-dialog Playwright test, 18 re-taken images).
+- **Full run after a fresh reset [measured]:** pgTAP 17 files, 1054 tests, PASS; Playwright 116
+  passed; check_seed 135 passed, 0 failed; tools 109 OK; foundation Python 30 OK; backoffice Python
+  22 OK; node 27 passed; sync, types and build pass; overseer probes 38/38; known-answer 11 checks,
+  0 failed, exit 1 (stubs). The merged tree is the tested tree.
+- **Two test changes, checked [confirmed]:** `people_rules.test.ts` expects `danger` for Expired
+  (GUI Standards §7; Derek told); people's `rules.sql` settings tests remove Grand River's seeded
+  row first (rolled back) and count other businesses' rows. No rule or message changed, and the
+  wall check gained two tests.
+- **Screenshots:** 18 changed (person, matrix, customer), approved by Derek 2026-12-05.
+- #48 and #49 fixed.
+
+53. **[measured]** On touch (tablet, phone), the main button sits at the top of the page under the
+    title (e.g. "Add customer", "Add certification"), not bottom right in thumb reach as GUI
+    Standards §6 say; seen in every touch screenshot with a main button. [confirmed] `FormPage` already moves its buttons to the
+    frame's thumb-reach area (`actionsTarget`, mirrored for left-handed people); `ListPage` and
+    `DetailPage` don't use it. **Open:**
+    request to shell; it changes many screenshots, so Derek re-approves them.
