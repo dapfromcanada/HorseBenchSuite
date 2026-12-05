@@ -1,7 +1,9 @@
 # Fake test shop: data files
 
-The parts of the fake test shop whose tables don't exist yet. Each owning module loads its own
-file in its own seed step once its tables exist. Until then `tools/check_seed.py` checks them.
+The fake test shop's data, by owning module. Once a module's tables exist, its file is loaded
+by `../data.sql`, generated from these files by `python tools/make_seed_data_sql.py` (loaded
+now: `certifications.json`, `customers.json`). `tools/check_seed.py` checks every file, and
+the database rows of the loaded ones.
 Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`).
 
 | File | What | Loaded by |

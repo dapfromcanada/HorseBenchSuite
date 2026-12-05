@@ -1,9 +1,11 @@
+import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
-import { useMemo } from "react";
+import { PeopleRoutes } from "@modules/people/ui";
+import { useMemo, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
-import { buildMenu } from "@/components/app/menu";
+import { buildMenu, type MyModule } from "@/components/app/menu";
 import { setupUnfinished, useSession } from "@/lib/session";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
@@ -17,14 +19,31 @@ import { SignIn } from "@/pages/SignIn";
  * signed out). Signed in: Home, Setup (admin), Business details (foundation's screen, the
  * route its setup step names), a page per module that is on, and Set password (a working
  * invite or reset link signs the person in first). There is no "Create account" route anywhere (only approved accounts).
+ *
+ * Module screens come from each module's `ui/` (@modules/<name>/ui), signed in only, and only
+ * while that module is on for the business (otherwise back to Home). Each screen limits itself by
+ * role; the database is the real lock.
+ *   people     everything under /m/people (its own <Routes>)
+ *   customers  its 11 routes (/customers, /sites/..., /equipment/...)
  */
+
+/**
+ * Where a module's menu item goes when the module's list isn't at /m/<code>. Routes only: which
+ * items the menu shows still comes from foundation_my_modules() alone.
+ */
+const MODULE_HOMES: Readonly<Record<string, string>> = { customers: CUSTOMERS_ROUTE };
+
+/** A module's screens, only while it is on for this business. */
+function WhenOn({ modules, code, children }: { modules: readonly MyModule[]; code: string; children: ReactNode }) {
+  return modules.some((m) => m.code === code) ? children : <Navigate to="/" replace />;
+}
 export function App() {
   const { state, signOut, refreshSetup } = useSession();
   const navigate = useNavigate();
   const signedIn = state.status === "signed-in" ? state : null;
   const isAdmin = signedIn?.me.role === "owner";
   // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
-  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin), [signedIn?.modules, isAdmin]);
+  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES), [signedIn?.modules, isAdmin]);
 
   if (state.status === "loading") {
     return (
@@ -68,7 +87,26 @@ export function App() {
             />
           }
         />
-        <Route path="/m/:code" element={<ModulePage modules={modules} />} />
+        <Route
+          path="/m/people/*"
+          element={
+            <WhenOn modules={modules} code="people">
+              <PeopleRoutes />
+            </WhenOn>
+          }
+        />
+        {customersRoutes.map((r) => (
+          <Route
+            key={r.path}
+            path={r.path}
+            element={
+              <WhenOn modules={modules} code="customers">
+                {r.element}
+              </WhenOn>
+            }
+          />
+        ))}
+        <Route path="/m/:code" element={<ModulePage modules={modules} homes={MODULE_HOMES} />} />
         <Route path="/set-password" element={<SetPassword />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

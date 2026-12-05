@@ -1,0 +1,174 @@
+/**
+ * Customers, sites and equipment: the field checks, shared by the forms, the import preview and
+ * their tests. The database checks the same things again on save (migration
+ * 20261207200000_customers_sites_equipment), with the same words, so the screens can't be got
+ * around. Messages: modules/customers/SPEC.md "Rules to enforce". Province and postal code rules
+ * and words are foundation's (modules/foundation/ui/businessDetailsRules.ts). They are written
+ * out here because this file must run under Node as is (tests) and the app can't import .ts paths;
+ * modules/customers/tests/rules.test.ts fails if any of them ever differs from foundation's.
+ */
+
+export const PROVINCES: ReadonlyArray<{ code: string; name: string }> = [
+  { code: "AB", name: "Alberta" },
+  { code: "BC", name: "British Columbia" },
+  { code: "MB", name: "Manitoba" },
+  { code: "NB", name: "New Brunswick" },
+  { code: "NL", name: "Newfoundland and Labrador" },
+  { code: "NT", name: "Northwest Territories" },
+  { code: "NS", name: "Nova Scotia" },
+  { code: "NU", name: "Nunavut" },
+  { code: "ON", name: "Ontario" },
+  { code: "PE", name: "Prince Edward Island" },
+  { code: "QC", name: "Quebec" },
+  { code: "SK", name: "Saskatchewan" },
+  { code: "YT", name: "Yukon" },
+];
+
+/** "n3l0a1" -> "N3L 0A1". Anything that isn't 6 letters and digits is only put in capitals. */
+export function tidyPostalCode(value: string): string {
+  const s = value.replace(/\s/g, "").toUpperCase();
+  return s.length === 6 ? `${s.slice(0, 3)} ${s.slice(3)}` : s;
+}
+
+export const MESSAGES = {
+  name: "Add a name.",
+  email: "Email looks like name@example.com.",
+  needsSite: "Add at least one site: where the work happens.",
+  provinceBad: "Province must be a Canadian province or territory.",
+  postalBad: "Postal code looks like A1A 1A1.",
+  changers: "Only an admin or office staff can change customers.",
+  hasJobs: "This has jobs, so it can't be deleted. Archive it instead.",
+  moveEquipment: "Equipment can only move between this customer's sites.",
+  otherBusiness: "This record belongs to another business.",
+} as const;
+
+/** "Cambridge Conveyor Co." ends a sentence with no second full stop (as the database does). */
+export function endSentence(name: string): string {
+  return name.endsWith(".") ? name : `${name}.`;
+}
+
+export function duplicateCustomer(name: string): string {
+  return `There's already a customer called ${endSentence(name)}`;
+}
+
+/**
+ * Messages the database may send back for any save here. A message not on this list is never
+ * shown as is: the screen shows its own "couldn't save" words with an error code instead.
+ */
+export function isDatabaseMessage(m: string): boolean {
+  return (
+    (Object.values(MESSAGES) as string[]).includes(m) ||
+    /^There's already a customer called .+$/.test(m) ||
+    /^There's already a site called .+ for this customer\.$/.test(m) ||
+    /^There's already equipment called .+ at this site\.$/.test(m) ||
+    m === "A site can't move to another customer." ||
+    /^.+ is archived\. Bring it back first\.$/.test(m)
+  );
+}
+
+// Canada Post: no D, F, I, O, Q or U anywhere; no W or Z as the first letter (as foundation).
+const POSTAL = /^[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z] [0-9][ABCEGHJ-NPRSTV-Z][0-9]$/;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export function checkName(v: string): string | null {
+  return v.trim() ? null : MESSAGES.name;
+}
+
+export function checkEmail(v: string): string | null {
+  const s = v.trim();
+  return !s || EMAIL.test(s) ? null : MESSAGES.email;
+}
+
+/** Province is optional here (only the name is required), but must be one of the 13 if given. */
+export function checkProvince(v: string): string | null {
+  const s = v.trim().toUpperCase();
+  return !s || PROVINCES.some((p) => p.code === s) ? null : MESSAGES.provinceBad;
+}
+
+export function checkPostal(v: string): string | null {
+  const s = v.trim();
+  return !s || POSTAL.test(tidyPostalCode(s)) ? null : MESSAGES.postalBad;
+}
+
+// ---------------------------------------------------------------- the three forms
+
+export type CustomerFields = { name: string; contactName: string; phone: string; email: string; notes: string };
+export type SiteFields = {
+  name: string;
+  street: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  notes: string;
+};
+export type EquipmentFields = { name: string; make: string; model: string; serial: string; notes: string; siteId: string };
+
+export const EMPTY_CUSTOMER: CustomerFields = { name: "", contactName: "", phone: "", email: "", notes: "" };
+export const EMPTY_SITE: SiteFields = { name: "", street: "", city: "", province: "", postalCode: "", notes: "" };
+export const EMPTY_EQUIPMENT: EquipmentFields = { name: "", make: "", model: "", serial: "", notes: "", siteId: "" };
+
+/** One problem per field (null = fine). Checked when leaving a field, and all again on Save. */
+export function checkCustomer(c: CustomerFields): Partial<Record<keyof CustomerFields, string | null>> {
+  return { name: checkName(c.name), email: checkEmail(c.email) };
+}
+
+export function checkSite(s: SiteFields): Partial<Record<keyof SiteFields, string | null>> {
+  return { name: checkName(s.name), province: checkProvince(s.province), postalCode: checkPostal(s.postalCode) };
+}
+
+export function checkEquipment(e: EquipmentFields): Partial<Record<keyof EquipmentFields, string | null>> {
+  return { name: checkName(e.name) };
+}
+
+/** Every problem in a form, in field order, for the error box on Save. */
+export function problemList<T extends string>(problems: Partial<Record<T, string | null>>): string[] {
+  return Object.values(problems).filter((p): p is string => typeof p === "string");
+}
+
+/** Blank -> null, everything trimmed: what the database would store anyway. */
+function blankToNull(v: string): string | null {
+  const s = v.trim();
+  return s ? s : null;
+}
+
+export function customerRow(c: CustomerFields) {
+  return {
+    name: c.name.trim(),
+    contact_name: blankToNull(c.contactName),
+    phone: blankToNull(c.phone),
+    email: blankToNull(c.email),
+    notes: blankToNull(c.notes),
+  };
+}
+
+export function siteRow(s: SiteFields) {
+  return {
+    name: s.name.trim(),
+    street: blankToNull(s.street),
+    city: blankToNull(s.city),
+    province: blankToNull(s.province.toUpperCase()),
+    postal_code: blankToNull(tidyPostalCode(s.postalCode.trim())),
+    notes: blankToNull(s.notes),
+  };
+}
+
+export function equipmentRow(e: EquipmentFields) {
+  return {
+    name: e.name.trim(),
+    make: blankToNull(e.make),
+    model: blankToNull(e.model),
+    serial: blankToNull(e.serial),
+    notes: blankToNull(e.notes),
+  };
+}
+
+/** One line of an address: "2310 Paris Plains Church Rd, Paris, ON N3L 0A1". */
+export function addressLine(s: {
+  street: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+}): string {
+  const last = [s.province, s.postal_code].filter(Boolean).join(" ");
+  return [s.street, s.city, last].filter(Boolean).join(", ");
+}

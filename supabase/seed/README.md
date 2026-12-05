@@ -9,7 +9,7 @@ What it holds: `modules/foundation/SPEC.md`, "The fake test shop".
 ## Load it
 
 ```
-npx supabase db reset                  migrations, then seed.sql
+npx supabase db reset                  migrations, then seed.sql and data.sql
 python tools/set_test_passwords.py     give every .test user HBS_TEST_PASSWORD from .env
 python tools/set_local_directory.py    the directory rows hosted sign-in needs (see below)
 python tools/check_seed.py             check the database and the data files
@@ -19,7 +19,13 @@ python tools/check_seed.py             check the database and the data files
   fixed ids. Loaded by `db reset` (`supabase/config.jsonc`, `db.seed.sql_paths`). The auth users
   get **no usable password**: passwords never go in Git. Copy `.env.example` to `.env` and set
   `HBS_TEST_PASSWORD` (10 characters or more) before running `set_test_passwords.py`.
-- `data/`: the rest of the shop, for tables that don't exist yet. See `data/README.md`.
+- `data.sql` (**generated**, never edit): the data files whose tables exist now, loaded after
+  `seed.sql`: people's certification kinds and certifications (`data/certifications.json`)
+  and customers' customers, sites and equipment (`data/customers.json`). Made by
+  `python tools/make_seed_data_sql.py`; `check_seed.py` fails if it is out of date, and checks
+  the rows (8 kinds, 16 certifications with Tom's Lockout/tagout expiring on the seed day + 7;
+  6 customers, 8 sites, 17 machines, each machine at its named site).
+- `data/`: the rest of the shop. See `data/README.md`.
   `data/jobs.json` is made by `python tools/make_fake_jobs.py` (fixed random seed).
 
 - **Directory rows** (hosted-mode sign-in): the default address, both clients and all 10 logins,

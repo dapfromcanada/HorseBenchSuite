@@ -2,6 +2,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MyModule } from "@/components/app/menu";
 import {
+  CANT_REACH_MESSAGE,
   connectedEmail,
   currentClient,
   forgetSavedSession,
@@ -83,6 +84,18 @@ function roleWords(code: string): string {
 
 type Loaded = { me: Me; modules: MyModule[]; setup: SetupStep[] } | { notice: string };
 
+/**
+ * A request that never got an answer: the browser's fetch failed (offline, aborted). supabase-js
+ * hands these back as an error with no code and the fetch's message; the database's own refusals
+ * always carry a code.
+ */
+function isNetworkFailure(e: unknown): boolean {
+  if (e instanceof TypeError) return true;
+  if (!e || typeof e !== "object") return false;
+  const { code, message } = e as { code?: unknown; message?: unknown };
+  return (code === undefined || code === "") && typeof message === "string" && /fetch|network|abort/i.test(message);
+}
+
 async function loadSetup(client: SupabaseClient): Promise<SetupStep[]> {
   const { data, error } = await client.rpc("foundation_setup_overview");
   if (error) throw error;
@@ -161,8 +174,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         setState({ status: "signed-in", me: loaded.me, session, modules: loaded.modules, setup: loaded.setup });
-      } catch {
+      } catch (e) {
         if (mine !== current) return;
+        // Couldn't reach the database (no signal, or the page was left mid-load): keep the saved
+        // session so the next try needs no new sign-in. Only a real refusal signs the person out.
+        if (isNetworkFailure(e)) {
+          setState({ status: "signed-out", notice: CANT_REACH_MESSAGE });
+          return;
+        }
         await client.auth.signOut({ scope: "local" });
         setState({ status: "signed-out", notice: "We couldn't load your account. Try signing in again." });
       }

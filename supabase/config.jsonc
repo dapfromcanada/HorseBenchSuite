@@ -79,8 +79,8 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      // The fake test shop (supabase/seed/README.md).
-      "sql_paths": ["./seed/seed.sql"]
+      // The fake test shop (supabase/seed/README.md); data.sql is generated from seed/data/*.json.
+      "sql_paths": ["./seed/seed.sql", "./seed/data.sql"]
     },
 
     "network_restrictions": {

@@ -36,15 +36,26 @@ active. Contact HorseBenchSuite."
   Home, Setup (admins), then one item per module that is on, with the database's name and order.
   There is no fixed module list in the app. One named exception: foundation (always on) gets no
   item and no `/m/` page (Derek, 2026-12-05); Business details is reached from Setup. Each module item opens `/m/<code>`; until a module has
-  screens, that page says it isn't built yet. On touch the bottom bar shows 4 items and "More".
+  screens, that page says it isn't built yet. A module whose list lives elsewhere is named in
+  `MODULE_HOMES` in `App.tsx` (customers: `/customers`): it changes only where the item goes,
+  never which items show. On touch the bottom bar shows 4 items and "More".
+- **Where you are:** an item stays marked on every page under its address (`/m/people/person/x`
+  is People, `/customers/x` is Customers, `/setup/business-details` is Setup); Home only on `/`.
 - **Setup** (`/setup`, admins) lists `foundation_setup_overview()`: each step's status, what's
   missing, and "Start" (or "Change" once done) only when the steps before it are done.
-- **Module screens** come from `modules/<name>/ui/` through `@modules/<name>/ui` (foundation's
-  Business details at `/setup/business-details`). Because those folders have no `node_modules`
+- **Module screens** come from `modules/<name>/ui/` through `@modules/<name>/ui`: foundation's
+  Business details at `/setup/business-details`; people's screens under `/m/people/*` (its own
+  routes); customers' 11 routes (`/customers`, `/sites/...`, `/equipment/...`). Signed in only,
+  and only while the module is on (otherwise Home). Each screen limits itself by role; the
+  database is the real lock. Because those folders have no `node_modules`
   above them, `vite.config.ts` (`resolve.dedupe`) and `tsconfig.app.json` (`paths`) point their
   packages at this folder, and `src/styles/index.css` (`@source`) scans them for classes. A module
   screen that needs another package adds it to both lists.
 - Every signed-in route needs a signed-in person: signed out, every address goes to Sign in.
+- **Shared layout pieces** (`src/components/app/`, each with stories): `ListPage` (with a
+  `search` slot for `SearchRow`), `DetailPage` (title, badge, tabs, facts panel; first card on
+  touch), `ConfirmDialog` (asks before deleting, names the thing), `StatusBadge` (`done`, `todo`,
+  `danger` for "Expired", `neutral` for "Archived"), `ChoiceFields`, `FormPage`, `ErrorBox`.
 
 ## Run it (local stack only)
 

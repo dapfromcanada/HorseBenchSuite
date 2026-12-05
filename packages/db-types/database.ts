@@ -37,6 +37,32 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"certification_kinds": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"created_at": string,"id": string,"name": string,"notes": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"name": string,"notes"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certification_kinds_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certification_kinds_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_modules": {
                   Row: {
                     "client_id": string,"is_on": boolean,"module": string,"turned_off_at": string | null,"turned_on_at": string | null
@@ -89,6 +115,108 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"customer_equipment": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"created_at": string,"id": string,"make": string | null,"model": string | null,"name": string,"notes": string | null,"serial": string | null,"site_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"make"?: string | null,"model"?: string | null,"name": string,"notes"?: string | null,"serial"?: string | null,"site_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"make"?: string | null,"model"?: string | null,"name"?: string,"notes"?: string | null,"serial"?: string | null,"site_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_equipment_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_equipment_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_equipment_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_equipment_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customer_sites": {
+                  Row: {
+                    "archived_at": string | null,"city": string | null,"client_id": string,"created_at": string,"customer_id": string,"id": string,"name": string,"notes": string | null,"postal_code": string | null,"province": string | null,"street": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"city"?: string | null,"client_id": string,"created_at"?: string,"customer_id": string,"id"?: string,"name": string,"notes"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"city"?: string | null,"client_id"?: string,"created_at"?: string,"customer_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_sites_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customers": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"contact_name": string | null,"created_at": string,"email": string | null,"id": string,"name": string,"notes": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"client_id": string,"contact_name"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"client_id"?: string,"contact_name"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customers_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customers_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"module_versions": {
                   Row: {
                     "module": string,"updated_at": string,"version": string
@@ -116,6 +244,82 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"people_settings": {
+                  Row: {
+                    "client_id": string,"id": string,"tracks_certifications": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"id"?: string,"tracks_certifications": boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "client_id"?: string,"id"?: string,"tracks_certifications"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "people_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "people_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"person_certifications": {
+                  Row: {
+                    "client_id": string,"created_at": string,"expires_on": string | null,"id": string,"issued_on": string,"kind_id": string,"note": string | null,"updated_at": string,"updated_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on": string,"kind_id": string,"note"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on"?: string,"kind_id"?: string,"note"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "certification_kinds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "people_certification_kind_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"plans": {
                   Row: {
@@ -200,7 +404,79 @@ isOneToOne: false
                 }
           }
           Views: {
-            "foundation_business_v1": {
+            "customers_customer_v1": {
+                  Row: {
+                    "archived": boolean | null,"contact_name": string | null,"email": string | null,"id": string,"name": string,"phone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived"?: never,"contact_name"?: string | null,"email"?: string | null,"id"?: string | null,"name"?: string | null,"phone"?: string | null
+                         }
+                        Update: {
+                           "archived"?: never,"contact_name"?: string | null,"email"?: string | null,"id"?: string | null,"name"?: string | null,"phone"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"customers_equipment_v1": {
+                  Row: {
+                    "archived": boolean | null,"customer_id": string,"id": string,"make": string | null,"model": string | null,"name": string,"serial": string | null,"site_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_equipment_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_equipment_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customers_site_v1": {
+                  Row: {
+                    "archived": boolean | null,"city": string | null,"customer_id": string,"id": string,"name": string,"postal_code": string | null,"province": string | null,"street": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived"?: never,"city"?: string | null,"customer_id"?: string | null,"id"?: string | null,"name"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null
+                         }
+                        Update: {
+                           "archived"?: never,"city"?: string | null,"customer_id"?: string | null,"id"?: string | null,"name"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_sites_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"foundation_business_v1": {
                   Row: {
                     "city": string | null,"country": string,"legal_name": string | null,"phone": string | null,"postal_code": string | null,"province": string | null,"street": string | null,"tax_number": string | null,"tax_registered": boolean | null
                   }
@@ -260,11 +536,102 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"people_certification_kind_v1": {
+                  Row: {
+                    "archived": boolean | null,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived"?: never,"id"?: string | null,"name"?: string | null
+                         }
+                        Update: {
+                           "archived"?: never,"id"?: string | null,"name"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"people_certification_v1": {
+                  Row: {
+                    "archived": boolean | null,"expires_on": string | null,"issued_on": string,"kind_id": string,"kind_name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "certification_kinds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "people_certification_kind_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
             "backoffice_directory_write":
 { Args: { "action": string,"args"?: Json }; Returns: Json
+                           },
+"customers_add_customer":
+{ Args: { "city": string,"contact_name": string,"email": string,"name": string,"notes": string,"phone": string,"postal_code": string,"province": string,"site_name": string,"site_notes": string,"street": string }; Returns: string
+                           },
+"customers_address_problems":
+{ Args: { "postal_code": string,"province": string }; Returns: (string)[]
+                           },
+"customers_caller_can_change":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"customers_check_place":
+{ Args: { "customer_id": string,"equipment_id": string,"site_id": string }; Returns: undefined
+                           },
+"customers_delete":
+{ Args: { "id": string,"what": string }; Returns: undefined
+                           },
+"customers_email_ok":
+{ Args: { "email": string }; Returns: boolean
+                           },
+"customers_end":
+{ Args: { "name": string }; Returns: string
+                           },
+"customers_has_history":
+{ Args: { "row_id": string,"target": unknown }; Returns: boolean
+                           },
+"customers_import":
+{ Args: { "rows": Json,"save": boolean }; Returns: {
+              "customer": string,"line": number,"problems": (string)[],"site": string
+            }[]
+                           },
+"customers_import_equipment":
+{ Args: { "rows": Json,"save": boolean }; Returns: {
+              "customer": string,"equipment": string,"line": number,"problems": (string)[],"site": string
+            }[]
+                           },
+"customers_require_changer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"customers_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"customers_tidy_postal":
+{ Args: { "value": string }; Returns: string
                            },
 "directory_lookup":
 { Args: { "email": string }; Returns: {
@@ -354,6 +721,22 @@ isOneToOne: false
                            },
 "foundation_undo_invited_user":
 { Args: { "auth_id": string }; Returns: undefined
+                           },
+"people_caller_can_edit":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"people_check_app_writer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"people_missing_certifications":
+{ Args: { "kind_ids": (string)[],"on_day": string,"user_id": string }; Returns: {
+              "expires_on": string,"kind_id": string,"kind_name": string,"problem": string
+            }[]
+                           },
+"people_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
                            }
           }
           Enums: {

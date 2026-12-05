@@ -1,47 +1,112 @@
 # MODULE: people
 
-**Version:** 0.0.0 · **Status:** not started · **Last verified against code:** none yet
-**Owner of:** (none yet) · **Depends on:** foundation
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f): training matrix, the check, setup step, screens (not yet wired by shell) · **Last verified against code:** people/phase1, 2026-12-05 commit (Phase 1 slice f)
+**Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-_Planned:_ Staff, training matrix, certifications, timesheets.
+Keeps each business's training matrix (which certifications exist, who holds each, from when
+until when) and answers "is this person certified for these on that day?" for other modules.
 
 ## Tables it owns
 
+From `db/migrations/20261207100000_people_phase1.sql`. All client data (`foundation_protect_table`),
+all audited (`foundation_audit()`).
+
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `certification_kinds` | One kind a business tracks ("Lockout/tagout") | `id`; `client_id`; `name` (trimmed, unique per business any case: index on `(client_id, lower(name))`); `notes`; `archived_at` (null = in use); `created_at`, `updated_at` |
+| `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
+| `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
+
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.1.0`.
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
+| `users` (inside its own triggers and the check, through the row rules) | foundation | same business, person's name in messages, who may edit, active or not |
+| `foundation_user_v1`, `foundation_client_v1` | foundation | screens: the people list; the business's time zone for "today" |
+| `foundation_current_client_id()`, `foundation_module_is_on('people')`, `foundation_protect_table`, `foundation_audit`, `foundation_register_module`, `foundation_register_setup_step` | foundation | the wall, "off means off", audit, registration |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
+| `people_missing_certifications(user_id, kind_ids uuid[], on_day date)` | → rows (`kind_id`, `kind_name`, `problem`, `expires_on`), ordered by kind name. **No rows = certified that day.** `problem`: `missing` (not held, or the kind isn't one of the caller's business's: name empty), `archived` (kind archived), `not_yet_valid` (day before `issued_on`), `expired` (day after `expires_on`). Not an active member of the caller's business (disabled, invited, unknown, null, another business's): one row `not_active`, kind empty. Valid when `issued_on <= day <= expires_on` (null = never). Refused: nobody signed in / disabled / business not active, "Sign in to check certifications." (`42501`); null day "A day is needed to check certifications." (`22004`); null list or a null in it "The certifications to check are needed (an empty list means none)." (`22004`). Empty list: no rows if active. Security invoker (caller's row rules). `authenticated`, `service_role` | scheduling, jobs (planned) |
+| `people_certification_v1` (view) | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business) | jobs, scheduling, reports (planned) |
+| `people_certification_kind_v1` (view) | `id`, `name`, `archived` (own business) | jobs (planned) |
+| `people_setup_status()` | → one row (`done`, `missing`); no row when nobody is signed in. Done: a kind not archived, or "we don't track" chosen. Missing: "Add the certifications your people hold, or say you don't track them." | `foundation_setup_overview()` |
+
+Setup step: "Certifications", not required, after `foundation`, screen `/m/people/certifications`, not an add-on.
 
 ## Rules it enforces
 
-| Rule | Where (constraint, function, screen) | Test |
+"App user" = `anon`/`authenticated`. Who-rules apply to app users; value rules to everyone (the seed too).
+
+| Rule | Where | Test |
 | --- | --- | --- |
+| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger | `rules.sql` |
+| People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
+| Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
+| Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
+| "Add the date it was issued." / "The expiry date can't be before the issue date." | `people_person_certifications_rules` (+ check constraint) | `rules.sql` |
+| Person and kind in the row's business: "This record belongs to another business." (after foundation's wall) | same | `rules.sql` |
+| Archived kind can't be given out (insert or move a row to it): "Lockout/tagout is archived. Bring it back first." | same | `rules.sql` |
+| Once per person per kind: "Sofia Duarte already has Welding. Change the dates on it instead." (`23505`) | same + unique | `rules.sql` |
+| Names and notes saved trimmed; `updated_at`, `updated_by` set by the database | triggers | `rules.sql` |
+
+## Tests
+
+`db/tests/` (pgTAP; rolled back): `check.sql` (every answer in the SPEC's "The check", plus
+archived, empty list, duplicates, other business's kind, invited, refusals, the views),
+`rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
+`audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
+business not done → one kind / "we don't track" → done). Each adds the fake shops' certification
+rows itself, marked `-- UNTIL THE SEED HAS THEM`, only where missing.
+`tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
+rules, badges, counts, form checks, and that each message is word for word the migration's.
+Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
+`apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
 
 ## Screens
 
-| Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
+`ui/` (import `@modules/people/ui`): `PeopleRoutes` (all screens under `/m/people/*`),
+`PEOPLE_BASE`, `CERTIFICATIONS_ROUTE`. Rules in `ui/peopleRules.ts`, reads/writes in `ui/data.ts`.
+"Today" is the business's time zone; "expires soon" = within 30 days.
+
+| Screen | Layout | File in `ui/` |
 | --- | --- | --- |
+| People `/m/people`: name, status, role, "3 certifications, 1 expiring soon"; search by name; buttons to the matrix and types | List | `PeopleScreens.tsx` |
+| Person `/m/people/person/:id`: status badge, role, certifications (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change" for admin/office | List (until a shared Detail page with tabs exists) | `PeopleScreens.tsx` |
+| Certification form `.../add`, `.../certification/:certId`: kind, issued, expires ("Leave blank if it never expires."), note; checked on leave and Save | Form | `CertificationForm.tsx` |
+| Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today; Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
+| Add certification type `/m/people/certifications/add` | Form | `Certifications.tsx` |
+| Training matrix `/m/people/matrix`: person × kind cells; cards on touch; "Show only expired or expiring" | List | `PeopleScreens.tsx` |
+
+A tech sees only their own row and page, read-only. Not run in a browser yet: the shell wires
+the route; Playwright screens are shell's.
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
+| foundation tests | people → foundation | `lockout.sql` test 5 and `setup.sql` tests 43, 49 assume no other module's tables or steps (mail 2026-12-05) | open |
+| wiring + seed | people → shell | route `/m/people/*`, load `certifications.json`, Playwright screens, re-approve Setup images (mail 2026-12-05) | open |
+| components | people → shell | StatusBadge danger tone (Expired), Detail page with tabs, confirm dialog (mail 2026-12-05) | open |
 
 ## Known limits
+
+- "Expired" uses the warning badge until StatusBadge has a danger tone; no delete button for a
+  person's certification until the app has a confirm dialog (the database allows it).
+- No certificate photos, expiry reminders or timesheets (SPEC: later).
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
+- 2026-12-05: Phase 1 slice (f): tables, rules, `people_missing_certifications`, views, setup
+  step, version 0.1.0, screens in `ui/`; `check.sql`, `rules.sql`, `setup.sql`,
+  `people_rules.test.ts` (pgTAP 667 run, 664 passed: the 3 failures are foundation's tests above)
