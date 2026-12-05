@@ -20,39 +20,6 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
--- UNTIL THE SEED HAS THEM: the fake shops' customers, sites and machines, the same values as
--- supabase/seed/data/customers.json (6 customers, 8 sites, 17 machines). Added only where missing.
-do $load$
-declare
-  cu jsonb; si jsonb; eq jsonb; cid uuid; sid uuid;
-begin
-  for cu in select jsonb_array_elements($json$[
-{"client_id": "d1000000-0000-4000-8000-000000000000", "name": "Brant Valley Pumps", "contact": "Glen Mercer", "phone": "519-555-0161", "email": "glen@brantvalleypumps.test", "sites": [{"name": "Pump shop", "street": "44 Colborne St W", "city": "Brantford", "province": "ON", "postal_code": "N3T 0A1", "equipment": [{"name": "Centrifugal pump P-101", "make": "Goulds", "model": null, "serial": "GP-101-7731"}, {"name": "Gear pump GP-7", "make": "Viking", "model": null, "serial": "VK-GP7-2210"}, {"name": "Pump test stand", "make": "Shop built", "model": null, "serial": "TS-1"}]}]},
-{"client_id": "d1000000-0000-4000-8000-000000000000", "name": "Paris Plains Dairy", "contact": "Hannah Vos", "phone": "519-555-0177", "email": "hannah@parisplainsdairy.test", "sites": [{"name": "Main barn", "street": "2310 Paris Plains Church Rd", "city": "Paris", "province": "ON", "postal_code": "N3L 0A1", "equipment": [{"name": "Milk pump #1", "make": "DeLaval", "model": null, "serial": "DL-MP-40112"}, {"name": "Milk pump #2", "make": "DeLaval", "model": null, "serial": "DL-MP-40113"}, {"name": "Bulk tank agitator", "make": "Mueller", "model": null, "serial": "MU-AG-881"}]}, {"name": "Feed shed", "street": "2310 Paris Plains Church Rd", "city": "Paris", "province": "ON", "postal_code": "N3L 0A1", "equipment": [{"name": "Feed mixer", "make": "Jaylor", "model": null, "serial": "JY-5575"}]}]},
-{"client_id": "d1000000-0000-4000-8000-000000000000", "name": "Cambridge Conveyor Co.", "contact": "Raj Sandhu", "phone": "519-555-0188", "email": "raj@cambridgeconveyor.test", "sites": [{"name": "Plant 1", "street": "75 Industrial Rd", "city": "Cambridge", "province": "ON", "postal_code": "N1R 0B2", "equipment": [{"name": "Belt conveyor C-3", "make": "Hytrol", "model": null, "serial": "HY-C3-0990"}, {"name": "Roller conveyor R-12", "make": "Hytrol", "model": null, "serial": "HY-R12-1204"}]}]},
-{"client_id": "d1000000-0000-4000-8000-000000000000", "name": "Fergus Feed & Grain", "contact": "Linda McTavish", "phone": "519-555-0193", "email": "linda@fergusfeed.test", "sites": [{"name": "Elevator", "street": "9 Mill St", "city": "Fergus", "province": "ON", "postal_code": "N1M 0A1", "equipment": [{"name": "Bucket elevator", "make": "Sukup", "model": null, "serial": "SK-BE-3307"}, {"name": "Grain dryer fan", "make": "GSI", "model": null, "serial": "GSI-DF-118"}]}, {"name": "Mill", "street": "11 Mill St", "city": "Fergus", "province": "ON", "postal_code": "N1M 0A1", "equipment": [{"name": "Hammer mill", "make": "Roskamp", "model": null, "serial": "RK-HM-650"}]}]},
-{"client_id": "d1000000-0000-4000-8000-000000000000", "name": "Caledonia Aggregate", "contact": "Pete Okafor", "phone": "905-555-0124", "email": "pete@caledoniaaggregate.test", "sites": [{"name": "Pit 2", "street": "1450 Haldimand Rd 9", "city": "Caledonia", "province": "ON", "postal_code": "N3W 0A1", "equipment": [{"name": "Jaw crusher", "make": "Metso", "model": null, "serial": "MT-JC-2042"}, {"name": "Screen deck", "make": "Deister", "model": null, "serial": "DS-SD-771"}, {"name": "Loader hydraulic pump", "make": "Rexroth", "model": null, "serial": "RX-A10V-5521"}]}]},
-{"client_id": "d2000000-0000-4000-8000-000000000000", "name": "Sample Farms Ltd.", "contact": "Sam Sample", "phone": "403-555-0111", "email": "sam@samplefarms.test", "sites": [{"name": "Yard", "street": "1 Range Rd 270", "city": "Red Deer County", "province": "AB", "postal_code": "T4E 0A1", "equipment": [{"name": "Water pump", "make": "Grundfos", "model": null, "serial": "GF-WP-100"}, {"name": "Grain auger", "make": "Westfield", "model": null, "serial": "WF-GA-31"}]}]}
-]$json$::jsonb) loop
-    continue when exists (select 1 from public.customers c
-                          where c.client_id = (cu ->> 'client_id')::uuid and c.name = cu ->> 'name');
-    insert into public.customers (client_id, name, contact_name, phone, email)
-    values ((cu ->> 'client_id')::uuid, cu ->> 'name', cu ->> 'contact', cu ->> 'phone', cu ->> 'email')
-    returning id into cid;
-    for si in select jsonb_array_elements(cu -> 'sites') loop
-      insert into public.customer_sites (client_id, customer_id, name, street, city, province, postal_code)
-      values ((cu ->> 'client_id')::uuid, cid, si ->> 'name', si ->> 'street', si ->> 'city',
-              si ->> 'province', si ->> 'postal_code')
-      returning id into sid;
-      for eq in select jsonb_array_elements(si -> 'equipment') loop
-        insert into public.customer_equipment (client_id, site_id, name, make, model, serial)
-        values ((cu ->> 'client_id')::uuid, sid, eq ->> 'name', eq ->> 'make', eq ->> 'model', eq ->> 'serial');
-      end loop;
-    end loop;
-  end loop;
-end
-$load$;
-
 create temp table ids as
   select 'c:' || c.name as k, c.id from public.customers c
   union all select 's:' || c.name || '/' || s.name, s.id

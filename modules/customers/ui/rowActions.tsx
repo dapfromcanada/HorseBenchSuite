@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, saveError, useBusiness } from "./data";
-import { ConfirmDialog } from "./parts";
 
 export type Kind = "customer" | "site" | "equipment";
 
