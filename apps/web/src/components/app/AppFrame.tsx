@@ -140,14 +140,17 @@ function Frame({
   menu,
   children,
   layout,
+  hand,
 }: {
   top: ReactNode;
   menu: MenuItem[] | null;
   children: ReactNode;
   layout?: Layout;
+  hand?: Hand;
 }) {
   const detected = useLayout();
-  const leftHanded = useLeftHanded();
+  const savedLeft = useLeftHanded();
+  const leftHanded = hand ? hand === "left" : savedLeft;
   const mode = layout ?? detected;
   const [actionsTarget, setActionsTarget] = useState<HTMLElement | null>(null);
   return (
@@ -185,20 +188,28 @@ function Frame({
   );
 }
 
-/** Signed-in frame. `layout` is only passed by stories and tests; the app detects it. */
+/** Which hand the touch layout is mirrored for. */
+export type Hand = "right" | "left";
+
+/**
+ * Signed-in frame. `layout` and `hand` are only passed by stories and tests; the app detects the
+ * layout and reads the hand from the person's saved setting (hbs.hand).
+ */
 export function AppFrame({
   user,
   menu,
   children,
   layout,
+  hand,
 }: {
   user: FrameUser;
   menu: MenuItem[];
   children: ReactNode;
   layout?: Layout;
+  hand?: Hand;
 }) {
   return (
-    <Frame top={<TopBar user={user} />} menu={menu} layout={layout}>
+    <Frame top={<TopBar user={user} />} menu={menu} layout={layout} hand={hand}>
       {children}
     </Frame>
   );
