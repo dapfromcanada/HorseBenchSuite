@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (Person on DetailPage)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (people_settings tests vs seed)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -115,3 +115,4 @@ eutral), Delete a person's
   certification with the shared ConfirmDialog; the UNTIL THE SEED HAS THEM test rows taken out
 - 2026-12-05: Person page moved to the shared DetailPage (side panel: role, certification count;
   one tab, Certifications)
+- 2026-12-05: `rules.sql`'s people_settings tests pass with or without the seed's settings rows

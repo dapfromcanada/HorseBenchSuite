@@ -241,16 +241,25 @@ select throws_ok(
 
 -- ---------------------------------------------------------------- people_settings
 
+-- The seed may already hold each fake shop's choice (shell's certifications.json "settings").
+-- To test the first save, take Grand River's away first (our side, rolled back); Other Shop's
+-- stays, so the wall is tested with a row on each side.
+delete from public.people_settings where client_id = 'd1000000-0000-4000-8000-000000000000';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select lives_ok($$insert into public.people_settings (tracks_certifications) values (true)$$,
                 'the office saves the "tracks certifications" choice');
 select throws_ok($$insert into public.people_settings (tracks_certifications) values (false)$$,
                  '23505', null, 'one choice per business');
 select lives_ok($$update public.people_settings set tracks_certifications = false$$, 'the choice can be changed');
+select is((select tracks_certifications from public.people_settings), false, 'Grand River''s choice is now "we don''t track"');
 select pg_temp.sign_out();
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
-select is((select count(*) from public.people_settings), 0::bigint, 'another business doesn''t see Grand River''s choice');
+select is((select count(*) from public.people_settings where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
+          'another business doesn''t see Grand River''s choice');
+select lives_ok($$update public.people_settings set tracks_certifications = true$$, 'Other Shop changes only its own choice');
 select pg_temp.sign_out();
+select is((select tracks_certifications from public.people_settings where client_id = 'd1000000-0000-4000-8000-000000000000'), false,
+          'Grand River''s choice is untouched by Other Shop');
 
 -- ---------------------------------------------------------------- off means off
 
