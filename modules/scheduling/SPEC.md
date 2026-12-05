@@ -1,0 +1,133 @@
+# SPEC: scheduling, Phase 1
+
+**Status:** draft (2026-12-05), waiting for Derek's OK · **Phase:** 1 (assigning and the
+certification check; recall is Phase 2) · **Depends on:** foundation, people, jobs, customers
+
+SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
+now**. The overseer compares the two. A spec changes only when Derek decides; record the change
+under "Changes" with the date and why.
+
+## Goal, in one sentence
+
+The office assigns a job to a person on a day, and the database refuses it, naming the problem,
+unless that person holds every certification the job type needs, valid on that day.
+
+## Decisions this spec is built on
+
+| Decision | Why | Where it's recorded |
+| --- | --- | --- |
+| The certification check **blocks**; it never only warns | "Work let through that should have been blocked" is one of the two worst bugs; known answer 4a and 4b say **Blocked** | root `CLAUDE.md`; `tests/known_answer/SPEC.md` |
+| Checked against **the day of the work**, using people's `people_missing_certifications` | A cert valid today but expired by the job day must block (Tom, known answer 4b) | business plan ("Cert check against the job date", Decided); `modules/scheduling/CLAUDE.md` |
+| The check is in the database, not only the screen | Direct database calls must be refused too | business plan ("cert checks" in SQL) |
+| One person per job in Phase 1 | The fake shop's jobs each have one person; enough to demo | this spec (open question 1) |
+| An assignment is checked again whenever it matters (shown live, and before mark done), not only when it's made | Certs can be changed, removed or archived after a job is scheduled | this spec |
+| Views in Phase 1 use the four layouts in `GUI_Standards.md`: the schedule is a List page by day. A calendar or Gantt view needs a new layout, so it waits for Derek's OK | `GUI_Standards.md` §8 | open question 3 |
+
+## In scope / not in scope
+
+**In:**
+- Assigning a job to a person on a day (optional start time and expected time).
+- Moving it (new day or person), taking it off the schedule, and cancelling a scheduled job.
+- The certification check, every time, plus "who can do this job on that day".
+- A live list of problems: scheduled jobs whose person is no longer certified for that day.
+- Loading the fake shop's assignments from `jobs.json` (shell session).
+
+**Not in (and where it goes instead):**
+- Recall of a checked-out job: Phase 2 (with check-out).
+- Calendar and Gantt views, map and route planning: later (open question 3).
+- Time off, working hours and capacity: later.
+- Several people on one job: later (open question 1).
+- Recurring jobs: later.
+
+## Tables
+
+| Table | What one row is | Columns (type, rule) | Client data? |
+| --- | --- | --- | --- |
+| `assignments` | One job given to one person on one day | `id`; `client_id`; `job_id` → jobs' `jobs`, **unique** (one per job); `user_id` → foundation's `users`, same business; `work_on` date, required; `start_time` time, optional; `expected_minutes` int ≥ 0, optional (defaults to the job type's usual time when shown, never saved as a guess); `assigned_by`; timestamps | yes |
+
+Set up with `foundation_protect_table`, audited. Rows are written only by the functions below,
+never by a plain insert or update from the app.
+
+## Functions and views offered to other modules
+
+| Name | Inputs | Returns or does | Who will use it |
+| --- | --- | --- | --- |
+| `scheduling_assign(job_id, user_id, work_on, start_time, expected_minutes)` | | Checks everything in "Rules", saves or moves the assignment, then `jobs_mark_scheduled(job_id)`. All or nothing | the Schedule form |
+| `scheduling_unassign(job_id)` | | Removes the assignment, then `jobs_mark_unscheduled(job_id)` | the Job and Schedule screens |
+| `scheduling_cancel_job(job_id, reason)` | | Removes the assignment, then cancels the job through jobs | the Job screen |
+| `scheduling_check_assignment(job_id, on_day)` | | One row per problem (people's rows, plus `not_assigned`); no rows = fine | `jobs_mark_done`; later check-out (Phase 2) |
+| `scheduling_who_can_do(job_id, on_day)` | | Active people of the business with no problem for that job type that day | the Schedule form's person list |
+| `scheduling_assignment_v1` (view) | | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` (live, from people's check for `work_on`) | `jobs` (lists, checks), `reports` |
+| `scheduling_setup_status()` | none | Always done in Phase 1 (nothing to set up yet) | `foundation_setup_overview()` (no step registered; see open question 4) |
+
+## Rules to enforce
+
+Dates in messages follow `GUI_Standards.md` ("Dec 7, 2026").
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| **Certified on the day** | The person lacks a certification the job type needs | "Jordan Price can't do this job on Dec 7, 2026: missing Hydraulics repair and Lockout/tagout." (known answer 4a: names both) |
+| **Still certified on the day** | A needed certification expires before `work_on` | "Tom Kowalczyk can't do this job on Dec 15, 2026: Lockout/tagout expired on Dec 12, 2026." (known answer 4b: names the cert and its expiry) |
+| Not yet valid | A certification issued after `work_on` | "… Welding isn't valid until Jan 4, 2027." |
+| Active people only | A disabled or invited person, or someone from another business | "Otto Other can't be scheduled: not an active member of this business." (another business's person is never named: "This person can't be scheduled.") |
+| Only open or scheduled jobs | Assigning a done or cancelled job | "This job is done and can't be scheduled." / "… cancelled …" |
+| No past days | `work_on` before today in the business's time zone | "Choose today or a later day." (open question 2) |
+| Only the office schedules | A tech assigns, moves or removes | "Only an admin or office staff can change the schedule." |
+| Only through the functions | A plain insert, update or delete on `assignments` | "Use Schedule to change the schedule." |
+| The job type changed | A job type's certifications change after scheduling | Not blocked at the time; the assignment shows its problem in `problems`, the Schedule list's Problems filter, and mark done refuses it |
+
+Each message lists **every** problem, not just the first, so the office can fix it in one go.
+
+## Screens
+
+| Screen | Layout | What it must do |
+| --- | --- | --- |
+| Schedule | List page | Rows grouped by day (today first), filter by person and by date range (this week by default); each row: day, time, person, job number, customer, site, job type, status badge; a red "Problem" badge on any assignment that has one, and a "Problems" filter. On touch: one card per assignment |
+| Schedule a job | Form (from the Job page) | Person (only people who can do it that day are offered, from `scheduling_who_can_do`; a toggle shows everyone, each with the reason they can't), day, start time (optional), expected time (shows the job type's usual time). Save runs the full check and shows any refusal with the error box |
+| Job page additions | (jobs' Detail page) | Assigned person and day; Move, Take off schedule, Cancel job |
+
+Techs see the Schedule list for themselves ("My schedule") read-only.
+
+## Setup step (onboarding, `docs/CONTRACTS.md` §9)
+
+**Required?** no step in Phase 1 · **After:** — · **Add-on:** no
+
+Scheduling has no settings in Phase 1 (no working hours or time off yet), so it registers no step
+and `scheduling_setup_status()` always says done. A step comes with working hours (open
+question 4).
+
+## Tests: how "done" is checked
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Isolation | foundation's `isolation.sql` | Passes with `assignments` in it |
+| The cert check | `modules/scheduling/db/tests/certs.sql` | On the seed, a Hydraulic pump rebuild job: Jordan, today+2 → refused naming both certs; Tom, today+10 → refused naming Lockout/tagout and its expiry; Tom, today+7 (the last valid day) → allowed; Tom, today+2 → allowed, job `scheduled`; Mei, a CNC turned part today → refused (expired); a job type with no certifications → any active person allowed; a disabled person → refused; another business's person → refused without their name |
+| Live problems | same file | Schedule Tom for today+2, then shorten his cert's expiry to today+1 (as an Admin): the view shows the problem; `jobs_mark_done` for today+2 refuses; restore it: problem gone |
+| Rules | `modules/scheduling/db/tests/rules.sql` | Every blocked case in "Rules", for a tech and for direct table writes |
+| All or nothing | same file | If `jobs_mark_scheduled` fails, no assignment is saved |
+| Seed | `tools/check_seed.py` | 13 scheduled future jobs and the history's people loaded; every scheduled seed job passes the check on its day [the generator must have made them that way; if not, that's a finding about the data, not a reason to loosen the check] |
+| Known answer | `tests/known_answer/` steps 4a, 4b, 4c real | 4a and 4b **blocked** with their messages; 4c scheduled, status `scheduled`, assigned to Tom |
+| Screens | Playwright | Schedule and the Schedule form; light and dark, desktop and phone; the refusal shows in the error box |
+
+## Done when
+
+- [ ] `assignments` with row rules and audit, written only through the functions
+- [ ] The check refuses every case above, naming every problem, against the work day
+- [ ] Live problems shown and enforced at mark done
+- [ ] Seed loads the fake shop's assignments; `check_seed.py` passes
+- [ ] Known-answer steps 4a, 4b, 4c real and passing (Jordan and Tom blocked, Tom scheduled)
+- [ ] Screens built; images approved by Derek
+- [ ] `module_versions` shows scheduling `0.1.0`; full suite passes
+
+## Open questions for Derek
+
+1. One person per job in Phase 1, or several (a lead and a helper) now?
+2. Refuse scheduling on a past day, as drafted? (Entering yesterday's work after the fact would
+   then go through "Mark done" only.)
+3. Is a list by day enough for Phase 1, or do you want a calendar view now (a new page layout)?
+4. Scheduling has nothing to set up in Phase 1, so no setup step yet. OK?
+
+## Changes
+
+- 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
+  `tests/known_answer/SPEC.md`
