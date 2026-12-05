@@ -6,6 +6,8 @@
  *   foundation_my_modules()).
  * - A tech (Marcus) reads both, changes nothing, and sees only his own People row.
  * - The certification form shows each rule's message.
+ * - Delete certification asks first (Cancel focused; Cancel or Escape keeps it); "Delete
+ *   certification" removes it. A tech sees no Delete button.
  * - Import customers: a file with a bad row saves nothing and offers no Import button; a good file
  *   imports both customers; the same file again is refused row by row and saves nothing.
  */
@@ -18,6 +20,7 @@ test.describe.configure({ mode: "serial" });
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
 const MARCUS_ID = "d1000000-0000-4000-8000-000000000003";
 const GR_ID = "d1000000-0000-4000-8000-000000000000";
+const AARON_ID = "d1000000-0000-4000-8000-000000000006";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/sign-in");
@@ -102,6 +105,7 @@ test("Marcus (tech): both read-only, and only his own People row", async ({ page
   await expect(page).toHaveURL(new RegExp(`/m/people/person/${MARCUS_ID}$`));
   await expect(page.getByRole("button", { name: "Add certification" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await page.goto(`/m/people/person/${TOM_ID}`);
   await expect(page.getByText("You can only see your own certifications.")).toBeVisible();
   await page.goto(`/m/people/person/${MARCUS_ID}/add`);
@@ -136,6 +140,76 @@ test("the certification form shows each rule's message", async ({ page }) => {
 
   const after = await api(`/rest/v1/person_certifications?select=id&user_id=eq.${TOM_ID}`, { key: "service" });
   expect((after.body as unknown[]).length).toBe((before.body as unknown[]).length);
+});
+
+type CertRow = { id: string; client_id: string; user_id: string; kind_id: string; issued_on: string; expires_on: string | null };
+
+/** Aaron Little's certifications, as our side (service key, local only). */
+async function aaronCerts(): Promise<CertRow[]> {
+  const r = await api(
+    `/rest/v1/person_certifications?select=id,client_id,user_id,kind_id,issued_on,expires_on&user_id=eq.${AARON_ID}`,
+    { key: "service" },
+  );
+  expect(r.status).toBe(200);
+  return r.body as CertRow[];
+}
+
+test("delete a certification: asks first, Cancel and Escape keep it, Delete removes it", async ({ page }) => {
+  const kind = await api(`/rest/v1/certification_kinds?select=id&client_id=eq.${GR_ID}&name=eq.Manual%20machining`, { key: "service" });
+  const kindId = (kind.body as { id: string }[])[0]!.id;
+  const start = await aaronCerts();
+  const target = start.find((c) => c.kind_id === kindId)!;
+  expect(target).toBeTruthy();
+
+  try {
+    await signIn(page, PEOPLE.priya.email);
+    await page.goto(`/m/people/person/${AARON_ID}`);
+    const row = page.getByTestId("cert-row").filter({ hasText: "Manual machining" });
+    await expect(row).toHaveCount(1);
+    const dialog = page.getByTestId("confirm-dialog");
+
+    // It asks first, naming the person and the certification, with Cancel focused.
+    await row.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Delete Aaron Little's Manual machining?" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+
+    // Cancel keeps it.
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    expect(await aaronCerts()).toHaveLength(start.length);
+
+    // Escape keeps it.
+    await row.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    expect(await aaronCerts()).toHaveLength(start.length);
+
+    // "Delete certification" removes it, on screen and in the database.
+    await row.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete certification" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByTestId("cert-row")).toHaveCount(start.length - 1);
+    const after = await aaronCerts();
+    expect(after.map((c) => c.id)).not.toContain(target.id);
+    expect(after).toHaveLength(start.length - 1);
+  } finally {
+    // Put it back the app's way (Priya, the office), so later tests and screenshots see the seed.
+    if (!(await aaronCerts()).some((c) => c.kind_id === kindId)) {
+      const token = await tokenFor(PEOPLE.priya.email, testPassword());
+      const back = await api("/rest/v1/person_certifications", {
+        method: "POST",
+        bearer: token,
+        body: { client_id: target.client_id, user_id: target.user_id, kind_id: target.kind_id, issued_on: target.issued_on, expires_on: target.expires_on },
+      });
+      expect(back.status, JSON.stringify(back.body)).toBeLessThan(300);
+    }
+  }
+  expect(await aaronCerts()).toHaveLength(start.length);
 });
 
 test("import customers: a bad row saves nothing; a good file imports; the same file again is refused", async ({ page }) => {
