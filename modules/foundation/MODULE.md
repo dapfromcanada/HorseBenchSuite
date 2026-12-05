@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.0.1 · **Status:** Phase 0, slices (a) and (c) part 1 built, plus "Admin" words, the email side door closed, the lock-out of inactive businesses, the `invite-user` Edge Function (slice c part 2), and slice (d): modules per business, setup steps, business details and their screen · **Last verified against code:** foundation/phase0, 2026-12-05 commit (slice d)
+**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (Phase 0 wrap-up)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -23,7 +23,7 @@ From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
-| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.0.1` |
+| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.1.0` (set by `20261206100000_version_0_1_0.sql`) |
 | `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]. Not client data: read by all, written only by migrations through `foundation_register_module` |
 | `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
 | `setup_steps` | One module's setup step | `module` key → `modules`; `title`; `required`; `after` text[]; `screen` (route); `add_on`. Not client data: read by all, migrations only |
@@ -183,12 +183,11 @@ or `postgres` (migrations, seed).
   side are unaffected; back to `active`, every row is back; `foundation_my_status()` cases.
 - `words.sql`: the `owner` role is shown as Admin; no foundation message says "owner".
 - `modules.sql`: the module list; Grand River's `foundation_my_modules()` = 6 core + inventory +
-  reports, Other Shop's = core only (seed shops; Grand River's add-ons turned on in the test until
-  the seed has them); `foundation_module_is_on`; app users and the service key can't register
+  reports, Other Shop's = core only (from the seed); `foundation_module_is_on`; app users and the service key can't register
   modules; app users can't turn modules on or off or write `client_modules`; requires, core and
   "needed by" refusals; off and back on keeps the rows; a new business gets exactly the core
   modules and the undo removes them.
-- `setup.sql`: fake shops "done" (details filled in inside the test until the seed has them); a
+- `setup.sql`: fake shops "done" (details from the seed); a
   brand-new business lists every missing field; each bad value refused with its message;
   tidying; only an admin saves; another business's row untouched; `setup_done_at` the
   database's; `setup_steps` and its register function refused for app users and the service
@@ -236,18 +235,17 @@ the number). Each field checked on leaving and again on Save with the spec's wor
 a database refusal shows its own message. "Save business details" (disabled and "Saving…"
 while saving); "Saved." only after the database returns the row. Loading, load-failed ("Try
 again") states. Closing the tab with unsaved changes asks first (in-app leaving: the shell's
-router). `ui/fields.tsx`: `SelectField` and `CheckboxField`, built like `Field`; asked the shell
-to move them to `components/app/` with stories. The shell wires the route, menu and Setup list.
-**For the app to bundle any module screen, the shell's Vite config needs `resolve.dedupe`** for
-the app's packages (measured: without it Rollup can't find `react/jsx-runtime` from `modules/`;
-with it the screen builds). Type-check and lint of `ui/` pass with the app's settings.
+router). The province list and tick box are the shared `SelectField` and `CheckboxField`
+(`@/components/app/ChoiceFields`). The shell wires the route, menu and Setup list.
+The app bundles module screens because shell's Vite config has `resolve.dedupe` and its
+`tsconfig.app.json` has `paths` for the app's packages; a new package a screen needs goes in both. Type-check and lint of `ui/` pass with the app's settings.
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| seed rows | foundation → shell | The fake shops' business details and module rows (mail 2026-12-04) | sent |
-| app wiring | foundation → shell | Vite `resolve.dedupe`, route, Setup list, move `SelectField`/`CheckboxField` (mail 2026-12-04) | sent |
+| seed rows | foundation → shell | The fake shops' business details and module rows (mail 2026-12-04) | done (shell a8bc336) |
+| app wiring | foundation → shell | Vite `resolve.dedupe`, route, Setup list, move `SelectField`/`CheckboxField` (mail 2026-12-04) | done (shell a8bc336) |
 
 ## Known limits
 
@@ -302,3 +300,6 @@ with it the screen builds). Type-check and lint of `ui/` pass with the app's set
   module_is_on, turn on/off, register module/step, setup_status, setup_overview; the three views;
   new businesses get the core modules; Business details screen in `ui/`; `modules.sql`,
   `setup.sql`, `business_details.test.ts`
+- 2026-12-05: Phase 0 wrap-up: `module_versions` foundation 0.1.0 (new migration; `roles.sql` now
+  expects 0.1.0); seed-stopgap lines out of `modules.sql`/`setup.sql`; Business details uses the
+  shared `ChoiceFields`, `ui/fields.tsx` deleted (pgTAP 485 passed, 0 failed; Playwright 62 passed)

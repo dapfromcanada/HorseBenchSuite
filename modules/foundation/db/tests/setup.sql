@@ -3,9 +3,6 @@
 --
 -- Uses the fake shops from the seed (both "setup done") and makes its own business,
 -- "Setup Test S", for the brand-new case. Everything is rolled back.
---
--- UNTIL THE SEED HAS THEM: the fake shops' business details are filled in at the top of this
--- file (only where still empty), marked below. Once the seed has them, those lines change nothing.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -49,16 +46,6 @@ create function pg_temp.missing() returns text[] language sql as $$
 $$;
 
 -- ---------------------------------------------------------------- the fake shops
--- UNTIL THE SEED HAS THEM: the fake shops' business details (SPEC "The fake test shop").
-update public.clients set legal_name = 'Grand River Machine & Repair Ltd.', street = '120 Riverbend Rd',
-       city = 'Cambridge', province = 'ON', postal_code = 'N1R 0A1', phone = '519-555-0142',
-       tax_number = '123456789RT0001', tax_registered = true
-where id = 'd1000000-0000-4000-8000-000000000000' and legal_name is null;
-update public.clients set legal_name = 'Other Shop Inc.', street = '8 Sample Ave',
-       city = 'Red Deer', province = 'AB', postal_code = 'T4N 0A1', phone = '403-555-0199',
-       tax_number = '987654321RT0001', tax_registered = true
-where id = 'd2000000-0000-4000-8000-000000000000' and legal_name is null;
-
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select ok(pg_temp.done(), 'Grand River''s foundation_setup_status() says done');
 select is(pg_temp.missing(), '{}'::text[], 'Grand River: nothing missing');

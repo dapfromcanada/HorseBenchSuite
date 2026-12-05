@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { CheckboxField, SelectField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,6 @@ import {
   type Details,
   type FieldName,
 } from "./businessDetailsRules";
-import { CheckboxField, SelectField } from "./fields";
 
 const SCREEN = "Business details";
 export const ADMIN_ONLY = "Only an admin can change business details. Ask your admin.";

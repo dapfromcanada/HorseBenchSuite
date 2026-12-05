@@ -3,9 +3,6 @@
 -- Uses the fake shops from the seed: Grand River (core + inventory + reports) and Other Shop
 -- (core only). Makes one more business of its own ("Modules Test M") for turning modules on and
 -- off. Everything is rolled back.
---
--- UNTIL THE SEED HAS THEM: Grand River's inventory and reports rows are added at the top of this
--- file (only if missing), marked below. Once the seed turns them on, those lines change nothing.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -66,10 +63,6 @@ select is((select count(*) from public.modules where code = 'backoffice'), 0::bi
           'backoffice is our side only: not a module a business can have');
 
 -- ---------------------------------------------------------------- the seed shops
--- UNTIL THE SEED HAS THEM: Grand River's add-ons (no-op once the seed turns them on).
-select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'inventory');
-select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'reports');
-
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is(pg_temp.my_codes(),
           array['customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
