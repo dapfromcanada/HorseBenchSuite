@@ -417,7 +417,7 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     `danger`. **Open:** people switches to the shared components; images re-approved then.
 50. **[confirmed]** Customers added a rule the SPEC doesn't have: "A site can't move to another
     customer." (it stops machines changing customer through their site). **Open:** Derek's OK,
-    then a dated line in customers' SPEC.
+    then a dated line in customers' SPEC. **Closed:** Derek kept it 2026-12-05; added to the SPEC.
 51. **[measured]** `.claude/hooks/module_guard.py` line 14 gives a Python SyntaxWarning (invalid
     escape sequence). The guard still works (own module and mail allowed, others blocked). **Open,
     minor:** overseer to fix the string.

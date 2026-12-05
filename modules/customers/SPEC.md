@@ -51,7 +51,7 @@ All are client data, set up with `foundation_protect_table` and audited with `fo
 | `customer_equipment` | One machine or asset at a site | `id`; `client_id`; `site_id` → `customer_sites.id`, required, same business; `name` text, required, unique within the site; `make`, `model`, `serial` text; `notes`; `archived_at`; timestamps | yes |
 
 - Moving a machine to another site of the same customer is allowed (its history moves with it);
-  to another customer is refused.
+  to another customer is refused. A site can't move to another customer either.
 
 ## Functions and views offered to other modules
 
@@ -77,6 +77,7 @@ All are client data, set up with `foundation_protect_table` and audited with `fo
 | Nothing with history is deleted | Deleting a customer, site or machine that any job points at | "This has jobs, so it can't be deleted. Archive it instead." (A row with no jobs may be deleted by an Admin or office person) |
 | Who can change customers | A tech adds, changes, archives or deletes | "Only an admin or office staff can change customers." |
 | Machines stay with their customer | Moving equipment to another customer's site | "Equipment can only move between this customer's sites." |
+| Sites stay with their customer | Moving a site to another customer (its machines would change customer with it) | "A site can't move to another customer." |
 | Same business only | Any link to another business's row | "This record belongs to another business." (foundation's wall) |
 
 ## Screens
@@ -135,3 +136,6 @@ None right now. Answered (Derek, 2026-12-05): equipment at sites is core, for ev
 
 - 2026-12-05: first draft (overseer), from the business plan and the fake shop data
 - 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here
+- 2026-12-05: rule added, "Sites stay with their customer" (Derek): the customers session found
+  that moving a site would carry its machines to another customer, which "Machines stay with
+  their customer" forbids. Already built and tested in `9545994`
