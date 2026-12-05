@@ -166,6 +166,21 @@ select ok(not (select archived from public.customers_customer_v1 where id = pg_t
 
 select pg_temp.sign_out();
 
+-- Rows with no jobs, made here (as postgres, rolled back): every seeded customer, site and machine
+-- has jobs once jobs' seed is loaded, so the deletes below need things of their own.
+insert into public.customers (client_id, name) values ('d1000000-0000-4000-8000-000000000000', 'No Jobs Yet Ltd.');
+insert into public.customer_sites (client_id, customer_id, name)
+  select client_id, id, 'Yard' from public.customers where name = 'No Jobs Yet Ltd.';
+insert into public.customer_equipment (client_id, site_id, name)
+  select s.client_id, s.id, m.name from public.customer_sites s
+    join public.customers c on c.id = s.customer_id and c.name = 'No Jobs Yet Ltd.'
+    cross join (values ('Spare pump A'), ('Spare pump B'), ('Spare pump C')) as m (name);
+insert into ids
+  select 'c:' || c.name, c.id from public.customers c where c.name = 'No Jobs Yet Ltd.'
+  union all select 's:' || c.name || '/' || s.name, s.id
+    from public.customer_sites s join public.customers c on c.id = s.customer_id where c.name = 'No Jobs Yet Ltd.'
+  union all select 'e:' || e.name, e.id from public.customer_equipment e where e.name like 'Spare pump _';
+
 -- ---------------------------------------------------------------- nothing with history is deleted
 
 insert into public.history_probe (equipment_id) values (pg_temp.id('e:Milk pump #2'));
@@ -187,19 +202,19 @@ select throws_ok(format($$delete from public.customers where id = %L$$, pg_temp.
 select lives_ok(format($$update public.customer_equipment set archived_at = now() where id = %L$$, pg_temp.id('e:Milk pump #2')),
                 'a machine with a job can be archived instead');
 
-select lives_ok(format($$select public.customers_delete('equipment', %L)$$, pg_temp.id('e:Milk pump #1')),
+select lives_ok(format($$select public.customers_delete('equipment', %L)$$, pg_temp.id('e:Spare pump A')),
                 'office deletes a machine with no jobs');
-select is((select count(*) from public.customer_equipment where id = pg_temp.id('e:Milk pump #1')), 0::bigint, 'it is gone');
-select throws_ok(format($$select public.customers_delete('site', %L)$$, pg_temp.id('s:Caledonia Aggregate/Pit 2')),
+select is((select count(*) from public.customer_equipment where id = pg_temp.id('e:Spare pump A')), 0::bigint, 'it is gone');
+select throws_ok(format($$select public.customers_delete('site', %L)$$, pg_temp.id('s:No Jobs Yet Ltd./Yard')),
                  '23514', 'Add at least one site: where the work happens.', 'a customer''s last site can''t be deleted');
 set constraints public.customers_needs_site deferred;
-select lives_ok(format($$select public.customers_delete('customer', %L)$$, pg_temp.id('c:Caledonia Aggregate')),
+select lives_ok(format($$select public.customers_delete('customer', %L)$$, pg_temp.id('c:No Jobs Yet Ltd.')),
                 'office deletes a customer with no jobs, with its site and machines');
-select is((select count(*) from public.customer_sites where customer_id = pg_temp.id('c:Caledonia Aggregate')), 0::bigint,
+select is((select count(*) from public.customer_sites where customer_id = pg_temp.id('c:No Jobs Yet Ltd.')), 0::bigint,
           'its site went with it');
 select pg_temp.sign_out();
 select is((select count(*) from public.customer_equipment e join ids on ids.id = e.id
-           where ids.k in ('e:Jaw crusher', 'e:Screen deck', 'e:Loader hydraulic pump')), 0::bigint,
+           where ids.k in ('e:Spare pump B', 'e:Spare pump C')), 0::bigint,
           'and its machines (checked as postgres)');
 
 -- ---------------------------------------------------------------- the Admin may change too
@@ -236,6 +251,11 @@ select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the other business sees nothing of ours
 
+-- Grand River's machines now, counted as postgres, so "nothing deleted" doesn't depend on the seed.
+create temp table grand_river_machines as
+  select count(*) as n from public.customer_equipment where client_id = 'd1000000-0000-4000-8000-000000000000';
+grant select on grand_river_machines to public;
+
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');  -- Olive, Other Shop's Admin
 select is((select count(*) from public.customers where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
           'Other Shop reads none of Grand River''s customers');
@@ -249,15 +269,15 @@ select throws_ok(format($$select public.customers_delete('customer', %L)$$, pg_t
 select throws_ok($$update public.customers_customer_v1 set name = 'x'$$, '42501', null, 'the views are read-only');
 select pg_temp.sign_out();
 select is((select count(*) from public.customers where notes = 'hijacked'), 0::bigint, 'nothing of Grand River''s changed');
-select is((select count(*) from public.customer_equipment where client_id = 'd1000000-0000-4000-8000-000000000000'), 11::bigint,
-          'nothing of Grand River''s deleted');
+select is((select count(*) from public.customer_equipment where client_id = 'd1000000-0000-4000-8000-000000000000'),
+          (select n from grand_river_machines), 'nothing of Grand River''s deleted');
 
 -- ---------------------------------------------------------------- audit
 
 select ok((select count(*) from public.audit_log where table_name = 'customers' and action = 'update'
            and changes -> 'new' ->> 'notes' = 'Calls ahead') = 1, 'a change to a customer is in the audit log');
 select ok(exists (select 1 from public.audit_log where table_name = 'customer_equipment' and action = 'delete'
-                  and row_id = pg_temp.id('e:Milk pump #1')::text), 'a deleted machine is in the audit log');
+                  and row_id = pg_temp.id('e:Spare pump A')::text), 'a deleted machine is in the audit log');
 select ok(exists (select 1 from public.audit_log where table_name = 'customer_sites' and action = 'insert'),
           'added sites are in the audit log');
 
