@@ -42,6 +42,14 @@ export function TopBar({ user }: { user: FrameUser }) {
   );
 }
 
+/**
+ * An item is "where you are" on its own page and on every page under it (/m/people/person/x is
+ * still People; /setup/business-details is still Setup). Home ("/") only on itself.
+ */
+export function isUnder(pathname: string, to: string): boolean {
+  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+}
+
 function itemClass(active: boolean): string {
   return cn(
     "flex min-h-touch items-center gap-3 rounded-control px-3 text-body",
@@ -55,7 +63,7 @@ export function SideMenu({ items }: { items: MenuItem[] }) {
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map(({ label, to, icon: Icon }) => (
           <li key={to}>
-            <NavLink to={to} end className={({ isActive }) => itemClass(isActive)}>
+            <NavLink to={to} end={to === "/"} className={({ isActive }) => itemClass(isActive)}>
               <Icon aria-hidden="true" className="size-4" />
               {label}
             </NavLink>
@@ -83,7 +91,7 @@ export function BottomBar({ items }: { items: MenuItem[] }) {
   const rest = more ? items.slice(BOTTOM_BAR_MAX - 1) : [];
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const inRest = rest.some((r) => r.to === pathname);
+  const inRest = rest.some((r) => isUnder(pathname, r.to));
   // Going somewhere closes the "More" list.
   useEffect(() => setOpen(false), [pathname]);
   return (
@@ -92,7 +100,7 @@ export function BottomBar({ items }: { items: MenuItem[] }) {
         <ul id="menu-more" data-testid="menu-more" className="m-0 flex list-none flex-col gap-1 border-b border-border p-0 pb-1">
           {rest.map(({ label, to, icon: Icon }) => (
             <li key={to}>
-              <NavLink to={to} end className={({ isActive }) => itemClass(isActive)}>
+              <NavLink to={to} end={to === "/"} className={({ isActive }) => itemClass(isActive)}>
                 <Icon aria-hidden="true" className="size-4" />
                 {label}
               </NavLink>
@@ -103,7 +111,7 @@ export function BottomBar({ items }: { items: MenuItem[] }) {
       <ul className="m-0 flex list-none justify-around gap-1 p-0">
         {shown.map(({ label, to, icon: Icon }) => (
           <li key={to} className="flex-1">
-            <NavLink to={to} end className={({ isActive }) => barItemClass(isActive)}>
+            <NavLink to={to} end={to === "/"} className={({ isActive }) => barItemClass(isActive)}>
               <Icon aria-hidden="true" className="size-4" />
               {label}
             </NavLink>

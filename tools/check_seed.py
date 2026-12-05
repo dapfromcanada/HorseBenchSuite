@@ -23,6 +23,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import make_seed_data_sql
 from local_stack import CannotRun, api_url_and_keys, call, list_auth_users, local_sql
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,6 +109,9 @@ def check_files(c: Checks) -> None:
     except OSError as exc:
         raise CannotRun(f"can't read {SEED_SQL}: {exc}") from exc
     check_client_ids(c, rows, people)
+    c.that(make_seed_data_sql.render() == (make_seed_data_sql.OUT.read_text(encoding="utf-8")
+                                           if make_seed_data_sql.OUT.exists() else None),
+           "supabase/seed/data.sql is out of date: run python tools/make_seed_data_sql.py")
 
     # clients.json
     cl = {r["client_id"]: r for r in rows["clients.json"]}
@@ -257,6 +261,7 @@ def check_database(c: Checks) -> None:
                f"database: auth user and users row for {email} have different ids")
 
     check_details_and_modules(c, api, service)
+    check_people_and_customers(c)
     check_directory(c, api, _anon)
 
 
@@ -286,6 +291,71 @@ def check_details_and_modules(c: Checks, api: str, service: str) -> None:
         got = {m["module"] for m in on if m["client_id"] == cid}
         want = core_codes | add_ons
         c.that(got == want, f"database: {cid} modules on should be {sorted(want)}, are {sorted(got)}")
+
+
+# Slice (f): what supabase/seed/data.sql loads (tools/make_seed_data_sql.py). The numbers are from
+# the people and customers notes (mail, 2026-12-05) and tests/known_answer/SPEC.md (Tom's
+# Lockout/tagout expires 7 days after the seed day: step 4b).
+KINDS = {GR: 7, OS: 1}
+PERSON_CERTS = 16
+TOM = "d1000000-0000-4000-8000-000000000005"
+CUSTOMER_COUNTS = {GR: (5, 7, 15), OS: (1, 1, 2)}  # customers, sites, machines
+
+
+def people_customers_sql() -> str:
+    return (
+        "select 'kind', client_id, name from public.certification_kinds;\n"
+        "select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - current_date)::text,"
+        " coalesce((pc.expires_on - current_date)::text, '') from public.person_certifications pc"
+        " join public.certification_kinds k on k.id = pc.kind_id and k.client_id = pc.client_id;\n"
+        "select 'customer', client_id, name from public.customers;\n"
+        "select 'site', s.client_id, cu.name, s.name from public.customer_sites s"
+        " join public.customers cu on cu.id = s.customer_id;\n"
+        "select 'machine', e.client_id, cu.name, s.name, e.name from public.customer_equipment e"
+        " join public.customer_sites s on s.id = e.site_id"
+        " join public.customers cu on cu.id = s.customer_id;\n"
+    )
+
+
+def check_people_and_customers(c: Checks) -> None:
+    """People's certifications and customers' customers, sites and machines, against their data
+    files: the counts, Tom's soon-to-expire cert, and each machine at its named site."""
+    rows = local_sql(people_customers_sql())
+    certs_file = json.loads((DATA / "certifications.json").read_text(encoding="utf-8"))["rows"]
+    customers_file = json.loads((DATA / "customers.json").read_text(encoding="utf-8"))["rows"]
+
+    kinds = [r for r in rows if r[0] == "kind"]
+    for cid, n in KINDS.items():
+        got = sum(r[1] == cid for r in kinds)
+        c.that(got == n, f"database: {cid} should have {n} certification kinds, has {got}")
+    want_kinds = {(r["client_id"], r["certification"]) for r in certs_file}
+    c.that({(r[1], r[2]) for r in kinds} == want_kinds,
+           "database: certification kinds don't match certifications.json")
+
+    certs = [tuple(r[1:]) for r in rows if r[0] == "cert"]
+    c.that(len(certs) == PERSON_CERTS, f"database: {PERSON_CERTS} person certifications expected, "
+           f"found {len(certs)}")
+    want = {(r["client_id"], r["user_id"], r["certification"], str(r["issued_day"]),
+             "" if r["expires_day"] is None else str(r["expires_day"])) for r in certs_file}
+    c.that(set(certs) == want, "database: person certifications (holder, kind, issued and expiry "
+           "day) don't match certifications.json")
+    tom = [r for r in certs if r[1] == TOM and r[2] == "Lockout/tagout"]
+    c.that([r[4] for r in tom] == ["7"], "database: Tom Kowalczyk's Lockout/tagout must expire on "
+           f"the seed day + 7 (found {[r[4] for r in tom]})")
+
+    for cid, (n_cu, n_si, n_eq) in CUSTOMER_COUNTS.items():
+        got = (sum(r[0] == "customer" and r[1] == cid for r in rows),
+               sum(r[0] == "site" and r[1] == cid for r in rows),
+               sum(r[0] == "machine" and r[1] == cid for r in rows))
+        c.that(got == (n_cu, n_si, n_eq), f"database: {cid} customers / sites / machines should "
+               f"be {n_cu} / {n_si} / {n_eq}, are {' / '.join(map(str, got))}")
+    want_machines = {(cu["client_id"], cu["name"], s["name"], e["name"])
+                     for cu in customers_file for s in cu.get("sites", [])
+                     for e in s.get("equipment", [])}
+    got_machines = {tuple(r[1:]) for r in rows if r[0] == "machine"}
+    c.that(got_machines == want_machines, "database: machines aren't at their named sites and "
+           f"customers ({len(want_machines - got_machines)} missing, "
+           f"{len(got_machines - want_machines)} unexpected)")
 
 
 def directory_sql(emails: list[str]) -> str:

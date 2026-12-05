@@ -172,3 +172,17 @@ test("there is no Create account page", async ({ page }) => {
   }
   await expect(page.getByText(/create account/i)).toHaveCount(0);
 });
+
+test("a dropped connection while loading keeps the person signed in for the next try", async ({ page }) => {
+  await signIn(page, PEOPLE.priya.email, testPassword());
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+  // The next load can't reach the database: every request after sign-in fails at the network.
+  await page.route("**/rest/v1/rpc/foundation_my_status", (route) => route.abort("internetdisconnected"));
+  await page.reload();
+  await expect(page.getByTestId("error-message").or(page.getByText("We can't reach the server. Check your connection and try again."))).toBeVisible();
+  // Back online: a reload finds the saved session; no need to sign in again.
+  await page.unroute("**/rest/v1/rpc/foundation_my_status");
+  await page.reload();
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+  await expect(page.getByTestId("home-name")).toHaveText(PEOPLE.priya.name);
+});

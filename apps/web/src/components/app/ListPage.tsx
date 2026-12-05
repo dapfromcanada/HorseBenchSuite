@@ -4,8 +4,9 @@ import { useFrame } from "./AppFrame";
 
 /**
  * The List page layout (GUI_Standards.md §8): title (and the page's main button, if it has one),
- * then a table on desktop or cards on touch (§6). Search, filters and paging are added by the
- * first list that needs them; a short fixed list (like Setup) has none.
+ * then the search and filter row if the list has one (search: a SearchRow, §4), then a table on
+ * desktop or cards on touch (§6). Paging is added by the first list that needs it; a short fixed
+ * list (like Setup) has no search row.
  *
  * The page gives both forms of each row: `table` (desktop) and `cards` (touch), with the same
  * rows and facts (§8 "Cards").
@@ -13,6 +14,7 @@ import { useFrame } from "./AppFrame";
 export function ListPage({
   title,
   intro,
+  search,
   table,
   cards,
   empty,
@@ -22,6 +24,8 @@ export function ListPage({
   title: string;
   /** One short line under the title, if the page needs it. */
   intro?: ReactNode;
+  /** The search and filter row (SearchRow), for lists that need one. */
+  search?: ReactNode;
   table: ReactNode;
   cards: ReactNode;
   /** Shown instead of the rows when there are none: plain words inviting the first action. */
@@ -37,6 +41,7 @@ export function ListPage({
         {actions ? <div className="flex gap-3">{actions}</div> : null}
       </div>
       {intro ? <p className="m-0 text-body text-text-muted">{intro}</p> : null}
+      {search}
       {empty ?? (layout === "touch" ? cards : table)}
     </section>
   );

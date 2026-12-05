@@ -36,11 +36,20 @@ export function modulePath(code: string): string {
   return `/m/${encodeURIComponent(code)}`;
 }
 
-export function buildMenu(modules: readonly MyModule[], isAdmin: boolean): MenuItem[] {
+/**
+ * `homes` only says WHERE an item goes for a module whose list isn't at /m/<code> (customers'
+ * list is /customers). It never adds or removes an item: a code in `homes` that isn't in
+ * `modules` shows nothing.
+ */
+export function buildMenu(
+  modules: readonly MyModule[],
+  isAdmin: boolean,
+  homes: Readonly<Record<string, string>> = {},
+): MenuItem[] {
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
-    ...menuModules(modules).map((m) => ({ label: m.name, to: modulePath(m.code), icon: Blocks })),
+    ...menuModules(modules).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
   ];
 }
 
