@@ -341,3 +341,27 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 - **#26 closed:** with several items the bottom bar shows only the selected item in the
   selected colour.
 - **Slice (d) is complete.**
+## 2026-12-05: check of slice (e), the known-answer runner (`7cf2e83`, merged `bc4e9c9`)
+
+- **Runner on a fresh database [measured]:** exit 1, "11 checks, 0 failed; 3 real, 8 stub", every
+  stub named; about 80 s. Same result again from the main folder after the merge.
+- **Full run on the branch [measured]:** tools 104 OK (18 new); pgTAP 485 passed; Playwright 62
+  passed, no image changed; check_seed 124 passed, 0 failed; foundation Python 30 OK; backoffice
+  Python 22 OK; node 8 passed; sync, types and build pass. The merged tree is the tested tree.
+- **Overseer probes [measured]:** `--api-url` set to `localhost.evil.com`, `127.0.0.1@evil.com`,
+  `127.0.0.1.nip.io` and a supabase.co address, and `SUPABASE_URL` set to 10.0.0.5: all exit 3,
+  database start time, client count and Auth changes the same before and after. No service key,
+  anon key or test password in the diff or the runner's output.
+- **Not a finding:** a different `HBS_TEST_PASSWORD` still passes, because the runner sets every
+  fake-shop password to it at the start. My probe left the stack on that password; restored with
+  reset, `set_test_passwords`, `set_local_directory`.
+- The main folder now has its own gitignored `.env` (copied from shell's copy) so the runner runs
+  from `E:\HorseBenchSuite`.
+46. **[confirmed]** Step 9 counts as real while the job, schedule and invoice are listed as
+    `not_checked_yet` (no tables yet). The SPEC says step 9 is real "for tables that exist", so
+    accepted. **Open:** each must become a real check when jobs, scheduling and money ship.
+47. **[measured]** Foundation's Phase 0 "done when" isn't all met: `module_versions` says
+    foundation `0.0.1` (spec: `0.1.0`); 4 "until the seed" lines remain in its tests;
+    `modules/foundation/ui/fields.tsx` still exists although shell's ChoiceFields replace it.
+    **Open:** foundation's Phase 0 wrap-up.
+- **Slice (e) is complete.** All five slices of Phase 0 are merged.
