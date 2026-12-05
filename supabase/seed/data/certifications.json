@@ -1,5 +1,5 @@
 {
-  "about": "Who holds which certification. Loaded by people (Phase 1). client_id is the holder's business. issued_day and expires_day are day offsets from the seed day (expires_day 7 = expires 7 days after the seed loads). Tom Kowalczyk's Lockout/tagout expires in 7 days; Mei Chen's CNC lathe expired 30 days ago; Priya Raman and Jordan Price hold none.",
+  "about": "Who holds which certification. Loaded by people (Phase 1). client_id is the holder's business. issued_day and expires_day are day offsets from the seed day (expires_day 7 = expires 7 days after the seed loads). Tom Kowalczyk's Lockout/tagout expires in 7 days; Mei Chen's CNC lathe expired 30 days ago; Priya Raman and Jordan Price hold none. settings: people_settings, one per business; both track certifications (both have kinds).",
   "version": 1,
   "certifications": [
     "CNC lathe",
@@ -27,5 +27,9 @@
     {"client_id": "d1000000-0000-4000-8000-000000000000", "user_id": "d1000000-0000-4000-8000-000000000007", "person": "Mei Chen",       "certification": "Welding",           "issued_day": -650,  "expires_day": 445},
     {"client_id": "d1000000-0000-4000-8000-000000000000", "user_id": "d1000000-0000-4000-8000-000000000007", "person": "Mei Chen",       "certification": "CNC lathe",         "issued_day": -1125, "expires_day": -30},
     {"client_id": "d2000000-0000-4000-8000-000000000000", "user_id": "d2000000-0000-4000-8000-000000000002", "person": "Otto Other",     "certification": "Welding",           "issued_day": -300,  "expires_day": 795}
+  ],
+  "settings": [
+    {"client_id": "d1000000-0000-4000-8000-000000000000", "business": "Grand River Machine & Repair", "tracks_certifications": true},
+    {"client_id": "d2000000-0000-4000-8000-000000000000", "business": "Other Shop", "tracks_certifications": true}
   ]
 }

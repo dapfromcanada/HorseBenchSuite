@@ -7,7 +7,8 @@ data.sql is GENERATED: never edit it by hand; change the JSON and run this again
 loads it after seed.sql (supabase/config.jsonc, db.seed.sql_paths), as postgres.
 
 It loads the parts whose tables exist now (each owning module's data, the shell loads it):
-- people: certifications.json -> certification_kinds (one per business and name in the rows:
+- people: certifications.json -> people_settings (its "settings": one row per business) and
+  certification_kinds (one per business and name in the rows:
   7 for Grand River, Welding for Other Shop) and person_certifications (issued_on and
   expires_on = the seed day + the file's day offsets).
 - customers: customers.json -> customers, customer_sites, customer_equipment. A customer and
@@ -35,6 +36,7 @@ CERT_KEYS = ("client_id", "user_id", "certification", "issued_day", "expires_day
 CUSTOMER_KEYS = ("client_id", "key", "name", "contact", "phone", "email")
 SITE_KEYS = ("key", "name", "street", "city", "province", "postal_code")
 EQUIPMENT_KEYS = ("key", "name", "make", "model", "serial")
+SETTINGS_KEYS = ("client_id", "tracks_certifications")
 
 
 def load(name: str) -> list[dict]:
@@ -51,6 +53,11 @@ def sql_json(value: object) -> str:
     if "$json$" in text:
         raise ValueError("the data contains $json$")
     return f"$json${text}$json$::jsonb"
+
+
+def people_settings() -> list[dict]:
+    doc = json.loads((DATA / "certifications.json").read_text(encoding="utf-8"))
+    return [pick(r, SETTINGS_KEYS) for r in doc["settings"]]
 
 
 def certifications() -> list[dict]:
@@ -75,6 +82,11 @@ def render() -> str:
 -- rules still apply.
 
 -- ---------------------------------------------------------------------------- people
+-- certifications.json "settings": people_settings, one row per business.
+insert into public.people_settings (client_id, tracks_certifications)
+select (r ->> 'client_id')::uuid, (r ->> 'tracks_certifications')::boolean
+from jsonb_array_elements({sql_json(people_settings())}) r;
+
 -- certifications.json: one kind per business and name used in the rows; dates are the seed day
 -- plus the file's day offsets.
 do $load$

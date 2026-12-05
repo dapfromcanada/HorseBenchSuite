@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { DetailPage } from "@/components/app/DetailPage";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -18,7 +19,7 @@ import {
   type Loaded,
   type SiteRow,
 } from "./data";
-import { DetailPage, Note } from "./parts";
+import { Note } from "./parts";
 import { paths } from "./paths";
 import { addressLine } from "./rules";
 import { useRowActions } from "./rowActions";
@@ -30,7 +31,7 @@ import { useRowActions } from "./rowActions";
  */
 
 const archivedBadge = (archivedAt: string | null) =>
-  archivedAt ? <StatusBadge tone="todo" label="Archived" testId="archived-badge" /> : null;
+  archivedAt ? <StatusBadge tone="neutral" label="Archived" testId="archived-badge" /> : null;
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 

@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { CheckboxField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components/app/ListPage";
+import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { CUSTOMER_COLUMNS, db, must, useCanChange, useLoad, type CustomerRow } from "./data";
-import { Note, SearchRow } from "./parts";
+import { Note } from "./parts";
 import { paths } from "./paths";
 
 const SCREEN = "Customers";
@@ -80,7 +82,7 @@ export function CustomersList() {
     );
   }
 
-  const badge = (r: Row) => (r.archived_at ? <StatusBadge tone="todo" label="Archived" /> : null);
+  const badge = (r: Row) => (r.archived_at ? <StatusBadge tone="neutral" label="Archived" /> : null);
   const nothing =
     state.data.length === 0 ? (
       <Note testId="customers-empty">{canChange ? EMPTY_WORDS : "No customers yet."}</Note>
@@ -99,9 +101,14 @@ export function CustomersList() {
             value={search}
             onChange={setSearch}
             label="Search by name, contact, phone, site or serial"
-            showArchived={showArchived}
-            onShowArchived={setShowArchived}
-          />
+          >
+            <CheckboxField
+              id="show-archived"
+              label="Show archived"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+            />
+          </SearchRow>
         ) : undefined
       }
       empty={nothing}

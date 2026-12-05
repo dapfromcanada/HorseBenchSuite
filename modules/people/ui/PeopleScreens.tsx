@@ -1,11 +1,17 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CheckboxField } from "@/components/app/ChoiceFields";
+import { useFrame } from "@/components/app/AppFrame";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { DetailPage } from "@/components/app/DetailPage";
+import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FormMessage } from "@/components/app/FormPage";
 import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components/app/ListPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import type { Cert, Person } from "./data";
+import { makeError, type AppError } from "@/lib/errors";
+import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { deleteCert, Refused, type Cert, type Person } from "./data";
 import { canEdit, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
@@ -99,20 +105,25 @@ export function PeopleList() {
 }
 
 /**
- * Person: name, status badge and role, then their certifications, each with kind, issued,
- * expires and a status badge (Valid / Expires in N days / Expired). Admin and office get "Add
- * certification" and "Change" on each row; a tech sees their own page, read-only, and no one
- * else's.
+ * Person (Detail page, SPEC "Person | Detail page"): name with their status badge, a side panel
+ * (role, how many certifications), and a "Certifications" tab listing each with kind, status
+ * badge (Valid / Expires in N days / Expired), issued and expires. Admin and office get "Add
+ * certification", and "Change" and "Delete" on each row (Delete asks first, naming the person and
+ * the certification); a tech sees their own page, read-only, and no one else's.
  *
- * Layout: built on ListPage until the app has a shared Detail page with tabs (asked of shell);
- * "Certifications" is its only tab, so it is shown as the page's one list.
+ * Loading, error and "not yours" states have nothing to show in a side panel, so they are a page
+ * with just the title and the message.
  */
 export function PersonPage() {
   const { personId = "" } = useParams();
-  const { me } = useMe();
+  const { me, business } = useMe();
   const { loaded, reload } = useMatrix("Person", "PERSON-LOAD");
+  const { layout } = useFrame();
   const navigate = useNavigate();
   const editor = canEdit(me?.role);
+  const [asking, setAsking] = useState<Cert | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<AppError | null>(null);
 
   const notReady = NotReady({ loaded, retry: () => void reload() });
   if (notReady || loaded.status !== "ready" || !me) {
@@ -137,82 +148,117 @@ export function PersonPage() {
   const pb = personBadge(person.status);
   const expires = (c: Cert) => (c.expiresOn ? showDay(c.expiresOn) : "Never");
 
+  const remove = async (c: Cert) => {
+    if (busy) return;
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteCert(c.id);
+      await reload();
+      setAsking(null);
+    } catch (e) {
+      setDeleteError(
+        e instanceof Refused
+          ? makeError(e.message, "CERT-DELETE-REFUSED", "Person", business)
+          : makeError(CANT_REACH_MESSAGE, "CERT-DELETE", "Person", business),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rowButtons = (c: Cert) =>
+    editor ? (
+      <span className="inline-flex flex-wrap justify-end gap-3">
+        <Button variant="neutral" onClick={() => void navigate(paths.changeCert(person.id, c.id))}>
+          Change
+        </Button>
+        <Button
+          variant="neutral"
+          onClick={() => {
+            setDeleteError(null);
+            setAsking(c);
+          }}
+        >
+          Delete
+        </Button>
+      </span>
+    ) : null;
+  const dialog = asking ? (
+    <ConfirmDialog
+      title={`Delete ${person.fullName}'s ${kindName(asking.kindId)}?`}
+      message={`${person.fullName}'s ${kindName(asking.kindId)} certification is deleted for good. To show it ran out, change its expiry date instead.`}
+      confirmLabel="Delete certification"
+      busy={busy}
+      onConfirm={() => void remove(asking)}
+      onCancel={() => setAsking(null)}
+    >
+      {deleteError ? <ErrorBox error={deleteError} /> : null}
+    </ConfirmDialog>
+  ) : null;
+
+  const list =
+    certs.length === 0 ? (
+      <FormMessage>
+        {editor ? `${person.fullName} holds no certifications yet. Add the first one.` : "You hold no certifications yet."}
+      </FormMessage>
+    ) : layout === "touch" ? (
+      <ListCards>
+        {certs.map((c) => {
+          const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
+          return (
+            <ListCard
+              key={c.id}
+              testId="cert-card"
+              title={kindName(c.kindId)}
+              badge={<StatusBadge tone={b.tone} label={b.label} />}
+              facts={`Issued ${showDay(c.issuedOn)} · Expires ${expires(c)}`}
+              actions={rowButtons(c)}
+            />
+          );
+        })}
+      </ListCards>
+    ) : (
+      <ListTable head={editor ? ["Certification", "Status", "Issued", "Expires", ""] : ["Certification", "Status", "Issued", "Expires"]}>
+        {certs.map((c) => {
+          const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
+          return (
+            <tr key={c.id} data-testid="cert-row">
+              <ListCell>{kindName(c.kindId)}</ListCell>
+              <ListCell>
+                <StatusBadge tone={b.tone} label={b.label} />
+              </ListCell>
+              <ListCell>{showDay(c.issuedOn)}</ListCell>
+              <ListCell>{expires(c)}</ListCell>
+              {editor ? <ListCell className="text-right">{rowButtons(c)}</ListCell> : null}
+            </tr>
+          );
+        })}
+      </ListTable>
+    );
+
   return (
-    <ListPage
-      title={person.fullName}
-      testId="screen-person"
-      actions={
-        editor ? (
-          <Button variant="main" onClick={() => void navigate(paths.addCert(person.id))}>
-            Add certification
-          </Button>
-        ) : null
-      }
-      intro={
-        <span className="flex flex-wrap items-center gap-3">
-          <StatusBadge tone={pb.tone} label={pb.label} testId="person-status" />
-          <span>{roleWords(person.role)}</span>
-          <span>· Certifications</span>
-        </span>
-      }
-      empty={
-        certs.length === 0 ? (
-          <FormMessage>
-            {editor ? `${person.fullName} holds no certifications yet. Add the first one.` : "You hold no certifications yet."}
-          </FormMessage>
-        ) : undefined
-      }
-      table={
-        <ListTable head={editor ? ["Certification", "Status", "Issued", "Expires", ""] : ["Certification", "Status", "Issued", "Expires"]}>
-          {certs.map((c) => {
-            const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
-            return (
-              <tr key={c.id} data-testid="cert-row">
-                <ListCell>{kindName(c.kindId)}</ListCell>
-                <ListCell>
-                  <StatusBadge tone={b.tone} label={b.label} />
-                </ListCell>
-                <ListCell>{showDay(c.issuedOn)}</ListCell>
-                <ListCell>{expires(c)}</ListCell>
-                {editor ? (
-                  <ListCell className="text-right">
-                    <Button variant="neutral" onClick={() => void navigate(paths.changeCert(person.id, c.id))}>
-                      Change
-                    </Button>
-                  </ListCell>
-                ) : null}
-              </tr>
-            );
-          })}
-        </ListTable>
-      }
-      cards={
-        <ListCards>
-          {certs.map((c) => {
-            const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
-            return (
-              <ListCard
-                key={c.id}
-                testId="cert-card"
-                title={kindName(c.kindId)}
-                badge={<StatusBadge tone={b.tone} label={b.label} />}
-                facts={`Issued ${showDay(c.issuedOn)} · Expires ${expires(c)}`}
-                actions={
-                  editor ? (
-                    <Button variant="neutral" onClick={() => void navigate(paths.changeCert(person.id, c.id))}>
-                      Change
-                    </Button>
-                  ) : null
-                }
-              />
-            );
-          })}
-        </ListCards>
-      }
-    />
+    <>
+      <DetailPage
+        title={person.fullName}
+        badge={<StatusBadge tone={pb.tone} label={pb.label} testId="person-status" />}
+        testId="screen-person"
+        actions={
+          editor ? (
+            <Button variant="main" onClick={() => void navigate(paths.addCert(person.id))}>
+              Add certification
+            </Button>
+          ) : null
+        }
+        facts={[
+          { label: "Role", value: roleWords(person.role) },
+          { label: "Certifications", value: holdingSummary(certs, loaded.today) },
+        ]}
+        tabs={[{ id: "certifications", label: "Certifications", content: list }]}
+      />
+      {dialog}
+    </>
   );
 }
-
 /**
  * Training matrix (List page): one row per person, one column per kind in use, each cell Valid /
  * Expires soon / Expired, blank when not held. On touch, one card per person listing what they

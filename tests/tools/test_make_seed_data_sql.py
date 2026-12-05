@@ -45,8 +45,10 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(self.quiet(["--check"]), 2)
 
     def test_holds_every_row_of_the_data_files(self) -> None:
-        certs, customers = embedded(gen.render())
-        assert isinstance(certs, list) and isinstance(customers, list)
+        settings, certs, customers = embedded(gen.render())
+        assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
+        self.assertEqual(sorted((s["client_id"], s["tracks_certifications"]) for s in settings),
+                         [("d1000000-0000-4000-8000-000000000000", True), ("d2000000-0000-4000-8000-000000000000", True)])
         self.assertEqual(len(certs), len(gen.load("certifications")))
         self.assertEqual(len(certs), 16)
         tom = [c for c in certs if c["user_id"].endswith("0005") and c["certification"] == "Lockout/tagout"]
@@ -57,8 +59,9 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
 
     def test_only_the_stored_columns(self) -> None:
-        certs, customers = embedded(gen.render())
-        assert isinstance(certs, list) and isinstance(customers, list)
+        settings, certs, customers = embedded(gen.render())
+        assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
+        self.assertEqual({k for s in settings for k in s}, set(gen.SETTINGS_KEYS))
         self.assertEqual({k for c in certs for k in c}, set(gen.CERT_KEYS))
         self.assertEqual({k for c in customers for k in c}, set(gen.CUSTOMER_KEYS) | {"sites"})
 

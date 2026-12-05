@@ -113,6 +113,15 @@ export async function changeCert(id: string, row: Omit<CertRow, "id" | "user_id"
   return toCert(data as CertRow);
 }
 
+/**
+ * Deletes one person's certification (admin and office; the database refuses anyone else with
+ * its own words). Nothing deleted (someone else already did) is not an error: the reload shows it.
+ */
+export async function deleteCert(id: string): Promise<void> {
+  const { error } = await client().from("person_certifications").delete().eq("id", id).select("id");
+  check(error);
+}
+
 export async function addKind(name: string, notes: string | null): Promise<Kind> {
   const { data, error } = await client()
     .from("certification_kinds")
