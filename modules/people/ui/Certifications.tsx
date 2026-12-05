@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { addKind, Refused, setArchived, setTracks, type Kind } from "./data";
-import { canEdit, checkKindName, MESSAGES, validOn } from "./peopleRules";
+import { canEdit, checkKindName, kindBadge, MESSAGES, validOn } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
 
@@ -64,7 +64,10 @@ export function Certifications() {
         {k.archived ? "Bring back" : "Archive"}
       </Button>
     ) : null;
-  const badge = (k: Kind) => (k.archived ? <StatusBadge tone="todo" label="Archived" /> : <StatusBadge tone="done" label="In use" />);
+  const badge = (k: Kind) => {
+    const b = kindBadge(k.archived);
+    return <StatusBadge tone={b.tone} label={b.label} />;
+  };
 
   return (
     <ListPage

@@ -24,37 +24,6 @@ end $$;
 
 -- ---------------------------------------------------------------- the fake shops' certifications
 
--- UNTIL THE SEED HAS THEM: the same values as supabase/seed/data/certifications.json (day
--- offsets from today). Only where missing; these lines come out once shell loads the data file.
-insert into public.certification_kinds (client_id, name)                                          -- UNTIL THE SEED HAS THEM
-select v.c, v.n from (values                                                                     -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000'::uuid, 'CNC lathe'), ('d1000000-0000-4000-8000-000000000000', 'CNC mill'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Forklift'), ('d1000000-0000-4000-8000-000000000000', 'Hydraulics repair'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Lockout/tagout'), ('d1000000-0000-4000-8000-000000000000', 'Manual machining'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Welding'), ('d2000000-0000-4000-8000-000000000000', 'Welding') -- UNTIL THE SEED HAS THEM
-) v(c, n)                                                                                        -- UNTIL THE SEED HAS THEM
-where not exists (select 1 from public.certification_kinds k where k.client_id = v.c and k.name = v.n); -- UNTIL THE SEED HAS THEM
-insert into public.person_certifications (client_id, user_id, kind_id, issued_on, expires_on)      -- UNTIL THE SEED HAS THEM
-select v.c, v.u, k.id, current_date + v.i, current_date + v.e from (values                       -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000'::uuid, 'd1000000-0000-4000-8000-000000000001'::uuid, 'CNC lathe', -1460, 365), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000001', 'CNC mill', -1460, 365),             -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000003', 'CNC lathe', -900, 560),             -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000003', 'CNC mill', -900, 560),              -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000003', 'Lockout/tagout', -700, 395),        -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000004', 'Welding', -1200, 260),              -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000004', 'Lockout/tagout', -600, 495),        -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000004', 'Forklift', -500, 595),              -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000005', 'Hydraulics repair', -800, 300),     -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000005', 'Lockout/tagout', -1088, 7),         -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000006', 'Manual machining', -2000, 700),     -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000006', 'Forklift', -400, 695),              -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000007', 'CNC mill', -750, 345),              -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000007', 'Welding', -650, 445),               -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000007', 'CNC lathe', -1125, -30),            -- UNTIL THE SEED HAS THEM
-  ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'Welding', -300, 795)                -- UNTIL THE SEED HAS THEM
-) v(c, u, n, i, e)                                                                               -- UNTIL THE SEED HAS THEM
-join public.certification_kinds k on k.client_id = v.c and k.name = v.n                          -- UNTIL THE SEED HAS THEM
-where not exists (select 1 from public.person_certifications p where p.user_id = v.u and p.kind_id = k.id); -- UNTIL THE SEED HAS THEM
 
 create function pg_temp.k(n text) returns uuid language sql as $$
   select id from public.certification_kinds

@@ -26,16 +26,6 @@ create function pg_temp.make_user(uid uuid, client uuid, mail text, name text, r
   values (uid, client, name, mail, role, 'active');
 $$;
 
--- UNTIL THE SEED HAS THEM: the fake shops' certification kinds, as in
--- supabase/seed/data/certifications.json. Only where missing.
-insert into public.certification_kinds (client_id, name)                                          -- UNTIL THE SEED HAS THEM
-select v.c, v.n from (values                                                                     -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000'::uuid, 'CNC lathe'), ('d1000000-0000-4000-8000-000000000000', 'CNC mill'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Forklift'), ('d1000000-0000-4000-8000-000000000000', 'Hydraulics repair'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Lockout/tagout'), ('d1000000-0000-4000-8000-000000000000', 'Manual machining'), -- UNTIL THE SEED HAS THEM
-  ('d1000000-0000-4000-8000-000000000000', 'Welding'), ('d2000000-0000-4000-8000-000000000000', 'Welding') -- UNTIL THE SEED HAS THEM
-) v(c, n)                                                                                        -- UNTIL THE SEED HAS THEM
-where not exists (select 1 from public.certification_kinds k where k.client_id = v.c and k.name = v.n); -- UNTIL THE SEED HAS THEM
 
 -- ---------------------------------------------------------------- registered
 

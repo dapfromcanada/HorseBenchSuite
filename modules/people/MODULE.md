@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f): training matrix, the check, setup step, screens (not yet wired by shell) · **Last verified against code:** people/phase1, 2026-12-05 commit (Phase 1 slice f)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones and ConfirmDialog in use · **Last verified against code:** people/phase1, 2026-12-05 commit (shared parts)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -65,8 +65,8 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 archived, empty list, duplicates, other business's kind, invited, refusals, the views),
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
-business not done → one kind / "we don't track" → done). Each adds the fake shops' certification
-rows itself, marked `-- UNTIL THE SEED HAS THEM`, only where missing.
+business not done → one kind / "we don't track" → done). The fake shops' certifications come from
+the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the reset day).
 `tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
 rules, badges, counts, form checks, and that each message is word for word the migration's.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
@@ -76,32 +76,33 @@ Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `app
 
 `ui/` (import `@modules/people/ui`): `PeopleRoutes` (all screens under `/m/people/*`),
 `PEOPLE_BASE`, `CERTIFICATIONS_ROUTE`. Rules in `ui/peopleRules.ts`, reads/writes in `ui/data.ts`.
-"Today" is the business's time zone; "expires soon" = within 30 days.
+"Today" is the business's time zone; "expires soon" = within 30 days. Badges use the shared
+StatusBadge: Valid / In use / Active green (`done`); Expires soon / Invited / Turned off amber
+(`todo`); Expired red (`danger`); Archived plain (`neutral`).
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
 | People `/m/people`: name, status, role, "3 certifications, 1 expiring soon"; search by name; buttons to the matrix and types | List | `PeopleScreens.tsx` |
-| Person `/m/people/person/:id`: status badge, role, certifications (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change" for admin/office | List (until a shared Detail page with tabs exists) | `PeopleScreens.tsx` |
+| Person `/m/people/person/:id`: status badge, role, certifications (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change", "Delete" (shared ConfirmDialog: "Delete Tom Becker's Lockout/tagout?") for admin/office | List (until a shared Detail page with tabs exists) | `PeopleScreens.tsx` |
 | Certification form `.../add`, `.../certification/:certId`: kind, issued, expires ("Leave blank if it never expires."), note; checked on leave and Save | Form | `CertificationForm.tsx` |
 | Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today; Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
 | Add certification type `/m/people/certifications/add` | Form | `Certifications.tsx` |
 | Training matrix `/m/people/matrix`: person × kind cells; cards on touch; "Show only expired or expiring" | List | `PeopleScreens.tsx` |
 
-A tech sees only their own row and page, read-only. Not run in a browser yet: the shell wires
-the route; Playwright screens are shell's.
+A tech sees only their own row and page, read-only. Shell wires the route and owns the
+Playwright tests (`modules.spec.ts`) and screenshots.
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| foundation tests | people → foundation | `lockout.sql` test 5 and `setup.sql` tests 43, 49 assume no other module's tables or steps (mail 2026-12-05) | open |
-| wiring + seed | people → shell | route `/m/people/*`, load `certifications.json`, Playwright screens, re-approve Setup images (mail 2026-12-05) | open |
-| components | people → shell | StatusBadge danger tone (Expired), Detail page with tabs, confirm dialog (mail 2026-12-05) | open |
+| foundation tests | people → foundation | `lockout.sql` test 5, `setup.sql` tests 43, 49 | done (`bcd0fb0`, on main) |
+| wiring + seed | people → shell | route, seed, Playwright screens | done (`00fc11c`, on main) |
+| components | people → shell | StatusBadge danger, DetailPage, ConfirmDialog | done (`00fc11c`); DetailPage not used yet |
 
 ## Known limits
 
-- "Expired" uses the warning badge until StatusBadge has a danger tone; no delete button for a
-  person's certification until the app has a confirm dialog (the database allows it).
+- The Person page is still a List page; the shared DetailPage (with tabs) isn't used yet.
 - No certificate photos, expiry reminders or timesheets (SPEC: later).
 
 ## Changes
@@ -110,3 +111,6 @@ the route; Playwright screens are shell's.
 - 2026-12-05: Phase 1 slice (f): tables, rules, `people_missing_certifications`, views, setup
   step, version 0.1.0, screens in `ui/`; `check.sql`, `rules.sql`, `setup.sql`,
   `people_rules.test.ts` (pgTAP 667 run, 664 passed: the 3 failures are foundation's tests above)
+- 2026-12-05: shared parts: Expired red (danger), Archived plain (
+eutral), Delete a person's
+  certification with the shared ConfirmDialog; the UNTIL THE SEED HAS THEM test rows taken out

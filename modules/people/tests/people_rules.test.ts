@@ -23,6 +23,7 @@ import {
   holdingSummary,
   isDatabaseMessage,
   isDay,
+  kindBadge,
   matrixBadge,
   MESSAGES,
   personBadge,
@@ -92,16 +93,19 @@ test("status: the day of expiry is valid, the next is expired; before issue is n
   assert.ok(!validOn(plus(-1088), plus(7), plus(-1089)));
 });
 
+// Expired is red ("danger"): GUI Standards §7, red means danger (audit finding #49).
 test("badges: Valid / Expires in N days / Expired; matrix: Valid / Expires soon / Expired", () => {
   assert.deepEqual(certBadge(plus(-800), plus(300), TODAY), { tone: "done", label: "Valid" });
   assert.deepEqual(certBadge(plus(-1088), plus(7), TODAY), { tone: "todo", label: "Expires in 7 days" });
   assert.deepEqual(certBadge(plus(-1088), plus(1), TODAY), { tone: "todo", label: "Expires in 1 day" });
   assert.deepEqual(certBadge(plus(-1088), TODAY, TODAY), { tone: "todo", label: "Expires today" });
-  assert.deepEqual(certBadge(plus(-1125), plus(-30), TODAY), { tone: "todo", label: "Expired" });
+  assert.deepEqual(certBadge(plus(-1125), plus(-30), TODAY), { tone: "danger", label: "Expired" });
   assert.deepEqual(certBadge(plus(-5), null, TODAY), { tone: "done", label: "Valid" });
   assert.deepEqual(matrixBadge(plus(-1088), plus(7), TODAY), { tone: "todo", label: "Expires soon" });
-  assert.deepEqual(matrixBadge(plus(-1125), plus(-30), TODAY), { tone: "todo", label: "Expired" });
+  assert.deepEqual(matrixBadge(plus(-1125), plus(-30), TODAY), { tone: "danger", label: "Expired" });
   assert.deepEqual(matrixBadge(plus(-800), plus(300), TODAY), { tone: "done", label: "Valid" });
+  assert.deepEqual(kindBadge(false), { tone: "done", label: "In use" });
+  assert.deepEqual(kindBadge(true), { tone: "neutral", label: "Archived" });
 });
 
 test("the People list's count", () => {
