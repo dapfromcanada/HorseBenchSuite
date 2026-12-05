@@ -105,12 +105,13 @@ export function certState(issuedOn: string, expiresOn: string | null, today: str
   return "valid";
 }
 
-export type Badge = { tone: "done" | "todo"; label: string };
+/** The tones of the shared StatusBadge (apps/web/src/components/app/StatusBadge.tsx). */
+export type Badge = { tone: "done" | "todo" | "danger" | "neutral"; label: string };
 
 /** The Person page's badge: Valid / Expires in N days / Expired (and Starts <date>). */
 export function certBadge(issuedOn: string, expiresOn: string | null, today: string): Badge {
   const state = certState(issuedOn, expiresOn, today);
-  if (state === "expired") return { tone: "todo", label: "Expired" };
+  if (state === "expired") return { tone: "danger", label: "Expired" };
   if (state === "not_yet_valid") return { tone: "todo", label: `Starts ${showDay(issuedOn)}` };
   if (state === "soon" && expiresOn) {
     const n = daysBetween(today, expiresOn);
@@ -122,7 +123,7 @@ export function certBadge(issuedOn: string, expiresOn: string | null, today: str
 /** The training matrix's cell: Valid / Expires soon / Expired (blank when not held). */
 export function matrixBadge(issuedOn: string, expiresOn: string | null, today: string): Badge {
   const state = certState(issuedOn, expiresOn, today);
-  if (state === "expired") return { tone: "todo", label: "Expired" };
+  if (state === "expired") return { tone: "danger", label: "Expired" };
   if (state === "soon") return { tone: "todo", label: "Expires soon" };
   if (state === "not_yet_valid") return { tone: "todo", label: `Starts ${showDay(issuedOn)}` };
   return { tone: "done", label: "Valid" };
@@ -219,6 +220,11 @@ export function canEdit(role: string | undefined | null): boolean {
 /** People shown to someone: everyone for admin and office; a tech sees only themself. */
 export function visiblePeople<T extends { id: string }>(people: readonly T[], role: string, myId: string): T[] {
   return canEdit(role) ? [...people] : people.filter((p) => p.id === myId);
+}
+
+/** A certification type's badge: In use, or Archived (put away, not a problem). */
+export function kindBadge(archived: boolean): Badge {
+  return archived ? { tone: "neutral", label: "Archived" } : { tone: "done", label: "In use" };
 }
 
 /** The words for a person's status. */
