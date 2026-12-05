@@ -1,0 +1,174 @@
+/**
+ * jobs' screen checks and words, shared by the screens and their Node tests
+ * (modules/jobs/tests/rules.test.ts). The database checks the same things again on save
+ * (migration 20261207300000_jobs_phase1), with the same words, so the screens can't be got around.
+ * Messages: modules/jobs/SPEC.md "Rules to enforce". Plain TypeScript, no imports: Node runs it as is.
+ */
+
+export const MESSAGES = {
+  changers: "Only an admin or office staff can change jobs.",
+  customer: "Choose a customer.",
+  site: "Choose a site.",
+  jobType: "Choose a job type.",
+  description: "Add a description.",
+  numbersAutomatic: "Job numbers are given automatically.",
+  statusByFunction: "Use Mark done, Schedule or Cancel to change a job's status.",
+  done: "This job is done and can't be changed.",
+  cancelled: "This job is cancelled and can't be changed.",
+  scheduledCancel: "Take this job off the schedule before cancelling it.",
+  firstType: "Add a job type first.",
+  firstNumber: "Choose your first job number in Setup.",
+  name: "Add a name.",
+  usualTime: "The usual time can't be less than 0.",
+  noDelete: "Jobs can't be deleted. Cancel it instead.",
+  noTypeDelete: "Job types can't be deleted. Archive it instead.",
+  numberTooLow: "The first job number must be 1 or more.",
+  otherBusiness: "This record belongs to another business.",
+  // customers_check_place's words (modules/customers/SPEC.md), shown as the database sends them.
+  siteNotCustomers: "That site isn't one of this customer's.",
+  machineNotAtSite: "That equipment isn't at this site.",
+} as const;
+
+/** Time worked and usual time: whole hours and minutes in the form, minutes in the database. */
+export const TIME_WORDS = {
+  wholeNumber: "Use whole numbers of hours and minutes.",
+  minutesUnder60: "Minutes must be 0 to 59.",
+} as const;
+
+/**
+ * Messages the database may send back for a save here. A message not on this list is never shown
+ * as is: the screen shows its own "couldn't save" words with an error code instead.
+ */
+export function isDatabaseMessage(m: string): boolean {
+  return (
+    (Object.values(MESSAGES) as string[]).includes(m) ||
+    /^There's already a job type called .+$/.test(m) ||
+    /^This job type already needs .+\.$/.test(m) ||
+    /^Job numbers already go up to \d+\. Choose a number above \d+\.$/.test(m) ||
+    /^.+ is archived\. Bring it back first\.$/.test(m)
+  );
+}
+
+export type JobStatus = "open" | "scheduled" | "done" | "cancelled";
+export type BadgeTone = "done" | "todo" | "danger" | "neutral";
+
+/** The status badge: green only for done; cancelled is put away, not a problem. */
+export const STATUS_BADGE: Readonly<Record<JobStatus, { tone: BadgeTone; label: string }>> = {
+  open: { tone: "todo", label: "Open" },
+  scheduled: { tone: "todo", label: "Scheduled" },
+  done: { tone: "done", label: "Done" },
+  cancelled: { tone: "neutral", label: "Cancelled" },
+};
+
+export function statusBadge(status: string): { tone: BadgeTone; label: string } {
+  return STATUS_BADGE[status as JobStatus] ?? { tone: "danger", label: status };
+}
+
+/** A job can be edited while it is open or scheduled; done and cancelled are final (Phase 1). */
+export function finalWords(status: string): string | null {
+  if (status === "done") return MESSAGES.done;
+  if (status === "cancelled") return MESSAGES.cancelled;
+  return null;
+}
+
+/** 210 -> "3 h 30 min"; 60 -> "1 h"; 45 -> "45 min"; null -> "". */
+export function minutesToWords(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return "";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h && m) return `${h} h ${m} min`;
+  if (h) return `${h} h`;
+  return `${m} min`;
+}
+
+/** 210 -> { hours: "3", minutes: "30" }; null -> both blank. */
+export function splitMinutes(minutes: number | null | undefined): { hours: string; minutes: string } {
+  if (minutes === null || minutes === undefined) return { hours: "", minutes: "" };
+  return { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) };
+}
+
+/**
+ * Hours and minutes typed in the form -> minutes, or the problem. Both blank -> null (no time).
+ * One blank counts as 0.
+ */
+export function readHoursMinutes(hours: string, minutes: string): { minutes: number | null; problem: string | null } {
+  const h = hours.trim();
+  const m = minutes.trim();
+  if (!h && !m) return { minutes: null, problem: null };
+  if ((h && !/^\d+$/.test(h)) || (m && !/^\d+$/.test(m))) return { minutes: null, problem: TIME_WORDS.wholeNumber };
+  const hh = h ? Number(h) : 0;
+  const mm = m ? Number(m) : 0;
+  if (mm > 59) return { minutes: null, problem: TIME_WORDS.minutesUnder60 };
+  return { minutes: hh * 60 + mm, problem: null };
+}
+
+// ---------------------------------------------------------------- the Job form
+
+export type JobFields = {
+  customerId: string;
+  siteId: string;
+  equipmentId: string;
+  jobTypeId: string;
+  description: string;
+  dueOn: string;
+};
+
+export const EMPTY_JOB: JobFields = { customerId: "", siteId: "", equipmentId: "", jobTypeId: "", description: "", dueOn: "" };
+
+/** One problem per field (null = fine), in the database's order. Machine and due date are optional. */
+export function checkJob(j: JobFields): Partial<Record<keyof JobFields, string | null>> {
+  return {
+    customerId: j.customerId ? null : MESSAGES.customer,
+    siteId: j.siteId ? null : MESSAGES.site,
+    jobTypeId: j.jobTypeId ? null : MESSAGES.jobType,
+    description: j.description.trim() ? null : MESSAGES.description,
+  };
+}
+
+/** Every problem in a form, in field order, for the error box on Save. */
+export function problemList<T extends string>(problems: Partial<Record<T, string | null>>): string[] {
+  return Object.values(problems).filter((p): p is string => typeof p === "string");
+}
+
+/** The row the form saves: blank machine and due date are empty (null), the description trimmed. */
+export function jobRow(j: JobFields) {
+  return {
+    customer_id: j.customerId,
+    site_id: j.siteId,
+    equipment_id: j.equipmentId || null,
+    job_type_id: j.jobTypeId,
+    description: j.description.trim(),
+    due_on: j.dueOn || null,
+  };
+}
+
+// ---------------------------------------------------------------- the Jobs list's search
+
+/** Search by job number, customer or machine (name or serial); every word must match. */
+export function matchesSearch(row: { number: number; customer: string; machine: string; serial: string }, search: string): boolean {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = [String(row.number), row.customer, row.machine, row.serial].join("\n").toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+// ---------------------------------------------------------------- job types and the next number
+
+/** "Inspection" is taken by "inspection" too, archived or not (as the database). */
+export function checkJobTypeName(name: string, others: ReadonlyArray<{ name: string }>): string | null {
+  const n = name.trim();
+  if (!n) return MESSAGES.name;
+  const same = others.find((o) => o.name.toLowerCase() === n.toLowerCase());
+  if (same) return `There's already a job type called ${same.name}${same.name.endsWith(".") ? "" : "."}`;
+  return null;
+}
+
+/** The first job number: a whole number, 1 or more, above any number already given. */
+export function checkNextNumber(value: string, highestGiven: number | null): string | null {
+  const v = value.trim();
+  if (!/^\d+$/.test(v) || Number(v) < 1) return MESSAGES.numberTooLow;
+  if (highestGiven !== null && Number(v) <= highestGiven) {
+    return `Job numbers already go up to ${highestGiven}. Choose a number above ${highestGiven}.`;
+  }
+  return null;
+}
