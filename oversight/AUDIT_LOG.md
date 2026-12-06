@@ -447,3 +447,14 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     frame's thumb-reach area (`actionsTarget`, mirrored for left-handed people); `ListPage` and
     `DetailPage` don't use it. **Open:**
     request to shell; it changes many screenshots, so Derek re-approves them.
+## 2026-12-05: check of the touch main button (shell/touch-main-button `06ac12b`, merged `a732151`)
+
+- **What it holds:** shell `8b5f233` (new `PageActions`; `ListPage` and `DetailPage` send their
+  buttons to the frame's thumb-reach area on touch, main button nearest the thumb, mirrored when
+  left-handed; desktop unchanged) and `06ac12b` (PageActions stories).
+- **Full run after a fresh reset, in the overseer's own copy [measured]:** pgTAP 1054 PASS;
+  Playwright 119 passed; check_seed 135 passed; foundation Python 30 OK; backoffice Python 22 OK;
+  node tests pass; overseer probes 38/38; known-answer 11 checks, 0 failed, exit 1 (stubs).
+- **Screenshots:** 16 phone and tablet images changed (people, person, customers, customer);
+  approved by Derek 2026-12-05.
+- #53 fixed.
