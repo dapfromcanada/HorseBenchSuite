@@ -1,0 +1,19 @@
+/**
+ * jobs' addresses. All live under the module's own page, /m/jobs (the menu item the shell builds
+ * from foundation_my_modules()), so the shell wires one route: /m/jobs/* -> JobsRoutes.
+ * JOB_TYPES_ROUTE is also the setup step's screen (setup_steps.screen for module jobs).
+ */
+export const JOBS_BASE = "/m/jobs";
+export const JOB_TYPES_ROUTE = `${JOBS_BASE}/types`;
+
+const e = encodeURIComponent;
+
+export const paths = {
+  jobs: JOBS_BASE,
+  addJob: `${JOBS_BASE}/new`,
+  job: (id: string) => `${JOBS_BASE}/job/${e(id)}`,
+  editJob: (id: string) => `${JOBS_BASE}/job/${e(id)}/edit`,
+  types: JOB_TYPES_ROUTE,
+  addType: `${JOB_TYPES_ROUTE}/new`,
+  editType: (id: string) => `${JOB_TYPES_ROUTE}/${e(id)}`,
+};

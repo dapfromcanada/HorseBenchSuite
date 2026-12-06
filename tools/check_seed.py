@@ -262,6 +262,7 @@ def check_database(c: Checks) -> None:
 
     check_details_and_modules(c, api, service)
     check_people_and_customers(c)
+    check_jobs(c)
     check_directory(c, api, _anon)
 
 
@@ -300,6 +301,11 @@ KINDS = {GR: 7, OS: 1}
 PERSON_CERTS = 16
 PEOPLE_SETTINGS = {GR: "true", OS: "true"}  # tracks_certifications
 TOM = "d1000000-0000-4000-8000-000000000005"
+# The shop's own "today" (clients.time_zone), which the screens count days from. The seed's day
+# offsets are from this date, not the database's UTC current_date: between 7 PM and midnight in
+# Toronto those differ by a day, and "Expires in 7 days" read 8 (overseer, 2026-12-05). Needs
+# public.clients joined as cl.
+SHOP_TODAY = "(now() at time zone cl.time_zone)::date"
 CUSTOMER_COUNTS = {GR: (5, 7, 15), OS: (1, 1, 2)}  # customers, sites, machines
 
 
@@ -307,9 +313,10 @@ def people_customers_sql() -> str:
     return (
         "select 'setting', client_id, tracks_certifications::text from public.people_settings;\n"
         "select 'kind', client_id, name from public.certification_kinds;\n"
-        "select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - current_date)::text,"
-        " coalesce((pc.expires_on - current_date)::text, '') from public.person_certifications pc"
-        " join public.certification_kinds k on k.id = pc.kind_id and k.client_id = pc.client_id;\n"
+        f"select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - {SHOP_TODAY})::text,"
+        f" coalesce((pc.expires_on - {SHOP_TODAY})::text, '') from public.person_certifications pc"
+        " join public.certification_kinds k on k.id = pc.kind_id and k.client_id = pc.client_id"
+        " join public.clients cl on cl.id = pc.client_id;\n"
         "select 'customer', client_id, name from public.customers;\n"
         "select 'site', s.client_id, cu.name, s.name from public.customer_sites s"
         " join public.customers cu on cu.id = s.customer_id;\n"
@@ -362,6 +369,72 @@ def check_people_and_customers(c: Checks) -> None:
     c.that(got_machines == want_machines, "database: machines aren't at their named sites and "
            f"customers ({len(want_machines - got_machines)} missing, "
            f"{len(got_machines - want_machines)} unexpected)")
+
+
+# Slice (g): jobs' rows in data.sql (overseer's note 2026-12-05, jobs-wiring-answers): 10 job types
+# with their certifications (Other Shop's General repair needs Welding, so both shops have a
+# job_type_certifications row), 365 jobs, Grand River's highest number 1360 and next 1361, and the
+# required Jobs setup step done for both shops (a job type that isn't archived, and a first number).
+JOB_TYPES = {GR: 9, OS: 1}
+JOB_STATUSES = {"done": 333, "cancelled": 10, "open": 9, "scheduled": 13}
+NEXT_NUMBER = {GR: 1361, OS: 1006}
+
+
+def jobs_sql() -> str:
+    return (
+        "select 'type', t.client_id, t.name, coalesce(string_agg(k.name, '|' order by k.name), '')"
+        " from public.job_types t left join public.job_type_certifications c on c.job_type_id = t.id"
+        " left join public.certification_kinds k on k.id = c.kind_id"
+        " where t.archived_at is null group by t.client_id, t.name;\n"
+        "select 'job', j.client_id, j.number::text, j.status, cu.name, s.name, coalesce(e.name, ''),"
+        f" t.name, j.description, coalesce((j.done_on - {SHOP_TODAY})::text, ''),"
+        " coalesce(j.labour_minutes::text, ''), coalesce(j.done_by::text, ''), coalesce(j.cancel_reason, '')"
+        " from public.jobs j join public.clients cl on cl.id = j.client_id"
+        " join public.customers cu on cu.id = j.customer_id"
+        " join public.customer_sites s on s.id = j.site_id"
+        " left join public.customer_equipment e on e.id = j.equipment_id"
+        " join public.job_types t on t.id = j.job_type_id;\n"
+        "select 'next', client_id, next_number::text from public.job_numbers;\n"
+    )
+
+
+def check_jobs(c: Checks) -> None:
+    """Jobs' job types and jobs against job_types.json and jobs.json (through the generator's own
+    reading of them), the next numbers, and the Jobs setup step's two conditions."""
+    rows = local_sql(jobs_sql())
+    types = [r for r in rows if r[0] == "type"]
+    for cid, n in JOB_TYPES.items():
+        got = sum(r[1] == cid for r in types)
+        c.that(got == n, f"database: {cid} should have {n} job types, has {got}")
+    want_types = {(t["client_id"], t["name"], "|".join(sorted(t["requires"])))
+                  for t in make_seed_data_sql.job_types()}
+    c.that({tuple(r[1:]) for r in types} == want_types,
+           "database: job types and their certifications don't match job_types.json")
+    c.that(any(r[1] == OS and r[3] for r in types),
+           "database: Other Shop needs a job type with a certification (isolation test)")
+
+    jobs = [r for r in rows if r[0] == "job"]
+    c.that(len(jobs) == sum(JOB_STATUSES.values()), f"database: {sum(JOB_STATUSES.values())} jobs "
+           f"expected, found {len(jobs)}")
+    for st, n in JOB_STATUSES.items():
+        got = sum(r[3] == st for r in jobs)
+        c.that(got == n, f"database: {n} {st} jobs expected, found {got}")
+    want_jobs = {(j["client_id"], str(j["number"]), j["status"], j["customer"], j["site"], j["machine"] or "",
+                  j["job_type"], j["description"], "" if j["done_day"] is None else str(j["done_day"]),
+                  "" if j["labour_minutes"] is None else str(j["labour_minutes"]), j["done_by"] or "",
+                  j["cancel_reason"] or "") for j in make_seed_data_sql.jobs()}
+    got_jobs = {tuple(r[1:]) for r in jobs}
+    c.that(got_jobs == want_jobs, "database: jobs (number, status, customer, site, machine, type, "
+           f"done and cancel details) don't match jobs.json ({len(want_jobs - got_jobs)} missing, "
+           f"{len(got_jobs - want_jobs)} unexpected)")
+    gr_top = max((int(r[2]) for r in jobs if r[1] == GR), default=0)
+    c.that(gr_top == 1360, f"database: Grand River's highest job number should be 1360, is {gr_top}")
+
+    nxt = {r[1]: int(r[2]) for r in rows if r[0] == "next"}
+    for cid, n in NEXT_NUMBER.items():
+        c.that(nxt.get(cid) == n, f"database: {cid}'s next job number should be {n}, is {nxt.get(cid)}")
+        c.that(any(r[1] == cid for r in types) and cid in nxt,
+               f"database: the Jobs setup step isn't done for {cid} (a job type and a first number)")
 
 
 def directory_sql(emails: list[str]) -> str:

@@ -2,7 +2,8 @@
  * Screenshot tests (GUI_Standards.md §12): Sign in, Forgot password, Set password, Home, Setup and
  * Business details (both as Dana, the admin); people's People, Person (Tom), Add certification and
  * Training matrix, and customers' Customers, Customer (Paris Plains Dairy), Add customer and
- * Import customers with a bad row (as Priya, office), in
+ * Import customers with a bad row, and jobs' Jobs (the first screen: a year of jobs), Job (1341,
+ * open), Add job, Job types and Add job type (as Priya, office), in
  * light and dark, on the desktop, tablet and phone projects. Each compares to its approved
  * image in screens.spec.ts-snapshots/. A difference fails. Update images only on purpose.
  *
@@ -31,6 +32,16 @@ const BAD_IMPORT = [
   "Sample Farm,Sam Sample,519-555-0111,,,Main barn,1 Sample Rd,Paris,ON,N3L 0A1,",
   "Sample Farm,,,,,Back field,1 Sample Rd,Paris,ON,XYZ,",
 ].join("\r\n");
+
+/** A Grand River job's id by its number (our side, service key, local only). */
+async function jobId(number: number): Promise<string> {
+  const r = await api(`/rest/v1/jobs?select=id&client_id=eq.d1000000-0000-4000-8000-000000000000&number=eq.${number}`, {
+    key: "service",
+  });
+  const rows = r.body as { id: string }[];
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
 
 const SCHEMES = ["light", "dark"] as const;
 
@@ -154,6 +165,49 @@ for (const scheme of SCHEMES) {
       await expect(page.getByTestId("import-row")).toHaveCount(2);
       await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
       await expect(page).toHaveScreenshot(`import-bad-row-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`jobs (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/jobs");
+      await settle(page, "screen-jobs");
+      const touch = test.info().project.name !== "screens-desktop";
+      await expect(page.getByTestId(touch ? "job-card" : "job-row").first()).toContainText("1360");
+      // 360 jobs: the first screen only, not the whole year.
+      await expect(page).toHaveScreenshot(`jobs-${scheme}.png`, { mask: dates(page) });
+    });
+
+    test(`job (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/jobs/job/${await jobId(1341)}`);
+      await settle(page, "screen-job");
+      await expect(page.getByTestId("job-description")).toHaveText("Manual machining: Roller conveyor R-12");
+      await expect(page).toHaveScreenshot(`job-${scheme}.png`, { fullPage: true, mask: dates(page) });
+    });
+
+    test(`add job (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/jobs/new");
+      await settle(page, "screen-job-form");
+      await expect(page.getByRole("button", { name: "Save job" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`job-form-${scheme}.png`, { fullPage: true, mask: dates(page) });
+    });
+
+    test(`job types (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/jobs/types");
+      await settle(page, "screen-job-types");
+      const touch = test.info().project.name !== "screens-desktop";
+      await expect(page.getByTestId(touch ? "job-type-card" : "job-type-row")).toHaveCount(9);
+      await expect(page).toHaveScreenshot(`job-types-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`add job type (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/jobs/types/new");
+      await settle(page, "screen-job-type-form");
+      await expect(page.getByTestId("type-certifications")).toBeVisible();
+      await expect(page).toHaveScreenshot(`job-type-form-${scheme}.png`, { fullPage: true });
     });
 
     test(`home (${scheme})`, async ({ page }) => {

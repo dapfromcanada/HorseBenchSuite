@@ -25,7 +25,9 @@ python tools/check_seed.py             check the database and the data files
   `python tools/make_seed_data_sql.py`; `check_seed.py` fails if it is out of date, and checks
   the rows (8 kinds, 16 certifications with Tom's Lockout/tagout expiring on the seed day + 7;
   6 customers, 8 sites, 17 machines, each machine at its named site; 2 people_settings rows,
-  both tracking certifications).
+  both tracking certifications), and jobs' job types and jobs (`data/job_types.json`,
+  `data/jobs.json`: 10 job types with their certifications, 365 jobs with their numbers and
+  statuses; Grand River's next number 1361, Other Shop's 1006).
 - `data/`: the rest of the shop. See `data/README.md`.
   `data/jobs.json` is made by `python tools/make_fake_jobs.py` (fixed random seed).
 

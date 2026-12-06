@@ -2,7 +2,7 @@
 
 The fake test shop's data, by owning module. Once a module's tables exist, its file is loaded
 by `../data.sql`, generated from these files by `python tools/make_seed_data_sql.py` (loaded
-now: `certifications.json`, `customers.json`). `tools/check_seed.py` checks every file, and
+now: `certifications.json`, `customers.json`, `job_types.json`, `jobs.json`). `tools/check_seed.py` checks every file, and
 the database rows of the loaded ones.
 Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`).
 
@@ -25,7 +25,8 @@ Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`
   `assigned_user_id`), as in `../seed.sql`.
 - **Dates are day offsets from the seed day**, never fixed dates: `-30` is 30 days before the
   day the seed loads, `7` is a week after. A loader turns them into real dates on the day it
-  runs. Fields ending in `_day` are offsets; `null` means "not set".
+  runs, counted from each business's own date (its `clients.time_zone`), not the database's UTC
+  date. Fields ending in `_day` are offsets; `null` means "not set".
 - Money is integer cents, CAD. Time worked is `labour_minutes` (whole minutes).
 - Rows point at each other by `key` (customers, sites, equipment, job types: readable, fixed
   text like `paris-plains-dairy/main-barn`) or by `part_number`. A loader maps keys to the new

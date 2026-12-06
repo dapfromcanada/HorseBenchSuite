@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (people_settings tests vs seed)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (tests count from the shop's date)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -66,7 +66,9 @@ archived, empty list, duplicates, other business's kind, invited, refusals, the 
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
 business not done → one kind / "we don't track" → done). The fake shops' certifications come from
-the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the reset day).
+the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
+`check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
+zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
 `tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
 rules, badges, counts, form checks, and that each message is word for word the migration's.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
@@ -116,3 +118,4 @@ eutral), Delete a person's
 - 2026-12-05: Person page moved to the shared DetailPage (side panel: role, certification count;
   one tab, Certifications)
 - 2026-12-05: `rules.sql`'s people_settings tests pass with or without the seed's settings rows
+- 2026-12-05: `check.sql` and `rules.sql` count from the shop's date (`pg_temp.shop_day()`), not UTC's

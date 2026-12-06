@@ -25,6 +25,14 @@ end $$;
 -- ---------------------------------------------------------------- the fake shops' certifications
 
 
+-- The shop's own date (Grand River, in its time zone), read once as postgres. The seed dates
+-- certifications from it (certifications.json day offsets), and the screens count from it too;
+-- current_date is UTC and a day ahead in the evening in Toronto.
+create temporary table shop as
+  select (now() at time zone time_zone)::date as day from public.clients
+  where id = 'd1000000-0000-4000-8000-000000000000';
+grant select on shop to authenticated, service_role;
+create function pg_temp.shop_day() returns date language sql stable as $$ select day from shop $$;
 create function pg_temp.k(n text) returns uuid language sql as $$
   select id from public.certification_kinds
   where client_id = 'd1000000-0000-4000-8000-000000000000' and name = n
@@ -62,13 +70,13 @@ select throws_ok($$delete from public.certification_kinds where id = (select lot
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a kind');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000003', weld, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000003', weld, pg_temp.shop_day() from ids$$,
   '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t certify himself');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000008', weld, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', weld, pg_temp.shop_day() from ids$$,
   '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t certify someone else');
-select throws_ok($$update public.person_certifications set expires_on = current_date + 5000 where id = (select marcus_mill from ids)$$,
+select throws_ok($$update public.person_certifications set expires_on = pg_temp.shop_day() + 5000 where id = (select marcus_mill from ids)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t extend his own certification');
 select throws_ok($$delete from public.person_certifications where id = (select tom_lot from ids)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a certification');
@@ -80,7 +88,7 @@ select ok((select kinds = (select count(*) from public.certification_kinds)
               and settings = (select count(*) from public.people_settings) from counts),
           'nothing changed after every refused try by the tech');
 select is((select expires_on from public.person_certifications where id = (select marcus_mill from ids)),
-          current_date + 560, 'Marcus''s CNC mill dates are unchanged');
+          pg_temp.shop_day() + 560, 'Marcus''s CNC mill dates are unchanged');
 
 -- ---------------------------------------------------------------- kinds: names, no deletes
 
@@ -125,10 +133,10 @@ select is((select count(*) from public.certification_kinds where client_id = 'd2
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on, expires_on)
-    select 'd1000000-0000-4000-8000-000000000008', weld, current_date, current_date - 1 from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', weld, pg_temp.shop_day(), pg_temp.shop_day() - 1 from ids$$,
   '23514', 'The expiry date can''t be before the issue date.', 'expires_on before issued_on is refused');
 select throws_ok(
-  $$update public.person_certifications set expires_on = current_date - 2000 where id = (select tom_lot from ids)$$,
+  $$update public.person_certifications set expires_on = pg_temp.shop_day() - 2000 where id = (select tom_lot from ids)$$,
   '23514', 'The expiry date can''t be before the issue date.', 'changing the expiry to before the issue date is refused');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
@@ -136,7 +144,7 @@ select throws_ok(
   '23514', 'Add the date it was issued.', 'no issue date is refused');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000004', weld, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000004', weld, pg_temp.shop_day() from ids$$,
   '23505', 'Sofia Duarte already has Welding. Change the dates on it instead.',
   'a second Welding row for Sofia is refused');
 select throws_ok(
@@ -146,20 +154,20 @@ select throws_ok(
   'changing Sofia''s Forklift row into a second Welding is refused');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd2000000-0000-4000-8000-000000000002', weld, current_date from ids$$,
+    select 'd2000000-0000-4000-8000-000000000002', weld, pg_temp.shop_day() from ids$$,
   '42501', 'This record belongs to another business.', 'a person from another business is refused');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000008', other_weld, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', other_weld, pg_temp.shop_day() from ids$$,
   '42501', 'This record belongs to another business.', 'a kind from another business is refused');
 select throws_ok(
   $$insert into public.person_certifications (client_id, user_id, kind_id, issued_on)
-    select 'd2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', other_weld, current_date from ids$$,
+    select 'd2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', other_weld, pg_temp.shop_day() from ids$$,
   '42501', 'This record belongs to another business.', 'a row for another business is refused (foundation''s wall)');
-update public.person_certifications set expires_on = current_date + 9999 where id = (select otto_weld from ids);
+update public.person_certifications set expires_on = pg_temp.shop_day() + 9999 where id = (select otto_weld from ids);
 select pg_temp.sign_out();
 select is((select expires_on from public.person_certifications where id = (select otto_weld from ids)),
-          current_date + 795, 'another business''s certification is not even seen, so not changed');
+          pg_temp.shop_day() + 795, 'another business''s certification is not even seen, so not changed');
 
 -- Archived kinds can't be given out.
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
@@ -167,7 +175,7 @@ select lives_ok($$update public.certification_kinds set archived_at = now() wher
                 'the admin archives Lockout/tagout');
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000008', lot, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', lot, pg_temp.shop_day() from ids$$,
   '23514', 'Lockout/tagout is archived. Bring it back first.', 'an archived kind can''t be given out');
 select throws_ok(
   $$update public.person_certifications set kind_id = (select lot from ids)
@@ -179,7 +187,7 @@ select lives_ok($$update public.certification_kinds set archived_at = null where
                 'the admin brings Lockout/tagout back');
 select lives_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000008', lot, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', lot, pg_temp.shop_day() from ids$$,
   'brought back, it can be given out again (Jordan, Lockout/tagout, never expires)');
 select pg_temp.sign_out();
 
@@ -187,12 +195,12 @@ select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select lives_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on, expires_on, note)
-    select 'd1000000-0000-4000-8000-000000000008', fork, current_date - 3, current_date + 362, '  first ticket ' from ids$$,
+    select 'd1000000-0000-4000-8000-000000000008', fork, pg_temp.shop_day() - 3, pg_temp.shop_day() + 362, '  first ticket ' from ids$$,
   'the office adds Jordan''s Forklift');
 select is((select note from public.person_certifications where user_id = 'd1000000-0000-4000-8000-000000000008'
            and kind_id = (select fork from ids)), 'first ticket', 'the note is saved trimmed');
 select lives_ok(
-  $$update public.person_certifications set issued_on = current_date, expires_on = current_date + 1095
+  $$update public.person_certifications set issued_on = pg_temp.shop_day(), expires_on = pg_temp.shop_day() + 1095
     where id = (select tom_lot from ids)$$,
   'the office renews Tom''s Lockout/tagout (same row, new dates)');
 select is((select updated_by from public.person_certifications where id = (select tom_lot from ids)),
@@ -211,13 +219,13 @@ select pg_temp.sign_out();
 
 select is((select count(*) from public.person_certifications where id = (select marcus_mill from ids)), 0::bigint,
           'the deleted row is gone');
-select ok((select (changes -> 'old' ->> 'issued_on')::date = current_date - 1088
-                  and (changes -> 'old' ->> 'expires_on')::date = current_date + 7
-                  and (changes -> 'new' ->> 'expires_on')::date = current_date + 1095
+select ok((select (changes -> 'old' ->> 'issued_on')::date = pg_temp.shop_day() - 1088
+                  and (changes -> 'old' ->> 'expires_on')::date = pg_temp.shop_day() + 7
+                  and (changes -> 'new' ->> 'expires_on')::date = pg_temp.shop_day() + 1095
                   and actor_user_id = 'd1000000-0000-4000-8000-000000000002'
            from public.audit_log
            where table_name = 'person_certifications' and row_id = (select tom_lot from ids)::text
-             and action = 'update' and changes -> 'new' ->> 'issued_on' = current_date::text
+             and action = 'update' and changes -> 'new' ->> 'issued_on' = pg_temp.shop_day()::text
            order by id limit 1),
           'the renewal leaves Tom''s old dates (and who renewed) in audit_log');
 select is((select count(*) from public.audit_log where table_name = 'person_certifications'
@@ -232,11 +240,11 @@ select ok(exists (select 1 from public.audit_log where table_name = 'certificati
 select throws_ok(
   $$insert into public.person_certifications (client_id, user_id, kind_id, issued_on, expires_on)
     select 'd1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000008', mill,
-           current_date, current_date - 1 from ids$$,
+           pg_temp.shop_day(), pg_temp.shop_day() - 1 from ids$$,
   '23514', 'The expiry date can''t be before the issue date.', 'our side: expiry before issue is refused');
 select throws_ok(
   $$insert into public.person_certifications (client_id, user_id, kind_id, issued_on)
-    select 'd1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', mill, current_date from ids$$,
+    select 'd1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', mill, pg_temp.shop_day() from ids$$,
   '42501', 'This record belongs to another business.', 'our side: a person from another business is refused');
 
 -- ---------------------------------------------------------------- people_settings

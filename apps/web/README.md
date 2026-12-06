@@ -44,8 +44,8 @@ active. Contact HorseBenchSuite."
 - **Setup** (`/setup`, admins) lists `foundation_setup_overview()`: each step's status, what's
   missing, and "Start" (or "Change" once done) only when the steps before it are done.
 - **Module screens** come from `modules/<name>/ui/` through `@modules/<name>/ui`: foundation's
-  Business details at `/setup/business-details`; people's screens under `/m/people/*` (its own
-  routes); customers' 11 routes (`/customers`, `/sites/...`, `/equipment/...`). Signed in only,
+  Business details at `/setup/business-details`; people's screens under `/m/people/*` and jobs' under
+  `/m/jobs/*` (their own routes); customers' 11 routes (`/customers`, `/sites/...`, `/equipment/...`). Signed in only,
   and only while the module is on (otherwise Home). Each screen limits itself by role; the
   database is the real lock. Because those folders have no `node_modules`
   above them, `vite.config.ts` (`resolve.dedupe`) and `tsconfig.app.json` (`paths`) point their

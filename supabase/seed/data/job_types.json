@@ -11,6 +11,6 @@
     {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "bearing-replace",        "name": "Bearing replacement",       "requires": ["Lockout/tagout"],                     "usual_labour_minutes": 120},
     {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "equipment-move",         "name": "Equipment move",            "requires": ["Forklift"],                           "usual_labour_minutes": 90},
     {"client_id": "d1000000-0000-4000-8000-000000000000", "key": "inspection",             "name": "Inspection",                "requires": [],                                     "usual_labour_minutes": 60},
-    {"client_id": "d2000000-0000-4000-8000-000000000000", "key": "general-repair",         "name": "General repair",            "requires": [],                                     "usual_labour_minutes": 120}
+    {"client_id": "d2000000-0000-4000-8000-000000000000", "key": "general-repair",         "name": "General repair",            "requires": ["Welding"],                                     "usual_labour_minutes": 120}
   ]
 }
