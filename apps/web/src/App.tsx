@@ -2,6 +2,7 @@ import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
 import { JobsRoutes } from "@modules/jobs/ui";
 import { PeopleRoutes } from "@modules/people/ui";
+import { SchedulingRoutes } from "@modules/scheduling/ui";
 import { useMemo, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
@@ -26,6 +27,8 @@ import { SignIn } from "@/pages/SignIn";
  * role; the database is the real lock.
  *   people     everything under /m/people (its own <Routes>)
  *   customers  its 11 routes (/customers, /sites/..., /equipment/...)
+ *   jobs       everything under /m/jobs (Jobs, Job, Add/Edit job, Mark done, Job types)
+ *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
  */
 
 /**
@@ -101,6 +104,14 @@ export function App() {
           element={
             <WhenOn modules={modules} code="jobs">
               <JobsRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/scheduling/*"
+          element={
+            <WhenOn modules={modules} code="scheduling">
+              <SchedulingRoutes />
             </WhenOn>
           }
         />

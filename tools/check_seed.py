@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 import make_seed_data_sql
-from local_stack import CannotRun, api_url_and_keys, call, list_auth_users, local_sql
+from local_stack import CannotRun, api_url_and_keys, call, list_auth_users, local_sql, test_password
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "supabase" / "seed" / "data"
@@ -286,6 +286,7 @@ def check_database(c: Checks) -> None:
     check_details_and_modules(c, api, service)
     check_people_and_customers(c)
     check_jobs(c)
+    check_assignments(c, api, _anon)
     check_directory(c, api, _anon)
 
 
@@ -458,6 +459,68 @@ def check_jobs(c: Checks) -> None:
         c.that(nxt.get(cid) == n, f"database: {cid}'s next job number should be {n}, is {nxt.get(cid)}")
         c.that(any(r[1] == cid for r in types) and cid in nxt,
                f"database: the Jobs setup step isn't done for {cid} (a job type and a first number)")
+
+
+# Slice (h): scheduling's assignments (overseer 2026-12-06, seed-done-jobs; scheduling's answers):
+# one per scheduled or done job, none for open or cancelled; each scheduled one passes
+# scheduling_check_assignment on its day, asked the app's way by an office person of its business;
+# each done one is on its done_on and passes there too.
+ASSIGNMENTS = {GR: 342, OS: 4}  # 12 + 330, 1 + 3
+CHECKERS = {GR: "priya.raman@grandriver.test", OS: "olive.other@othershop.test"}
+
+
+def assignments_sql() -> str:
+    return (
+        f"select 'a', j.client_id, j.number::text, j.status, a.user_id, (a.work_on - {SHOP_TODAY})::text,"
+        " coalesce((a.work_on = j.done_on)::text, ''), j.id, a.work_on::text"
+        " from public.assignments a join public.jobs j on j.id = a.job_id"
+        " join public.clients cl on cl.id = a.client_id;\n"
+        "select 'n', j.status, count(a.id)::text from public.jobs j"
+        " left join public.assignments a on a.job_id = j.id group by j.status, j.id"
+        " having count(a.id) <> 1 or j.status in ('open', 'cancelled');\n"
+        "select 'x', count(*)::text from public.assignments a join public.jobs j on j.id = a.job_id"
+        " where a.client_id <> j.client_id;\n"
+    )
+
+
+def check_assignments(c: Checks, api: str, anon: str) -> None:
+    rows = local_sql(assignments_sql())
+    got = [r for r in rows if r[0] == "a"]
+    for cid, n in ASSIGNMENTS.items():
+        have = sum(r[1] == cid for r in got)
+        c.that(have == n, f"database: {cid} should have {n} assignments, has {have}")
+    want = {(a["client_id"], str(a["number"]), a["user_id"], str(a["work_day"]))
+            for a in make_seed_data_sql.assignments()}
+    have_set = {(r[1], r[2], r[4], r[5]) for r in got}
+    c.that(have_set == want, "database: assignments (job, person, day) don't match jobs.json "
+           f"({len(want - have_set)} missing, {len(have_set - want)} unexpected)")
+    odd = [r for r in rows if r[0] == "n" and not (r[1] in ("open", "cancelled") and r[2] == "0")]
+    c.that(not odd, "database: every scheduled or done job needs exactly one assignment and open or "
+           f"cancelled jobs none ({len(odd)} jobs don't)")
+    c.that([r[1] for r in rows if r[0] == "x"] == ["0"],
+           "database: an assignment's business differs from its job's")
+    c.that(all(r[6] == "true" for r in got if r[3] == "done"),
+           "database: a done job's assignment must be on its done_on")
+
+    # The cert check, the app's way: signed in as an office person of each business.
+    password = test_password()
+    for cid, email in CHECKERS.items():
+        code, body = call("POST", f"{api}/auth/v1/token?grant_type=password", anon,
+                          {"email": email, "password": password})
+        token = body.get("access_token") if code == 200 and isinstance(body, dict) else None
+        if not token:
+            c.that(False, f"database: {email} couldn't sign in to run the cert check (HTTP {code})")
+            continue
+        bad: list[str] = []
+        mine = [r for r in got if r[1] == cid and r[3] in ("scheduled", "done")]
+        for r in mine:
+            code, problems = call("POST", f"{api}/rest/v1/rpc/scheduling_check_assignment", anon,
+                                  {"job_id": r[7], "on_day": r[8]}, bearer=token)
+            if code != 200 or problems:
+                bad.append(f"{r[2]} {r[3]} (HTTP {code}: {str(problems)[:120]})")
+        c.that(len(mine) == ASSIGNMENTS[cid] and not bad,
+               f"database: {cid}'s assigned jobs must pass scheduling_check_assignment on their day, "
+               f"asked by {email} ({len(mine)} asked; failing: {bad[:5]})")
 
 
 def directory_sql(emails: list[str]) -> str:

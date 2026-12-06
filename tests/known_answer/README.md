@@ -34,8 +34,8 @@ Unit tests (no database): `tests/tools/test_known_answer.py`, run with the tools
 
 ## Phase 1 (slice h)
 
-Real versions of steps 3, 4a, 4b and 4c are written (`real_create_job`, `real_try_schedule`) and
-switch on together once scheduling ships `scheduling_assign` and `scheduling_assignment_v1`.
+Steps 3, 4a, 4b and 4c are real (`real_create_job`, `real_try_schedule`), with scheduling's
+`scheduling_assign` and `scheduling_assignment_v1`. Steps 5 to 8 are still stubs.
 Step 3 is Priya (office) adding the job with the same insert as the Add job screen. Steps
 4a-4c call `scheduling_assign` as the Schedule form does. A refusal counts only for what its
 **message** names: the person, the day, each missing certification, and "<cert> expired on <date>".

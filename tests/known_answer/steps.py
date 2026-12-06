@@ -46,10 +46,10 @@ CREATE_CLIENT = ROOT / "modules" / "backoffice" / "service" / "create_client.py"
 USE: dict[str, str] = {
     "1": "real",    # foundation, Phase 0
     "2": "real",    # foundation, Phase 0
-    "3": "stub",    # jobs, Phase 1 (real version ready: real_create_job; switches with 4a-4c)
-    "4a": "stub",   # scheduling, Phase 1
-    "4b": "stub",   # scheduling, Phase 1
-    "4c": "stub",   # scheduling, Phase 1
+    "3": "real",    # jobs, Phase 1 (slice g; real with 4a-4c from slice h)
+    "4a": "real",   # scheduling, Phase 1 (slice h)
+    "4b": "real",   # scheduling, Phase 1 (slice h)
+    "4c": "real",   # scheduling, Phase 1 (slice h)
     "5": "stub",    # jobs 2, inventory 3
     "6": "stub",    # jobs, Phase 2
     "7": "stub",    # jobs, Phase 2
@@ -185,7 +185,7 @@ def stub_schedule_certified(ctx: Context) -> dict:
 
 
 def stub_check_out(ctx: Context) -> dict:
-    job = ctx.data["job"]
+    job = ctx.data.setdefault("job", {})  # set by step 3 (real or stub); empty when run alone
     stock = {p["part_number"]: p["stock"] for p in gr(rows("parts"))}
     after = {n: stock[n] - q for n, q in PARTS_OUT.items()}
     job.update(status="checked_out", parts=dict(PARTS_OUT))

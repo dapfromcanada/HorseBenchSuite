@@ -147,8 +147,9 @@ class ChainTests(unittest.TestCase):
         for s in steps.STEPS:
             if s.real is not None and steps.version(s) == "real":
                 s = dataclasses.replace(s, real=answer_of(s.id))
-            if broken and s.id in broken:
-                s = dataclasses.replace(s, stub=broken[s.id])  # type: ignore[arg-type]
+            if broken and s.id in broken:  # break whichever version runs
+                which = "real" if s.real is not None and steps.version(s) == "real" else "stub"
+                s = dataclasses.replace(s, **{which: broken[s.id]})  # type: ignore[arg-type]
             out.append(s)
         return out
 
@@ -168,18 +169,19 @@ class ChainTests(unittest.TestCase):
         self.assertEqual(restored, [True], "the closing reset must run")
         return code, result
 
-    def test_phase_0_chain_exits_1_naming_every_stub(self) -> None:
+    def test_phase_1_chain_exits_1_naming_every_stub(self) -> None:
+        # Slice (h): 3, 4a, 4b, 4c real (overseer 2026-12-06); 5 to 8 still stubs.
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (1, "warn"))
-        self.assertEqual(result["counts"], {"checks": 11, "failed": 0, "real": 3, "stub": 8})
-        self.assertEqual(result["summary"], "11 checks, 0 failed; 3 real, 8 stub; exit 1 (stubs)")
+        self.assertEqual(result["counts"], {"checks": 11, "failed": 0, "real": 7, "stub": 4})
+        self.assertEqual(result["summary"], "11 checks, 0 failed; 7 real, 4 stub; exit 1 (stubs)")
         named = [w.split(" ")[0] for w in result["warnings"]]
-        self.assertEqual(named, ["3", "4a", "4b", "4c", "5", "6", "7", "8"])
+        self.assertEqual(named, ["5", "6", "7", "8"])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
-        self.assertEqual(by_step["4a"], "WARN (stub, not checked)")
-        self.assertEqual(by_step["4b"], "WARN (stub, not checked)")
-        self.assertEqual(by_step["3"], "PASS (stub)")
+        self.assertEqual(by_step["4a"], "PASS")
+        self.assertEqual(by_step["4b"], "PASS")
+        self.assertEqual(by_step["3"], "PASS")
         self.assertEqual(by_step["1"], "PASS")
 
     def test_broken_stub_exits_2_and_names_the_step(self) -> None:
@@ -199,7 +201,7 @@ class ChainTests(unittest.TestCase):
         self.assertRegex(str(text), r"(?m)^8  Invoice\s+FAIL$")
         self.assertIn("exit 2 (failed)", str(text))
 
-    def test_broken_blocking_stub_is_a_failure_not_a_warning(self) -> None:
+    def test_a_blocking_step_that_lets_through_is_a_failure(self) -> None:
         def lets_jordan_through(ctx: steps.Context) -> dict:
             return {"blocked": False, "status": "scheduled", "assigned_to": "Jordan Price",
                     "day": "today+2"}
@@ -267,8 +269,9 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(steps.cents(steps.Decimal("6324.5")), 6325)
         self.assertEqual(steps.cents(steps.Decimal("6324.49")), 6324)
 
-    def test_phase_0_uses_real_steps_1_2_9_only(self) -> None:
-        self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"), ["1", "2", "9"])
+    def test_phase_1_uses_real_steps_1_to_4c_and_9(self) -> None:
+        self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"),
+                         ["1", "2", "3", "4a", "4b", "4c", "9"])
         self.assertEqual(set(steps.USE), {s.id for s in steps.STEPS})
 
 

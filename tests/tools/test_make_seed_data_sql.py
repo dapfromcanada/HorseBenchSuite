@@ -47,7 +47,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(self.quiet(["--check"]), 2)
 
     def test_holds_every_row_of_the_data_files(self) -> None:
-        settings, certs, customers, _types, _jobs = embedded(gen.render())
+        settings, certs, customers, _types, _jobs, _assign = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         self.assertEqual(sorted((s["client_id"], s["tracks_certifications"]) for s in settings),
                          [("d1000000-0000-4000-8000-000000000000", True), ("d2000000-0000-4000-8000-000000000000", True)])
@@ -61,7 +61,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
 
     def test_only_the_stored_columns(self) -> None:
-        settings, certs, customers, types, jobs = embedded(gen.render())
+        settings, certs, customers, types, jobs, assign = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual({k for t in types for k in t}, set(gen.JOB_TYPE_KEYS))
@@ -69,6 +69,8 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({k for s in settings for k in s}, set(gen.SETTINGS_KEYS))
         self.assertEqual({k for c in certs for k in c}, set(gen.CERT_KEYS))
         self.assertEqual({k for c in customers for k in c}, set(gen.CUSTOMER_KEYS) | {"sites"})
+        assert isinstance(assign, list)
+        self.assertEqual({k for a in assign for k in a}, set(gen.ASSIGNMENT_KEYS))
 
     def test_customer_and_sites_in_one_block(self) -> None:
         sql = gen.render()
@@ -78,7 +80,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertLess(block.index("insert into public.customer_sites"), block.index("end\n$load$;"))
 
     def test_job_types_and_jobs(self) -> None:
-        _s, _c, _cu, types, jobs = embedded(gen.render())
+        _s, _c, _cu, types, jobs, _a = embedded(gen.render())
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual(len(types), 10)
         general = [t for t in types if t["name"] == "General repair"]
@@ -98,6 +100,21 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(j["cancel_reason"] is not None, j["status"] == "cancelled", j["number"])
         self.assertEqual(max(j["number"] for j in jobs if j["client_id"].startswith("d1")), 1360)
 
+    def test_assignments_one_per_scheduled_or_done_job(self) -> None:
+        # Overseer 2026-12-06: done jobs were scheduled first, so they have one too (346 in all).
+        rows = gen.assignments()
+        jobs = {(j["client_id"], j["number"]): j for j in json.loads(
+            (gen.DATA / "jobs.json").read_text(encoding="utf-8"))["rows"]}
+        self.assertEqual(len(rows), 346)
+        self.assertEqual(sum(jobs[(a["client_id"], a["number"])]["status"] == "scheduled" for a in rows), 13)
+        self.assertEqual(len({(a["client_id"], a["number"]) for a in rows}), len(rows))
+        for a in rows:
+            j = jobs[(a["client_id"], a["number"])]
+            self.assertIn(j["status"], ("scheduled", "done"), a["number"])
+            self.assertEqual((a["user_id"], a["work_day"]), (j["assigned_user_id"], j["scheduled_day"]))
+        self.assertTrue(any(a["client_id"].startswith("d2") for a in rows), "Other Shop needs one")
+        self.assertIn("insert into public.assignments (client_id, job_id, user_id, work_on)", gen.render())
+
     def test_dates_count_from_the_shops_own_day(self) -> None:
         # The screens count days from the shop's date (clients.time_zone). current_date is UTC: from
         # 7 PM to midnight in Toronto it is a day ahead and "Expires in 7 days" read 8 (2026-12-05).
@@ -107,7 +124,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         shop_day = "(now() at time zone cl.time_zone)::date"
         for col in ("issued_day", "expires_day", "done_day"):
             self.assertIn(f"{shop_day} + (r ->> '{col}')::int", code, col)
-        self.assertEqual(code.count("join public.clients cl on cl.id = (r ->> 'client_id')::uuid"), 2)
+        self.assertEqual(code.count("join public.clients cl on cl.id = (r ->> 'client_id')::uuid"), 3)
 
 
 if __name__ == "__main__":
