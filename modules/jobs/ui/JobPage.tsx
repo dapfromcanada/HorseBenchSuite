@@ -149,6 +149,7 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
             </div>
           }
           confirmLabel="Cancel job"
+          cancelLabel="Keep job"
           busyLabel="Cancelling…"
           busy={busy}
           onConfirm={() => void cancel()}

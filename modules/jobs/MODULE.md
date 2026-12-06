@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.1.0 · **Status:** Phase 1 office part built (slice g); scheduling parts come in slice (h) · **Last verified against code:** branch `jobs/phase1`, slice (g) commit
+**Version:** 0.1.0 · **Status:** Phase 1 office part built (slice g); scheduling parts come in slice (h) · **Last verified against code:** branch `jobs/phase1`, seed-blocks commit (2026-12-05)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers` · **Depends on:** foundation, customers, people
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -75,7 +75,7 @@ the "assigned person and date" column, which need scheduling.
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
 | Jobs (`/m/jobs`): number, status, customer, site, job type, due; search number/customer/machine; status filter; Add job | List | `JobsList.tsx` |
-| Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; Edit job, Cancel job (asks, optional reason) | Detail | `JobPage.tsx` |
+| Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; Edit job, Cancel job (asks, optional reason; buttons "Cancel job" / "Keep job") | Detail | `JobPage.tsx` |
 | Add / Edit job (`/m/jobs/new`, `/m/jobs/job/:jobId/edit`) | Form | `JobForm.tsx` |
 | Job types (`/m/jobs/types`, the setup step's screen): list, archive / bring back, first or next job number | List | `JobTypes.tsx` |
 | Add / Edit job type (`/m/jobs/types/new`, `/m/jobs/types/:typeId`) | Form | `JobTypes.tsx` |
@@ -87,22 +87,17 @@ each message is word for word in the migration).
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | sent 2026-12-05 |
+| mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | done: shell b7d03a1 (merged here) |
 
 ## Known limits
 
-- pgTAP files carry the fake shop's job types and 9 of its jobs (`-- UNTIL THE SEED HAS THEM`),
-  added only when the seed has none; removed once shell's seed loads them.
 - Two saves at the same moment: pgTAP can only save two in one statement. Tried by hand with two
   real connections as Priya (2026-12-05): the second waited about 3.4 s for the first to commit,
   then got 1362 after the first's 1361; next number 1363.
-- The fake shops' setup list shows "Jobs" not done until the seed loads job types and jobs; so
-  Home's "Finish setting up" shows for Dana, which 12 Setup/Home screenshot tests and one e2e test
-  catch until then.
-- Other Shop's only job type needs no certification, so `job_type_certifications` has no Other
-  Shop row in the data file and foundation's isolation test fails for it until one is added.
+- pgTAP tests use the seeded fake shop (shell's `job_types.json`, `jobs.json`); they need `npx supabase db reset` first.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-05: slice (g): four tables, numbers, rules, `jobs_cancel`, `jobs_save_job_type`, setup step, two views, five screens; version 0.1.0
+- 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"
