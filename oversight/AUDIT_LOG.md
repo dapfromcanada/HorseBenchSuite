@@ -501,3 +501,40 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
   right. Fixed my probe.
 - **Screenshots:** 6 changed (customers list), approved by Derek 2026-12-06.
 - #52 fixed. Slice (g) done.
+
+## 2026-12-06: check of slice (h) scheduling (shell/phase1-scheduling `bab1ee5`, merged `b337c7a`)
+
+- **What it holds:** foundation `80b66c3` (`foundation_client_today()`, 0.2.0); jobs `dba3333`,
+  `e867c54`, `b3a4ed7`, `1b62531` (mark scheduled/unscheduled/done, 0.2.0, Derek's words, the
+  no-argument `foundation_client_today()` bug fixed); scheduling `fad2325`, `d20fa45` (0.1.0;
+  test 32 independent of the seed; phone search row); shell `6d635de`, `af9b1ef`, `b80e1df`,
+  `bab1ee5` (346 assignments, check_seed, routes, known answer 3, 4a-4c real, screenshots).
+- **Full run after a fresh reset, overseer's own copy [measured]:** pgTAP 26 files, 1559 PASS;
+  Playwright 174 passed; check_seed 163 passed; tools OK; sync, types, build pass; foundation
+  Python 30 OK; backoffice Python 22 OK; node 45 pass; probes 38/38, 44/44, 7/7 and new slice (h)
+  49/49; known-answer 11 checks, 0 failed, 7 real, 4 stub (exit 1). The merged tree is the
+  tested tree.
+- **My own script's slip, not the app's:** the first check_seed run couldn't sign Olive in
+  because my script skipped `set_test_passwords` after the reset; with it, 163 passed. Script fixed.
+- **Test changes, checked [confirmed]:** foundation `roles.sql` and jobs `setup.sql` expect the
+  new versions (0.2.0); the known-answer runner's own unit tests moved from "3 real / 8 stub" to
+  "7 real / 4 stub". No expected answer changed. Scheduling's test 32 deletes the seeded row first
+  and still proves our side may load a past day.
+- **Bug caught before merge [confirmed]:** jobs' `jobs_mark_done` called the no-argument
+  `foundation_client_today()` inside a security definer function, where foundation treats the
+  caller as our side and refuses: every mark done was refused (a block, not a wrong OK). Found by
+  scheduling's test; fixed in `1b62531` with a stricter stand-in test.
+- **Screenshots:** 24 new (schedule, my-schedule, schedule-form-refused, mark-done), 12 changed
+  (job, jobs), approved by Derek 2026-12-06.
+- #54: fixed for the seed, tests and every new date rule (shared `foundation_client_today()`;
+  probes in Kiritimati and Pago Pago zones). Closed.
+- **Phase 1 done.**
+
+55. **[confirmed]** `foundation_client_today()` with no argument refuses inside any security
+    definer function (the caller counts as our side). Jobs hit it; scheduling avoided it. Its
+    MODULE.md says to use the `(client_id)` form in triggers, but not in definer functions.
+    **Open, minor:** foundation to say so plainly in MODULE.md and DEPENDENCIES.md.
+56. **[confirmed]** Scheduling SPEC "Live problems" says `jobs_mark_done` for today+2 refuses,
+    but a future done date is refused anyway, so that test would pass for the wrong reason.
+    Scheduling tests it with the done day today and the cert expired yesterday instead. **Open,
+    minor:** reword the SPEC line when the SPEC next changes (Derek's OK).
