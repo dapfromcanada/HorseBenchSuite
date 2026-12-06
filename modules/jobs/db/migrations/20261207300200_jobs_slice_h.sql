@@ -4,6 +4,7 @@
 --   jobs_mark_scheduled(job_id)     open -> scheduled (a scheduled job: checks only, for a move)
 --   jobs_mark_unscheduled(job_id)   scheduled -> open (an open job: nothing)
 --   jobs_mark_done(job_id, done_on, labour_minutes, note)   scheduled -> done
+--   module_versions jobs 0.2.0
 --
 -- The seam with scheduling (agreed by mail, 2026-12-06-jobs-seam-proposal.md): scheduling's
 -- scheduling_assign / scheduling_unassign call the first two; mark done calls scheduling's
@@ -13,11 +14,14 @@
 -- plpgsql body, which Postgres looks up when it runs, not when it's created, so this migration
 -- doesn't need scheduling's to exist first (nor the other way round).
 --
--- "Today" is the shop's own date, foundation_client_today() (finding #54), never current_date.
+-- "Today" is the shop's own date, foundation_client_today(client_id) (finding #54), never current_date.
 --
 -- All three are security definer, like jobs_cancel: they check the caller themselves (who, own
 -- business, the move), then change the row as our side, which jobs_rules allows. The audit row
 -- still names the caller (auth.uid()).
+
+insert into public.module_versions (module, version) values ('jobs', '0.2.0')
+  on conflict (module) do update set version = excluded.version, updated_at = now();
 
 -- The job, locked, if it's the caller's business's; refuses done and cancelled jobs.
 create function public.jobs_open_or_scheduled(job_id uuid)
@@ -149,7 +153,9 @@ begin
   if jobs_mark_done.done_on is null then
     raise exception 'Choose the done date.' using errcode = '23514';
   end if;
-  if jobs_mark_done.done_on > public.foundation_client_today() then
+  -- The business named: inside this security definer function current_user is postgres, which
+  -- foundation_client_today() treats as our side and refuses (found by scheduling, 2026-12-06).
+  if jobs_mark_done.done_on > public.foundation_client_today(me) then
     raise exception 'The done date can''t be in the future.' using errcode = '23514';
   end if;
   if jobs_mark_done.labour_minutes is null or jobs_mark_done.labour_minutes < 0 then
