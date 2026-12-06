@@ -6,7 +6,7 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { dateWords, db, loadNames, must, useCanChange, useLoad } from "./data";
+import { dateWords, db, loadAssignments, loadNames, must, useCanChange, useLoad, type AssignmentView } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
 import { matchesSearch, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
@@ -23,15 +23,18 @@ type Row = {
   machine: string;
   serial: string;
   jobType: string;
+  assigned: AssignmentView | null;
 };
+
+type Data = { rows: Row[]; scheduleLoaded: boolean };
 
 /**
  * Jobs (SPEC "Screens": List page). Number, status badge, customer, site, job type, due; newest
  * first. Search by number, customer or machine (name or serial); filter by status. "Add job" for
  * an Admin or office person; a tech sees the list read-only.
  *
- * Not shown yet: "assigned person and date". It comes from scheduling (slice h); an empty column
- * would read as "nobody assigned", a wrong answer.
+ * "Assigned": person and day from scheduling_assignment_v1. If that view can't be read the column
+ * isn't shown at all: an empty column would read as "nobody assigned", a wrong answer.
  */
 export function JobsList() {
   const canChange = useCanChange();
@@ -39,10 +42,11 @@ export function JobsList() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
 
-  const load = useCallback(async (): Promise<Row[]> => {
-    const [jobs, names] = await Promise.all([
+  const load = useCallback(async (): Promise<Data> => {
+    const [jobs, names, assignments] = await Promise.all([
       db().from("jobs").select("id, number, status, due_on, customer_id, site_id, equipment_id, job_type_id").order("number", { ascending: false }),
       loadNames(),
+      loadAssignments(),
     ]);
     const rows = (must(jobs) ?? []) as {
       id: string;
@@ -55,7 +59,7 @@ export function JobsList() {
       job_type_id: string;
     }[];
     const name = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name ?? "";
-    return rows.map((j) => {
+    const out = rows.map((j) => {
       const machine = names.machines.find((m) => m.id === j.equipment_id);
       return {
         id: j.id,
@@ -67,14 +71,16 @@ export function JobsList() {
         machine: machine?.name ?? "",
         serial: machine?.serial ?? "",
         jobType: name(names.types, j.job_type_id),
+        assigned: assignments?.get(j.id) ?? null,
       };
     });
+    return { rows: out, scheduleLoaded: assignments !== null };
   }, []);
   const { state, reload } = useLoad(load, "JOBS-LIST", SCREEN, "We couldn't find your jobs.");
 
   const rows = useMemo(() => {
     if (state.status !== "ready") return [];
-    return state.data.filter((r) => (!status || r.status === status) && matchesSearch(r, search));
+    return state.data.rows.filter((r) => (!status || r.status === status) && matchesSearch(r, search));
   }, [state, search, status]);
 
   const actions = canChange ? (
@@ -105,8 +111,10 @@ export function JobsList() {
       Job {r.number}
     </Link>
   );
+  const withSchedule = state.data.scheduleLoaded;
+  const assignedWords = (r: Row) => (r.assigned ? `${r.assigned.person_name}, ${dateWords(r.assigned.work_on)}` : "");
   const nothing =
-    state.data.length === 0 ? (
+    state.data.rows.length === 0 ? (
       <Note testId="jobs-empty">{canChange ? "No jobs yet. Add your first job." : "No jobs yet."}</Note>
     ) : rows.length === 0 ? (
       <Note>No jobs match. Try other words, or another status.</Note>
@@ -118,7 +126,7 @@ export function JobsList() {
       testId="screen-jobs"
       actions={actions}
       intro={
-        state.data.length > 0 ? (
+        state.data.rows.length > 0 ? (
           <SearchRow value={search} onChange={setSearch} label="Search by job number, customer or machine">
             <SelectField
               id="job-status"
@@ -133,7 +141,7 @@ export function JobsList() {
       }
       empty={nothing}
       table={
-        <ListTable head={["Job", "Status", "Customer", "Site", "Job type", "Due"]}>
+        <ListTable head={["Job", "Status", "Customer", "Site", "Job type", "Due", ...(withSchedule ? ["Assigned"] : [])]}>
           {rows.map((r) => (
             <tr key={r.id} data-testid="job-row">
               <ListCell>{link(r)}</ListCell>
@@ -142,6 +150,7 @@ export function JobsList() {
               <ListCell>{r.site}</ListCell>
               <ListCell>{r.jobType}</ListCell>
               <ListCell>{dateWords(r.due_on)}</ListCell>
+              {withSchedule ? <ListCell>{assignedWords(r)}</ListCell> : null}
             </tr>
           ))}
         </ListTable>
@@ -154,7 +163,7 @@ export function JobsList() {
               testId="job-card"
               title={link(r)}
               badge={badge(r)}
-              facts={[r.customer, r.jobType, r.due_on ? `Due ${dateWords(r.due_on)}` : ""].filter(Boolean).join(" · ")}
+              facts={[r.customer, r.jobType, r.due_on ? `Due ${dateWords(r.due_on)}` : "", withSchedule ? assignedWords(r) : ""].filter(Boolean).join(" · ")}
             />
           ))}
         </ListCards>
