@@ -37,4 +37,18 @@ passing, a merge and `oversight/STATUS.md` updated.
 | each | Seed loaders, routes and menu wiring, the known-answer steps as they turn real | shell session | `check_seed.py` and the runner pass after each slice |
 
 Phase 1 is done when the known-answer runner shows steps 1 to 4c real and passing, and a job on
-the fake shop goes open → scheduled (to a certified person only) → done.
+the fake shop goes open → scheduled (to a certified person only) → done. **Done 2026-12-06.**
+
+## Phase 2 build order (DRAFT 2026-12-06, waiting for Derek)
+
+Specs: the "Phase 2" parts at the end of `modules/jobs/SPEC.md` and `modules/scheduling/SPEC.md`.
+
+| Slice | What | Who | Done when |
+| --- | --- | --- | --- |
+| (i) | jobs: check-out, check-in (exactly once, needs review), review, the photo folder; scheduling: recall and "out means frozen". Database only | jobs and scheduling sessions, side by side (they agree the seam by mail, as in (h)); foundation adds the photo folder to the isolation test | their tests pass, including every needs-review case and the isolation test |
+| (j) | The offline app: installable, opens with no signal, keeps packets and unsynced work on the device, syncs by itself; jobs' field screens and office additions; scheduling's Recall dialog | shell session (offline app), jobs and scheduling sessions (screens) | the Playwright offline test passes with the network cut; known-answer steps 5 to 7 real |
+| each | Seed (a few jobs out on tablets, one recalled), routes, the known-answer steps | shell session | `check_seed.py` and the runner pass after each slice |
+
+Phase 2 is done when a job is taken out, worked with the network cut, and lands on the job
+exactly once when the network is back, and work that can't be applied is kept and flagged,
+never lost.

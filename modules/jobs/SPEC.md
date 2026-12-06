@@ -159,3 +159,139 @@ None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, ca
 - 2026-12-06: mark done's messages for every certification problem and an inactive person,
   "Choose the done date.", and the two status backstops added (Derek approved). From the jobs
   session in slice (h) (`dba3333`)
+- 2026-12-06: Phase 2 part drafted below (overseer). **Not approved yet**; nothing in it is built
+  until Derek approves it
+
+---
+
+# Phase 2: field work (check-out, offline work, check-in) · DRAFT, not approved
+
+**Status:** draft by the overseer 2026-12-06, waiting for Derek · **Depends on:** Phase 1 of
+jobs, `scheduling` (the check and recall), `people` (through scheduling), `foundation`
+(`foundation_client_today`), shell (the offline app). Phase 1 above stays as it is.
+
+## Goal, in one sentence
+
+A certified tech takes a scheduled job onto a tablet, does the work with no signal (time, notes,
+photos, "finished"), and when the tablet is back online the work lands on the job exactly once;
+nothing typed on the tablet is ever lost, and nothing marks a job done that the check would refuse.
+
+## Decisions this part is built on
+
+| Decision | Why | Where it's recorded |
+| --- | --- | --- |
+| A check-out is a **packet** (JSON) of just that job's facts, sent to the device; check-in sends the work back and is saved in **one transaction** | Business plan, Field work: "Check-out packet (JSON) to the tablet; offline work; check-in sync in one transaction" (Decided) | business plan |
+| **Phones are online-only** (no check-out); check-out is for tablets | Business plan, Field work (Decided) | business plan |
+| Check-out runs the certification check **for the assignment's day**, and check-in runs it again **for the done day**; neither can be skipped | Root `CLAUDE.md` worst bug #2; `modules/jobs/CLAUDE.md` ("can't be checked out to a tech without the certifications") | jobs `CLAUDE.md` |
+| **Work from the tablet is never thrown away.** If it can't be applied (recalled job, a failed check, a done day outside the check-out), it is saved as "needs review", named, and the job is not changed | `docs/DECISIONS.md` 2026-12-01 ("rejected offline work stays on the device, flagged, never lost"); jobs `CLAUDE.md` | DECISIONS, jobs `CLAUDE.md`; **Q1, Q2 below** |
+| **Exactly once**: every item made on the tablet (the check-in, each time entry, note, photo) carries an id made on the tablet; sending the same check-in twice changes nothing the second time | Known answer step 7 ("on the job exactly once"); a tablet may lose signal halfway through a sync and send again | known answer SPEC |
+| Each check-in is checked against **this business and this person**: another business's `client_id`, or a person other than the one who checked out, is refused and stays on the tablet, flagged | `docs/DECISIONS.md` 2026-12-01 (client_id rejected, never fixed) | DECISIONS |
+| Photos go to file storage under the business's own folder, behind the same wall as the tables | Root `CLAUDE.md` worst bug #1 | this part |
+| Parts used come with `inventory` in Phase 3, not here | Phase 3 owns parts and stock; **Q3 below** (known answer) | PLAN; **Q3** |
+
+## In scope / not in scope
+
+**In:** check-out of a scheduled job by its assigned person; the packet; offline time entries,
+notes and photos; "Finish job" with a done day; check-in (online again) that marks the job done
+when every check passes; "needs review" work and the office's review; the office seeing who has
+which job out; the archived packet for audit; recall's effect on jobs (scheduling starts it).
+
+**Not in (and where it goes):** parts used and stock: Phase 3 (inventory). Checklists, customer
+sign-off, PDF report: later (plan: Draft / Planned). Several techs on one job, part-way syncs
+("save progress to the office" without finishing): later. Device management and the field-kit
+tablet setup: later (plan: Field kit). Phones: online only, as in Phase 1.
+
+## Tables (all client data, `foundation_protect_table`, audited)
+
+| Table | What one row is | Columns (type, rule) |
+| --- | --- | --- |
+| `job_checkouts` | One job taken onto one device | `id`; `client_id`; `job_id`; `user_id` (who took it); `device_id` text (made by the device, stored in its browser); `work_on` (the assignment's day at check-out); `packet` jsonb (exactly what was sent, kept for audit); `state` (`out`, `checked_in`, `recalled`); `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`. **At most one `out` row per job** |
+| `job_checkins` | One check-in received from a device | `id` (made on the device: the exactly-once key); `client_id`; `checkout_id`; `received_at`; `outcome` (`applied`, `needs_review`); `problems` text[] (plain-words reasons, empty when applied); `done_on`; `reviewed_by`, `reviewed_at`, `review_note` |
+| `job_time_entries` | Time worked, entered on the tablet | `id` (made on the device); `client_id`; `job_id`; `checkin_id`; `user_id`; `work_on` date; `minutes` int > 0 |
+| `job_notes` | A note written on the tablet | `id` (device); `client_id`; `job_id`; `checkin_id`; `user_id`; `body` text, required; `written_at` |
+| `job_photos` | A photo taken on the tablet | `id` (device); `client_id`; `job_id`; `checkin_id`; `user_id`; `storage_path` (`<client_id>/<job_id>/<id>.jpg`); `taken_at`; `caption` optional |
+
+`jobs.status` gains `checked_out` (between `scheduled` and `done`). Rows from a `needs_review`
+check-in are kept but **don't count on the job** (time, notes, photos shown under "Needs review")
+until the office reviews them.
+
+## Functions and views
+
+| Name | Does | Who uses it |
+| --- | --- | --- |
+| `jobs_check_out(job_id, device_id)` | Refuses unless: the caller is the job's assigned, active person; the job is `scheduled`; `scheduling_check_assignment(job_id, work_on)` finds no problem; no other `out` check-out. Then saves the check-out, moves the job to `checked_out`, returns the packet | the tablet |
+| `jobs_check_in(checkin jsonb)` | One transaction. Same check-in id again: returns the first answer, changes nothing. Otherwise saves the check-in and every item, then **applies** it (job `done`, `done_on`, minutes summed, `done_by` the tech) only if all of these hold, else saves it as `needs_review` naming each failure: the check-out is still `out` (not recalled); the `client_id` and person match the check-out; the done day is between the check-out day and today (the shop's date); `scheduling_check_assignment(job_id, done_on)` finds no problem; every photo listed is in storage | the tablet's sync |
+| `jobs_review_field_work(checkin_id, note)` | Office marks a `needs_review` check-in reviewed, with a note. **It never changes the job's status**: to finish the job, the office uses the normal Schedule / Mark done, which run their own checks | the Job page |
+| `jobs_mark_recalled(job_id, reason)` | Called only by scheduling's recall: the `out` check-out becomes `recalled`, the job goes back to `scheduled` | `scheduling` |
+| `jobs_field_work_v1` (view) | Per job: applied time entries, notes, photos (and needs-review ones, marked) | the Job page; later `money`, `reports` |
+| `jobs_checkout_v1` (view) | Who has which job out, since when, on which device | Job page, Jobs list, scheduling |
+
+Storage: one bucket `job-photos`; a person can read and write only under their own business's
+folder; app users can't delete. The isolation test covers it.
+
+## Rules to enforce
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| Only the assigned person checks out | Another tech, or the office | "Only the person assigned to this job can take it out." |
+| Only a scheduled job | Open, done, cancelled, or already out | "Only a scheduled job can be taken out." / "This job is already out on Tom Kowalczyk's tablet." |
+| Certified for the work day | The check finds a problem | scheduling's sentence: "Tom Kowalczyk can't do this job on Dec 15, 2026: Lockout/tagout expired on Dec 12, 2026." |
+| Phones don't check out | Check-out from a phone (the app checks this; the database can't tell a phone from a tablet, so it is a screen rule, not a safety rule) | "Use a tablet to take a job out. On a phone, mark it done online." |
+| A checked-out job stays put | Schedule move, take off schedule, cancel, edit, Mark done online while `out` | "This job is out on Tom Kowalczyk's tablet. Recall it first." |
+| Check-in from the right person and business | Different person or business | Not applied, kept on the tablet, flagged: "This work belongs to someone else. It's kept on this tablet; ask the office." |
+| Done day inside the check-out | Before the check-out day or after today | Saved, needs review: "The done day (Dec 20, 2026) is outside the time this job was out." |
+| Certified on the done day | Check fails for `done_on` | Saved, needs review, with mark done's sentence ("…Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.") |
+| Recalled before it synced | Check-out is `recalled` | Saved, needs review: "This job was recalled on Dec 9, 2026 before this work arrived." |
+| Every photo arrived | A listed photo isn't in storage | Whole check-in refused (nothing saved, all kept on the tablet): "A photo didn't upload. It will try again." |
+
+## The tablet (built by shell, screens by jobs)
+
+- **Field screens** (jobs' `ui/`): "My jobs" (assigned to me, with Take out); the job on the
+  tablet (details from the packet; Add time, Add note, Take photo, Finish job with the done day,
+  today by default); the offline banner always showing sync state ("Offline · 1 job not synced").
+- **The offline app** (shell, `apps/web`): installs as an app (PWA), opens with no signal, keeps
+  packets and unsynced work on the device (IndexedDB), syncs on its own when back online
+  (photos first, then `jobs_check_in`), and deletes local copies **only after** the server's
+  answer is saved. Signing out with unsynced work is refused: "1 job isn't synced yet. Connect
+  to the internet first."
+- Photos are shrunk on the tablet before saving (long side 2000 px, JPEG).
+
+## Screens (office)
+
+| Screen | Layout | What it must do |
+| --- | --- | --- |
+| Job page additions | Detail page | "Out on Tom Kowalczyk's tablet since …"; a Field work tab (time, notes, photos); a red "Needs review" badge and the reasons, with Reviewed (note) |
+| Jobs list | List page | Status `checked_out` badge ("Out"); filter "Needs review" |
+
+## Tests
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Isolation | foundation's `isolation.sql` + a storage check | The five tables and the photo folder: each fake shop sees only its own |
+| Check-out | `modules/jobs/db/tests/checkout.sql` | Tom checks out a scheduled job certified for its day; Jordan (not assigned) refused; a job whose cert lapses before its day refused with the sentence; a second check-out refused |
+| Check-in | `modules/jobs/db/tests/checkin.sql` | Applied: job `done`, minutes summed, note and photo once; the same check-in sent twice: nothing doubled; each needs-review case above saved, job unchanged, reason named; another business's check-in refused |
+| Offline | Playwright `apps/web/tests/offline.spec.ts` | With the network cut: take out, add 3.5 h, a note and a photo, finish; reload with no network: still there; network back: synced once; local copies gone only after the answer |
+| Known answer | steps 5, 6, 7 (see **Q3**) | 5: `checked_out`; 6: saved on device, not synced; 7: `done`, 3.5 h, 1 photo, the note, exactly once |
+| Screens | Playwright | Field screens (tablet, light/dark, Shop floor skin), Job page additions |
+
+## Done when (Phase 2)
+
+- [ ] Tables, storage folder and functions above, with row rules, audit and isolation
+- [ ] Every rule refuses or flags with its message; nothing typed on a tablet is lost
+- [ ] The offline test passes with the network cut; sync is exactly once
+- [ ] Known-answer steps 5 to 7 real for their Phase 2 parts (Q3)
+- [ ] Screens built; images approved by Derek; `module_versions` jobs `0.3.0`; full suite passes
+
+## Open questions for Derek (Phase 2)
+
+- **Q1. Work that arrives after a recall** (business plan: Proposed). *Recommended:* keep it, flag
+  it "needs review", don't change the job; the office reads it and marks it reviewed. The office
+  never "merges" it into a job automatically.
+- **Q2. A failed check or a wrong done day at check-in.** *Recommended:* same as Q1: the work is
+  saved and flagged, the job is not marked done; the office reschedules and marks done the normal
+  way. (Refusing outright would leave the work stuck on the tablet.)
+- **Q3. Parts in the known-answer steps 5 to 7.** Parts come with inventory in Phase 3.
+  *Recommended:* split the parts checks into their own lines (5p, 6p, 7p, inventory, Phase 3),
+  so steps 5 to 7 can be real now. No expected answer changes; only which phase checks it.
+- **Q4. Which devices may check out.** *Recommended for Phase 2:* any tablet-sized touch device
+  the tech is signed in on; a proper "registered tablets" list comes with the field kit later.

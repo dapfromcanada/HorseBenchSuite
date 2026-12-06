@@ -128,3 +128,61 @@ None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no 
 - 2026-12-05: first draft (overseer), from the business plan, the fake shop data and
   `tests/known_answer/SPEC.md`
 - 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here
+- 2026-12-06: Phase 2 part (recall) drafted below (overseer). **Not approved yet**. Also
+  proposed with it: the "Live problems" test line above should test mark done with the done day
+  today and the cert expired yesterday, since a future done day is refused anyway (finding 56)
+
+---
+
+# Phase 2: recall · DRAFT, not approved
+
+**Status:** draft by the overseer 2026-12-06, waiting for Derek · **Depends on:** jobs Phase 2
+(`job_checkouts`, `jobs_mark_recalled`)
+
+## Goal, in one sentence
+
+The office can take back a job that is out on a tablet, so it can be moved, given to someone
+else or cancelled, without losing whatever the tablet sends later.
+
+## Decisions
+
+| Decision | Why | Where |
+| --- | --- | --- |
+| Recall belongs to scheduling; the check-out row belongs to jobs | Business plan: "Scheduling: Recall a checked-out job" (Decided); jobs owns field check-out (`docs/DEPENDENCIES.md`) | business plan, DEPENDENCIES |
+| While a job is out, the schedule can't change until it is recalled | Otherwise the tablet's work could land on a job given to someone else | this part |
+| Work the tablet sends after a recall is kept and flagged (jobs' rule) | Jobs Phase 2, Q1 | jobs SPEC |
+
+## Functions
+
+| Name | Does | Who |
+| --- | --- | --- |
+| `scheduling_recall(job_id, reason)` | Office only. Job must be `checked_out`. Calls `jobs_mark_recalled`: the job is back to `scheduled` with the same person and day, and the tablet is told at its next sync ("Recalled by the office: <reason>"). A reason is required | Job page |
+| Changes to `scheduling_assign` / `_unassign` / `_cancel_job` | Refused while the job is out: "This job is out on Tom Kowalczyk's tablet. Recall it first." | |
+| `scheduling_assignment_v1` | Adds `checked_out` (true/false) and the device's owner, read from jobs' `jobs_checkout_v1` | Schedule list |
+
+## Rules
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| Only the office recalls | A tech recalls | "Only an admin or office staff can change the schedule." |
+| Only a job that is out | Recall of a job that isn't out | "This job isn't out on a tablet." |
+| A reason | No reason | "Say why you're recalling it." |
+| Out means frozen | Move, take off, cancel while out | "This job is out on Tom Kowalczyk's tablet. Recall it first." |
+
+## Screens
+
+Schedule list: an "Out" badge on jobs out on a tablet. Job page (jobs' page, scheduling's piece):
+"Recall" with a reason box, confirmed: "Recall job 1361 from Tom Kowalczyk's tablet?" /
+"Recall" / "Keep it out".
+
+## Tests
+
+`modules/scheduling/db/tests/recall.sql`: office recalls an out job (back to `scheduled`, same
+person and day); a tech is refused; recall of a job not out refused; move, take off and cancel
+refused while out and allowed after recall; then a check-in for the recalled check-out is saved
+as needs review (with jobs). Playwright: the Recall dialog.
+
+## Done when (Phase 2)
+
+- [ ] Recall and the "out means frozen" rules, tested both ways
+- [ ] `module_versions` scheduling `0.2.0`; full suite passes; screens approved by Derek
