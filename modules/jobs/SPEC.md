@@ -83,8 +83,9 @@ All client data, set up with `foundation_protect_table`, audited.
 | Numbers come from the database | Insert or update that sets `number` | "Job numbers are given automatically." |
 | Status only through functions | Any direct change of `status`, `done_on`, `done_by` | "Use Mark done, Schedule or Cancel to change a job's status." |
 | Done needs a valid assignment | Mark done on a job that isn't scheduled | "Schedule this job before marking it done." |
-| Done only by someone certified that day | The assigned person lacks, or has an expired, certification on `done_on` | "Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day." (from people's check, through scheduling) |
-| Done details are sensible | `labour_minutes` missing or negative; `done_on` in the future | "Add the time worked." / "The done date can't be in the future." |
+| Done only by someone certified that day | The assigned person lacks, or has an expired, not yet valid or archived certification on `done_on`, or isn't active | "Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day." (from people's check, through scheduling). Also "… Welding isn't valid until Jan 4, 2027. …", "… Hydraulics repair is missing. …", "… Lockout/tagout is archived. …"; several joined "A, B and C"; "Sofia Duarte isn't an active member of this business. This job can't be marked done for that day." |
+| Done details are sensible | `labour_minutes` missing or negative; `done_on` missing or in the future | "Add the time worked." / "Choose the done date." / "The done date can't be in the future." |
+| Status moves match the schedule (backstops behind scheduling's own messages) | `jobs_mark_scheduled` without a valid assignment; `jobs_mark_unscheduled` while still assigned | "This job has no valid assignment, so it can't be scheduled." / "Take the job off the schedule first." |
 | Who marks done | A tech marks done a job assigned to someone else | "Only the person assigned, an admin or office staff can mark this job done." |
 | Done is final in Phase 1 | Any change to a done or cancelled job | "This job is done and can't be changed." / "This job is cancelled and can't be changed." |
 | A job type's certifications are the business's own, not archived | Adding an archived or another business's kind | people's messages; the wall's "This record belongs to another business." |
@@ -155,3 +156,6 @@ None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, ca
 - 2026-12-05: four rules and their messages added (Derek): cancel only unscheduled jobs through
   `jobs_cancel`; jobs and job types aren't deleted; the next job number's limits; job type names
   unique including archived ones. Found by the jobs session in slice (g) (`e89fa45`)
+- 2026-12-06: mark done's messages for every certification problem and an inactive person,
+  "Choose the done date.", and the two status backstops added (Derek approved). From the jobs
+  session in slice (h) (`dba3333`)
