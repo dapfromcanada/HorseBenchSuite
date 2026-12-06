@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slices g and h); slice (h) tested against stand-ins until scheduling is merged · **Last verified against code:** branch `jobs/phase1`, slice (h) commit (2026-12-06)
+**Version:** 0.2.0 · **Status:** Phase 1 built (slices g and h); slice (h) tested against stand-ins until scheduling is merged · **Last verified against code:** branch `jobs/phase1`, slice (h) commit (2026-12-06)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -50,7 +50,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `jobs_save_job_type(job_type_id, name, usual_labour_minutes, kind_ids)` | a type and its whole certification list, all or nothing | the Job type form |
 | `jobs_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
 
-Module row `jobs` (core); `module_versions` jobs `0.1.0`; setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.2.0` (slice h); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -109,7 +109,7 @@ each message is word for word in the migration).
 | --- | --- | --- | --- |
 | mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | done: shell b7d03a1 (merged here) |
 | mail | jobs ↔ scheduling | The slice (h) seam (functions, view, check columns, form route) | agreed 2026-12-06 |
-| mail | jobs → overseer | Version bump for slice (h)? Left at 0.1.0 (setup.sql expects it) | asked 2026-12-06 |
+| mail | jobs → overseer | Version bump for slice (h) | done: 0.2.0 (overseer, 2026-12-06) |
 
 ## Known limits
 
@@ -129,3 +129,4 @@ each message is word for word in the migration).
 - 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"; the four rules Derek approved are named with their tests
 - 2026-12-05: tests count seeded dates from the shop's date, not `current_date` (merged shell 5f6dba4)
 - 2026-12-06: slice (h): `jobs_mark_scheduled`, `jobs_mark_unscheduled`, `jobs_mark_done`; Mark done form; Job page assigned person, Schedule / Move / Take off schedule / Mark done; Jobs list Assigned column
+- 2026-12-06: version 0.2.0 for slice (h)

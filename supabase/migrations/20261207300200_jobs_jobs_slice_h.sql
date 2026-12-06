@@ -4,6 +4,7 @@
 --   jobs_mark_scheduled(job_id)     open -> scheduled (a scheduled job: checks only, for a move)
 --   jobs_mark_unscheduled(job_id)   scheduled -> open (an open job: nothing)
 --   jobs_mark_done(job_id, done_on, labour_minutes, note)   scheduled -> done
+--   module_versions jobs 0.2.0
 --
 -- The seam with scheduling (agreed by mail, 2026-12-06-jobs-seam-proposal.md): scheduling's
 -- scheduling_assign / scheduling_unassign call the first two; mark done calls scheduling's
@@ -18,6 +19,9 @@
 -- All three are security definer, like jobs_cancel: they check the caller themselves (who, own
 -- business, the move), then change the row as our side, which jobs_rules allows. The audit row
 -- still names the caller (auth.uid()).
+
+insert into public.module_versions (module, version) values ('jobs', '0.2.0')
+  on conflict (module) do update set version = excluded.version, updated_at = now();
 
 -- The job, locked, if it's the caller's business's; refuses done and cancelled jobs.
 create function public.jobs_open_or_scheduled(job_id uuid)
