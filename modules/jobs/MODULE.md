@@ -33,7 +33,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `scheduling_assignment_v1` | scheduling | Who is assigned when (Jobs list, Job page, Mark done); `problems` text[] for the "Problem" badge; mark scheduled / unscheduled check a row exists |
 | `scheduling_check_assignment(job_id, on_day)` | scheduling | Mark scheduled (for `work_on`) and mark done (for `done_on`): no rows = fine; read by column name |
 | `scheduling_unassign`, `scheduling_cancel_job` (RPC), route `/m/scheduling/job/:jobId` | scheduling | The Job page's Take off schedule, Cancel job (scheduled), Schedule and Move |
-| `foundation_client_today()` | foundation | Mark done: "in the future" means after the shop's own today |
+| `foundation_client_today(client_id)` | foundation | Mark done: "in the future" means after the shop's own today. The business is passed: inside the definer function the no-argument form sees "our side" and refuses |
 | `foundation_client_v1.time_zone` | foundation | The Mark done form's default date: the shop's today (`todayIn` in `ui/rules.ts`) |
 | `customers.client_id`, `certification_kinds.client_id` (tables) | customers, people | **Our side only** (seed, scripts: no signed-in business, so the views show nothing): the business check on a job's customer and a job type's certification. In `docs/DEPENDENCIES.md` |
 
@@ -116,7 +116,7 @@ each message is word for word in the migration).
 - Two saves at the same moment: pgTAP can only save two in one statement. Tried by hand with two
   real connections as Priya (2026-12-05): the second waited about 3.4 s for the first to commit,
   then got 1362 after the first's 1361; next number 1363.
-- `marks.sql` makes stand-ins for `foundation_client_today()` and scheduling's view and check
+- `marks.sql` makes stand-ins for `foundation_client_today()` / `(client_id)` (the no-argument one refuses our side, as foundation's does) and scheduling's view and check
   (`-- UNTIL ... HAS ...`), only if the real ones don't exist, inside its rolled-back transaction.
   Until scheduling is merged, the mark functions ran on those stand-ins, and the screens were
   tried by hand with the same stand-ins loaded (2026-12-06, 30 checks passed).
@@ -130,3 +130,4 @@ each message is word for word in the migration).
 - 2026-12-05: tests count seeded dates from the shop's date, not `current_date` (merged shell 5f6dba4)
 - 2026-12-06: slice (h): `jobs_mark_scheduled`, `jobs_mark_unscheduled`, `jobs_mark_done`; Mark done form; Job page assigned person, Schedule / Move / Take off schedule / Mark done; Jobs list Assigned column
 - 2026-12-06: version 0.2.0 for slice (h)
+- 2026-12-06: mark done passes the business to `foundation_client_today(client_id)` (it was refused every time on foundation's real function; found by scheduling); test stand-in made as strict as foundation's

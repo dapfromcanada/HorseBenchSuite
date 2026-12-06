@@ -30,14 +30,26 @@ create function pg_temp.shop_today() returns date language sql as $$ select d fr
 -- "Dec 7, 2026", as the messages write dates (GUI_Standards.md).
 create function pg_temp.said(d date) returns text language sql as $$ select to_char(d, 'Mon FMDD, YYYY') $$;
 
--- UNTIL FOUNDATION HAS IT: foundation_client_today() (foundation is adding it, finding #54). Made
--- here only if it doesn't exist, with the meaning foundation was asked for; rolled back.
+-- UNTIL FOUNDATION HAS IT: foundation_client_today() and foundation_client_today(client_id), made
+-- here only if they don't exist, behaving as foundation's (20261208100000_client_today.sql): the
+-- no-argument form refuses our side (postgres, service_role), which is who runs inside a security
+-- definer function. So a definer function that forgets to pass the business fails here too.
 do $stand_in$
 begin
-  if to_regprocedure('public.foundation_client_today()') is null then
-    create function public.foundation_client_today() returns date language sql stable set search_path = '' as $f$
-      select (now() at time zone c.time_zone)::date from public.clients c where c.id = public.foundation_current_client_id()
+  if to_regprocedure('public.foundation_client_today(uuid)') is null then
+    create function public.foundation_client_today(client_id uuid) returns date language sql stable set search_path = '' as $f$
+      select (now() at time zone c.time_zone)::date from public.clients c where c.id = foundation_client_today.client_id
     $f$;
+    grant execute on function public.foundation_client_today(uuid) to authenticated;
+  end if;
+  if to_regprocedure('public.foundation_client_today()') is null then
+    create function public.foundation_client_today() returns date language plpgsql stable set search_path = '' as $f$
+    begin
+      if current_user in ('postgres', 'service_role') then
+        raise exception 'Our side has no business of its own: use foundation_client_today(client_id).' using errcode = '22023';
+      end if;
+      return public.foundation_client_today(public.foundation_current_client_id());
+    end $f$;
     grant execute on function public.foundation_client_today() to authenticated;
   end if;
 end
