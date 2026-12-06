@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage } from "./rules";
+import { isDatabaseMessage, todayIn } from "./rules";
 
 /**
  * Reading and writing jobs' own tables from the screens, and reading other modules through their
@@ -158,4 +158,45 @@ export function requiredWords(names: Names, typeId: string): string {
   const ids = names.required.get(typeId) ?? [];
   const words = ids.map((id) => names.kinds.find((k) => k.id === id)?.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
   return words.length ? words.join(", ") : "None";
+}
+
+// ---------------------------------------------------------------- scheduling and the shop's date (slice h)
+
+/** scheduling's view (docs/DEPENDENCIES.md; shape agreed by mail 2026-12-06). problems: short phrases, [] when fine. */
+export type AssignmentView = {
+  job_id: string;
+  user_id: string;
+  person_name: string;
+  work_on: string;
+  start_time: string | null;
+  problems: string[] | null;
+};
+const ASSIGNMENT_COLUMNS = "job_id, user_id, person_name, work_on, start_time, problems";
+
+/**
+ * Who is assigned when, by job id. Only for showing: the database checks the assignment itself
+ * before anything is marked. null when scheduling's view can't be read (not installed yet): the
+ * screens then say so, never "nobody assigned" (a wrong answer).
+ */
+export async function loadAssignments(jobIds?: string[]): Promise<Map<string, AssignmentView> | null> {
+  let q = db().from("scheduling_assignment_v1").select(ASSIGNMENT_COLUMNS);
+  if (jobIds) q = q.in("job_id", jobIds);
+  const { data, error } = await q;
+  const map = new Map<string, AssignmentView>();
+  if (error) return null;
+  for (const a of (data ?? []) as AssignmentView[]) map.set(a.job_id, a);
+  return map;
+}
+
+/** The shop's own date today ("2026-12-05"), from its time zone in foundation_client_v1. */
+export async function loadShopToday(): Promise<string> {
+  const row = must(await db().from("foundation_client_v1").select("time_zone").maybeSingle()) as { time_zone: string } | null;
+  if (!row?.time_zone) throw new Error("no business");
+  return todayIn(row.time_zone);
+}
+
+/** The signed-in person's user id (foundation's users.id = the sign-in's id). */
+export function useMyId(): string | null {
+  const { state } = useSession();
+  return state.status === "signed-in" ? state.me.userId : null;
 }

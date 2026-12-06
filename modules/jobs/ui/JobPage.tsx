@@ -12,6 +12,7 @@ import {
   dateWords,
   db,
   JOB_COLUMNS,
+  loadAssignments,
   loadNames,
   must,
   requiredWords,
@@ -19,6 +20,8 @@ import {
   useBusiness,
   useCanChange,
   useLoad,
+  useMyId,
+  type AssignmentView,
   type JobRow,
   type Names,
 } from "./data";
@@ -26,24 +29,32 @@ import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
 import { minutesToWords, statusBadge } from "./rules";
 
-type Data = { job: JobRow; names: Names };
+/** assignment: undefined = scheduling's view couldn't be read; null = none. */
+type Data = { job: JobRow; names: Names; assignment: AssignmentView | null | undefined };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
 /**
  * Job (SPEC "Screens": Detail page). Title "Job 1361" with its status badge; side panel: customer,
- * site, machine, job type and its certifications, due. Buttons for an Admin or office person:
- * Edit job (open or scheduled), Cancel job (open only; asks first, with an optional reason).
- * A tech sees the page read-only.
- *
- * Not here yet (slice h, with scheduling): Schedule and Mark done, and who is assigned when.
+ * site, machine, job type and its certifications, due, and (scheduled) who is assigned when, from
+ * scheduling_assignment_v1, with a "Problem" badge if scheduling's live check finds one.
+ * Buttons for an Admin or office person, by status:
+ *   open:      Edit job, Schedule (scheduling's form), Cancel job (asks; jobs_cancel)
+ *   scheduled: Edit job, Mark done, Move (scheduling's form), Take off schedule (asks;
+ *              scheduling_unassign), Cancel job (asks; scheduling_cancel_job, which takes it off
+ *              the schedule first)
+ * A tech sees the page read-only, plus Mark done on a job assigned to them.
  */
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names] = await Promise.all([db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(), loadNames()]);
+    const [j, names, assignments] = await Promise.all([
+      db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
+      loadNames(),
+      loadAssignments([jobId]),
+    ]);
     const job = must(j) as JobRow | null;
-    return job ? { job, names } : null;
+    return job ? { job, names, assignment: assignments ? (assignments.get(job.id) ?? null) : undefined } : null;
   }, [jobId]);
   const { state, reload } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
   if (state.status !== "ready") return <NotReady title="Job" testId="screen-job" state={state} reload={() => void reload()} />;
@@ -51,11 +62,12 @@ export function JobPage() {
 }
 
 function JobView({ data, reload }: { data: Data; reload: () => void }) {
-  const { job, names } = data;
+  const { job, names, assignment } = data;
   const canChange = useCanChange();
+  const myId = useMyId();
   const business = useBusiness();
   const navigate = useNavigate();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<null | "cancel" | "unassign">(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -65,23 +77,41 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
   const name = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name ?? "";
   const editable = job.status === "open" || job.status === "scheduled";
 
-  const cancel = async () => {
+  const scheduled = job.status === "scheduled";
+  const mine = !!assignment && assignment.user_id === myId;
+  const hasProblem = !!assignment?.problems && assignment.problems.length > 0;
+
+  // Cancel: an open job through jobs_cancel; a scheduled one through scheduling_cancel_job, which
+  // takes it off the schedule first. Take off schedule: scheduling_unassign.
+  const run = async (what: "cancel" | "unassign") => {
     if (busy) return;
     setBusy(true);
     setError(null);
+    const code = what === "cancel" ? "JOB-CANCEL" : "JOB-UNASSIGN";
     try {
-      const { error: e } = await db().rpc("jobs_cancel", { job_id: job.id, reason: reason.trim() || null });
+      const r = reason.trim() || null;
+      const { error: e } =
+        what === "unassign"
+          ? await db().rpc("scheduling_unassign", { job_id: job.id })
+          : scheduled
+            ? await db().rpc("scheduling_cancel_job", { job_id: job.id, reason: r })
+            : await db().rpc("jobs_cancel", { job_id: job.id, reason: r });
       if (e) {
-        setError(saveError(e, "job", "JOB-CANCEL", title, business));
+        setError(saveError(e, "job", code, title, business));
         return;
       }
-      setAsking(false);
+      setAsking(null);
       reload();
     } catch {
-      setError(makeError(CANT_REACH_MESSAGE, "JOB-CANCEL-NETWORK", title, business));
+      setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, title, business));
     } finally {
       setBusy(false);
     }
+  };
+  const ask = (what: "cancel" | "unassign") => {
+    setReason("");
+    setError(null);
+    setAsking(what);
   };
 
   const details = (
@@ -111,22 +141,36 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
         actions={
           canChange && editable ? (
             <>
-              {job.status === "open" ? (
-                <Button
-                  variant="neutral"
-                  onClick={() => {
-                    setReason("");
-                    setError(null);
-                    setAsking(true);
-                  }}
-                >
-                  Cancel job
+              <Button variant="neutral" onClick={() => ask("cancel")}>
+                Cancel job
+              </Button>
+              {scheduled ? (
+                <Button variant="neutral" onClick={() => ask("unassign")}>
+                  Take off schedule
                 </Button>
               ) : null}
-              <Button variant="main" onClick={() => void navigate(paths.editJob(job.id))}>
+              <Button variant="neutral" onClick={() => void navigate(paths.editJob(job.id))}>
                 Edit job
               </Button>
+              {scheduled ? (
+                <>
+                  <Button variant="neutral" onClick={() => void navigate(paths.schedule(job.id))}>
+                    Move
+                  </Button>
+                  <Button variant="main" onClick={() => void navigate(paths.markDone(job.id))}>
+                    Mark done
+                  </Button>
+                </>
+              ) : (
+                <Button variant="main" onClick={() => void navigate(paths.schedule(job.id))}>
+                  Schedule
+                </Button>
+              )}
             </>
+          ) : scheduled && mine ? (
+            <Button variant="main" onClick={() => void navigate(paths.markDone(job.id))}>
+              Mark done
+            </Button>
           ) : null
         }
         facts={[
@@ -136,15 +180,48 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
           { label: "Job type", value: dash(name(names.types, job.job_type_id)) },
           { label: "Certifications needed", value: requiredWords(names, job.job_type_id) },
           { label: "Due", value: dash(dateWords(job.due_on)) },
+          ...(scheduled
+            ? [
+                {
+                  label: "Assigned",
+                  value: assignment ? (
+                    <span className="inline-flex flex-wrap items-center gap-2" data-testid="job-assigned">
+                      {assignment.person_name}, {dateWords(assignment.work_on)}
+                      {hasProblem ? <StatusBadge tone="danger" label="Problem" /> : null}
+                    </span>
+                  ) : assignment === undefined ? (
+                    "We couldn't load the schedule."
+                  ) : (
+                    "—"
+                  ),
+                },
+              ]
+            : []),
         ]}
         tabs={[{ id: "details", label: "Details", content: details }]}
       />
-      {asking ? (
+      {asking === "unassign" ? (
+        <ConfirmDialog
+          title={`Take job ${job.number} off the schedule?`}
+          message={<span>The job goes back to Open{assignment ? `, and ${assignment.person_name} is no longer booked for it` : ""}.</span>}
+          confirmLabel="Take off schedule"
+          cancelLabel="Keep it scheduled"
+          busyLabel="Taking off…"
+          busy={busy}
+          onConfirm={() => void run("unassign")}
+          onCancel={() => setAsking(null)}
+        >
+          {error ? <ErrorBox error={error} /> : null}
+        </ConfirmDialog>
+      ) : null}
+      {asking === "cancel" ? (
         <ConfirmDialog
           title={`Cancel job ${job.number}?`}
           message={
             <div className="flex flex-col gap-4">
-              <span>The job stays in the list, marked Cancelled. It can't be changed after this.</span>
+              <span>
+                {scheduled ? "It comes off the schedule, and the job" : "The job"} stays in the list, marked Cancelled. It can't be changed after this.
+              </span>
               <Field id="cancel-reason" label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
             </div>
           }
@@ -152,8 +229,8 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
           cancelLabel="Keep job"
           busyLabel="Cancelling…"
           busy={busy}
-          onConfirm={() => void cancel()}
-          onCancel={() => setAsking(false)}
+          onConfirm={() => void run("cancel")}
+          onCancel={() => setAsking(null)}
         >
           {error ? <ErrorBox error={error} /> : null}
         </ConfirmDialog>

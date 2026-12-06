@@ -1018,6 +1018,45 @@ isOneToOne: false
 "jobs_cancel":
 { Args: { "job_id": string,"reason": string }; Returns: undefined
                            },
+"jobs_mark_done":
+{ Args: { "done_on": string,"job_id": string,"labour_minutes": number,"note": string }; Returns: undefined
+                           },
+"jobs_mark_scheduled":
+{ Args: { "job_id": string }; Returns: undefined
+                           },
+"jobs_mark_unscheduled":
+{ Args: { "job_id": string }; Returns: undefined
+                           },
+"jobs_open_or_scheduled":
+{ Args: { "job_id": string }; Returns: {
+              "cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"created_by": string | null,
+"customer_id": string,
+"description": string,
+"done_by": string | null,
+"done_note": string | null,
+"done_on": string | null,
+"due_on": string | null,
+"equipment_id": string | null,
+"id": string,
+"job_type_id": string,
+"labour_minutes": number | null,
+"number": number,
+"site_id": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "jobs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"jobs_problem_words":
+{ Args: { "expires_on": string,"kind_name": string,"problem": string,"valid_from": string }; Returns: string
+                           },
 "jobs_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
