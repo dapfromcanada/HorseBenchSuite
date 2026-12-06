@@ -467,3 +467,23 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     **Open:** before slice (h), the cert check and "mark done" must be given the **shop's** date,
     or a cert could pass or fail a day early. Proposal: one shared helper (foundation) for "today
     in this shop" plus a line in CONTRACTS, so no module reaches for `current_date`.
+
+## 2026-12-05: check of slice (g) jobs, office part (shell/phase1-jobs `9eb3b99`, merged `66cbc70`)
+
+- **What it holds:** jobs `e89fa45`..`96bf742` and `8f70c72` (4 tables, rules, cancel, job type
+  save, setup step, 2 views, screens; seed stopgaps out; "Keep job"; tests count from the shop's
+  date); shell `b7d03a1`, `ab95726`, `5f6dba4` (wiring, seed, re-taken touch images, seed dates
+  from the shop's date); people `fea54fe`; customers `fbdb225`; main's touch button.
+- **Full run after a fresh reset, overseer's own copy [measured]:** pgTAP 21 files, 1350 PASS;
+  Playwright 150 passed; check_seed 150 passed; tools OK; sync, types, build pass; foundation
+  Python 30 OK; backoffice Python 22 OK; node 34 pass; probes slice (f) 38/38; new probes slice
+  (g) 44/44 (numbers 1361 then 1362, no chosen numbers, no direct status, no delete, done and
+  cancelled locked, scheduled can't be cancelled, tech refused everywhere, both shops walled off
+  in tables and views, customer with jobs can't be deleted, anonymous sees nothing);
+  known-answer 11 checks, 0 failed, exit 1 (stubs). Shell's run 9:56-10:07 PM Toronto, inside
+  the UTC gap: 0 failed. The merged tree is the tested tree plus oversight files.
+- **Screenshots:** 30 new, 6 changed (setup), approved by Derek 2026-12-05.
+- **Noted for Derek, not a finding:** "Open" and "Scheduled" use the same `warning` badge; only
+  the word differs.
+- #54: seed and tests fixed; the "shop's date" rule for slice (h) still open.
+- #52: jobs' view now exists; request to customers.
