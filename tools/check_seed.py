@@ -301,6 +301,11 @@ KINDS = {GR: 7, OS: 1}
 PERSON_CERTS = 16
 PEOPLE_SETTINGS = {GR: "true", OS: "true"}  # tracks_certifications
 TOM = "d1000000-0000-4000-8000-000000000005"
+# The shop's own "today" (clients.time_zone), which the screens count days from. The seed's day
+# offsets are from this date, not the database's UTC current_date: between 7 PM and midnight in
+# Toronto those differ by a day, and "Expires in 7 days" read 8 (overseer, 2026-12-05). Needs
+# public.clients joined as cl.
+SHOP_TODAY = "(now() at time zone cl.time_zone)::date"
 CUSTOMER_COUNTS = {GR: (5, 7, 15), OS: (1, 1, 2)}  # customers, sites, machines
 
 
@@ -308,9 +313,10 @@ def people_customers_sql() -> str:
     return (
         "select 'setting', client_id, tracks_certifications::text from public.people_settings;\n"
         "select 'kind', client_id, name from public.certification_kinds;\n"
-        "select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - current_date)::text,"
-        " coalesce((pc.expires_on - current_date)::text, '') from public.person_certifications pc"
-        " join public.certification_kinds k on k.id = pc.kind_id and k.client_id = pc.client_id;\n"
+        f"select 'cert', pc.client_id, pc.user_id, k.name, (pc.issued_on - {SHOP_TODAY})::text,"
+        f" coalesce((pc.expires_on - {SHOP_TODAY})::text, '') from public.person_certifications pc"
+        " join public.certification_kinds k on k.id = pc.kind_id and k.client_id = pc.client_id"
+        " join public.clients cl on cl.id = pc.client_id;\n"
         "select 'customer', client_id, name from public.customers;\n"
         "select 'site', s.client_id, cu.name, s.name from public.customer_sites s"
         " join public.customers cu on cu.id = s.customer_id;\n"
@@ -381,9 +387,10 @@ def jobs_sql() -> str:
         " left join public.certification_kinds k on k.id = c.kind_id"
         " where t.archived_at is null group by t.client_id, t.name;\n"
         "select 'job', j.client_id, j.number::text, j.status, cu.name, s.name, coalesce(e.name, ''),"
-        " t.name, j.description, coalesce((j.done_on - current_date)::text, ''),"
+        f" t.name, j.description, coalesce((j.done_on - {SHOP_TODAY})::text, ''),"
         " coalesce(j.labour_minutes::text, ''), coalesce(j.done_by::text, ''), coalesce(j.cancel_reason, '')"
-        " from public.jobs j join public.customers cu on cu.id = j.customer_id"
+        " from public.jobs j join public.clients cl on cl.id = j.client_id"
+        " join public.customers cu on cu.id = j.customer_id"
         " join public.customer_sites s on s.id = j.site_id"
         " left join public.customer_equipment e on e.id = j.equipment_id"
         " join public.job_types t on t.id = j.job_type_id;\n"

@@ -6,6 +6,10 @@
 data.sql is GENERATED: never edit it by hand; change the JSON and run this again. `db reset`
 loads it after seed.sql (supabase/config.jsonc, db.seed.sql_paths), as postgres.
 
+"The seed day" is each business's own date when the seed loads, in its clients.time_zone, the
+date the screens count from. It is not the database's current_date, which is UTC: in Toronto that
+is a day ahead from 7 PM to midnight, and "Expires in 7 days" read 8 (2026-12-05).
+
 It loads the parts whose tables exist now (each owning module's data, the shell loads it):
 - people: certifications.json -> people_settings (its "settings": one row per business) and
   certification_kinds (one per business and name in the rows:
@@ -137,7 +141,8 @@ select (r ->> 'client_id')::uuid, (r ->> 'tracks_certifications')::boolean
 from jsonb_array_elements({sql_json(people_settings())}) r;
 
 -- certifications.json: one kind per business and name used in the rows; dates are the seed day
--- plus the file's day offsets.
+-- plus the file's day offsets. The seed day is the shop's own date (clients.time_zone), the date
+-- the screens count from, not the database's UTC current_date.
 do $load$
 declare
   src jsonb := {sql_json(certifications())};
@@ -148,9 +153,10 @@ begin
 
   insert into public.person_certifications (client_id, user_id, kind_id, issued_on, expires_on)
   select (r ->> 'client_id')::uuid, (r ->> 'user_id')::uuid, k.id,
-         current_date + (r ->> 'issued_day')::int,
-         current_date + (r ->> 'expires_day')::int
+         (now() at time zone cl.time_zone)::date + (r ->> 'issued_day')::int,
+         (now() at time zone cl.time_zone)::date + (r ->> 'expires_day')::int
   from jsonb_array_elements(src) r
+  join public.clients cl on cl.id = (r ->> 'client_id')::uuid
   join public.certification_kinds k
     on k.client_id = (r ->> 'client_id')::uuid and k.name = r ->> 'certification';
 end
@@ -211,9 +217,10 @@ begin
                            status, created_at, done_on, labour_minutes, done_note, cancel_reason, done_by)
   select (r ->> 'client_id')::uuid, (r ->> 'number')::int, c.id, s.id, e.id, t.id, r ->> 'description',
          r ->> 'status', now() + make_interval(days => (r ->> 'created_day')::int),
-         current_date + (r ->> 'done_day')::int, (r ->> 'labour_minutes')::int,
+         (now() at time zone cl.time_zone)::date + (r ->> 'done_day')::int, (r ->> 'labour_minutes')::int,
          r ->> 'done_note', r ->> 'cancel_reason', (r ->> 'done_by')::uuid
   from jsonb_array_elements(src) r
+  join public.clients cl on cl.id = (r ->> 'client_id')::uuid
   join public.customers c on c.client_id = (r ->> 'client_id')::uuid and c.name = r ->> 'customer'
   join public.customer_sites s on s.customer_id = c.id and s.name = r ->> 'site'
   left join public.customer_equipment e on e.site_id = s.id and e.name = r ->> 'machine'

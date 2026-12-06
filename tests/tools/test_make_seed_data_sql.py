@@ -98,6 +98,17 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(j["cancel_reason"] is not None, j["status"] == "cancelled", j["number"])
         self.assertEqual(max(j["number"] for j in jobs if j["client_id"].startswith("d1")), 1360)
 
+    def test_dates_count_from_the_shops_own_day(self) -> None:
+        # The screens count days from the shop's date (clients.time_zone). current_date is UTC: from
+        # 7 PM to midnight in Toronto it is a day ahead and "Expires in 7 days" read 8 (2026-12-05).
+        text = gen.render()
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("--"))
+        self.assertNotIn("current_date", code)
+        shop_day = "(now() at time zone cl.time_zone)::date"
+        for col in ("issued_day", "expires_day", "done_day"):
+            self.assertIn(f"{shop_day} + (r ->> '{col}')::int", code, col)
+        self.assertEqual(code.count("join public.clients cl on cl.id = (r ->> 'client_id')::uuid"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

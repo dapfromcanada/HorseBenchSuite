@@ -19,7 +19,8 @@ from jsonb_array_elements($json$[
 ]$json$::jsonb) r;
 
 -- certifications.json: one kind per business and name used in the rows; dates are the seed day
--- plus the file's day offsets.
+-- plus the file's day offsets. The seed day is the shop's own date (clients.time_zone), the date
+-- the screens count from, not the database's UTC current_date.
 do $load$
 declare
   src jsonb := $json$[
@@ -143,9 +144,10 @@ begin
 
   insert into public.person_certifications (client_id, user_id, kind_id, issued_on, expires_on)
   select (r ->> 'client_id')::uuid, (r ->> 'user_id')::uuid, k.id,
-         current_date + (r ->> 'issued_day')::int,
-         current_date + (r ->> 'expires_day')::int
+         (now() at time zone cl.time_zone)::date + (r ->> 'issued_day')::int,
+         (now() at time zone cl.time_zone)::date + (r ->> 'expires_day')::int
   from jsonb_array_elements(src) r
+  join public.clients cl on cl.id = (r ->> 'client_id')::uuid
   join public.certification_kinds k
     on k.client_id = (r ->> 'client_id')::uuid and k.name = r ->> 'certification';
 end
@@ -6387,9 +6389,10 @@ begin
                            status, created_at, done_on, labour_minutes, done_note, cancel_reason, done_by)
   select (r ->> 'client_id')::uuid, (r ->> 'number')::int, c.id, s.id, e.id, t.id, r ->> 'description',
          r ->> 'status', now() + make_interval(days => (r ->> 'created_day')::int),
-         current_date + (r ->> 'done_day')::int, (r ->> 'labour_minutes')::int,
+         (now() at time zone cl.time_zone)::date + (r ->> 'done_day')::int, (r ->> 'labour_minutes')::int,
          r ->> 'done_note', r ->> 'cancel_reason', (r ->> 'done_by')::uuid
   from jsonb_array_elements(src) r
+  join public.clients cl on cl.id = (r ->> 'client_id')::uuid
   join public.customers c on c.client_id = (r ->> 'client_id')::uuid and c.name = r ->> 'customer'
   join public.customer_sites s on s.customer_id = c.id and s.name = r ->> 'site'
   left join public.customer_equipment e on e.site_id = s.id and e.name = r ->> 'machine'
