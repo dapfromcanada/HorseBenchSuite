@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useFrame } from "./AppFrame";
+import { PageActions } from "./PageActions";
 
 /**
  * The Detail page layout (GUI_Standards.md §8): one job, one customer, one machine, one person.
- * Title with its status badge, the page's buttons, tabs, and a side panel of key facts. The side
+ * Title with its status badge, the page's buttons (beside the title on desktop; bottom right in
+ * thumb reach on touch, §6), tabs, and a side panel of key facts. The side
  * panel is on desktop only; on touch it becomes the first card, above the tabs (§4 "Tabs and side
  * panel").
  *
@@ -27,7 +29,7 @@ export function DetailPage({
   facts: Fact[];
   /** At least one tab. The first is open at the start. */
   tabs: Tab[];
-  /** The page's buttons: at most one main button (§4). */
+  /** The page's buttons, main button last: at most one main button (§4). */
   actions?: ReactNode;
   testId?: string;
 }) {
@@ -42,7 +44,7 @@ export function DetailPage({
           <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
           {badge}
         </div>
-        {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
+        <PageActions>{actions}</PageActions>
       </div>
       <div className={cn("flex gap-6", touch ? "flex-col" : "flex-row-reverse items-start")}>
         <dl

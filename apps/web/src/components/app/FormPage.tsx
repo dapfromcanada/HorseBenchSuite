@@ -1,9 +1,8 @@
 import type { FormEvent, InputHTMLAttributes, ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/cn";
-import { useFrame } from "./AppFrame";
+import { PageActions } from "./PageActions";
 
 /**
  * The Form layout (GUI_Standards.md §8): one page title, labels above fields, buttons at the
@@ -24,28 +23,17 @@ export function FormPage({
   onSubmit?: () => void;
   testId?: string;
 }) {
-  const { layout, actionsTarget, leftHanded } = useFrame();
   const handle = (e: FormEvent) => {
     e.preventDefault();
     onSubmit?.();
   };
-  const buttons = actions ? (
-    layout === "touch" && actionsTarget ? (
-      createPortal(actions, actionsTarget)
-    ) : (
-      <div className={cn("flex gap-3", leftHanded && layout === "touch" ? "justify-start" : "justify-end")}>
-        {actions}
-      </div>
-    )
-  ) : null;
-
   return (
     <section data-testid={testId} className="mx-auto flex w-full max-w-form flex-col gap-6">
       <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
       <form id={FORM_ID} noValidate onSubmit={handle} className="flex flex-col gap-4">
         {children}
       </form>
-      {buttons}
+      <PageActions>{actions}</PageActions>
     </section>
   );
 }
