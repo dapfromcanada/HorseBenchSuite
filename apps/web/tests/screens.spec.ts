@@ -205,7 +205,7 @@ for (const scheme of SCHEMES) {
       const touch = test.info().project.name !== "screens-desktop";
       await expect(page.getByTestId(touch ? "job-card" : "job-row").first()).toContainText("1360");
       // 360 jobs: the first screen only, not the whole year.
-      await expect(page).toHaveScreenshot(`jobs-${scheme}.png`, { mask: dates(page) });
+      await expect(page).toHaveScreenshot(`jobs-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`job (${scheme})`, async ({ page }) => {
