@@ -533,7 +533,7 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 55. **[confirmed]** `foundation_client_today()` with no argument refuses inside any security
     definer function (the caller counts as our side). Jobs hit it; scheduling avoided it. Its
     MODULE.md says to use the `(client_id)` form in triggers, but not in definer functions.
-    **Open, minor:** foundation to say so plainly in MODULE.md and DEPENDENCIES.md.
+    **Fixed** 2026-12-06: foundation `2224a70` (docs only), merged.
 56. **[confirmed]** Scheduling SPEC "Live problems" says `jobs_mark_done` for today+2 refuses,
     but a future done date is refused anyway, so that test would pass for the wrong reason.
     Scheduling tests it with the done day today and the cert expired yesterday instead. **Open,
