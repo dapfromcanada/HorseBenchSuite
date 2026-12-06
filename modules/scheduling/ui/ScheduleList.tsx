@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useFrame } from "@/components/app/AppFrame";
 import { CheckboxField, SelectField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
@@ -31,6 +32,7 @@ const STATUS: Readonly<Record<string, { tone: "done" | "todo" | "danger" | "neut
  */
 export function ScheduleList() {
   const me = useMe();
+  const { layout } = useFrame();
   const mine = !me.canChange;
   const title = mine ? "My schedule" : "Schedule";
 
@@ -104,6 +106,24 @@ export function ScheduleList() {
       <span className="block text-note text-danger-text">{r.problems.map(problemSentence).join(" ")}</span>
     ) : null;
 
+  const searchLabel = "Search by job number, customer, site or person";
+  const filters = (
+    <>
+      {mine ? null : (
+        <SelectField
+          id="schedule-person"
+          label="Person"
+          placeholder="Everyone"
+          options={view.people.map(([id, name]) => ({ value: id, label: name }))}
+          value={person}
+          onChange={(e) => setPerson(e.target.value)}
+        />
+      )}
+      <Field id="schedule-from" label="Week from" type="date" value={view.start} onChange={(e) => setFrom(e.target.value)} />
+      <CheckboxField id="schedule-problems" label="Problems only" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
+    </>
+  );
+
   const empty =
     view.count === 0 ? (
       <p data-testid="schedule-empty" className="m-0 text-body text-text-muted">
@@ -120,20 +140,19 @@ export function ScheduleList() {
       title={title}
       testId="screen-schedule"
       search={
-        <SearchRow value={search} onChange={setSearch} label="Search by job number, customer, site or person">
-          {mine ? null : (
-            <SelectField
-              id="schedule-person"
-              label="Person"
-              placeholder="Everyone"
-              options={view.people.map(([id, name]) => ({ value: id, label: name }))}
-              value={person}
-              onChange={(e) => setPerson(e.target.value)}
-            />
-          )}
-          <Field id="schedule-from" label="Week from" type="date" value={view.start} onChange={(e) => setFrom(e.target.value)} />
-          <CheckboxField id="schedule-problems" label="Problems only" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
-        </SearchRow>
+        layout === "touch" ? (
+          // On touch the search box gets its own full-width row; the filters wrap below it.
+          <div className="flex flex-col gap-4">
+            <SearchRow value={search} onChange={setSearch} label={searchLabel} />
+            <div data-testid="schedule-filters" className="flex flex-wrap items-end gap-4">
+              {filters}
+            </div>
+          </div>
+        ) : (
+          <SearchRow value={search} onChange={setSearch} label={searchLabel}>
+            {filters}
+          </SearchRow>
+        )
       }
       empty={empty}
       table={

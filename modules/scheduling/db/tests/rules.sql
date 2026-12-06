@@ -154,6 +154,9 @@ select throws_ok(format($$insert into public.assignments (client_id, job_id, use
 select throws_ok(format($$insert into public.assignments (client_id, job_id, user_id, work_on) values (%L, %L, %L, %L)$$,
                         'd1000000-0000-4000-8000-000000000000', pg_temp.os_job(1005), pg_temp.aaron(), pg_temp.today()),
   '42501', 'This record belongs to another business.', 'our side: a job from another business is refused');
+-- The seed already loads done job 1001's assignment; take it out first (as postgres, rolled back
+-- with the test) so this proves the load itself, whatever the seed holds.
+delete from public.assignments where job_id = pg_temp.gr_job(1001);
 select lives_ok(format($$insert into public.assignments (client_id, job_id, user_id, work_on) values (%L, %L, %L, %L)$$,
                         'd1000000-0000-4000-8000-000000000000', pg_temp.gr_job(1001), pg_temp.aaron(), pg_temp.today() - 360),
   'our side may load history (a past day, a done job)');
