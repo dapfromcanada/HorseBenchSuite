@@ -13,16 +13,14 @@ import { paths } from "./paths";
 const SCREEN = "Customers";
 export const EMPTY_WORDS = "No customers yet. Add your first customer, or import your customer list.";
 
-type Row = CustomerRow & { siteCount: number; search: string };
+type Row = CustomerRow & { siteCount: number; openJobs: number; search: string };
 
 /**
- * Customers (SPEC "Screens": List page). Name, contact, phone, number of sites. Search by name,
+ * Customers (SPEC "Screens": List page). Name, contact, phone, number of sites, open jobs (status
+ * open or scheduled, from customers_open_jobs_v1 over jobs' view). Search by name,
  * contact, phone, site or serial; "Show archived" filter. "Add customer" (the main button) and
  * "Import customers" for an Admin or office person; a tech sees the list read-only. This is also
  * the "Customers" setup step's screen (setup_steps.screen = /customers).
- *
- * Not shown yet: the "open jobs" column. It needs jobs' view, which doesn't exist; a column of
- * zeros would be a wrong answer, so it comes with jobs.
  */
 export function CustomersList() {
   const canChange = useCanChange();
@@ -32,11 +30,13 @@ export function CustomersList() {
 
   const load = useCallback(async (): Promise<Row[]> => {
     const client = db();
-    const [c, s, e] = await Promise.all([
+    const [c, s, e, o] = await Promise.all([
       client.from("customers").select(CUSTOMER_COLUMNS).order("name"),
       client.from("customer_sites").select("id, customer_id, name, archived_at"),
       client.from("customer_equipment").select("site_id, serial"),
+      client.from("customers_open_jobs_v1").select("customer_id, open_jobs"),
     ]);
+    const open = new Map(((must(o) ?? []) as { customer_id: string; open_jobs: number }[]).map((x) => [x.customer_id, Number(x.open_jobs)]));
     const customers = (must(c) ?? []) as CustomerRow[];
     const sites = (must(s) ?? []) as { id: string; customer_id: string; name: string; archived_at: string | null }[];
     const machines = (must(e) ?? []) as { site_id: string; serial: string | null }[];
@@ -46,6 +46,7 @@ export function CustomersList() {
       return {
         ...cu,
         siteCount: own.filter((x) => !x.archived_at).length,
+        openJobs: open.get(cu.id) ?? 0,
         search: [cu.name, cu.contact_name, cu.phone, ...own.map((x) => x.name), ...serials].join("\n").toLowerCase(),
       };
     });
@@ -113,7 +114,7 @@ export function CustomersList() {
       }
       empty={nothing}
       table={
-        <ListTable head={["Name", "Status", "Contact", "Phone", "Sites"]}>
+        <ListTable head={["Name", "Status", "Contact", "Phone", "Sites", "Open jobs"]}>
           {rows.map((r) => (
             <tr key={r.id} data-testid="customer-row">
               <ListCell>
@@ -125,6 +126,7 @@ export function CustomersList() {
               <ListCell>{r.contact_name}</ListCell>
               <ListCell>{r.phone}</ListCell>
               <ListCell className="text-right">{r.siteCount}</ListCell>
+              <ListCell className="text-right">{r.openJobs}</ListCell>
             </tr>
           ))}
         </ListTable>
@@ -141,7 +143,7 @@ export function CustomersList() {
                 </Link>
               }
               badge={badge(r)}
-              facts={[r.contact_name, r.phone].filter(Boolean).join(" · ")}
+              facts={[r.contact_name, r.phone, `${r.openJobs} open job${r.openJobs === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
             />
           ))}
         </ListCards>

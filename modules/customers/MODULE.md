@@ -28,7 +28,8 @@ All client data: `foundation_protect_table`, `foundation_audit()` (every change 
 | `foundation_provinces()` | foundation | the 13 province codes (site addresses) |
 | `foundation_register_module`, `foundation_register_setup_step` | foundation | module row (core), setup step "Customers" |
 | `users` (own row, through its row rules) | foundation | who may change: role `owner` (Admin) or `office`, active |
-| Any table with a foreign key to our rows (found from the catalog) | jobs, later | "has jobs": refuse delete |
+| Any table with a foreign key to our rows (found from the catalog) | jobs | "has jobs": refuse delete |
+| `jobs_job_v1` | jobs | open jobs per customer (`customers_open_jobs_v1`), the Jobs tabs on Customer, Site and Equipment |
 
 ## What it offers other modules
 
@@ -39,6 +40,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` (every change 
 | `customers_equipment_v1` | `id`, `site_id`, `customer_id`, `name`, `make`, `model`, `serial`, `archived` | jobs |
 | `customers_check_place(customer_id, site_id, equipment_id)` | equipment may be null; returns nothing or refuses | jobs (every job create and change) |
 | `customers_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
+| `customers_open_jobs_v1` | `customer_id`, `open_jobs` (status `open` or `scheduled`; no row = 0) | customers' own list |
 | `customers_add_customer(...)`, `customers_delete(what, id)`, `customers_import(rows, save)`, `customers_import_equipment(rows, save)` | | customers' own screens |
 
 ## Rules it enforces
@@ -60,6 +62,7 @@ functions); the screens check the same with the same words first.
 | "A site can't move to another customer." (SPEC "Sites stay with their customer", kept by Derek 2026-12-05) | `customers_sites_rules` | rules.sql ("a site can't move to another customer") |
 | "This record belongs to another business." | foundation's wall + parent checks in the triggers, `customers_check_place` | rules.sql, place.sql, foundation's isolation.sql |
 | Setup step done: an active customer with an active site | `customers_setup_status()` | `db/tests/setup.sql` |
+| Open jobs = `open` + `scheduled`, own business only; Jobs tabs on the seed's known counts | `customers_open_jobs_v1` (security invoker over `jobs_job_v1`) | `db/tests/open_jobs.sql`, `tests/rules.test.ts` |
 | Import: preview every problem, all or nothing, max 2000 rows | `customers_import`, `customers_import_equipment` | `db/tests/import.sql` |
 
 ## Screens
@@ -69,8 +72,8 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
-| Customers (`/customers`, also the setup step) | List page | `CustomersList.tsx` |
-| Customer, Site, Equipment | Detail page | `Details.tsx` |
+| Customers (`/customers`, also the setup step): name, status, contact, phone, sites, open jobs | List page | `CustomersList.tsx` |
+| Customer, Site, Equipment (Jobs tab: number linking to jobs' Job page, status, job type, where, done or due date; newest first) | Detail page | `Details.tsx` |
 | Customer (with first site), site, equipment forms | Form | `Forms.tsx` |
 | Import customers (two files, templates downloadable) | Form, then a preview list | `ImportCustomers.tsx`, `csv.ts` |
 
@@ -83,8 +86,6 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 
 ## Known limits
 
-- Jobs tabs say "Jobs come in a later step"; the list has no "open jobs" column yet. Both need
-  jobs' view (`jobs_job_v1`).
 - The list loads every customer, site and serial of the business and searches in the browser.
   Fine for hundreds of customers; paging comes when a shop needs it.
 - The pgTAP tests use the seeded fake-shop customers (`supabase/seed/data/customers.json`).
@@ -98,3 +99,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-05: Phase 1 (slice f): three tables, rules, views, place check, setup step, import, screens; version 0.1.0
 - 2026-12-05: screens switched to shell's shared DetailPage, SearchRow, ConfirmDialog; Archived badge is `neutral`; tests use the seed (stopgap loaders removed)
 - 2026-12-05: delete tests use rows the test makes (seeded rows now have jobs); site rule now in the SPEC
+- 2026-12-05: open jobs column (`customers_open_jobs_v1`) and real Jobs tabs from `jobs_job_v1` (finding #52)

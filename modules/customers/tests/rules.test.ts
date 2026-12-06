@@ -125,3 +125,30 @@ test("columns can come in any order, header words ignoring case", () => {
   assert.ok(r.ok);
   if (r.ok) assert.deepEqual(r.rows, [{ line: 2, site: "Main barn", customer: "Paris Plains Dairy" }]);
 });
+
+// ------------------------------------------------------------------------------------- jobs
+
+test("job badges, open statuses and the Job page address are jobs' own", async () => {
+  const jobsRules = await import("../../jobs/ui/rules.ts");
+  const jobsPaths = await import("../../jobs/ui/paths.ts");
+  const { JOB_STATUS_BADGE, jobBadge, jobPath, OPEN_JOB_STATUSES } = await import("../ui/rules.ts");
+  assert.deepEqual(JOB_STATUS_BADGE, jobsRules.STATUS_BADGE);
+  for (const s of ["open", "scheduled", "done", "cancelled", "checked_out"]) assert.deepEqual(jobBadge(s), jobsRules.statusBadge(s));
+  assert.equal(jobPath("a b/c"), jobsPaths.paths.job("a b/c"));
+  assert.deepEqual([...OPEN_JOB_STATUSES], ["open", "scheduled"]);
+  const sql = readFileSync(new URL("../db/migrations/20261207300100_customers_open_jobs.sql", import.meta.url), "utf8");
+  assert.match(sql, /status in \('open', 'scheduled'\)/, "the view counts the same statuses as the screen says");
+});
+
+test("a job row's date: done date, else due date, never for a cancelled job", async () => {
+  const { dayWords, jobWhen } = await import("../ui/rules.ts");
+  const jobsData = readFileSync(new URL("../../jobs/ui/data.ts", import.meta.url), "utf8");
+  assert.ok(jobsData.includes('toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })'),
+    "dates are written the way jobs writes them");
+  assert.equal(dayWords("2026-12-05"), "Dec 5, 2026");
+  assert.equal(dayWords(null), "");
+  assert.equal(jobWhen({ status: "done", due_on: "2026-12-01", done_on: "2026-12-03" }), "Done Dec 3, 2026");
+  assert.equal(jobWhen({ status: "open", due_on: "2026-12-20", done_on: null }), "Due Dec 20, 2026");
+  assert.equal(jobWhen({ status: "cancelled", due_on: "2026-12-20", done_on: null }), "");
+  assert.equal(jobWhen({ status: "scheduled", due_on: null, done_on: null }), "");
+});
