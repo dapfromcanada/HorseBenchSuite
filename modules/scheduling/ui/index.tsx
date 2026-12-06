@@ -1,0 +1,31 @@
+import { Navigate, Route, Routes } from "react-router";
+import { ScheduleForm } from "./ScheduleForm";
+import { ScheduleList } from "./ScheduleList";
+
+/**
+ * scheduling's screens, for the app shell (apps/web) to import as "@modules/scheduling/ui".
+ *
+ *   SchedulingRoutes  every scheduling screen, under /m/scheduling (the shell wires
+ *                     <Route path="/m/scheduling/*" element={<SchedulingRoutes />} />, signed in,
+ *                     module on). Each screen checks the role itself; the database is the real lock.
+ *
+ * jobs' Job page shows the assigned person and day (from scheduling_assignment_v1) and its own
+ * Schedule / Move (links to /m/scheduling/job/:jobId), Take off schedule (scheduling_unassign) and
+ * Cancel job (scheduling_cancel_job) buttons: agreed with jobs by mail, 2026-12-06.
+ *
+ *   /m/scheduling              Schedule (List page; admin, office) or My schedule (a tech's own, read-only)
+ *   /m/scheduling/job/:jobId   Schedule a job (Form; admin, office): schedule or move
+ */
+export function SchedulingRoutes() {
+  return (
+    <Routes>
+      <Route index element={<ScheduleList />} />
+      <Route path="job/:jobId" element={<ScheduleForm />} />
+      <Route path="*" element={<Navigate to="/m/scheduling" replace />} />
+    </Routes>
+  );
+}
+
+export { SCHEDULING_BASE, schedulingPaths } from "./paths";
+export { ScheduleList } from "./ScheduleList";
+export { ScheduleForm } from "./ScheduleForm";
