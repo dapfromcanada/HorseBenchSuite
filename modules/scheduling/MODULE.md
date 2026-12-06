@@ -1,8 +1,8 @@
 # MODULE: scheduling
 
 **Version:** 0.1.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
-Merged foundation `80b66c3` and jobs `dba3333` to test together. Waiting on jobs' fix to
-`jobs_mark_done` (one test) and shell's seed rows (isolation) ·
+Merged foundation `80b66c3` and jobs `dba3333` + `1b62531`; full suite green on shell's
+integration branch with the seed's assignments ·
 **Last verified against code:** scheduling/phase1, 2026-12-06 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
@@ -72,8 +72,8 @@ migration's).
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
 | mail | scheduling → foundation | `foundation_client_today()` | done: `80b66c3`, merged. Inside security definer functions use the `(client_id)` form |
-| mail | scheduling ↔ jobs | `jobs_mark_scheduled` / `_unscheduled` / `_done` | `dba3333`, merged. Open: `jobs_mark_done` calls `foundation_client_today()` with no argument inside security definer and is always refused (mailed 2026-12-06); `certs.sql` test 34 fails until then |
-| mail | scheduling → shell | seed assignments (both shops, done jobs too), routes, known answer 4a-4c | answered 2026-12-06; `isolation.sql` needs the seed rows |
+| mail | scheduling ↔ jobs | `jobs_mark_scheduled` / `_unscheduled` / `_done` | done: `dba3333`, and `1b62531` (mark done's `foundation_client_today(me)`), merged |
+| mail | scheduling → shell | seed assignments (both shops, done jobs too), routes, known answer 4a-4c | done in shell's `af9b1ef`; re-take the Schedule phone images after the search row change |
 
 ## Known limits
 
@@ -85,3 +85,6 @@ migration's).
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-06: Phase 1 (slice h): `assignments`, the writers, the check, the view, the Schedule list
   and form; tests `certs.sql`, `rules.sql`, `tests/rules.test.ts`
+- 2026-12-06: `rules.sql` "our side may load history" no longer depends on job 1001 having no
+  seeded assignment; Schedule list on touch puts the search on its own full-width row, filters
+  below
