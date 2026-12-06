@@ -487,3 +487,17 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
   the word differs.
 - #54: seed and tests fixed; the "shop's date" rule for slice (h) still open.
 - #52: jobs' view now exists; request to customers.
+
+## 2026-12-06: check of customers' open jobs (shell/phase1-customers-jobs `ac2bdeb`, merged `fa9528a`)
+
+- **What it holds:** customers `b32ad55` (view `customers_open_jobs_v1`, open = open or scheduled;
+  Open jobs column; real Jobs tabs) and shell `ac2bdeb` (6 Customers list images re-taken).
+- **Full run after a fresh reset, overseer's own copy [measured]:** pgTAP 22 files, 1364 PASS;
+  Playwright 150 passed; check_seed 150; tools OK; sync, types, build pass; foundation Python 30
+  OK; backoffice Python 22 OK; node pass; probes 38/38, 44/44, open jobs 7/7; known-answer 11
+  checks, 0 failed, exit 1 (stubs).
+- **One probe of mine was wrong, not the code:** I expected 19 open jobs from customers' mail;
+  the seed has 20 (3+2+9+3+3). Customers' test says 19 only after cancelling one job, which is
+  right. Fixed my probe.
+- **Screenshots:** 6 changed (customers list), approved by Derek 2026-12-06.
+- #52 fixed. Slice (g) done.
