@@ -650,6 +650,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"customers_open_jobs_v1": {
+                  Row: {
+                    "customer_id": string,"open_jobs": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"customers_site_v1": {
                   Row: {
                     "archived": boolean | null,"city": string | null,"customer_id": string,"id": string,"name": string,"postal_code": string | null,"province": string | null,"street": string | null

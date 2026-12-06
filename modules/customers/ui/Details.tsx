@@ -9,25 +9,27 @@ import {
   CUSTOMER_COLUMNS,
   db,
   EQUIPMENT_COLUMNS,
-  JOBS_LATER,
+  JOB_COLUMNS,
   must,
   SITE_COLUMNS,
   useCanChange,
   useLoad,
   type CustomerRow,
   type EquipmentRow,
+  type JobRow,
   type Loaded,
   type SiteRow,
 } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { addressLine } from "./rules";
+import { addressLine, jobBadge, jobPath, jobWhen } from "./rules";
 import { useRowActions } from "./rowActions";
 
 /**
  * The three detail pages (SPEC "Screens": Customer; Site / equipment). Title with an Archived
- * badge, key facts in the side panel, tabs. Jobs tabs say "Jobs come in a later step" until jobs'
- * view exists (overseer, slice f). Buttons only for an Admin or office person; a tech reads.
+ * badge, key facts in the side panel, tabs. Jobs tabs list the jobs from jobs' view jobs_job_v1,
+ * newest (highest number) first, each linking to jobs' Job page. Buttons only for an Admin or
+ * office person; a tech reads.
  */
 
 const archivedBadge = (archivedAt: string | null) =>
@@ -79,9 +81,37 @@ function MachineList({ machines }: { machines: EquipmentRow[] }) {
   );
 }
 
+/** jobs_job_v1 rows for one customer, site or machine, newest first. */
+async function loadJobs(column: "customer_id" | "site_id" | "equipment_id", id: string): Promise<JobRow[]> {
+  return (must(await db().from("jobs_job_v1").select(JOB_COLUMNS).eq(column, id).order("number", { ascending: false })) ?? []) as JobRow[];
+}
+
+/**
+ * A Jobs tab (SPEC "Screens": job history, newest first): number (a link to the Job page), status
+ * badge, job type, where (on the customer and site pages) and the done or due date.
+ */
+function JobList({ jobs, where }: { jobs: JobRow[]; where?: (j: JobRow) => string }) {
+  if (!jobs.length) return <Note testId="jobs-none">No jobs yet.</Note>;
+  return (
+    <ul data-testid="job-list" className="m-0 flex list-none flex-col gap-2 p-0">
+      {jobs.map((j) => {
+        const b = jobBadge(j.status);
+        return (
+          <li key={j.id} data-testid="job-item" className="flex flex-wrap items-center gap-3 text-body text-text">
+            <LinkTo to={jobPath(j.id)}>{`Job ${j.number}`}</LinkTo>
+            <StatusBadge tone={b.tone} label={b.label} />
+            <span>{j.job_type_name}</span>
+            <span className="text-text-muted">{[where?.(j), jobWhen(j)].filter(Boolean).join(" · ")}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // ---------------------------------------------------------------------------------------- customer
 
-type CustomerData = { customer: CustomerRow; sites: SiteRow[]; machines: EquipmentRow[] };
+type CustomerData = { customer: CustomerRow; sites: SiteRow[]; machines: EquipmentRow[]; jobs: JobRow[] };
 
 export function CustomerDetail() {
   const { customerId = "" } = useParams();
@@ -93,7 +123,8 @@ export function CustomerDetail() {
     const machines = sites.length
       ? ((must(await client.from("customer_equipment").select(EQUIPMENT_COLUMNS).in("site_id", sites.map((s) => s.id)).order("name")) ?? []) as EquipmentRow[])
       : [];
-    return { customer, sites, machines };
+    const jobs = await loadJobs("customer_id", customerId);
+    return { customer, sites, machines, jobs };
   }, [customerId]);
   const { state, reload } = useLoad(load, "CUST-CUSTOMER", "Customer", "We couldn't find that customer.");
   if (state.status !== "ready") return <NotReady title="Customer" testId="screen-customer" state={state} reload={() => void reload()} />;
@@ -101,7 +132,7 @@ export function CustomerDetail() {
 }
 
 function CustomerView({ data, reload }: { data: CustomerData; reload: () => void }) {
-  const { customer, sites, machines } = data;
+  const { customer, sites, machines, jobs } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const row = useRowActions({
@@ -160,7 +191,18 @@ function CustomerView({ data, reload }: { data: CustomerData; reload: () => void
               </div>
             ),
           },
-          { id: "jobs", label: "Jobs", content: <Note testId="jobs-later">{JOBS_LATER}</Note> },
+          {
+            id: "jobs",
+            label: "Jobs",
+            content: (
+              <JobList
+                jobs={jobs}
+                where={(j) =>
+                  [sites.find((s) => s.id === j.site_id)?.name, machines.find((m) => m.id === j.equipment_id)?.name].filter(Boolean).join(", ")
+                }
+              />
+            ),
+          },
           { id: "notes", label: "Notes", content: <Notes text={customer.notes} /> },
         ]}
       />
@@ -171,7 +213,7 @@ function CustomerView({ data, reload }: { data: CustomerData; reload: () => void
 
 // ---------------------------------------------------------------------------------------- site
 
-type SiteData = { site: SiteRow; customer: CustomerRow; machines: EquipmentRow[] };
+type SiteData = { site: SiteRow; customer: CustomerRow; machines: EquipmentRow[]; jobs: JobRow[] };
 
 export function SiteDetail() {
   const { siteId = "" } = useParams();
@@ -182,7 +224,8 @@ export function SiteDetail() {
     const customer = must(await client.from("customers").select(CUSTOMER_COLUMNS).eq("id", site.customer_id).maybeSingle()) as CustomerRow | null;
     if (!customer) return null;
     const machines = (must(await client.from("customer_equipment").select(EQUIPMENT_COLUMNS).eq("site_id", siteId).order("name")) ?? []) as EquipmentRow[];
-    return { site, customer, machines };
+    const jobs = await loadJobs("site_id", siteId);
+    return { site, customer, machines, jobs };
   }, [siteId]);
   const { state, reload } = useLoad(load, "CUST-SITE", "Site", "We couldn't find that site.");
   if (state.status !== "ready") return <NotReady title="Site" testId="screen-site" state={state} reload={() => void reload()} />;
@@ -190,7 +233,7 @@ export function SiteDetail() {
 }
 
 function SiteView({ data, reload }: { data: SiteData; reload: () => void }) {
-  const { site, customer, machines } = data;
+  const { site, customer, machines, jobs } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const row = useRowActions({
@@ -237,7 +280,11 @@ function SiteView({ data, reload }: { data: SiteData; reload: () => void }) {
               </div>
             ),
           },
-          { id: "jobs", label: "Jobs", content: <Note testId="jobs-later">{JOBS_LATER}</Note> },
+          {
+            id: "jobs",
+            label: "Jobs",
+            content: <JobList jobs={jobs} where={(j) => machines.find((m) => m.id === j.equipment_id)?.name ?? ""} />,
+          },
           { id: "notes", label: "Notes", content: <Notes text={site.notes} /> },
         ]}
       />
@@ -248,7 +295,7 @@ function SiteView({ data, reload }: { data: SiteData; reload: () => void }) {
 
 // ---------------------------------------------------------------------------------------- equipment
 
-type EquipmentData = { machine: EquipmentRow; site: SiteRow; customer: CustomerRow };
+type EquipmentData = { machine: EquipmentRow; site: SiteRow; customer: CustomerRow; jobs: JobRow[] };
 
 export function EquipmentDetail() {
   const { equipmentId = "" } = useParams();
@@ -260,7 +307,8 @@ export function EquipmentDetail() {
     if (!site) return null;
     const customer = must(await client.from("customers").select(CUSTOMER_COLUMNS).eq("id", site.customer_id).maybeSingle()) as CustomerRow | null;
     if (!customer) return null;
-    return { machine, site, customer };
+    const jobs = await loadJobs("equipment_id", equipmentId);
+    return { machine, site, customer, jobs };
   }, [equipmentId]);
   const { state, reload } = useLoad(load, "CUST-EQUIPMENT", "Equipment", "We couldn't find that equipment.");
   if (state.status !== "ready") return <NotReady title="Equipment" testId="screen-equipment" state={state} reload={() => void reload()} />;
@@ -268,7 +316,7 @@ export function EquipmentDetail() {
 }
 
 function EquipmentView({ data, reload }: { data: EquipmentData; reload: () => void }) {
-  const { machine, site, customer } = data;
+  const { machine, site, customer, jobs } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const row = useRowActions({
@@ -310,7 +358,7 @@ function EquipmentView({ data, reload }: { data: EquipmentData; reload: () => vo
             content: (
               <div className="flex flex-col gap-4">
                 {row.error}
-                <Note testId="jobs-later">{JOBS_LATER}</Note>
+                <JobList jobs={jobs} />
               </div>
             ),
           },

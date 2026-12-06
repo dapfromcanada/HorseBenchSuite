@@ -57,6 +57,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `customers_customer_v1` | customers | `id`, `name`, `contact_name`, `phone`, `email`, `archived` (own business only) | `jobs`, `money`, `reports` |
 | `customers_site_v1` | customers | `id`, `customer_id`, `name`, `street`, `city`, `province`, `postal_code`, `archived` | `jobs`, `scheduling`, `money` |
 | `customers_equipment_v1` | customers | `id`, `site_id`, `customer_id`, `name`, `make`, `model`, `serial`, `archived` | `jobs` |
+| `customers_open_jobs_v1` | customers | `customer_id`, `open_jobs` (status `open` or `scheduled`, from `jobs_job_v1`; own business only; no row = 0) | customers' own Customers list |
 | `jobs_job_v1` | jobs | `id`, `number`, `customer_id`, `site_id`, `equipment_id`, `job_type_id`, `job_type_name`, `status`, `due_on`, `done_on`, `labour_minutes`, `created_at` (own business only) | `scheduling`, `customers` (history tabs), `money`, `reports` (planned) |
 | `jobs_job_type_v1` | jobs | `id`, `name`, `required_kind_ids` uuid[] (empty = none), `usual_labour_minutes`, `archived` (own business only) | `scheduling` (the certification check, planned) |
 | _add views as they are created_ | | | |

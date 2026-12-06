@@ -172,3 +172,42 @@ export function addressLine(s: {
   const last = [s.province, s.postal_code].filter(Boolean).join(" ");
   return [s.street, s.city, last].filter(Boolean).join(", ");
 }
+
+// ------------------------------------------------------------------------------------- jobs
+
+/**
+ * Jobs, read from jobs' view jobs_job_v1 (docs/DEPENDENCIES.md). The badge words and the job page
+ * address are jobs' (modules/jobs/ui/rules.ts STATUS_BADGE, paths.ts paths.job), written out here
+ * like foundation's; modules/customers/tests/rules.test.ts fails if they ever differ.
+ */
+export type JobBadgeTone = "done" | "todo" | "danger" | "neutral";
+export const JOB_STATUS_BADGE: Readonly<Record<string, { tone: JobBadgeTone; label: string }>> = {
+  open: { tone: "todo", label: "Open" },
+  scheduled: { tone: "todo", label: "Scheduled" },
+  done: { tone: "done", label: "Done" },
+  cancelled: { tone: "neutral", label: "Cancelled" },
+};
+export function jobBadge(status: string): { tone: JobBadgeTone; label: string } {
+  return JOB_STATUS_BADGE[status] ?? { tone: "danger", label: status };
+}
+
+/** Open jobs = work still to do: status open or scheduled (the list's "Open jobs" column). */
+export const OPEN_JOB_STATUSES: ReadonlyArray<string> = ["open", "scheduled"];
+
+/** jobs' Job page. */
+export const jobPath = (id: string) => `/m/jobs/job/${encodeURIComponent(id)}`;
+
+/** "2026-12-05" -> "Dec 5, 2026" (a date with no time: never shifted by time zone), as jobs shows it. */
+export function dayWords(day: string | null): string {
+  if (!day) return "";
+  const [y, m, d] = day.split("-").map(Number);
+  if (!y || !m || !d) return day;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/** The date a job row shows: when it was done, else when it is due, else nothing. */
+export function jobWhen(j: { status: string; due_on: string | null; done_on: string | null }): string {
+  if (j.status === "done" && j.done_on) return `Done ${dayWords(j.done_on)}`;
+  if (j.due_on && j.status !== "cancelled") return `Due ${dayWords(j.due_on)}`;
+  return "";
+}

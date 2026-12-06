@@ -44,8 +44,19 @@ export const CUSTOMER_COLUMNS = "id, name, contact_name, phone, email, notes, ar
 export const SITE_COLUMNS = "id, customer_id, name, street, city, province, postal_code, notes, archived_at";
 export const EQUIPMENT_COLUMNS = "id, site_id, name, make, model, serial, notes, archived_at";
 
-/** The page's words when the jobs view doesn't exist yet (SPEC "History"; overseer, slice f). */
-export const JOBS_LATER = "Jobs come in a later step";
+/** One job from jobs' view jobs_job_v1 (own business only), for the Jobs tabs. */
+export type JobRow = {
+  id: string;
+  number: number;
+  customer_id: string;
+  site_id: string;
+  equipment_id: string | null;
+  job_type_name: string;
+  status: string;
+  due_on: string | null;
+  done_on: string | null;
+};
+export const JOB_COLUMNS = "id, number, customer_id, site_id, equipment_id, job_type_name, status, due_on, done_on";
 
 export function db() {
   const client = currentClient();
