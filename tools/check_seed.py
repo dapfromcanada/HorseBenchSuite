@@ -220,12 +220,35 @@ def check_files(c: Checks) -> None:
     c.that(all(u["part_number"] in pnums for j in jobs for u in j["parts_used"]),
            "jobs.json: a job uses a part that isn't in parts.json")
 
+    # Slice (h): every assigned job's person was certified for its job type ON the job's day
+    # (scheduling's rule: certs checked against the work day, issued on or before, not expired).
+    # If one isn't, the data is wrong (a finding), never a reason to loosen this.
+    held = certs_by_person(rows["certifications.json"])
+    needs = {(t["client_id"], t["key"]): set(t["requires"]) for t in rows["job_types.json"]}
+    for status in ("scheduled", "done"):
+        assigned = [j for j in jobs if j["status"] == status]
+        c.that(all(j["assigned_user_id"] and j["scheduled_day"] is not None for j in assigned),
+               f"jobs.json: every {status} job needs assigned_user_id and scheduled_day")
+        bad = [j["number"] for j in assigned if j["assigned_user_id"] and j["scheduled_day"] is not None
+               and needs[(j["client_id"], j["job_type"])] - held(j["assigned_user_id"], j["scheduled_day"])]
+        c.that(not bad, f"jobs.json: {status} jobs whose person isn't certified on the job's day: {bad}")
+    c.that(all(not j["assigned_user_id"] for j in jobs if j["status"] in ("open", "cancelled")),
+           "jobs.json: open and cancelled jobs have nobody assigned")
+
     # jobs.json is exactly what the script makes
     sys.path.insert(0, str(ROOT / "tools"))
     import make_fake_jobs  # noqa: E402
     c.that(make_fake_jobs.render(make_fake_jobs.make_jobs()) ==
            (DATA / "jobs.json").read_text(encoding="utf-8").replace("\r\n", "\n"),
            "jobs.json is not what tools/make_fake_jobs.py makes (run it)")
+
+
+def certs_by_person(certs: list[dict]):
+    """held(user_id, day) -> the certification names that person holds valid on that day offset."""
+    def held(user_id: str, day: int) -> set[str]:
+        return {r["certification"] for r in certs if r["user_id"] == user_id and r["issued_day"] <= day
+                and (r["expires_day"] is None or r["expires_day"] >= day)}
+    return held
 
 
 def check_database(c: Checks) -> None:

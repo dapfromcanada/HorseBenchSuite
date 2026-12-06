@@ -32,6 +32,16 @@ python tests/known_answer/run.py --keep    # leave Known Answer Co. in the datab
 
 Unit tests (no database): `tests/tools/test_known_answer.py`, run with the tools tests.
 
+## Phase 1 (slice h)
+
+Real versions of steps 3, 4a, 4b and 4c are written (`real_create_job`, `real_try_schedule`) and
+switch on together once scheduling ships `scheduling_assign` and `scheduling_assignment_v1`.
+Step 3 is Priya (office) adding the job with the same insert as the Add job screen. Steps
+4a-4c call `scheduling_assign` as the Schedule form does. A refusal counts only for what its
+**message** names: the person, the day, each missing certification, and "<cert> expired on <date>".
+Dates in messages ("Dec 12, 2026") become days from the shop's own date. A missing function
+fails the step; it never counts as "blocked".
+
 ## Phase 0
 
 Steps 1, 2 and 9 are real; 3 to 8 are stubs that pass data along from the fake shop's data
