@@ -54,10 +54,10 @@ functions); the screens check the same with the same words first.
 | Province / postal code (foundation's words), tidied like foundation | `customers_sites_rules` | rules.sql, `tests/rules.test.ts` |
 | "Email looks like name@example.com." | `customers_customers_rules` | rules.sql |
 | Place fits; archived takes no new work; "Choose a customer." / "Choose a site." | `customers_check_place` | `db/tests/place.sql` |
-| "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (with a stand-in table) |
+| "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (a stand-in table, and a no-jobs customer the test makes, since every seeded one has jobs) |
 | "Only an admin or office staff can change customers." | every trigger and function | rules.sql, import.sql |
 | "Equipment can only move between this customer's sites." | `customers_equipment_rules` | rules.sql |
-| "A site can't move to another customer." (not in the SPEC; see Known limits) | `customers_sites_rules` | rules.sql |
+| "A site can't move to another customer." (SPEC "Sites stay with their customer", kept by Derek 2026-12-05) | `customers_sites_rules` | rules.sql ("a site can't move to another customer") |
 | "This record belongs to another business." | foundation's wall + parent checks in the triggers, `customers_check_place` | rules.sql, place.sql, foundation's isolation.sql |
 | Setup step done: an active customer with an active site | `customers_setup_status()` | `db/tests/setup.sql` |
 | Import: preview every problem, all or nothing, max 2000 rows | `customers_import`, `customers_import_equipment` | `db/tests/import.sql` |
@@ -97,3 +97,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-05: Phase 1 (slice f): three tables, rules, views, place check, setup step, import, screens; version 0.1.0
 - 2026-12-05: screens switched to shell's shared DetailPage, SearchRow, ConfirmDialog; Archived badge is `neutral`; tests use the seed (stopgap loaders removed)
+- 2026-12-05: delete tests use rows the test makes (seeded rows now have jobs); site rule now in the SPEC

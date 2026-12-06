@@ -5,9 +5,12 @@
  * - The menu's Customers and People items open their lists (the menu still comes only from
  *   foundation_my_modules()).
  * - A tech (Marcus) reads both, changes nothing, and sees only his own People row.
+ * - Slice (g): the menu's Jobs opens the list of seeded jobs; a tech reads it and changes nothing.
  * - The certification form shows each rule's message.
  * - Delete certification asks first (Cancel focused; Cancel or Escape keeps it); "Delete
  *   certification" removes it. A tech sees no Delete button.
+ * - On touch, the main button of list and detail pages sits in the bottom area, bottom right in
+ *   thumb reach (bottom left when left-handed); on desktop it stays beside the title (§6).
  * - Import customers: a file with a bad row saves nothing and offers no Import button; a good file
  *   imports both customers; the same file again is refused row by row and saves nothing.
  */
@@ -142,6 +145,35 @@ test("the certification form shows each rule's message", async ({ page }) => {
   expect((after.body as unknown[]).length).toBe((before.body as unknown[]).length);
 });
 
+test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing", async ({ page, browser }) => {
+  await signIn(page, PEOPLE.priya.email);
+  await menu(page).getByRole("link", { name: "Jobs" }).click();
+  await expect(page).toHaveURL(/\/m\/jobs$/);
+  await expect(page.getByTestId("screen-jobs")).toBeVisible();
+  await expect(page.getByTestId("job-row")).toHaveCount(360); // Grand River's year of jobs
+  await expect(page.getByTestId("job-row").first()).toContainText("1360"); // newest first
+  await expect(page.getByRole("button", { name: "Add job" })).toBeVisible();
+  await page.goto("/m/jobs/types");
+  await expect(page.getByTestId("job-type-row")).toHaveCount(9);
+  await expect(page.locator("#next-number")).toHaveValue("1361");
+  await expect(page.getByTestId("next-number")).toContainText("Your jobs go up to 1360.");
+  await expect(menu(page).getByRole("link", { name: "Jobs" })).toHaveAttribute("aria-current", "page");
+
+  // Marcus, in a browser of his own.
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const tech = await other.newPage();
+    await signIn(tech, PEOPLE.marcus.email);
+    await tech.goto("/m/jobs");
+    await expect(tech.getByTestId("job-row")).toHaveCount(360);
+    await expect(tech.getByRole("button", { name: "Add job" })).toHaveCount(0);
+    await tech.goto("/m/jobs/new");
+    await expect(tech.getByText("Only an admin or office staff can change jobs. Ask your admin.")).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});
+
 type CertRow = { id: string; client_id: string; user_id: string; kind_id: string; issued_on: string; expires_on: string | null };
 
 /** Aaron Little's certifications, as our side (service key, local only). */
@@ -210,6 +242,73 @@ test("delete a certification: asks first, Cancel and Escape keep it, Delete remo
     }
   }
   expect(await aaronCerts()).toHaveLength(start.length);
+});
+
+/**
+ * The page's main button on touch (GUI_Standards.md §6): in the bottom area above the menu, the
+ * last button there, at the thumb's side. `hand` is the per-browser setting (hbs.hand).
+ */
+async function mainButtonInThumbReach(page: Page, name: string, hand: "right" | "left") {
+  const area = page.getByTestId("touch-actions");
+  const button = area.getByRole("button", { name, exact: true });
+  await expect(button).toBeVisible();
+  await expect(area.getByRole("button").last()).toHaveText(name); // main button last in the DOM
+  const view = page.viewportSize()!;
+  const a = (await area.boundingBox())!;
+  const b = (await button.boundingBox())!;
+  const bar = (await page.getByRole("navigation", { name: "Menu" }).boundingBox())!;
+  expect(a.y + a.height).toBeLessThanOrEqual(bar.y + 1); // right above the menu bar
+  expect(b.y).toBeGreaterThan(view.height / 2); // in the bottom half of the screen
+  const others = await area.getByRole("button").evaluateAll((els) =>
+    els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, right: r.right, y: r.y })),
+  );
+  const lastRow = others.filter((r) => Math.abs(r.y - b.y) < 2);
+  if (hand === "right") {
+    expect(view.width - (b.x + b.width)).toBeLessThanOrEqual(24); // at the right edge
+    expect(Math.max(...lastRow.map((r) => r.right))).toBeLessThanOrEqual(b.x + b.width + 1); // nearest the thumb
+  } else {
+    expect(b.x).toBeLessThanOrEqual(24); // at the left edge
+    expect(Math.min(...lastRow.map((r) => r.x))).toBeGreaterThanOrEqual(b.x - 1);
+  }
+}
+
+for (const hand of ["right", "left"] as const) {
+  test(`touch (${hand}-handed): the main button of list and detail pages is in thumb reach`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((h) => {
+      window.localStorage.setItem("hbs.layout", "touch");
+      if (h === "left") window.localStorage.setItem("hbs.hand", "left");
+      else window.localStorage.removeItem("hbs.hand");
+    }, hand);
+    await signIn(page, PEOPLE.priya.email);
+    await expect(page.locator("[data-layout=touch]")).toHaveAttribute("data-hand", hand);
+
+    // List pages.
+    await page.goto("/customers");
+    await expect(page.getByTestId("customer-card").first()).toBeVisible();
+    await mainButtonInThumbReach(page, "Add customer", hand);
+    await page.goto("/m/people");
+    await expect(page.getByTestId("screen-people")).toBeVisible();
+    // No main button here; its buttons move down too, the last one nearest the thumb.
+    await mainButtonInThumbReach(page, "View certification types", hand);
+    // Detail pages: a customer (four buttons, Add site the main one) and a person.
+    await page.goto(`/customers/${await customerId("Paris Plains Dairy")}`);
+    await expect(page.getByRole("heading", { name: "Paris Plains Dairy" })).toBeVisible();
+    await mainButtonInThumbReach(page, "Add site", hand);
+    await expect(page.getByTestId("screen-customer").getByRole("button", { name: "Add site" })).toHaveCount(0);
+    await page.goto(`/m/people/person/${TOM_ID}`);
+    await expect(page.getByRole("heading", { name: "Tom Kowalczyk" })).toBeVisible();
+    await mainButtonInThumbReach(page, "Add certification", hand);
+  });
+}
+
+test("desktop: the main button stays beside the title", async ({ page }) => {
+  await signIn(page, PEOPLE.priya.email);
+  await page.goto("/customers");
+  await expect(page.getByTestId("touch-actions")).toHaveCount(0);
+  const title = (await page.getByRole("heading", { name: "Customers" }).boundingBox())!;
+  const add = (await page.getByTestId("screen-customers").getByRole("button", { name: "Add customer" }).boundingBox())!;
+  expect(Math.abs(add.y + add.height / 2 - (title.y + title.height / 2))).toBeLessThan(24);
 });
 
 test("import customers: a bad row saves nothing; a good file imports; the same file again is refused", async ({ page }) => {

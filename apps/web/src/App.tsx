@@ -1,5 +1,6 @@
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
+import { JobsRoutes } from "@modules/jobs/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { useMemo, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
@@ -92,6 +93,14 @@ export function App() {
           element={
             <WhenOn modules={modules} code="people">
               <PeopleRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/jobs/*"
+          element={
+            <WhenOn modules={modules} code="jobs">
+              <JobsRoutes />
             </WhenOn>
           }
         />

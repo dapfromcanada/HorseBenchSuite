@@ -14,6 +14,14 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
 - customers: customers.json -> customers, customer_sites, customer_equipment. A customer and
   its sites go in together (one `do` block = one transaction): "a customer has a site" is checked
   when the transaction ends.
+- jobs: job_types.json -> job_types and job_type_certifications (one per name in "requires",
+  matched to that business's certification kinds); jobs.json -> jobs, with the file's number and
+  status (our side may set them; loading a job moves the business's next number past it).
+  customer, site, machine and job type are matched by business and name (the file's keys are
+  turned into names here). created_at = the seed day + created_day. Done jobs: done_on, labour
+  minutes, done_note = note, done_by = the assigned person. Cancelled jobs: cancel_reason = note.
+  Description: "<job type>: <machine>" (the job type alone without a machine): jobs.json has none.
+  Assigned person and scheduled day of open and scheduled jobs are scheduling's (slice h).
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -37,6 +45,9 @@ CUSTOMER_KEYS = ("client_id", "key", "name", "contact", "phone", "email")
 SITE_KEYS = ("key", "name", "street", "city", "province", "postal_code")
 EQUIPMENT_KEYS = ("key", "name", "make", "model", "serial")
 SETTINGS_KEYS = ("client_id", "tracks_certifications")
+JOB_TYPE_KEYS = ("client_id", "name", "usual_labour_minutes", "requires")
+JOB_KEYS = ("client_id", "number", "customer", "site", "machine", "job_type", "description", "status",
+            "created_day", "done_day", "labour_minutes", "done_note", "cancel_reason", "done_by")
 
 
 def load(name: str) -> list[dict]:
@@ -72,6 +83,44 @@ def customers() -> list[dict]:
                          "equipment": [pick(e, EQUIPMENT_KEYS) for e in s.get("equipment", [])]}
                         for s in c.get("sites", [])]
         out.append(row)
+    return out
+
+
+def job_types() -> list[dict]:
+    return [pick(r, JOB_TYPE_KEYS) for r in load("job_types")]
+
+
+def jobs() -> list[dict]:
+    """jobs.json with its keys turned into names, and only the columns jobs stores."""
+    names: dict[str, str] = {}
+    for c in load("customers"):
+        names[c["key"]] = c["name"]
+        for s in c.get("sites", []):
+            names[s["key"]] = s["name"]
+            for e in s.get("equipment", []):
+                names[e["key"]] = e["name"]
+    type_names = {(t["client_id"], t["key"]): t["name"] for t in load("job_types")}
+    out = []
+    for j in sorted(load("jobs"), key=lambda r: (r["client_id"], r["number"])):
+        job_type = type_names[(j["client_id"], j["job_type"])]
+        machine = names[j["equipment"]] if j.get("equipment") else None
+        done = j["status"] == "done"
+        out.append({
+            "client_id": j["client_id"],
+            "number": j["number"],
+            "customer": names[j["customer"]],
+            "site": names[j["site"]],
+            "machine": machine,
+            "job_type": job_type,
+            "description": f"{job_type}: {machine}" if machine else job_type,
+            "status": j["status"],
+            "created_day": j["created_day"],
+            "done_day": j["done_day"] if done else None,
+            "labour_minutes": j["labour_minutes"] if done else None,
+            "done_note": j.get("note") if done else None,
+            "cancel_reason": j.get("note") if j["status"] == "cancelled" else None,
+            "done_by": j["assigned_user_id"] if done else None,
+        })
     return out
 
 
@@ -131,6 +180,45 @@ begin
       end loop;
     end loop;
   end loop;
+end
+$load$;
+
+-- ---------------------------------------------------------------------------- jobs
+-- job_types.json: each type, then one certification row per name in "requires".
+do $load$
+declare
+  src jsonb := {sql_json(job_types())};
+begin
+  insert into public.job_types (client_id, name, usual_labour_minutes)
+  select (r ->> 'client_id')::uuid, r ->> 'name', (r ->> 'usual_labour_minutes')::int
+  from jsonb_array_elements(src) r;
+
+  insert into public.job_type_certifications (client_id, job_type_id, kind_id)
+  select t.client_id, t.id, k.id
+  from jsonb_array_elements(src) r
+  cross join jsonb_array_elements_text(r -> 'requires') need
+  join public.job_types t on t.client_id = (r ->> 'client_id')::uuid and t.name = r ->> 'name'
+  join public.certification_kinds k on k.client_id = t.client_id and k.name = need;
+end
+$load$;
+
+-- jobs.json: in number order, each business's next number ends past its highest.
+do $load$
+declare
+  src jsonb := {sql_json(jobs())};
+begin
+  insert into public.jobs (client_id, number, customer_id, site_id, equipment_id, job_type_id, description,
+                           status, created_at, done_on, labour_minutes, done_note, cancel_reason, done_by)
+  select (r ->> 'client_id')::uuid, (r ->> 'number')::int, c.id, s.id, e.id, t.id, r ->> 'description',
+         r ->> 'status', now() + make_interval(days => (r ->> 'created_day')::int),
+         current_date + (r ->> 'done_day')::int, (r ->> 'labour_minutes')::int,
+         r ->> 'done_note', r ->> 'cancel_reason', (r ->> 'done_by')::uuid
+  from jsonb_array_elements(src) r
+  join public.customers c on c.client_id = (r ->> 'client_id')::uuid and c.name = r ->> 'customer'
+  join public.customer_sites s on s.customer_id = c.id and s.name = r ->> 'site'
+  left join public.customer_equipment e on e.site_id = s.id and e.name = r ->> 'machine'
+  join public.job_types t on t.client_id = c.client_id and t.name = r ->> 'job_type'
+  order by r ->> 'client_id', (r ->> 'number')::int;
 end
 $load$;
 """
