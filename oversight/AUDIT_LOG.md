@@ -458,3 +458,12 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 - **Screenshots:** 16 phone and tablet images changed (people, person, customers, customer);
   approved by Derek 2026-12-05.
 - #53 fixed.
+54. **[measured]** Dates in tests and the fake shop counted from the database's date (UTC), while
+    screens count from the shop's own date (Toronto). From 7 PM to midnight the two are a day
+    apart: 6 Person screenshots failed at 8:55 PM. Shell's seed fix (`5f6dba4` on
+    `shell/phase1-jobs`) counts from the shop's date; then 14 people/jobs pgTAP tests that still
+    use `current_date` fail in the evening (people and jobs fixing). [confirmed] No database rule
+    uses `current_date` today; `people_missing_certifications` takes the day as an argument.
+    **Open:** before slice (h), the cert check and "mark done" must be given the **shop's** date,
+    or a cert could pass or fail a day early. Proposal: one shared helper (foundation) for "today
+    in this shop" plus a line in CONTRACTS, so no module reaches for `current_date`.
