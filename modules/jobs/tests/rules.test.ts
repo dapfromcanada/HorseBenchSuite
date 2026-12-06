@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   checkJob,
+  checkMarkDone,
   checkJobTypeName,
   checkNextNumber,
   EMPTY_JOB,
@@ -23,16 +24,19 @@ import {
   splitMinutes,
   statusBadge,
   TIME_WORDS,
+  todayIn,
 } from "../ui/rules.ts";
 
-const MIGRATION = readFileSync(new URL("../db/migrations/20261207300000_jobs_phase1.sql", import.meta.url), "utf8");
+const MIGRATION =
+  readFileSync(new URL("../db/migrations/20261207300000_jobs_phase1.sql", import.meta.url), "utf8") +
+  readFileSync(new URL("../db/migrations/20261207300200_jobs_slice_h.sql", import.meta.url), "utf8");
 const CUSTOMERS = readFileSync(new URL("../../customers/db/migrations/20261207200000_customers_sites_equipment.sql", import.meta.url), "utf8");
 
 /** A message as it is written inside a SQL string ('' for '). */
 const sql = (m: string) => m.replace(/'/g, "''");
 
 test("every jobs message is the database's own words", () => {
-  const ours = Object.entries(MESSAGES).filter(([k]) => !["siteNotCustomers", "machineNotAtSite"].includes(k));
+  const ours = Object.entries(MESSAGES).filter(([k]) => !["siteNotCustomers", "machineNotAtSite", "scheduleChangers"].includes(k));
   for (const [key, m] of ours) {
     assert.ok(MIGRATION.includes(sql(m)), `${key}: "${m}" is in the migration`);
   }
@@ -110,4 +114,41 @@ test("job type names and the first job number", () => {
   assert.equal(checkNextNumber("1", null), null);
   assert.equal(checkNextNumber("1360", 1360), "Job numbers already go up to 1360. Choose a number above 1360.");
   assert.equal(checkNextNumber("1361", 1360), null);
+});
+
+// ---------------------------------------------------------------- slice (h): mark done
+
+test("the shop's date comes from its own time zone, not the computer's or UTC", () => {
+  // 9:30 PM in Toronto on Dec 5 is already Dec 6 in UTC (finding #54).
+  const evening = new Date("2026-12-06T02:30:00Z");
+  assert.equal(todayIn("America/Toronto", evening), "2026-12-05");
+  assert.equal(todayIn("UTC", evening), "2026-12-06");
+  assert.equal(todayIn("Pacific/Kiritimati", evening), "2026-12-06");
+  assert.equal(todayIn("Pacific/Pago_Pago", new Date("2026-12-06T10:30:00Z")), "2026-12-05");
+});
+
+test("Mark done: date given and not in the future, time worked given, every problem in order", () => {
+  const today = "2026-12-05";
+  assert.deepEqual(checkMarkDone({ doneOn: today, hours: "2", minutes: "30" }, today), { doneOn: null, time: null, minutes: 150 });
+  assert.deepEqual(checkMarkDone({ doneOn: "2026-12-04", hours: "0", minutes: "45" }, today).doneOn, null);
+  assert.equal(checkMarkDone({ doneOn: "", hours: "1", minutes: "" }, today).doneOn, MESSAGES.doneDate);
+  assert.equal(checkMarkDone({ doneOn: "2026-12-06", hours: "1", minutes: "" }, today).doneOn, MESSAGES.futureDone);
+  assert.equal(checkMarkDone({ doneOn: today, hours: "", minutes: "" }, today).time, MESSAGES.timeWorked);
+  assert.equal(checkMarkDone({ doneOn: today, hours: "1", minutes: "75" }, today).time, TIME_WORDS.minutesUnder60);
+  assert.equal(checkMarkDone({ doneOn: today, hours: "0", minutes: "0" }, today).time, null, "0 minutes is a time (as the database)");
+});
+
+test("Mark done's refusals from the database are shown as they are", () => {
+  for (const m of [
+    MESSAGES.scheduleFirst,
+    MESSAGES.whoMarksDone,
+    MESSAGES.futureDone,
+    "Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.",
+    "Tom Kowalczyk's Hydraulics repair expired on Dec 5, 2026 and Lockout/tagout expired on Dec 5, 2026. This job can't be marked done for that day.",
+    "Otto Other isn't an active member of this business. This job can't be marked done for that day.",
+    MESSAGES.scheduleChangers,
+  ]) {
+    assert.ok(isDatabaseMessage(m), m);
+  }
+  assert.ok(!isDatabaseMessage("permission denied for function jobs_mark_done"));
 });

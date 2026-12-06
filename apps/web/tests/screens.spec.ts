@@ -3,7 +3,8 @@
  * Business details (both as Dana, the admin); people's People, Person (Tom), Add certification and
  * Training matrix, and customers' Customers, Customer (Paris Plains Dairy), Add customer and
  * Import customers with a bad row, and jobs' Jobs (the first screen: a year of jobs), Job (1341,
- * open), Add job, Job types and Add job type (as Priya, office), in
+ * open), Add job, Job types and Add job type (as Priya, office), scheduling's Schedule (Priya),
+ * My schedule (Aaron, a tech), Schedule a job refused (Jordan for 1341) and jobs' Mark done (1355), in
  * light and dark, on the desktop, tablet and phone projects. Each compares to its approved
  * image in screens.spec.ts-snapshots/. A difference fails. Update images only on purpose.
  *
@@ -42,6 +43,36 @@ async function jobId(number: number): Promise<string> {
   expect(rows).toHaveLength(1);
   return rows[0]!.id;
 }
+
+const JORDAN_ID = "d1000000-0000-4000-8000-000000000008";
+
+/**
+ * For the scheduling and Mark done screens (earlier approved images keep their masks): every shown
+ * date ("Tue, Dec 8, 2026", "Dec 8, 2026") is replaced on the page by the word "[date]", so the
+ * words around it (a refusal, a card's facts, a day heading) stay readable in the image while the
+ * day it moves with doesn't. Returns what to mask: date fields (a real date) and error details.
+ */
+async function daysAndDateFields(page: Page) {
+  await page.evaluate(() => {
+    const date = /\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), )?[A-Z][a-z]{2} \d{1,2}, \d{4}\b/g;
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.nodeValue && date.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(date, "[date]");
+      date.lastIndex = 0;
+    }
+  });
+  // The error box's details hold the clock time it happened: always masked.
+  return [page.locator('input[type="date"]'), page.getByTestId("error-details")];
+}
+
+/** Grand River's own date (America/Toronto) plus n days, as a date field wants it (YYYY-MM-DD). */
+function shopDay(n: number): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10);
+}
+
+const touch = () => test.info().project.name !== "screens-desktop";
 
 const SCHEMES = ["light", "dark"] as const;
 
@@ -174,7 +205,7 @@ for (const scheme of SCHEMES) {
       const touch = test.info().project.name !== "screens-desktop";
       await expect(page.getByTestId(touch ? "job-card" : "job-row").first()).toContainText("1360");
       // 360 jobs: the first screen only, not the whole year.
-      await expect(page).toHaveScreenshot(`jobs-${scheme}.png`, { mask: dates(page) });
+      await expect(page).toHaveScreenshot(`jobs-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`job (${scheme})`, async ({ page }) => {
@@ -208,6 +239,47 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-job-type-form");
       await expect(page.getByTestId("type-certifications")).toBeVisible();
       await expect(page).toHaveScreenshot(`job-type-form-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`schedule (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/scheduling");
+      await settle(page, "screen-schedule");
+      // The week from today: the seed's jobs 1355 (today+2), 1359 (today+3), 1354 (today+6).
+      await expect(page.getByTestId(touch() ? "schedule-card" : "schedule-row")).toHaveCount(3);
+      await expect(page).toHaveScreenshot(`schedule-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`my schedule, a tech (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.aaron.email);
+      await page.goto("/m/scheduling");
+      await settle(page, "screen-schedule");
+      // Aaron's own week: 1355 (today+2) and 1359 (today+3), read-only.
+      await expect(page.getByTestId(touch() ? "schedule-card" : "schedule-row")).toHaveCount(2);
+      await expect(page.getByRole("link", { name: /schedule a job|move/i })).toHaveCount(0);
+      await expect(page).toHaveScreenshot(`my-schedule-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`schedule a job, refused (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/scheduling/job/${await jobId(1341)}`);
+      await settle(page, "screen-schedule-form");
+      // Job 1341 needs Manual machining; Jordan Price has no certifications: refused, word for word.
+      await page.locator("#schedule-day").fill(shopDay(2));
+      await page.locator("#schedule-everyone").check();
+      await page.locator("#schedule-person").selectOption(JORDAN_ID);
+      await page.getByRole("button", { name: "Save schedule" }).click();
+      await expect(page.getByTestId("error-message")).toContainText("Jordan Price can't do this job on");
+      await expect(page.getByTestId("error-message")).toContainText("missing Manual machining");
+      await expect(page).toHaveScreenshot(`schedule-form-refused-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`mark done (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/jobs/job/${await jobId(1355)}/done`);
+      await settle(page, "screen-mark-done");
+      await expect(page.getByTestId("mark-done-assigned")).toContainText("Aaron Little");
+      await expect(page).toHaveScreenshot(`mark-done-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
     });
 
     test(`home (${scheme})`, async ({ page }) => {

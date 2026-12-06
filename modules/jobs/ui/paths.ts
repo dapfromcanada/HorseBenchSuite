@@ -13,6 +13,9 @@ export const paths = {
   addJob: `${JOBS_BASE}/new`,
   job: (id: string) => `${JOBS_BASE}/job/${e(id)}`,
   editJob: (id: string) => `${JOBS_BASE}/job/${e(id)}/edit`,
+  markDone: (id: string) => `${JOBS_BASE}/job/${e(id)}/done`,
+  /** scheduling's Schedule form for one job, new or move (agreed by mail; scheduling owns the screen). */
+  schedule: (id: string) => `/m/scheduling/job/${e(id)}`,
   types: JOB_TYPES_ROUTE,
   addType: `${JOB_TYPES_ROUTE}/new`,
   editType: (id: string) => `${JOB_TYPES_ROUTE}/${e(id)}`,

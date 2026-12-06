@@ -27,6 +27,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Callable
@@ -45,10 +46,10 @@ CREATE_CLIENT = ROOT / "modules" / "backoffice" / "service" / "create_client.py"
 USE: dict[str, str] = {
     "1": "real",    # foundation, Phase 0
     "2": "real",    # foundation, Phase 0
-    "3": "stub",    # jobs, Phase 1
-    "4a": "stub",   # scheduling, Phase 1
-    "4b": "stub",   # scheduling, Phase 1
-    "4c": "stub",   # scheduling, Phase 1
+    "3": "real",    # jobs, Phase 1 (slice g; real with 4a-4c from slice h)
+    "4a": "real",   # scheduling, Phase 1 (slice h)
+    "4b": "real",   # scheduling, Phase 1 (slice h)
+    "4c": "real",   # scheduling, Phase 1 (slice h)
     "5": "stub",    # jobs 2, inventory 3
     "6": "stub",    # jobs, Phase 2
     "7": "stub",    # jobs, Phase 2
@@ -184,7 +185,7 @@ def stub_schedule_certified(ctx: Context) -> dict:
 
 
 def stub_check_out(ctx: Context) -> dict:
-    job = ctx.data["job"]
+    job = ctx.data.setdefault("job", {})  # set by step 3 (real or stub); empty when run alone
     stock = {p["part_number"]: p["stock"] for p in gr(rows("parts"))}
     after = {n: stock[n] - q for n, q in PARTS_OUT.items()}
     job.update(status="checked_out", parts=dict(PARTS_OUT))
@@ -246,9 +247,16 @@ class Session:
 
     def patch(self, path: str, body: dict) -> tuple[int, object]:
         """A PATCH that returns the changed rows (as supabase-js .update().select() does)."""
+        return self.write("PATCH", path, body)
+
+    def insert(self, path: str, body: dict) -> tuple[int, object]:
+        """A POST that returns the new rows (as supabase-js .insert().select() does)."""
+        return self.write("POST", path, body)
+
+    def write(self, method: str, path: str, body: dict) -> tuple[int, object]:
         require_local(self.api)
         req = urllib.request.Request(
-            f"{self.api}/rest/v1/{path}", data=json.dumps(body).encode(), method="PATCH",
+            f"{self.api}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
             headers={"apikey": self.key, "Authorization": f"Bearer {self.token}",
                      "Content-Type": "application/json", "Prefer": "return=representation"})
         try:
@@ -482,6 +490,123 @@ def real_isolation(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Real steps 3, 4a, 4b, 4c: Priya (office) makes the job and schedules it, as the screens do
+# ---------------------------------------------------------------------------------------------
+
+def eq(value: str) -> str:
+    """A PostgREST `eq.` filter value, URL-quoted (names have spaces, '#' and '/')."""
+    return "eq." + urllib.parse.quote(value, safe="")
+
+
+def one(rows_: list[dict], what: str) -> dict:
+    if len(rows_) != 1:
+        raise StepFailed(f"{what}: expected one row, found {len(rows_)}")
+    return rows_[0]
+
+
+def office(ctx: Context) -> Session:
+    if "priya" not in ctx.data:
+        ctx.data["priya"] = sign_in(ctx, PRIYA, ctx.password)
+    return ctx.data["priya"]
+
+
+def shop_today() -> date:
+    """Grand River's own date, in its time zone: the day the seed and the screens count from."""
+    got = local_sql("select (now() at time zone time_zone)::date from public.clients "
+                    f"where id = {sql_text(GRAND_RIVER)}")
+    return date.fromisoformat(got[0][0])
+
+
+def real_create_job(ctx: Context) -> dict:
+    """The Add job screen's insert (jobs' JobForm: customer, site, machine, job type, description)."""
+    priya = office(ctx)
+    cust = one(priya.get(f"customers?select=id,name&name={eq(JOB_INPUT['customer'])}"), "customer")
+    site = one(priya.get(f"customer_sites?select=id,name&customer_id=eq.{cust['id']}"
+                         f"&name={eq(JOB_INPUT['site'])}"), "site")
+    equip = one(priya.get(f"customer_equipment?select=id,name&site_id=eq.{site['id']}"
+                          f"&name={eq(JOB_INPUT['equipment'])}"), "machine")
+    jtype = one(priya.get(f"job_types?select=id,name&name={eq(JOB_INPUT['job_type'])}"), "job type")
+    kinds = [r["kind_id"] for r in priya.get(
+        f"job_type_certifications?select=kind_id&job_type_id=eq.{jtype['id']}")]
+    needs = sorted(k["name"] for k in priya.get("certification_kinds?select=id,name")
+                   if k["id"] in kinds)
+    code, made = priya.insert("jobs?select=id,number,status", {
+        "customer_id": cust["id"], "site_id": site["id"], "equipment_id": equip["id"],
+        "job_type_id": jtype["id"], "description": f"{jtype['name']}: {equip['name']}"})
+    if code != 201 or not isinstance(made, list) or len(made) != 1:
+        raise StepFailed(f"adding the job gave HTTP {code}: {made}")
+    ctx.data["job_id"] = made[0]["id"]
+    return {"customer": cust["name"], "site": site["name"], "equipment": equip["name"],
+            "job_type": jtype["name"], "needs": needs, "status": made[0]["status"],
+            "job_number": made[0]["number"]}
+
+
+# A date in a message, as GUI_Standards.md writes it ("Dec 12, 2026"), and "<cert> expired on <date>".
+MESSAGE_DATE = r"[A-Z][a-z]{2} \d{1,2}, \d{4}"
+
+
+def relative(text: str, today: date) -> str:
+    return day((datetime.strptime(text, "%b %d, %Y").date() - today).days)
+
+
+def real_try_schedule(ctx: Context, who: str, offset: int) -> dict:
+    """The Schedule form's save: scheduling_assign for the job, the person and today + offset.
+    A refusal's message must name every missing certification (and an expiry date, for one that
+    expired): the answer lists what the MESSAGE names, so a vague message fails the step."""
+    priya = office(ctx)
+    job_id = ctx.data.get("job_id")
+    if not job_id:
+        raise StepFailed("step 3 made no job to schedule")
+    today = shop_today()
+    person_ = one(priya.get(f"users?select=id,full_name&full_name={eq(who)}"), who)
+    code, body = priya.rpc("scheduling_assign", {
+        "job_id": job_id, "user_id": person_["id"],
+        "work_on": (today + timedelta(days=offset)).isoformat(),
+        "start_time": None, "expected_minutes": None})
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{job_id}"), "the job")
+    if code < 300:
+        placed = priya.get(f"scheduling_assignment_v1?select=person_name,work_on&job_id=eq.{job_id}")
+        row = one(placed, "the job's assignment")
+        return {"blocked": False, "status": job["status"], "assigned_to": row["person_name"],
+                "day": day((date.fromisoformat(row["work_on"]) - today).days)}
+    message = body.get("message", "") if isinstance(body, dict) else str(body)
+    if code == 404 or (isinstance(body, dict) and body.get("code") in ("PGRST202", "42883")):
+        # A missing function is not a refusal: never let it pass as "blocked".
+        raise StepFailed(f"scheduling_assign isn't there (HTTP {code}): {message}")
+    if job["status"] != "open":
+        raise StepFailed(f"refused ({message!r}) but the job is now {job['status']}")
+    needs = ctx.data.get("needs", [])
+    out: dict = {"blocked": True, "tech": who if who in message else f"not named: {message}",
+                 "day": relative(re.search(MESSAGE_DATE, message).group(0), today)
+                 if re.search(MESSAGE_DATE, message) else f"no day in: {message}",
+                 "missing": sorted(n for n in needs if n in message)}
+    expired = {m.group(1): relative(m.group(2), today) for m in re.finditer(
+        rf"({'|'.join(map(re.escape, needs)) or 'x^'}) expired on ({MESSAGE_DATE})", message)}
+    if expired:
+        out["expires"] = expired
+    return out
+
+
+def real_create_job_step(ctx: Context) -> dict:
+    out = real_create_job(ctx)
+    ctx.data["needs"] = out["needs"]
+    ctx.data["job"] = dict(out)  # what the stubs of 4a-4c read while they are still stubs
+    return out
+
+
+def real_schedule_no_certs(ctx: Context) -> dict:
+    return real_try_schedule(ctx, "Jordan Price", 2)
+
+
+def real_schedule_expired(ctx: Context) -> dict:
+    return real_try_schedule(ctx, "Tom Kowalczyk", 10)
+
+
+def real_schedule_certified(ctx: Context) -> dict:
+    return real_try_schedule(ctx, "Tom Kowalczyk", 2)
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -501,10 +626,11 @@ def stub_unused(ctx: Context) -> dict:  # steps 1, 2, 9 are real from Phase 0
 STEPS: list[Step] = [
     Step("1", "New business", stub_unused, real_new_business),
     Step("2", "Sign in at the shop", stub_unused, real_sign_in_at_the_shop),
-    Step("3", "Create a job", stub_create_job),
-    Step("4a", "Schedule: no certs", stub_schedule_no_certs, blocking=True),
-    Step("4b", "Schedule: cert expired by then", stub_schedule_expired, blocking=True),
-    Step("4c", "Schedule: certified", stub_schedule_certified),
+    Step("3", "Create a job", stub_create_job, real_create_job_step),
+    Step("4a", "Schedule: no certs", stub_schedule_no_certs, real_schedule_no_certs, blocking=True),
+    Step("4b", "Schedule: cert expired by then", stub_schedule_expired, real_schedule_expired,
+         blocking=True),
+    Step("4c", "Schedule: certified", stub_schedule_certified, real_schedule_certified),
     Step("5", "Check out", stub_check_out),
     Step("6", "Work offline", stub_work_offline),
     Step("7", "Check in", stub_check_in),

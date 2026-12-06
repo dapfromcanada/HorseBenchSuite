@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { JobForm } from "./JobForm";
 import { JobPage } from "./JobPage";
 import { JobsList } from "./JobsList";
+import { MarkDone } from "./MarkDone";
 import { JobTypeForm, JobTypes } from "./JobTypes";
 
 /**
@@ -18,6 +19,8 @@ import { JobTypeForm, JobTypes } from "./JobTypes";
  *   /m/jobs/new                  Add job (Form; admin, office)
  *   /m/jobs/job/:jobId           Job (Detail page)
  *   /m/jobs/job/:jobId/edit      Edit job (Form; admin, office; open or scheduled jobs)
+ *   /m/jobs/job/:jobId/done      Mark done (Form; admin, office, or the person assigned; scheduled jobs)
+ *   Schedule and Move go to scheduling's form, /m/scheduling/job/:jobId (scheduling's screen).
  *   /m/jobs/types                Job types (List page) + the first job number; the setup step's screen
  *   /m/jobs/types/new            Add job type (Form; admin, office)
  *   /m/jobs/types/:typeId        Edit job type (Form; admin, office)
@@ -29,6 +32,7 @@ export function JobsRoutes() {
       <Route path="new" element={<JobForm />} />
       <Route path="job/:jobId" element={<JobPage />} />
       <Route path="job/:jobId/edit" element={<JobForm />} />
+      <Route path="job/:jobId/done" element={<MarkDone />} />
       <Route path="types" element={<JobTypes />} />
       <Route path="types/new" element={<JobTypeForm />} />
       <Route path="types/:typeId" element={<JobTypeForm />} />
@@ -41,4 +45,5 @@ export { JOB_TYPES_ROUTE, JOBS_BASE, paths } from "./paths";
 export { JobsList } from "./JobsList";
 export { JobPage } from "./JobPage";
 export { JobForm } from "./JobForm";
+export { MarkDone } from "./MarkDone";
 export { JobTypes, JobTypeForm } from "./JobTypes";
