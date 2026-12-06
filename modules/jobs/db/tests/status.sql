@@ -24,6 +24,11 @@ begin
 end $$;
 
 -- Grand River's job ids by number (read as postgres).
+-- The shop's own date (Grand River's time zone), as the seed counts its days; not current_date (UTC).
+create temp table shop_day as select (now() at time zone time_zone)::date as d from public.clients where id = 'd1000000-0000-4000-8000-000000000000';
+grant select on shop_day to public;
+create function pg_temp.shop_today() returns date language sql as $$ select d from shop_day $$;
+
 create temp table gr_jobs as
   select number, id from public.jobs where client_id = 'd1000000-0000-4000-8000-000000000000';
 grant select on gr_jobs to public;
@@ -44,7 +49,7 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');  -- Dana, admin
 select lives_ok(pg_temp.new_job(', status', ', ''open'''), 'a new job may say status open (the default)');
 select throws_ok(pg_temp.new_job(', status', ', ''scheduled'''),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'a new job can''t start scheduled');
-select throws_ok(pg_temp.new_job(', status, done_on, labour_minutes', ', ''done'', current_date, 60'),
+select throws_ok(pg_temp.new_job(', status, done_on, labour_minutes', ', ''done'', pg_temp.shop_today(), 60'),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'a new job can''t start done');
 select throws_ok(pg_temp.new_job(', status', ', ''cancelled'''),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'a new job can''t start cancelled');
@@ -59,7 +64,7 @@ select throws_ok(format('update public.jobs set status = %L where id = %L', 'can
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'open -> cancelled by editing is refused');
 select throws_ok(format('update public.jobs set status = %L where id = %L', 'open', pg_temp.job(1349)),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'scheduled -> open by editing is refused');
-select throws_ok(format('update public.jobs set status = %L, done_on = current_date, labour_minutes = 30 where id = %L', 'done', pg_temp.job(1349)),
+select throws_ok(format('update public.jobs set status = %L, done_on = pg_temp.shop_today(), labour_minutes = 30 where id = %L', 'done', pg_temp.job(1349)),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'scheduled -> done by editing is refused');
 select throws_ok(format('update public.jobs set done_by = %L where id = %L', 'd1000000-0000-4000-8000-000000000003', pg_temp.job(1349)),
                  '42501', 'Use Mark done, Schedule or Cancel to change a job''s status.', 'setting done_by by editing is refused');
@@ -109,7 +114,7 @@ select throws_ok(format('update public.jobs set done_note = %L where id = %L', '
 select lives_ok(
   $$insert into public.jobs (client_id, number, customer_id, site_id, job_type_id, description, status,
                              done_on, labour_minutes, done_note, done_by)
-    select c.client_id, 9001, c.id, s.id, t.id, 'Loaded done', 'done', current_date - 10, 95, 'Loaded.',
+    select c.client_id, 9001, c.id, s.id, t.id, 'Loaded done', 'done', pg_temp.shop_today() - 10, 95, 'Loaded.',
            'd1000000-0000-4000-8000-000000000003'
     from public.customers c join public.customer_sites s on s.customer_id = c.id
     join public.job_types t on t.client_id = c.client_id and t.name = 'Inspection'

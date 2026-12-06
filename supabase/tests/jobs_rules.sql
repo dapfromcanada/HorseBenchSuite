@@ -23,6 +23,11 @@ end $$;
 
 -- Names to ids (read as postgres, so both shops): c:customer, s:customer/site, e:machine,
 -- t:job type (Grand River's, or Other Shop's General repair), k:kind@shop, j:shop/number.
+-- The shop's own date (Grand River's time zone), as the seed counts its days; not current_date (UTC).
+create temp table shop_day as select (now() at time zone time_zone)::date as d from public.clients where id = 'd1000000-0000-4000-8000-000000000000';
+grant select on shop_day to public;
+create function pg_temp.shop_today() returns date language sql as $$ select d from shop_day $$;
+
 create temp table ids as
   select 'c:' || c.name as k, c.id from public.customers c
   union all select 's:' || c.name || '/' || s.name, s.id
@@ -102,7 +107,7 @@ select throws_ok(format('update public.jobs set job_type_id = %L where id = %L',
 update public.job_types set archived_at = null where name = 'Hydraulic pump rebuild';
 select throws_ok(pg_temp.job('c:Brant Valley Pumps', 's:Brant Valley Pumps/Pump shop', null, 't:General repair', 'Other business type'),
                  '42501', 'This record belongs to another business.', 'another business''s job type is refused');
-select lives_ok(format('update public.jobs set description = %L, due_on = current_date + 3 where id = %L', 'Re-face the rollers', pg_temp.id('j:d1/1341')),
+select lives_ok(format('update public.jobs set description = %L, due_on = pg_temp.shop_today() + 3 where id = %L', 'Re-face the rollers', pg_temp.id('j:d1/1341')),
                 'the office changes an open job''s description and due date');
 select lives_ok(format('update public.jobs set description = %L where id = %L', 'Check alignment first', pg_temp.id('j:d1/1349')),
                 'and a scheduled job''s description');
@@ -198,7 +203,7 @@ select is((select required_kind_ids from public.jobs_job_type_v1 where name = 'I
           'jobs_job_type_v1: Inspection needs none');
 select results_eq(
   $$select number, job_type_name, status, done_on, labour_minutes from public.jobs_job_v1 where number = 1001$$,
-  $$values (1001, 'Hydraulic pump rebuild'::text, 'done'::text, current_date - 360, 300)$$,
+  $$values (1001, 'Hydraulic pump rebuild'::text, 'done'::text, pg_temp.shop_today() - 360, 300)$$,
   'jobs_job_v1: job 1001, a done Hydraulic pump rebuild, 300 minutes');
 select is((select count(*) from public.jobs_job_type_v1 where name = 'General repair'), 0::bigint,
           'Grand River sees no Other Shop job type');

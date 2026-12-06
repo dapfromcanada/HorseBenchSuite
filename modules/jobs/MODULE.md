@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.1.0 · **Status:** Phase 1 office part built (slice g); scheduling parts come in slice (h) · **Last verified against code:** branch `jobs/phase1`, seed-blocks commit (2026-12-05)
+**Version:** 0.1.0 · **Status:** Phase 1 office part built (slice g); scheduling parts come in slice (h) · **Last verified against code:** branch `jobs/phase1`, shop-date commit (2026-12-05)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers` · **Depends on:** foundation, customers, people
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -101,10 +101,11 @@ each message is word for word in the migration).
 - Two saves at the same moment: pgTAP can only save two in one statement. Tried by hand with two
   real connections as Priya (2026-12-05): the second waited about 3.4 s for the first to commit,
   then got 1362 after the first's 1361; next number 1363.
-- pgTAP tests use the seeded fake shop (shell's `job_types.json`, `jobs.json`); they need `npx supabase db reset` first.
+- pgTAP tests use the seeded fake shop (shell's `job_types.json`, `jobs.json`); they need `npx supabase db reset` first. Dates count from the shop's own date (`pg_temp.shop_today()`, Grand River's time zone), as the seed does, not `current_date` (UTC), which is a day ahead from 7 PM to midnight in Toronto.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-05: slice (g): four tables, numbers, rules, `jobs_cancel`, `jobs_save_job_type`, setup step, two views, five screens; version 0.1.0
 - 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"; the four rules Derek approved are named with their tests
+- 2026-12-05: tests count seeded dates from the shop's date, not `current_date` (merged shell 5f6dba4)
