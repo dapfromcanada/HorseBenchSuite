@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.1.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-05 commit (isolation with real rows)
+**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-06 commit (client_today)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -23,7 +23,7 @@ From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
-| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.1.0` (set by `20261206100000_version_0_1_0.sql`) |
+| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.2.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`) |
 | `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]. Not client data: read by all, written only by migrations through `foundation_register_module` |
 | `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
 | `setup_steps` | One module's setup step | `module` key → `modules`; `title`; `required`; `after` text[]; `screen` (route); `add_on`. Not client data: read by all, migrations only |
@@ -64,6 +64,7 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 
 | `foundation_my_modules()` | none → table (`code`, `name`, `core`) | The app shell: menu, home, setup list. Modules on for the signed-in person's business; core ones always (with or without a `client_modules` row); core first, then by name. Nobody signed in, disabled, or business not active: no rows |
 | `foundation_module_is_on(module)` | code → boolean | Every module's database functions, before new work. Core: true; add-on: its `client_modules` row is on; unknown module or nobody signed in: false |
+| `foundation_client_today()`, `foundation_client_today(client_id)` | → date | Today in the business's own time zone (`clients.time_zone`); use instead of `current_date` (UTC). Scheduling, jobs. No argument: the signed-in person's business; anonymous, no `users` row, disabled or locked out: 42501 "Sign in to your business first."; our side: 22023 (has no business, must name one). With `client_id`: app users their own only (42501 "This record belongs to another business."); our side (service key, postgres) any; unknown or null: P0002. **Chosen for our side: refuse the no-argument form, offer the `client_id` form**, so nothing guesses a zone. Triggers pass `new.client_id` (works for app users and our side). Stable, `search_path` empty, security invoker |
 | `foundation_turn_module_on(client_id, module)` / `_off` | our side only; app users (who may call it): "Add-ons are turned on by HorseBenchSuite. Ask us to add it." | backoffice (later), tests, the seed. On: needs every required add-on on ("Turn on Inventory first."); already on: nothing changes. Off: core refused ("Core modules can't be turned off."); refused while an on module needs it ("Turn off Manufacturing first.", **a rule foundation added**: needs Derek's OK for the spec); only the switch changes, no data. Unknown business or module: "There is no such business." / "There is no such module." (`P0002`) |
 | `foundation_register_module(code, name, core, requires)` | migrations only (not `anon`, `authenticated`, `service_role`) | Every module's first migration. Adds or updates the row; a required module must exist (`23503`) |
 | `foundation_register_setup_step(module, title, required, after, screen, add_on)` | migrations only | Every module's migration (CONTRACTS §9). Adds or updates the row; the module and each `after` module must exist (`23503`) |
@@ -187,6 +188,11 @@ or `postgres` (migrations, seed).
   Before the lock-out it checks only the tables where our side sees rows for the business (always
   foundation's own), so other modules' client tables with no rows for it don't break it.
 - `words.sql`: the `owner` role is shown as Admin; no foundation message says "owner".
+- `client_today.sql`: both forms exist, stable, empty `search_path`, return a date; Grand River's
+  admin and Other Shop's tech get their own shop's date (worked out by hand); two test businesses
+  in Kiritimati (UTC+14) and Pago Pago (UTC-11) get their own dates, and one of them always differs
+  from UTC's; another business refused; anonymous, no `users` row, disabled, suspended refused;
+  our side gets any named business, refused with no argument, unknown or null business.
 - `modules.sql`: the module list; Grand River's `foundation_my_modules()` = 6 core + inventory +
   reports, Other Shop's = core only (from the seed); `foundation_module_is_on`; app users and the service key can't register
   modules; app users can't turn modules on or off or write `client_modules`; requires, core and
@@ -314,3 +320,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 - 2026-12-05: `isolation.sql` also runs the wall checks with the seed's fake shops and fails on a
   client table with no rows for both (finding #48). It found one: the seed has no `people_settings`
   rows, so pgTAP shows 1 failure until the seed has them
+- 2026-12-06: `foundation_client_today()` and `foundation_client_today(client_id)`: the shop's date in its
+  own time zone, for scheduling and jobs (finding #54); `client_today.sql`; version 0.2.0 (`roles.sql` expects it)

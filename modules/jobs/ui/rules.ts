@@ -1,7 +1,7 @@
 /**
  * jobs' screen checks and words, shared by the screens and their Node tests
  * (modules/jobs/tests/rules.test.ts). The database checks the same things again on save
- * (migration 20261207300000_jobs_phase1), with the same words, so the screens can't be got around.
+ * (migrations 20261207300000_jobs_phase1 and 20261207300200_jobs_slice_h), with the same words, so the screens can't be got around.
  * Messages: modules/jobs/SPEC.md "Rules to enforce". Plain TypeScript, no imports: Node runs it as is.
  */
 
@@ -24,6 +24,16 @@ export const MESSAGES = {
   noTypeDelete: "Job types can't be deleted. Archive it instead.",
   numberTooLow: "The first job number must be 1 or more.",
   otherBusiness: "This record belongs to another business.",
+  // slice (h): mark scheduled, unscheduled and done
+  scheduleFirst: "Schedule this job before marking it done.",
+  timeWorked: "Add the time worked.",
+  doneDate: "Choose the done date.",
+  futureDone: "The done date can't be in the future.",
+  whoMarksDone: "Only the person assigned, an admin or office staff can mark this job done.",
+  noValidAssignment: "This job has no valid assignment, so it can't be scheduled.",
+  takeOffFirst: "Take the job off the schedule first.",
+  // scheduling's words (modules/scheduling/SPEC.md), for Take off schedule and Cancel on a scheduled job.
+  scheduleChangers: "Only an admin or office staff can change the schedule.",
   // customers_check_place's words (modules/customers/SPEC.md), shown as the database sends them.
   siteNotCustomers: "That site isn't one of this customer's.",
   machineNotAtSite: "That equipment isn't at this site.",
@@ -45,7 +55,8 @@ export function isDatabaseMessage(m: string): boolean {
     /^There's already a job type called .+$/.test(m) ||
     /^This job type already needs .+\.$/.test(m) ||
     /^Job numbers already go up to \d+\. Choose a number above \d+\.$/.test(m) ||
-    /^.+ is archived\. Bring it back first\.$/.test(m)
+    /^.+ is archived\. Bring it back first\.$/.test(m) ||
+    /^.+ This job can't be marked done for that day\.$/.test(m)
   );
 }
 
@@ -171,4 +182,27 @@ export function checkNextNumber(value: string, highestGiven: number | null): str
     return `Job numbers already go up to ${highestGiven}. Choose a number above ${highestGiven}.`;
   }
   return null;
+}
+
+// ---------------------------------------------------------------- Mark done (slice h)
+
+/**
+ * Today in the shop's own time zone ("2026-12-05"), never the computer's or UTC's (finding #54):
+ * from 7 PM to midnight in Toronto, UTC is already tomorrow. timeZone comes from
+ * foundation_client_v1.time_zone; the database checks the same with foundation_client_today().
+ */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export type MarkDoneFields = { doneOn: string; hours: string; minutes: string };
+
+/** The Mark done form's checks, in field order (the database checks them again, then the certs). */
+export function checkMarkDone(f: MarkDoneFields, today: string): { doneOn: string | null; time: string | null; minutes: number | null } {
+  const doneOn = !f.doneOn ? MESSAGES.doneDate : f.doneOn > today ? MESSAGES.futureDone : null;
+  const t = readHoursMinutes(f.hours, f.minutes);
+  const time = t.problem ?? (t.minutes === null ? MESSAGES.timeWorked : null);
+  return { doneOn, time, minutes: t.minutes };
 }

@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from "react";
+import { makeError, type AppError } from "@/lib/errors";
+import { useSession } from "@/lib/session";
+import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
+import { isDatabaseMessage, type ScheduleRow } from "./rules";
+
+/**
+ * Reading scheduling's view and functions from the screens, and other modules through their views
+ * (jobs_job_v1, jobs_job_type_v1, customers_customer_v1, customers_site_v1, foundation_user_v1).
+ * Row rules give only the signed-in person's business; the database checks every rule again on save.
+ */
+
+export function db() {
+  const client = currentClient();
+  if (!client) throw new Error("not connected");
+  return client;
+}
+
+/** The signed-in person: id and whether they may change the schedule (Admin or office). */
+export function useMe(): { userId: string | null; canChange: boolean; business: string | null } {
+  const { state } = useSession();
+  if (state.status !== "signed-in") return { userId: null, canChange: false, business: null };
+  const role = state.me.role;
+  return { userId: state.me.userId, canChange: role === "owner" || role === "office", business: state.me.businessName };
+}
+
+/**
+ * Turns a refused save into the words the person sees: the database's own message when it is one
+ * of the spec's, otherwise plain "couldn't save" words with the database's code to copy.
+ */
+export function saveError(e: { message: string; code?: string } | null, what: string, code: string, screen: string, business: string | null): AppError {
+  if (e && isDatabaseMessage(e.message)) return makeError(e.message, `${code}-REFUSED`, screen, business);
+  return makeError(`We couldn't save the ${what}. Try again.`, `${code}-${e?.code ?? "FAILED"}`, screen, business);
+}
+
+export type Loaded<T> = { status: "loading" } | { status: "failed"; error: AppError } | { status: "ready"; data: T };
+
+/** Loads once (and again on reload()), with the shared "can't reach" error on failure. */
+export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: string, notFound: string) {
+  const { business } = useMe();
+  const [state, setState] = useState<Loaded<T>>({ status: "loading" });
+  const run = useCallback(async () => {
+    setState({ status: "loading" });
+    try {
+      const data = await load();
+      if (data === null) setState({ status: "failed", error: makeError(notFound, `${code}-NOT-FOUND`, screen, business) });
+      else setState({ status: "ready", data });
+    } catch {
+      setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
+    }
+  }, [load, code, screen, notFound, business]);
+  useEffect(() => {
+    void run();
+  }, [run]);
+  return { state, reload: run };
+}
+
+/** Asks before leaving (closing or reloading the tab) while a form has unsaved changes. */
+export function useAskBeforeLeaving(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+}
+
+/** Throws the Supabase error, if any, so callers can treat both kinds the same way. */
+export function must<T>(r: { data: T | null; error: { message: string; code?: string } | null }): T | null {
+  if (r.error) throw r.error;
+  return r.data;
+}
+
+/** Today in the shop's own time zone (foundation_client_today(); never the device's or UTC's date). */
+export async function shopToday(): Promise<string> {
+  const day = must(await db().rpc("foundation_client_today")) as string | null;
+  if (!day) throw new Error("no shop date");
+  return day;
+}
+
+export type AssignmentRow = ScheduleRow & {
+  expected_minutes: number | null;
+  job_type_id: string;
+  job_type_name: string;
+  usual_labour_minutes: number | null;
+  customer_id: string;
+  site_id: string;
+};
+export const ASSIGNMENT_COLUMNS =
+  "job_id, user_id, person_name, work_on, start_time, expected_minutes, problems, job_number, job_status, job_type_id, job_type_name, usual_labour_minutes, customer_id, site_id";
+
+export type PersonOption = { user_id: string; person_name: string; role: string; can_do: boolean; reason: string | null };
+
+/** Customer and site names, from customers' views. */
+export async function loadPlaceNames(): Promise<{ customers: Map<string, string>; sites: Map<string, string> }> {
+  const client = db();
+  const [c, s] = await Promise.all([
+    client.from("customers_customer_v1").select("id, name"),
+    client.from("customers_site_v1").select("id, name"),
+  ]);
+  const map = (rows: { id: string; name: string }[] | null) => new Map((rows ?? []).map((r) => [r.id, r.name]));
+  return { customers: map(must(c) as { id: string; name: string }[] | null), sites: map(must(s) as { id: string; name: string }[] | null) };
+}

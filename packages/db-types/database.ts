@@ -23,7 +23,57 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "assignments": {
+                  Row: {
+                    "assigned_by": string | null,"client_id": string,"created_at": string,"expected_minutes": number | null,"id": string,"job_id": string,"start_time": string | null,"updated_at": string,"user_id": string,"work_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_by"?: string | null,"client_id": string,"created_at"?: string,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"start_time"?: string | null,"updated_at"?: string,"user_id": string,"work_on": string
+                  }
+                  Update: {
+                    "assigned_by"?: string | null,"client_id"?: string,"created_at"?: string,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"start_time"?: string | null,"updated_at"?: string,"user_id"?: string,"work_on"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assignments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor_user_id": string | null,"at": string,"changes": NonNullable<Json>,"client_id": string,"id": number,"row_id": string | null,"table_name": string
                   }
@@ -872,6 +922,74 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"scheduling_assignment_v1": {
+                  Row: {
+                    "customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"person_name": string | null,"problems": (string)[] | null,"site_id": string,"start_time": string | null,"user_id": string,"usual_labour_minutes": number | null,"work_on": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "assignments_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "job_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_type_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
@@ -947,6 +1065,11 @@ isOneToOne: false
               "client_id": string,"is_owner": boolean
             }[]
                            },
+"foundation_client_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           } |
+{ Args: { "client_id": string }; Returns: string
+                           },
 "foundation_create_client_rows":
 { Args: { "client_name": string,"owner_auth_id": string,"owner_email": string,"owner_full_name": string,"plan_code": string,"time_zone": string }; Returns: string
                            },
@@ -1018,6 +1141,45 @@ isOneToOne: false
 "jobs_cancel":
 { Args: { "job_id": string,"reason": string }; Returns: undefined
                            },
+"jobs_mark_done":
+{ Args: { "done_on": string,"job_id": string,"labour_minutes": number,"note": string }; Returns: undefined
+                           },
+"jobs_mark_scheduled":
+{ Args: { "job_id": string }; Returns: undefined
+                           },
+"jobs_mark_unscheduled":
+{ Args: { "job_id": string }; Returns: undefined
+                           },
+"jobs_open_or_scheduled":
+{ Args: { "job_id": string }; Returns: {
+              "cancel_reason": string | null,
+"client_id": string,
+"created_at": string,
+"created_by": string | null,
+"customer_id": string,
+"description": string,
+"done_by": string | null,
+"done_note": string | null,
+"done_on": string | null,
+"due_on": string | null,
+"equipment_id": string | null,
+"id": string,
+"job_type_id": string,
+"labour_minutes": number | null,
+"number": number,
+"site_id": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "jobs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"jobs_problem_words":
+{ Args: { "expires_on": string,"kind_name": string,"problem": string,"valid_from": string }; Returns: string
+                           },
 "jobs_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -1043,6 +1205,52 @@ isOneToOne: false
 "people_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"scheduling_and_list":
+{ Args: { "items": (string)[] }; Returns: string
+                           },
+"scheduling_assign":
+{ Args: { "expected_minutes"?: number,"job_id": string,"start_time"?: string,"user_id": string,"work_on": string }; Returns: string
+                           },
+"scheduling_caller_can_change":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"scheduling_cancel_job":
+{ Args: { "job_id": string,"reason": string }; Returns: undefined
+                           },
+"scheduling_cert_problems":
+{ Args: { "kind_ids": (string)[],"on_day": string,"user_id": string }; Returns: {
+              "expires_on": string,"kind_id": string,"kind_name": string,"message": string,"problem": string,"valid_from": string
+            }[]
+                           },
+"scheduling_cert_sentence":
+{ Args: { "kind_ids": (string)[],"on_day": string,"person_name": string,"user_id": string }; Returns: string
+                           },
+"scheduling_check_assignment":
+{ Args: { "job_id": string,"on_day": string }; Returns: {
+              "expires_on": string,"kind_id": string,"kind_name": string,"message": string,"person_name": string,"problem": string,"user_id": string,"valid_from": string
+            }[]
+                           },
+"scheduling_date_words":
+{ Args: { "d": string }; Returns: string
+                           },
+"scheduling_people_for_job":
+{ Args: { "job_id": string,"on_day": string }; Returns: {
+              "can_do": boolean,"person_name": string,"reason": string,"role": string,"user_id": string
+            }[]
+                           },
+"scheduling_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"scheduling_unassign":
+{ Args: { "job_id": string }; Returns: undefined
+                           },
+"scheduling_who_can_do":
+{ Args: { "job_id": string,"on_day": string }; Returns: {
+              "person_name": string,"role": string,"user_id": string
             }[]
                            }
           }
