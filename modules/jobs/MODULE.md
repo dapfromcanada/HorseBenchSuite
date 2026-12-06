@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slices g and h); slice (h) tested against stand-ins until scheduling is merged · **Last verified against code:** branch `jobs/phase1`, slice (h) commit (2026-12-06)
+**Version:** 0.2.0 · **Status:** Phase 1 built (slices g and h); slice (h) tested against stand-ins until scheduling is merged · **Last verified against code:** branch `jobs/phase1`, slice (h) commit (2026-12-06)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -33,7 +33,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `scheduling_assignment_v1` | scheduling | Who is assigned when (Jobs list, Job page, Mark done); `problems` text[] for the "Problem" badge; mark scheduled / unscheduled check a row exists |
 | `scheduling_check_assignment(job_id, on_day)` | scheduling | Mark scheduled (for `work_on`) and mark done (for `done_on`): no rows = fine; read by column name |
 | `scheduling_unassign`, `scheduling_cancel_job` (RPC), route `/m/scheduling/job/:jobId` | scheduling | The Job page's Take off schedule, Cancel job (scheduled), Schedule and Move |
-| `foundation_client_today()` | foundation | Mark done: "in the future" means after the shop's own today |
+| `foundation_client_today(client_id)` | foundation | Mark done: "in the future" means after the shop's own today. The business is passed: inside the definer function the no-argument form sees "our side" and refuses |
 | `foundation_client_v1.time_zone` | foundation | The Mark done form's default date: the shop's today (`todayIn` in `ui/rules.ts`) |
 | `customers.client_id`, `certification_kinds.client_id` (tables) | customers, people | **Our side only** (seed, scripts: no signed-in business, so the views show nothing): the business check on a job's customer and a job type's certification. In `docs/DEPENDENCIES.md` |
 
@@ -50,7 +50,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `jobs_save_job_type(job_type_id, name, usual_labour_minutes, kind_ids)` | a type and its whole certification list, all or nothing | the Job type form |
 | `jobs_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
 
-Module row `jobs` (core); `module_versions` jobs `0.1.0`; setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.2.0` (slice h); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -109,14 +109,14 @@ each message is word for word in the migration).
 | --- | --- | --- | --- |
 | mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | done: shell b7d03a1 (merged here) |
 | mail | jobs ↔ scheduling | The slice (h) seam (functions, view, check columns, form route) | agreed 2026-12-06 |
-| mail | jobs → overseer | Version bump for slice (h)? Left at 0.1.0 (setup.sql expects it) | asked 2026-12-06 |
+| mail | jobs → overseer | Version bump for slice (h) | done: 0.2.0 (overseer, 2026-12-06) |
 
 ## Known limits
 
 - Two saves at the same moment: pgTAP can only save two in one statement. Tried by hand with two
   real connections as Priya (2026-12-05): the second waited about 3.4 s for the first to commit,
   then got 1362 after the first's 1361; next number 1363.
-- `marks.sql` makes stand-ins for `foundation_client_today()` and scheduling's view and check
+- `marks.sql` makes stand-ins for `foundation_client_today()` / `(client_id)` (the no-argument one refuses our side, as foundation's does) and scheduling's view and check
   (`-- UNTIL ... HAS ...`), only if the real ones don't exist, inside its rolled-back transaction.
   Until scheduling is merged, the mark functions ran on those stand-ins, and the screens were
   tried by hand with the same stand-ins loaded (2026-12-06, 30 checks passed).
@@ -129,3 +129,5 @@ each message is word for word in the migration).
 - 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"; the four rules Derek approved are named with their tests
 - 2026-12-05: tests count seeded dates from the shop's date, not `current_date` (merged shell 5f6dba4)
 - 2026-12-06: slice (h): `jobs_mark_scheduled`, `jobs_mark_unscheduled`, `jobs_mark_done`; Mark done form; Job page assigned person, Schedule / Move / Take off schedule / Mark done; Jobs list Assigned column
+- 2026-12-06: version 0.2.0 for slice (h)
+- 2026-12-06: mark done passes the business to `foundation_client_today(client_id)` (it was refused every time on foundation's real function; found by scheduling); test stand-in made as strict as foundation's
