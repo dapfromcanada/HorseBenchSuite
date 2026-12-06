@@ -66,6 +66,13 @@ All in the trigger `jobs_rules` on each table (after foundation's wall) or in `j
 | Jobs are never deleted from the app ("Jobs can't be deleted. Cancel it instead.") | `jobs_rules` | `rules.sql` |
 | Customers' rows with jobs can't be deleted (customers' rule, found through jobs' foreign keys) | customers | `rules.sql` |
 
+**Approved by Derek 2026-12-05** (SPEC rules added in 09bc0a7, merged here), with the pgTAP test that checks each:
+
+- Cancel only unscheduled jobs: `status.sql` "a scheduled job isn't cancelled here (scheduling does it)"
+- No deleting jobs or job types: `rules.sql` "a job can't be deleted from the app", "a job type can't be deleted"
+- Next job number limits: `numbers.sql` "the next number can't go back to one already given", "nor to the highest one", "a number below 1 is refused", "the next number can't be removed"
+- Job type names unique, archived included: `rules.sql` "a duplicate name (any case) is refused", "even when the other one is archived"
+
 ## Screens
 
 All under `/m/jobs` (`JobsRoutes` in `ui/index.tsx`). A tech sees everything read-only; the
@@ -100,4 +107,4 @@ each message is word for word in the migration).
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-05: slice (g): four tables, numbers, rules, `jobs_cancel`, `jobs_save_job_type`, setup step, two views, five screens; version 0.1.0
-- 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"
+- 2026-12-05: tests use the seeded jobs data (stopgap blocks removed); cancel dialog's other button says "Keep job"; the four rules Derek approved are named with their tests
