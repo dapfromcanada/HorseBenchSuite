@@ -58,8 +58,8 @@ select results_eq('select code from public.roles order by code',
 select results_eq('select code, price_cents, currency from public.plans order by price_cents',
                   $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
                   'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
-select is((select version from public.module_versions where module = 'foundation'), '0.1.0',
-          'module_versions: foundation is 0.1.0 (SPEC "Done when")');
+select is((select version from public.module_versions where module = 'foundation'), '0.2.0',
+          'module_versions: foundation is 0.2.0 (0.1.0 at Phase 0, then foundation_client_today)');
 
 -- ---------------------------------------------------------------- foundation_current_client_id
 

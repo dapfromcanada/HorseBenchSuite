@@ -947,6 +947,11 @@ isOneToOne: false
               "client_id": string,"is_owner": boolean
             }[]
                            },
+"foundation_client_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           } |
+{ Args: { "client_id": string }; Returns: string
+                           },
 "foundation_create_client_rows":
 { Args: { "client_name": string,"owner_auth_id": string,"owner_email": string,"owner_full_name": string,"plan_code": string,"time_zone": string }; Returns: string
                            },
