@@ -9,6 +9,9 @@ import { ScheduleList } from "./ScheduleList";
  *                     <Route path="/m/scheduling/*" element={<SchedulingRoutes />} />, signed in,
  *                     module on). Each screen checks the role itself; the database is the real lock.
  *
+ * Phase 2: jobs' Job page renders RecallDialog (below) behind its "Recall" button when the job is
+ * out on a tablet. The Schedule list and form read scheduling_assignment_v2 ("Out" badge).
+ *
  * jobs' Job page shows the assigned person and day (from scheduling_assignment_v1) and its own
  * Schedule / Move (links to /m/scheduling/job/:jobId), Take off schedule (scheduling_unassign) and
  * Cancel job (scheduling_cancel_job) buttons: agreed with jobs by mail, 2026-12-06.
@@ -29,3 +32,5 @@ export function SchedulingRoutes() {
 export { SCHEDULING_BASE, schedulingPaths } from "./paths";
 export { ScheduleList } from "./ScheduleList";
 export { ScheduleForm } from "./ScheduleForm";
+/** Recall (Phase 2): jobs' Job page renders it for a job out on a tablet (agreed by mail 2026-12-07). */
+export { RecallDialog } from "./RecallDialog";
