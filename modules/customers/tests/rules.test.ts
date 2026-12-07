@@ -135,9 +135,10 @@ test("job badges, open statuses and the Job page address are jobs' own", async (
   assert.deepEqual(JOB_STATUS_BADGE, jobsRules.STATUS_BADGE);
   for (const s of ["open", "scheduled", "done", "cancelled", "checked_out"]) assert.deepEqual(jobBadge(s), jobsRules.statusBadge(s));
   assert.equal(jobPath("a b/c"), jobsPaths.paths.job("a b/c"));
-  assert.deepEqual([...OPEN_JOB_STATUSES], ["open", "scheduled"]);
-  const sql = readFileSync(new URL("../db/migrations/20261207300100_customers_open_jobs.sql", import.meta.url), "utf8");
-  assert.match(sql, /status in \('open', 'scheduled'\)/, "the view counts the same statuses as the screen says");
+  assert.deepEqual([...OPEN_JOB_STATUSES], ["open", "scheduled", "checked_out"]);
+  // The latest definition of the view: the newest migration that creates or replaces it.
+  const sql = readFileSync(new URL("../db/migrations/20261209350000_customers_open_jobs_checked_out.sql", import.meta.url), "utf8");
+  assert.match(sql, /status in \('open', 'scheduled', 'checked_out'\)/, "the view counts the same statuses as the screen says");
 });
 
 test("a job row's date: done date, else due date, never for a cancelled job", async () => {

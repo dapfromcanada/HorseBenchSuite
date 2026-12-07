@@ -1,5 +1,6 @@
 -- customers' job counts and history tabs (SPEC "Screens": Customers list "open jobs"; Customer,
--- Site and Machine Jobs tabs), read from jobs' view jobs_job_v1. Open = status open or scheduled.
+-- Site and Machine Jobs tabs), read from jobs' view jobs_job_v1. Open = status open, scheduled or
+-- checked_out (out on a tech's tablet: still work to do).
 -- Known numbers from the seed (supabase/seed/data/jobs.json): open jobs per customer
 --   Grand River: Brant Valley Pumps 3, Caledonia Aggregate 2, Cambridge Conveyor Co. 9,
 --                Fergus Feed & Grain 3, Paris Plains Dairy 3
@@ -57,6 +58,18 @@ select lives_ok($$select public.jobs_cancel(
                     'Customer called it off')$$,
                 'office cancels one of Paris Plains Dairy''s open jobs');
 select is(pg_temp.open_jobs('Paris Plains Dairy'), 2::bigint, 'its open jobs go from 3 to 2');
+select pg_temp.sign_out();
+
+-- A job out on a tech's tablet is still open work. Set as our side (jobs_check_out needs the
+-- assigned tech's sign-in and certifications; jobs' own tests cover that), rolled back.
+update public.jobs set status = 'checked_out'
+  where id = (select j.id from public.jobs j join public.customers c on c.id = j.customer_id
+              where c.name = 'Cambridge Conveyor Co.' and j.status = 'scheduled' order by j.number limit 1);
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya, office
+select is((select count(*) from public.jobs_job_v1 j join public.customers_customer_v1 c on c.id = j.customer_id
+           where c.name = 'Cambridge Conveyor Co.' and j.status = 'checked_out'), 1::bigint,
+          'one of Cambridge Conveyor Co.''s scheduled jobs is now out');
+select is(pg_temp.open_jobs('Cambridge Conveyor Co.'), 9::bigint, 'it still counts: Cambridge Conveyor Co. keeps 9 open jobs');
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- a tech reads the counts too
