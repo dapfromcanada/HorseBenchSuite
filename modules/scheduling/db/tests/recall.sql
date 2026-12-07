@@ -99,15 +99,25 @@ insert into t_checkout select pg_temp.out_checkout(pg_temp.job('out'));
 select isnt((select id from t_checkout), null, 'the check-out is out');
 select is((select status from public.jobs where id = pg_temp.job('out')), 'checked_out', 'the job is checked out');
 
--- ---------------------------------------------------------------- the view shows it
+-- ---------------------------------------------------------------- the views: v1 unchanged (jobs reads it), v2 adds "out"
+
+select columns_are('public', 'scheduling_assignment_v1',
+  array['job_id', 'user_id', 'person_name', 'work_on', 'start_time', 'expected_minutes', 'problems',
+        'job_number', 'job_status', 'job_type_id', 'job_type_name', 'usual_labour_minutes', 'customer_id', 'site_id'],
+  'scheduling_assignment_v1 keeps exactly its Phase 1 columns');
+select columns_are('public', 'scheduling_assignment_v2',
+  array['job_id', 'user_id', 'person_name', 'work_on', 'start_time', 'expected_minutes', 'problems',
+        'job_number', 'job_status', 'job_type_id', 'job_type_name', 'usual_labour_minutes', 'customer_id', 'site_id',
+        'checked_out', 'checked_out_by', 'checked_out_by_name'],
+  'scheduling_assignment_v2 is v1 plus checked_out, checked_out_by, checked_out_by_name');
 
 select pg_temp.sign_in(pg_temp.priya());
 select results_eq(
-  format('select checked_out, checked_out_by, checked_out_by_name from public.scheduling_assignment_v1 where job_id = %L', pg_temp.job('out')),
+  format('select checked_out, checked_out_by, checked_out_by_name from public.scheduling_assignment_v2 where job_id = %L', pg_temp.job('out')),
   format('values (true, %L::uuid, %L::text)', pg_temp.tom(), 'Tom Kowalczyk'),
   'the view says it is out, on Tom''s tablet');
 select results_eq(
-  format('select checked_out, checked_out_by from public.scheduling_assignment_v1 where job_id = %L', pg_temp.job('sched')),
+  format('select checked_out, checked_out_by from public.scheduling_assignment_v2 where job_id = %L', pg_temp.job('sched')),
   $$values (false, null::uuid)$$, 'a job that isn''t out says so');
 
 -- ---------------------------------------------------------------- out means frozen
@@ -153,7 +163,7 @@ select is((select status from public.jobs where id = pg_temp.job('out')), 'sched
 select results_eq(format('select user_id, work_on from public.assignments where job_id = %L', pg_temp.job('out')),
   format('values (%L::uuid, %L::date)', pg_temp.tom(), pg_temp.today()), 'same person and day');
 select results_eq(
-  format('select checked_out, checked_out_by from public.scheduling_assignment_v1 where job_id = %L', pg_temp.job('out')),
+  format('select checked_out, checked_out_by from public.scheduling_assignment_v2 where job_id = %L', pg_temp.job('out')),
   $$values (false, null::uuid)$$, 'the view no longer says it is out');
 select throws_ok(format('select public.scheduling_recall(%L, %L)', pg_temp.job('out'), 'Again'), '23514',
   'This job isn''t out on a tablet.', 'recalling it twice is refused');

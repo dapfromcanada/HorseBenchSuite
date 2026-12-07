@@ -10,9 +10,9 @@
 --   scheduling_recall(job_id, reason)               new
 --   scheduling_out_sentence(job_id)                 new helper: the "Recall it first" sentence, or null
 --   scheduling_assign / _unassign / _cancel_job     refuse a checked_out job with that sentence
---   scheduling_assignment_v1                        three columns added at the end: checked_out,
+--   scheduling_assignment_v2                        new: v1's columns, then checked_out,
 --                                                   checked_out_by, checked_out_by_name; problems
---                                                   also computed for checked_out jobs
+--                                                   also computed for checked_out jobs. v1 unchanged
 --   module_versions scheduling 0.2.0
 --
 -- Depends on jobs Phase 2 (slice i): jobs_checkout_v1 (read by the view, so it must exist before
@@ -260,10 +260,13 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. The view: is it out, and on whose tablet (columns added at the end; existing ones unchanged)
+-- 4. The view: is it out, and on whose tablet. A new view, scheduling_assignment_v2: v1 stays
+--    exactly as it is, because jobs reads it (CONTRACTS: a view never changes shape once used).
+--    v2 = v1's columns, then checked_out, checked_out_by, checked_out_by_name; problems also
+--    shown for checked-out jobs.
 -- ---------------------------------------------------------------------------------------------
 
-create or replace view public.scheduling_assignment_v1 with (security_invoker = true) as
+create view public.scheduling_assignment_v2 with (security_invoker = true) as
   select a.job_id, a.user_id, u.full_name as person_name, a.work_on, a.start_time, a.expected_minutes,
          coalesce(pr.problems, '{}'::text[]) as problems,
          j.number as job_number, j.status as job_status, j.job_type_id, j.job_type_name,
@@ -280,8 +283,8 @@ create or replace view public.scheduling_assignment_v1 with (security_invoker = 
     where j.status in ('open', 'scheduled', 'checked_out')) pr on true
   where a.client_id = (select public.foundation_current_client_id());
 
-revoke all on public.scheduling_assignment_v1 from public, anon, authenticated, service_role;
-grant select on public.scheduling_assignment_v1 to authenticated, service_role;
+revoke all on public.scheduling_assignment_v2 from public, anon, authenticated, service_role;
+grant select on public.scheduling_assignment_v2 to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Version

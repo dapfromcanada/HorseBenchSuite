@@ -27,7 +27,7 @@ unless that person is active and holds every certification the job type needs, v
 | `people_missing_certifications(user_id, kind_ids, on_day)`, `people_certification_v1` | people | the check; `issued_on` for "isn't valid until" |
 | `jobs_job_v1`, `jobs_job_type_v1` | jobs | the job's type and its required certifications; the view's job columns |
 | `jobs_mark_scheduled`, `jobs_mark_unscheduled`, `jobs_cancel` | jobs | called inside assign / unassign / cancel (plpgsql: looked up when they run) |
-| `jobs_checkout_v1` (`job_id`, `user_id`, `person_name`) | jobs | is the job out, and on whose tablet: the view's three new columns and the "Recall it first" sentence. A SQL view reads it, so jobs' Phase 2 migration must run first |
+| `jobs_checkout_v1` (`job_id`, `user_id`, `person_name`) | jobs | is the job out, and on whose tablet: `scheduling_assignment_v2`'s three new columns and the "Recall it first" sentence. A SQL view reads it, so jobs' Phase 2 migration must run first |
 | `jobs_mark_recalled(job_id, reason)` | jobs | called by `scheduling_recall` (reason already trimmed) |
 | `jobs` table (row lock only, inside scheduling's own security definer functions) | jobs | lock the job so two saves queue; status read for done/cancelled |
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
@@ -37,7 +37,8 @@ unless that person is active and holds every certification the job type needs, v
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id`; added at the end (0.2.0): `checked_out`, `checked_out_by`, `checked_out_by_name` (problems now also for checked-out jobs) | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
+| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id` | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
+| `scheduling_assignment_v2` (0.2.0) | v1's columns (`problems` also for checked-out jobs), then `checked_out`, `checked_out_by`, `checked_out_by_name` (from `jobs_checkout_v1`; null when not out). v1 is unchanged (CONTRACTS) | scheduling's screens (slice j) |
 | `scheduling_check_assignment(job_id, on_day)` | → `kind_id`, `kind_name`, `problem`, `expires_on` (people's, in its order), `valid_from`, `user_id`, `person_name`, `message`; `not_assigned` when none; no rows = fine | `jobs_mark_done` |
 | `scheduling_assign(job_id, user_id, work_on, start_time, expected_minutes)` → id | save or move, then `jobs_mark_scheduled` (every save) | Schedule form; known answer 4a-4c |
 | `scheduling_unassign(job_id)`, `scheduling_cancel_job(job_id, reason)` | take off (then `jobs_mark_unscheduled`); cancel (take off, then `jobs_cancel`) | jobs' Job page |
@@ -96,5 +97,6 @@ migration's).
   seeded assignment; Schedule list on touch puts the search on its own full-width row, filters
   below
 - 2026-12-07: Phase 2 database part (slice i), 0.2.0: `scheduling_recall`; assign / unassign /
-  cancel refuse a checked-out job; `scheduling_assignment_v1` gains `checked_out`,
-  `checked_out_by`, `checked_out_by_name` at the end; test `recall.sql`
+  cancel refuse a checked-out job; new view `scheduling_assignment_v2` (v1's columns plus
+  `checked_out`, `checked_out_by`, `checked_out_by_name`); v1 unchanged, per CONTRACTS (overseer,
+  2026-12-07); test `recall.sql`
