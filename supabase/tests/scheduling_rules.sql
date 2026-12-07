@@ -218,7 +218,8 @@ select results_eq('select done, missing from public.scheduling_setup_status()', 
   'setup: always done in Phase 1');
 select pg_temp.sign_out();
 select is_empty('select * from public.scheduling_setup_status()', 'setup: no row with nobody signed in');
-select is((select version from public.module_versions where module = 'scheduling'), '0.1.0', 'scheduling is version 0.1.0');
+-- The module's current version: 0.2.0 since Phase 2 (SPEC "Phase 2", Done when, approved 2026-12-07).
+select is((select version from public.module_versions where module = 'scheduling'), '0.2.0', 'scheduling is version 0.2.0');
 
 select * from finish();
 rollback;
