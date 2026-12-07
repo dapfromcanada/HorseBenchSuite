@@ -8,19 +8,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  bannerWords,
+  checkAddNote,
+  checkAddTime,
+  checkFinish,
   checkJob,
   checkMarkDone,
   checkJobTypeName,
   checkNextNumber,
   EMPTY_JOB,
+  FIELD_WORDS,
   finalWords,
   isDatabaseMessage,
   jobRow,
   matchesSearch,
   MESSAGES,
   minutesToWords,
+  outWords,
   problemList,
   readHoursMinutes,
+  recallTitle,
+  recalledWords,
   splitMinutes,
   statusBadge,
   TIME_WORDS,
@@ -29,7 +37,9 @@ import {
 
 const MIGRATION =
   readFileSync(new URL("../db/migrations/20261207300000_jobs_phase1.sql", import.meta.url), "utf8") +
-  readFileSync(new URL("../db/migrations/20261207300200_jobs_slice_h.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../db/migrations/20261207300200_jobs_slice_h.sql", import.meta.url), "utf8") +
+  readFileSync(new URL("../db/migrations/20261209300000_jobs_phase2.sql", import.meta.url), "utf8") +
+  readFileSync(new URL("../db/migrations/20261209300100_jobs_recall_reason.sql", import.meta.url), "utf8");
 const CUSTOMERS = readFileSync(new URL("../../customers/db/migrations/20261207200000_customers_sites_equipment.sql", import.meta.url), "utf8");
 
 /** A message as it is written inside a SQL string ('' for '). */
@@ -151,4 +161,44 @@ test("Mark done's refusals from the database are shown as they are", () => {
     assert.ok(isDatabaseMessage(m), m);
   }
   assert.ok(!isDatabaseMessage("permission denied for function jobs_mark_done"));
+});
+
+test("Phase 2: the Out badge, the out and recall lines, and field work's refusals shown as they are", () => {
+  assert.deepEqual(statusBadge("checked_out"), { tone: "todo", label: "Out" });
+  assert.equal(finalWords("checked_out"), null);
+  assert.equal(outWords("Tom Kowalczyk", "Dec 9, 2026"), "Out on Tom Kowalczyk's tablet since Dec 9, 2026");
+  assert.equal(recallTitle(1361, "Tom Kowalczyk"), "Recall job 1361 from Tom Kowalczyk's tablet?");
+  assert.equal(recalledWords("Customer moved the visit"), "Recalled by the office: Customer moved the visit");
+  for (const m of [
+    "This job is out on Tom Kowalczyk's tablet. Recall it first.",
+    "This job is already out on Tom Kowalczyk's tablet.",
+    "Tom Kowalczyk can't do this job on Dec 15, 2026: Lockout/tagout expired on Dec 12, 2026.",
+    MESSAGES.noReview,
+    MESSAGES.reviewedAlready,
+    MESSAGES.recallWhy,
+    MESSAGES.notOut,
+  ]) {
+    assert.ok(isDatabaseMessage(m), m);
+  }
+  // A screen rule, not the database's: never in MESSAGES, and word for word the SPEC's.
+  assert.equal(FIELD_WORDS.useTablet, "Use a tablet to take a job out. On a phone, mark it done online.");
+  assert.ok(!(Object.values(MESSAGES) as string[]).includes(FIELD_WORDS.useTablet));
+});
+
+test("the tablet: banner line, Add time, Add note and Finish job checks", () => {
+  assert.equal(bannerWords({ online: false, syncing: false, unsynced: 1 }), "Offline · 1 job not synced");
+  assert.equal(bannerWords({ online: false, syncing: false, unsynced: 2 }), "Offline · 2 jobs not synced");
+  assert.equal(bannerWords({ online: false, syncing: false, unsynced: 0 }), "Offline · All synced");
+  assert.equal(bannerWords({ online: true, syncing: false, unsynced: 0 }), "Online · All synced");
+  assert.equal(bannerWords({ online: true, syncing: false, unsynced: 1 }), "Online · 1 job not synced");
+  assert.equal(bannerWords({ online: true, syncing: true, unsynced: 1 }), "Online · Syncing…");
+  assert.deepEqual(checkAddTime("3", "30"), { minutes: 210, problem: null });
+  assert.deepEqual(checkAddTime("", ""), { minutes: null, problem: MESSAGES.minutesOver0 });
+  assert.deepEqual(checkAddTime("0", "0"), { minutes: null, problem: MESSAGES.minutesOver0 });
+  assert.deepEqual(checkAddTime("1", "75"), { minutes: null, problem: TIME_WORDS.minutesUnder60 });
+  assert.equal(checkAddNote("   "), MESSAGES.noteEmpty);
+  assert.equal(checkAddNote("Replaced the seal kit"), null);
+  assert.equal(checkFinish("", "2026-12-09"), MESSAGES.doneDate);
+  assert.equal(checkFinish("2026-12-10", "2026-12-09"), MESSAGES.futureDone);
+  assert.equal(checkFinish("2026-12-09", "2026-12-09"), null);
 });

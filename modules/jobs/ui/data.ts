@@ -74,12 +74,15 @@ export function saveError(
 
 export type Loaded<T> = { status: "loading" } | { status: "failed"; error: AppError } | { status: "ready"; data: T };
 
-/** Loads once (and again on reload()), with the shared "can't reach" error on failure. */
+/**
+ * Loads once (and again on reload()), with the shared "can't reach" error on failure. refresh()
+ * loads again without showing "Loading…" first, so the page (and its open tab) stays on screen.
+ */
 export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: string, notFound: string) {
   const business = useBusiness();
   const [state, setState] = useState<Loaded<T>>({ status: "loading" });
-  const run = useCallback(async () => {
-    setState({ status: "loading" });
+  const run = useCallback(async (quiet = false) => {
+    if (!quiet) setState({ status: "loading" });
     try {
       const data = await load();
       if (data === null) {
@@ -94,7 +97,7 @@ export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: 
   useEffect(() => {
     void run();
   }, [run]);
-  return { state, reload: run };
+  return { state, reload: () => run(), refresh: () => run(true) };
 }
 
 /** Asks before leaving (closing or reloading the tab) while a form has unsaved changes (§10). */
@@ -199,4 +202,81 @@ export async function loadShopToday(): Promise<string> {
 export function useMyId(): string | null {
   const { state } = useSession();
   return state.status === "signed-in" ? state.me.userId : null;
+}
+
+// ---------------------------------------------------------------- field work (Phase 2, slice j)
+
+/** jobs_checkout_v1: one row per job that is out on a tablet now. */
+export type CheckoutView = { job_id: string; checkout_id: string; user_id: string; person_name: string; device_id: string; work_on: string; checked_out_at: string };
+
+/** jobs_field_work_v1: one row per time entry, note or photo from a check-in. */
+export type FieldItem = {
+  job_id: string;
+  kind: "time" | "note" | "photo";
+  item_id: string;
+  checkin_id: string;
+  user_id: string;
+  needs_review: boolean;
+  problems: string[];
+  reviewed: boolean;
+  work_on: string | null;
+  minutes: number | null;
+  body: string | null;
+  storage_path: string | null;
+  caption: string | null;
+  at: string | null;
+};
+
+/** A check-in, with its check-out's job and person (job_checkins, embedded job_checkouts). */
+export type CheckinRow = {
+  id: string;
+  outcome: "applied" | "needs_review";
+  problems: string[];
+  done_on: string | null;
+  received_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  job_checkouts: { job_id: string; user_id: string };
+};
+const CHECKIN_COLUMNS = "id, outcome, problems, done_on, received_at, reviewed_at, review_note, job_checkouts!inner(job_id, user_id)";
+
+/** Who has which job out. null when the view can't be read: the screens then say nothing rather than a wrong "not out". */
+export async function loadCheckouts(jobIds?: string[]): Promise<Map<string, CheckoutView> | null> {
+  let q = db().from("jobs_checkout_v1").select("job_id, checkout_id, user_id, person_name, device_id, work_on, checked_out_at");
+  if (jobIds) q = q.in("job_id", jobIds);
+  const { data, error } = await q;
+  if (error) return null;
+  const map = new Map<string, CheckoutView>();
+  for (const c of (data ?? []) as CheckoutView[]) map.set(c.job_id, c);
+  return map;
+}
+
+/** One job's check-ins (newest first) and field work. */
+export async function loadFieldWork(jobId: string): Promise<{ checkins: CheckinRow[]; items: FieldItem[] }> {
+  const [c, i] = await Promise.all([
+    db().from("job_checkins").select(CHECKIN_COLUMNS).eq("job_checkouts.job_id", jobId).order("received_at", { ascending: false }),
+    db().from("jobs_field_work_v1").select("*").eq("job_id", jobId),
+  ]);
+  return { checkins: (must(c) ?? []) as unknown as CheckinRow[], items: (must(i) ?? []) as FieldItem[] };
+}
+
+/** Ids of the jobs with a check-in that still needs review (the Jobs list's "Needs review" filter). */
+export async function loadNeedsReview(): Promise<Set<string>> {
+  const rows = must(
+    await db().from("job_checkins").select("job_checkouts!inner(job_id)").eq("outcome", "needs_review").is("reviewed_at", null),
+  ) as unknown as { job_checkouts: { job_id: string } }[] | null;
+  return new Set((rows ?? []).map((r) => r.job_checkouts.job_id));
+}
+
+/** The shop's time zone (foundation_client_v1), for turning a moment into the shop's own date. */
+export async function loadTimeZone(): Promise<string> {
+  const row = must(await db().from("foundation_client_v1").select("time_zone").maybeSingle()) as { time_zone: string } | null;
+  if (!row?.time_zone) throw new Error("no business");
+  return row.time_zone;
+}
+
+/** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
+export async function photoLink(path: string): Promise<string | null> {
+  const { data, error } = await db().storage.from("job-photos").createSignedUrl(path, 3600);
+  return error ? null : data.signedUrl;
 }

@@ -6,7 +6,7 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { dateWords, db, loadAssignments, loadNames, must, useCanChange, useLoad, type AssignmentView } from "./data";
+import { dateWords, db, loadAssignments, loadNames, loadNeedsReview, must, useCanChange, useLoad, type AssignmentView } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
 import { matchesSearch, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
@@ -26,7 +26,11 @@ type Row = {
   assigned: AssignmentView | null;
 };
 
-type Data = { rows: Row[]; scheduleLoaded: boolean };
+/** needsReview: ids of jobs with field work still to review (the "Needs review" filter). */
+type Data = { rows: Row[]; scheduleLoaded: boolean; needsReview: Set<string> };
+
+/** The filter's extra choice, after the statuses (SPEC Phase 2 "Screens (office)": filter "Needs review"). */
+const NEEDS_REVIEW = "needs_review";
 
 /**
  * Jobs (SPEC "Screens": List page). Number, status badge, customer, site, job type, due; newest
@@ -43,10 +47,11 @@ export function JobsList() {
   const [status, setStatus] = useState("");
 
   const load = useCallback(async (): Promise<Data> => {
-    const [jobs, names, assignments] = await Promise.all([
+    const [jobs, names, assignments, needsReview] = await Promise.all([
       db().from("jobs").select("id, number, status, due_on, customer_id, site_id, equipment_id, job_type_id").order("number", { ascending: false }),
       loadNames(),
       loadAssignments(),
+      loadNeedsReview(),
     ]);
     const rows = (must(jobs) ?? []) as {
       id: string;
@@ -74,13 +79,15 @@ export function JobsList() {
         assigned: assignments?.get(j.id) ?? null,
       };
     });
-    return { rows: out, scheduleLoaded: assignments !== null };
+    return { rows: out, scheduleLoaded: assignments !== null, needsReview };
   }, []);
   const { state, reload } = useLoad(load, "JOBS-LIST", SCREEN, "We couldn't find your jobs.");
 
   const rows = useMemo(() => {
     if (state.status !== "ready") return [];
-    return state.data.rows.filter((r) => (!status || r.status === status) && matchesSearch(r, search));
+    const { needsReview } = state.data;
+    const shown = (r: Row) => !status || (status === NEEDS_REVIEW ? needsReview.has(r.id) : r.status === status);
+    return state.data.rows.filter((r) => shown(r) && matchesSearch(r, search));
   }, [state, search, status]);
 
   const actions = canChange ? (
@@ -132,7 +139,10 @@ export function JobsList() {
               id="job-status"
               label="Status"
               placeholder="All statuses"
-              options={(Object.keys(STATUS_BADGE) as JobStatus[]).map((s) => ({ value: s, label: STATUS_BADGE[s].label }))}
+              options={[
+                ...(Object.keys(STATUS_BADGE) as JobStatus[]).map((s) => ({ value: s, label: STATUS_BADGE[s].label })),
+                { value: NEEDS_REVIEW, label: "Needs review" },
+              ]}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             />
