@@ -168,8 +168,10 @@ select throws_ok(
   '23514', null, 'a status that isn''t open, scheduled, checked_out, done or cancelled is refused');
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');  -- Olive
-select is((select count(*) from public.job_checkouts), 0::bigint, 'Other Shop sees none of Grand River''s check-outs');
-select is((select count(*) from public.jobs_checkout_v1), 0::bigint, 'nor in jobs_checkout_v1');
+-- Counted as rows that aren't Other Shop's own (the seed gives Other Shop check-outs of its own).
+select is((select count(*) from public.job_checkouts where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint, 'Other Shop sees none of Grand River''s check-outs');
+select is((select count(*) from public.job_checkouts where job_id in (select id from t_jobs)), 0::bigint, 'nor the ones this test made');
+select is((select count(*) from public.jobs_checkout_v1 where job_id not in (select id from public.jobs)), 0::bigint, 'nor in jobs_checkout_v1');
 select pg_temp.sign_out();
 
 select * from finish();
