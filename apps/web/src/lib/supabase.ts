@@ -148,7 +148,27 @@ function savedSessionEmail(): string | null {
   }
 }
 
+/**
+ * The session supabase-js saved in this browser, read without any server (for opening the app
+ * with no signal: who was signed in here). Never trusted for anything the database decides.
+ */
+export function savedSessionUserId(): string | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const id = raw ? (JSON.parse(raw) as { user?: { id?: unknown } }).user?.id : null;
+    return typeof id === "string" && id ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 let started: Promise<{ notice: string | null }> | null = null;
+
+/** Start again from scratch (the signal came back after an offline start). */
+export function restartConnection(): Promise<{ notice: string | null }> {
+  started = null;
+  return startConnection();
+}
 
 /**
  * Called once at start-up. Self-hosted: connect to the settings' address. Hosted: if a link or a
