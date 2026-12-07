@@ -101,3 +101,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-05: delete tests use rows the test makes (seeded rows now have jobs); site rule now in the SPEC
 - 2026-12-05: open jobs column (`customers_open_jobs_v1`) and real Jobs tabs from `jobs_job_v1` (finding #52)
 - 2026-12-07: a checked-out job ("Out") counts as open; "Out" badge in the Jobs tabs (jobs' Phase 2 mail)
+- 2026-12-07: open_jobs.sql counts Cambridge's out jobs before taking one more out (the field-work seed already has 1351 out)

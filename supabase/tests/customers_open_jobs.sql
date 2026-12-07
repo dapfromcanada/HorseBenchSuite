@@ -62,13 +62,18 @@ select pg_temp.sign_out();
 
 -- A job out on a tech's tablet is still open work. Set as our side (jobs_check_out needs the
 -- assigned tech's sign-in and certifications; jobs' own tests cover that), rolled back.
+-- The seed may already have some out (field work: Cambridge's 1351 is out), so count them first.
+create temp table cambridge_out as
+  select count(*) as n from public.jobs j join public.customers c on c.id = j.customer_id
+  where c.name = 'Cambridge Conveyor Co.' and j.status = 'checked_out';
+grant select on cambridge_out to public;
 update public.jobs set status = 'checked_out'
   where id = (select j.id from public.jobs j join public.customers c on c.id = j.customer_id
               where c.name = 'Cambridge Conveyor Co.' and j.status = 'scheduled' order by j.number limit 1);
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya, office
 select is((select count(*) from public.jobs_job_v1 j join public.customers_customer_v1 c on c.id = j.customer_id
-           where c.name = 'Cambridge Conveyor Co.' and j.status = 'checked_out'), 1::bigint,
-          'one of Cambridge Conveyor Co.''s scheduled jobs is now out');
+           where c.name = 'Cambridge Conveyor Co.' and j.status = 'checked_out'), (select n + 1 from cambridge_out),
+          'one more of Cambridge Conveyor Co.''s scheduled jobs is now out');
 select is(pg_temp.open_jobs('Cambridge Conveyor Co.'), 9::bigint, 'it still counts: Cambridge Conveyor Co. keeps 9 open jobs');
 select pg_temp.sign_out();
 
