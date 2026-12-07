@@ -6,9 +6,9 @@ import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { ASSIGNMENT_COLUMNS, db, must, saveError, shopToday, useAskBeforeLeaving, useLoad, useMe, type AssignmentRow, type PersonOption } from "./data";
+import { ASSIGNMENT_COLUMNS, ASSIGNMENT_VIEW, db, must, saveError, shopToday, useAskBeforeLeaving, useLoad, useMe, type AssignmentRow, type PersonOption } from "./data";
 import { schedulingPaths } from "./paths";
-import { checkSchedule, MESSAGES, minutesToWords, problemList, readHoursMinutes, type ScheduleFields } from "./rules";
+import { checkSchedule, MESSAGES, minutesToWords, outSentence, problemList, readHoursMinutes, type ScheduleFields } from "./rules";
 
 type Job = { id: string; number: number; status: string; job_type_id: string; job_type_name: string };
 type Data = { job: Job; usual: number | null; current: AssignmentRow | null; today: string };
@@ -32,7 +32,7 @@ export function ScheduleForm() {
     const client = db();
     const [j, a, today] = await Promise.all([
       client.from("jobs_job_v1").select("id, number, status, job_type_id, job_type_name").eq("id", jobId).maybeSingle(),
-      client.from("scheduling_assignment_v1").select(ASSIGNMENT_COLUMNS).eq("job_id", jobId).maybeSingle(),
+      client.from(ASSIGNMENT_VIEW).select(ASSIGNMENT_COLUMNS).eq("job_id", jobId).maybeSingle(),
       shopToday(),
     ]);
     const job = must(j) as Job | null;
@@ -111,6 +111,15 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
     return (
       <FormPage title={title} testId={testId} actions={<Button onClick={() => void navigate(schedulingPaths.job(job.id))}>Back to job {job.number}</Button>}>
         <FormMessage>{job.status === "done" ? MESSAGES.jobDone : MESSAGES.jobCancelled}</FormMessage>
+      </FormPage>
+    );
+  }
+  // Out on a tablet (Phase 2): the schedule is frozen until the office recalls it on the Job page.
+  // The database refuses a save with the same words; the name is whoever took it out.
+  if (job.status === "checked_out") {
+    return (
+      <FormPage title={title} testId={testId} actions={<Button onClick={() => void navigate(schedulingPaths.job(job.id))}>Back to job {job.number}</Button>}>
+        <ErrorBox error={makeError(outSentence(current?.checked_out_by_name ?? current?.person_name ?? "the assigned person"), "SCHEDULE-OUT", title, business)} />
       </FormPage>
     );
   }

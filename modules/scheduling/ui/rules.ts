@@ -20,7 +20,29 @@ export const MESSAGES = {
   doneFinal: "This job is done and can't be changed.",
   cancelledFinal: "This job is cancelled and can't be changed.",
   otherBusiness: "This record belongs to another business.",
+  // Phase 2, recall (migration 20261209400000_scheduling_recall).
+  notOut: "This job isn't out on a tablet.",
+  recallReason: "Say why you're recalling it.",
 } as const;
+
+// ---------------------------------------------------------------- recall (Phase 2)
+
+/** "This job is out on Tom Kowalczyk's tablet. Recall it first." (the database's words). */
+export function outSentence(owner: string): string {
+  return `This job is out on ${owner}'s tablet. Recall it first.`;
+}
+const OUT_SENTENCE = /^This job is out on .+'s tablet\. Recall it first\.$/;
+
+/** The Recall dialog's question: "Recall job 1361 from Tom Kowalczyk's tablet?" */
+export function recallQuestion(jobNumber: number, owner: string): string {
+  return `Recall job ${jobNumber} from ${owner}'s tablet?`;
+}
+
+/** The recall reason, trimmed; the problem when it is blank (the database checks it again). */
+export function checkRecallReason(reason: string): { reason: string; problem: string | null } {
+  const r = reason.trim();
+  return { reason: r, problem: r ? null : MESSAGES.recallReason };
+}
 
 /** Time words for the expected time field. */
 export const TIME_WORDS = {
@@ -39,7 +61,7 @@ const NOT_ACTIVE_SENTENCE = /^.+ can't be scheduled: not an active member of thi
  */
 export function isDatabaseMessage(m: string): boolean {
   const known = Object.values(MESSAGES) as string[];
-  if (known.includes(m) || PERSON_SENTENCE.test(m) || NOT_ACTIVE_SENTENCE.test(m)) return true;
+  if (known.includes(m) || PERSON_SENTENCE.test(m) || NOT_ACTIVE_SENTENCE.test(m) || OUT_SENTENCE.test(m)) return true;
   // Several at once: peel the fixed messages off the front; the rest must be one known sentence.
   let rest = m;
   let peeled = false;
@@ -139,6 +161,15 @@ export type ScheduleRow = {
   problems: string[];
   job_number: number;
   job_status: string;
+};
+
+/** The job's status badge on the Schedule list, as jobs shows it (green only for done). Out: amber, under way, not a problem. */
+export const STATUS_BADGE: Readonly<Record<string, { tone: "done" | "todo" | "danger" | "neutral"; label: string }>> = {
+  open: { tone: "todo", label: "Open" },
+  scheduled: { tone: "todo", label: "Scheduled" },
+  checked_out: { tone: "todo", label: "Out" },
+  done: { tone: "done", label: "Done" },
+  cancelled: { tone: "neutral", label: "Cancelled" },
 };
 
 /** Rows in day order (time, then job number, within a day), grouped by day. */

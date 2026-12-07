@@ -6,6 +6,7 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { RecallDialog } from "@modules/scheduling/ui";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import {
@@ -13,7 +14,10 @@ import {
   db,
   JOB_COLUMNS,
   loadAssignments,
+  loadCheckouts,
+  loadFieldWork,
   loadNames,
+  loadTimeZone,
   must,
   requiredWords,
   saveError,
@@ -22,15 +26,27 @@ import {
   useLoad,
   useMyId,
   type AssignmentView,
+  type CheckinRow,
+  type CheckoutView,
+  type FieldItem,
   type JobRow,
   type Names,
 } from "./data";
+import { FieldWorkTab } from "./FieldWork";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { minutesToWords, statusBadge } from "./rules";
+import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
 
-/** assignment: undefined = scheduling's view couldn't be read; null = none. */
-type Data = { job: JobRow; names: Names; assignment: AssignmentView | null | undefined };
+/** assignment and checkout: undefined = the view couldn't be read; null = none. */
+type Data = {
+  job: JobRow;
+  names: Names;
+  assignment: AssignmentView | null | undefined;
+  checkout: CheckoutView | null | undefined;
+  checkins: CheckinRow[];
+  items: FieldItem[];
+  timeZone: string;
+};
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
@@ -43,31 +59,48 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  *   scheduled: Edit job, Mark done, Move (scheduling's form), Take off schedule (asks;
  *              scheduling_unassign), Cancel job (asks; scheduling_cancel_job, which takes it off
  *              the schedule first)
+ *   checked_out (Phase 2): "Out on Tom Kowalczyk's tablet since Dec 9, 2026" (jobs_checkout_v1,
+ *              the shop's date); the only button is Recall (asks with scheduling's words and a
+ *              reason: scheduling's RecallDialog, which calls scheduling_recall). Everything else is frozen while out.
  * A tech sees the page read-only, plus Mark done on a job assigned to them.
+ * A red "Needs review" badge sits beside the status while a check-in from the tablet needs review;
+ * the Field work tab (FieldWork.tsx) shows the reasons and the office's Reviewed.
  */
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names, assignments] = await Promise.all([
+    const [j, names, assignments, checkouts, field, timeZone] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadNames(),
       loadAssignments([jobId]),
+      loadCheckouts([jobId]),
+      loadFieldWork(jobId),
+      loadTimeZone(),
     ]);
     const job = must(j) as JobRow | null;
-    return job ? { job, names, assignment: assignments ? (assignments.get(job.id) ?? null) : undefined } : null;
+    if (!job) return null;
+    return {
+      job,
+      names,
+      assignment: assignments ? (assignments.get(job.id) ?? null) : undefined,
+      checkout: checkouts ? (checkouts.get(job.id) ?? null) : undefined,
+      checkins: field.checkins,
+      items: field.items,
+      timeZone,
+    };
   }, [jobId]);
-  const { state, reload } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
+  const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
   if (state.status !== "ready") return <NotReady title="Job" testId="screen-job" state={state} reload={() => void reload()} />;
-  return <JobView data={state.data} reload={() => void reload()} />;
+  return <JobView data={state.data} reload={() => void reload()} refresh={() => void refresh()} />;
 }
 
-function JobView({ data, reload }: { data: Data; reload: () => void }) {
-  const { job, names, assignment } = data;
+function JobView({ data, reload, refresh }: { data: Data; reload: () => void; refresh: () => void }) {
+  const { job, names, assignment, checkout } = data;
   const canChange = useCanChange();
   const myId = useMyId();
   const business = useBusiness();
   const navigate = useNavigate();
-  const [asking, setAsking] = useState<null | "cancel" | "unassign">(null);
+  const [asking, setAsking] = useState<null | "cancel" | "unassign" | "recall">(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -78,6 +111,9 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
   const editable = job.status === "open" || job.status === "scheduled";
 
   const scheduled = job.status === "scheduled";
+  const out = job.status === "checked_out";
+  const needsReview = data.checkins.some((c) => c.outcome === "needs_review" && !c.reviewed_at);
+  const outPerson = checkout?.person_name ?? assignment?.person_name ?? "";
   const mine = !!assignment && assignment.user_id === myId;
   const hasProblem = !!assignment?.problems && assignment.problems.length > 0;
 
@@ -108,7 +144,7 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
       setBusy(false);
     }
   };
-  const ask = (what: "cancel" | "unassign") => {
+  const ask = (what: "cancel" | "unassign" | "recall") => {
     setReason("");
     setError(null);
     setAsking(what);
@@ -136,7 +172,12 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
     <>
       <DetailPage
         title={title}
-        badge={<StatusBadge tone={b.tone} label={b.label} />}
+        badge={
+          <>
+            <StatusBadge tone={b.tone} label={b.label} />
+            {needsReview ? <StatusBadge tone="danger" label="Needs review" testId="job-needs-review" /> : null}
+          </>
+        }
         testId="screen-job"
         actions={
           canChange && editable ? (
@@ -167,6 +208,10 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
                 </Button>
               )}
             </>
+          ) : canChange && out ? (
+            <Button variant="main" onClick={() => ask("recall")}>
+              Recall
+            </Button>
           ) : scheduled && mine ? (
             <Button variant="main" onClick={() => void navigate(paths.markDone(job.id))}>
               Mark done
@@ -180,7 +225,15 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
           { label: "Job type", value: dash(name(names.types, job.job_type_id)) },
           { label: "Certifications needed", value: requiredWords(names, job.job_type_id) },
           { label: "Due", value: dash(dateWords(job.due_on)) },
-          ...(scheduled
+          ...(out && checkout
+            ? [
+                {
+                  label: "Out",
+                  value: <span data-testid="job-out">{outWords(checkout.person_name, dateWords(todayIn(data.timeZone, new Date(checkout.checked_out_at))))}</span>,
+                },
+              ]
+            : []),
+          ...(scheduled || out
             ? [
                 {
                   label: "Assigned",
@@ -198,8 +251,29 @@ function JobView({ data, reload }: { data: Data; reload: () => void }) {
               ]
             : []),
         ]}
-        tabs={[{ id: "details", label: "Details", content: details }]}
+        tabs={[
+          { id: "details", label: "Details", content: details },
+          {
+            id: "field-work",
+            label: "Field work",
+            content: (
+              <FieldWorkTab checkins={data.checkins} items={data.items} timeZone={data.timeZone} canChange={canChange} title={title} reload={refresh} />
+            ),
+          },
+        ]}
       />
+      {asking === "recall" ? (
+        <RecallDialog
+          jobId={job.id}
+          jobNumber={job.number}
+          outOn={outPerson}
+          onRecalled={() => {
+            setAsking(null);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
       {asking === "unassign" ? (
         <ConfirmDialog
           title={`Take job ${job.number} off the schedule?`}

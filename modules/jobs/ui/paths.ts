@@ -19,4 +19,7 @@ export const paths = {
   types: JOB_TYPES_ROUTE,
   addType: `${JOB_TYPES_ROUTE}/new`,
   editType: (id: string) => `${JOB_TYPES_ROUTE}/${e(id)}`,
+  /** The field screens (slice j): My jobs and the job on the tablet, by check-out id. */
+  tablet: `${JOBS_BASE}/tablet`,
+  tabletJob: (checkoutId: string) => `${JOBS_BASE}/tablet/${e(checkoutId)}`,
 };

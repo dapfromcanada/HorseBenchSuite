@@ -8,25 +8,18 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { ASSIGNMENT_COLUMNS, db, loadPlaceNames, must, shopToday, useLoad, useMe, type AssignmentRow } from "./data";
+import { ASSIGNMENT_COLUMNS, ASSIGNMENT_VIEW, db, loadPlaceNames, must, shopToday, useLoad, useMe, type AssignmentRow } from "./data";
 import { schedulingPaths } from "./paths";
-import { addDays, dayHeading, filterRows, groupByDay, problemSentence, timeWords } from "./rules";
+import { addDays, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords } from "./rules";
 
 type Row = AssignmentRow & { customer: string; site: string };
 type Data = { today: string; rows: Row[] };
 
-/** The job's status badge, as jobs shows it (green only for done). */
-const STATUS: Readonly<Record<string, { tone: "done" | "todo" | "danger" | "neutral"; label: string }>> = {
-  open: { tone: "todo", label: "Open" },
-  scheduled: { tone: "todo", label: "Scheduled" },
-  done: { tone: "done", label: "Done" },
-  cancelled: { tone: "neutral", label: "Cancelled" },
-};
-
 /**
  * Schedule (SPEC "Screens": List page). Rows by day, today first; each row: day, time, person, job
- * number, customer, site, job type, status badge, and a red "Problem" badge on any assignment whose
- * person isn't certified for that day any more (live, from scheduling_assignment_v1). Filters:
+ * number, customer, site, job type, status badge ("Out" for a job out on a tablet, Phase 2), and a
+ * red "Problem" badge on any assignment whose person isn't certified for that day any more (live,
+ * from scheduling_assignment_v2). Filters:
  * person, the week (7 days from a day; from today by default), problems only. On touch: one card per
  * assignment. A tech sees only their own rows, read-only, as "My schedule".
  */
@@ -39,7 +32,7 @@ export function ScheduleList() {
   const load = useCallback(async (): Promise<Data> => {
     const [today, a, places] = await Promise.all([
       shopToday(),
-      db().from("scheduling_assignment_v1").select(ASSIGNMENT_COLUMNS).in("job_status", ["open", "scheduled", "done"]),
+      db().from(ASSIGNMENT_VIEW).select(ASSIGNMENT_COLUMNS).in("job_status", ["open", "scheduled", "checked_out", "done"]),
       loadPlaceNames(),
     ]);
     const rows = ((must(a) ?? []) as AssignmentRow[]).map((r) => ({
@@ -88,10 +81,10 @@ export function ScheduleList() {
   }
 
   const badges = (r: Row) => {
-    const s = STATUS[r.job_status] ?? { tone: "danger" as const, label: r.job_status };
+    const s = STATUS_BADGE[r.job_status] ?? { tone: "danger" as const, label: r.job_status };
     return (
       <span className="flex flex-wrap gap-2">
-        <StatusBadge tone={s.tone} label={s.label} />
+        <StatusBadge tone={s.tone} label={s.label} testId={r.job_status === "checked_out" ? "schedule-out" : undefined} />
         {r.problems.length ? <StatusBadge tone="danger" label="Problem" testId="schedule-problem" /> : null}
       </span>
     );

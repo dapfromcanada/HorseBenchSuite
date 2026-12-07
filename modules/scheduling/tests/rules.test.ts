@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   addDays,
+  checkRecallReason,
   checkSchedule,
   dateWords,
   dayHeading,
@@ -17,13 +18,18 @@ import {
   isDatabaseMessage,
   MESSAGES,
   minutesToWords,
+  outSentence,
   problemList,
   problemSentence,
   readHoursMinutes,
+  recallQuestion,
+  STATUS_BADGE,
   timeWords,
 } from "../ui/rules.ts";
 
-const MIGRATION = readFileSync(new URL("../db/migrations/20261207400000_scheduling_phase1.sql", import.meta.url), "utf8");
+const MIGRATION = ["20261207400000_scheduling_phase1.sql", "20261209400000_scheduling_recall.sql"]
+  .map((f) => readFileSync(new URL(`../db/migrations/${f}`, import.meta.url), "utf8"))
+  .join("\n");
 const sql = (m: string) => m.replaceAll("'", "''");
 
 test("every message is the migration's, word for word", () => {
@@ -97,4 +103,18 @@ test("the Schedule list: grouped by day, then time, then number; filters", () =>
   assert.deepEqual(filterRows(rows, { userId: "", from: "", to: "", problemsOnly: true }).map((r) => r.job_number), [2]);
   assert.equal(problemSentence("missing Welding"), "Missing Welding.");
   assert.equal(problemSentence("Lockout/tagout expired on Dec 12, 2026"), "Lockout/tagout expired on Dec 12, 2026.");
+});
+
+test("recall (Phase 2): the SPEC's words, the reason check, the Out badge", () => {
+  assert.equal(recallQuestion(1361, "Tom Kowalczyk"), "Recall job 1361 from Tom Kowalczyk's tablet?");
+  assert.equal(outSentence("Tom Kowalczyk"), "This job is out on Tom Kowalczyk's tablet. Recall it first.");
+  // The database builds the same sentence with format('This job is out on %s''s tablet. Recall it first.').
+  assert.ok(MIGRATION.includes("This job is out on %s''s tablet. Recall it first."));
+  assert.ok(isDatabaseMessage(outSentence("Tom Kowalczyk")));
+  assert.ok(isDatabaseMessage("This job isn't out on a tablet."));
+  assert.ok(isDatabaseMessage("Say why you're recalling it."));
+  assert.deepEqual(checkRecallReason("   "), { reason: "", problem: "Say why you're recalling it." });
+  assert.deepEqual(checkRecallReason("  Customer moved the visit  "), { reason: "Customer moved the visit", problem: null });
+  assert.deepEqual(STATUS_BADGE.checked_out, { tone: "todo", label: "Out" });
+  assert.notEqual(STATUS_BADGE.checked_out?.tone, "danger");
 });

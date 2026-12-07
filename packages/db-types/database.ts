@@ -292,6 +292,12 @@ isOneToOne: false
       referencedRelation: "jobs_checkout_v1"
       referencedColumns: ["checkout_id"]
     },{
+      foreignKeyName: "job_checkins_checkout_id_fkey"
+      columns: ["checkout_id"]
+isOneToOne: false
+      referencedRelation: "jobs_my_checkout_state_v1"
+      referencedColumns: ["checkout_id"]
+    },{
       foreignKeyName: "job_checkins_client_id_fkey"
       columns: ["client_id"]
 isOneToOne: false
@@ -1193,6 +1199,32 @@ isOneToOne: false
       columns: ["site_id"]
 isOneToOne: false
       referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jobs_my_checkout_state_v1": {
+                  Row: {
+                    "checkout_id": string,"job_id": string,"recall_reason": string | null,"recalled_at": string | null,"recalled_on": string | null,"state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "checkout_id"?: string | null,"job_id"?: string | null,"recall_reason"?: string | null,"recalled_at"?: string | null,"recalled_on"?: never,"state"?: string | null
+                         }
+                        Update: {
+                           "checkout_id"?: string | null,"job_id"?: string | null,"recall_reason"?: string | null,"recalled_at"?: string | null,"recalled_on"?: never,"state"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "job_checkouts_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_checkouts_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
     }
                   ]

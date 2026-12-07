@@ -37,6 +37,25 @@ export const MESSAGES = {
   // customers_check_place's words (modules/customers/SPEC.md), shown as the database sends them.
   siteNotCustomers: "That site isn't one of this customer's.",
   machineNotAtSite: "That equipment isn't at this site.",
+  // Phase 2 (SPEC "Rules to enforce", Phase 2): field work, review and recall.
+  noReview: "This check-in doesn't need review.",
+  reviewedAlready: "This check-in is already reviewed.",
+  onlyScheduledOut: "Only a scheduled job can be taken out.",
+  onlyAssignedOut: "Only the person assigned to this job can take it out.",
+  noDevice: "This device has no id. Reload the app and try again.",
+  notOut: "This job isn't out on a tablet.",
+  recallWhy: "Say why you're recalling it.",
+  // jobs_check_in's refusals; the tablet checks them first (shell's store imports these two).
+  minutesOver0: "Each time entry needs more than 0 minutes.",
+  noteEmpty: "A note can't be empty.",
+} as const;
+
+/**
+ * The field screens' own words (SPEC Phase 2 "Rules to enforce" and "The tablet"). The phone rule
+ * is a screen rule, not a database one: the database can't tell a phone from a tablet.
+ */
+export const FIELD_WORDS = {
+  useTablet: "Use a tablet to take a job out. On a phone, mark it done online.",
 } as const;
 
 /** Time worked and usual time: whole hours and minutes in the form, minutes in the database. */
@@ -56,17 +75,36 @@ export function isDatabaseMessage(m: string): boolean {
     /^This job type already needs .+\.$/.test(m) ||
     /^Job numbers already go up to \d+\. Choose a number above \d+\.$/.test(m) ||
     /^.+ is archived\. Bring it back first\.$/.test(m) ||
-    /^.+ This job can't be marked done for that day\.$/.test(m)
+    /^.+ This job can't be marked done for that day\.$/.test(m) ||
+    /^This job is out on .+'s tablet\. Recall it first\.$/.test(m) ||
+    /^This job is already out on .+'s tablet\.$/.test(m) ||
+    /^.+ can't do this job on .+$/.test(m)
   );
 }
 
-export type JobStatus = "open" | "scheduled" | "done" | "cancelled";
+/** The Job page's line, "Out on Tom Kowalczyk's tablet since Dec 9, 2026" (SPEC "Screens (office)"). */
+export function outWords(personName: string, sinceDay: string): string {
+  return `Out on ${personName}'s tablet since ${sinceDay}`;
+}
+
+/** The tablet's line for a job the office recalled (overseer's slice (j) note, SPEC "The tablet"). */
+export function recalledWords(reason: string | null): string {
+  return `Recalled by the office: ${reason ?? ""}`;
+}
+
+/** scheduling's Recall dialog title (modules/scheduling/SPEC.md "Screens"). */
+export function recallTitle(jobNumber: number, personName: string): string {
+  return `Recall job ${jobNumber} from ${personName}'s tablet?`;
+}
+
+export type JobStatus = "open" | "scheduled" | "checked_out" | "done" | "cancelled";
 export type BadgeTone = "done" | "todo" | "danger" | "neutral";
 
 /** The status badge: green only for done; cancelled is put away, not a problem. */
 export const STATUS_BADGE: Readonly<Record<JobStatus, { tone: BadgeTone; label: string }>> = {
   open: { tone: "todo", label: "Open" },
   scheduled: { tone: "todo", label: "Scheduled" },
+  checked_out: { tone: "todo", label: "Out" },
   done: { tone: "done", label: "Done" },
   cancelled: { tone: "neutral", label: "Cancelled" },
 };
@@ -205,4 +243,34 @@ export function checkMarkDone(f: MarkDoneFields, today: string): { doneOn: strin
   const t = readHoursMinutes(f.hours, f.minutes);
   const time = t.problem ?? (t.minutes === null ? MESSAGES.timeWorked : null);
   return { doneOn, time, minutes: t.minutes };
+}
+
+// ---------------------------------------------------------------- the tablet (Phase 2, slice j)
+
+/** The offline banner's line (SPEC "The tablet": "Offline · 1 job not synced"). */
+export function bannerWords(s: { online: boolean; syncing: boolean; unsynced: number }): string {
+  const where = s.online ? "Online" : "Offline";
+  if (s.online && s.syncing) return "Online · Syncing…";
+  if (s.unsynced === 0) return `${where} · All synced`;
+  return `${where} · ${s.unsynced} ${s.unsynced === 1 ? "job" : "jobs"} not synced`;
+}
+
+/** Add time on the tablet: hours and minutes -> minutes, more than 0 (jobs_check_in's rule). */
+export function checkAddTime(hours: string, minutes: string): { minutes: number | null; problem: string | null } {
+  const t = readHoursMinutes(hours, minutes);
+  if (t.problem) return t;
+  if (t.minutes === null || t.minutes <= 0) return { minutes: null, problem: MESSAGES.minutesOver0 };
+  return t;
+}
+
+/** Add note on the tablet: not empty (jobs_check_in's rule). */
+export function checkAddNote(body: string): string | null {
+  return body.trim() ? null : MESSAGES.noteEmpty;
+}
+
+/** Finish job's done day: given, not in the future (the shop's today). */
+export function checkFinish(doneOn: string, today: string): string | null {
+  if (!doneOn) return MESSAGES.doneDate;
+  if (doneOn > today) return MESSAGES.futureDone;
+  return null;
 }
