@@ -195,12 +195,16 @@ select throws_ok(pg_temp.send(pg_temp.body('f', 'c0000000-0000-4000-8000-0000000
                  'another business''s check-in is refused');
 select throws_ok(format('select public.jobs_review_field_work(%L, null)', 'c0000000-0000-4000-8000-0000000000b2'),
                  '42501', 'This record belongs to another business.', 'another business can''t review it');
-select is((select count(*) from public.job_checkins), 0::bigint, 'Other Shop sees no Grand River check-ins');
-select is((select count(*) from public.job_time_entries), 0::bigint, 'nor time entries');
-select is((select count(*) from public.job_notes), 0::bigint, 'nor notes');
-select is((select count(*) from public.job_photos), 0::bigint, 'nor photos');
-select is((select count(*) from public.jobs_field_work_v1), 0::bigint, 'nor field work');
-select is((select count(*) from storage.objects where bucket_id = 'job-photos'), 0::bigint, 'nor photo files');
+-- Counted as rows that aren't Other Shop's own (the seed gives Other Shop field work of its own).
+select is((select count(*) from public.job_checkins where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint, 'Other Shop sees no Grand River check-ins');
+select is((select count(*) from public.job_time_entries where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint, 'nor time entries');
+select is((select count(*) from public.job_notes where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint, 'nor notes');
+select is((select count(*) from public.job_photos where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint, 'nor photos');
+select is((select count(*) from public.jobs_field_work_v1 where job_id not in (select id from public.jobs)), 0::bigint,
+          'nor field work on any job that isn''t Other Shop''s');
+select is((select count(*) from public.jobs_field_work_v1 where job_id in (select id from t_jobs)), 0::bigint, 'nor on the jobs this test made');
+select is((select count(*) from storage.objects where bucket_id = 'job-photos' and name not like 'd2000000-0000-4000-8000-000000000000/%'),
+          0::bigint, 'nor photo files outside its own folder');
 select throws_like(format($$insert into storage.objects (bucket_id, name) values ('job-photos', %L)$$,
                           'd1000000-0000-4000-8000-000000000000/' || pg_temp.j('f') || '/ffffffff-0000-4000-8000-00000000000f.jpg'),
                    '%row-level security%', 'and can''t put a file in Grand River''s folder');

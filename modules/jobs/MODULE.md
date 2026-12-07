@@ -161,3 +161,4 @@ each message is word for word in the migration).
 - 2026-12-06: version 0.2.0 for slice (h)
 - 2026-12-06: mark done passes the business to `foundation_client_today(client_id)` (it was refused every time on foundation's real function; found by scheduling); test stand-in made as strict as foundation's
 - 2026-12-07: Phase 2 slice (i), database only: five field-work tables, `checked_out` status, check-out, check-in (exactly once, needs review), review, recall, two views, `job-photos` bucket; out means frozen. Version stays 0.2.0 until slice (j)
+- 2026-12-07: checkout.sql / checkin.sql count only rows that aren't Other Shop's when checking Olive sees nothing of Grand River's (shell now seeds field work for both shops)
