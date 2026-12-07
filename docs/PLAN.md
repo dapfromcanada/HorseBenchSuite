@@ -39,7 +39,7 @@ passing, a merge and `oversight/STATUS.md` updated.
 Phase 1 is done when the known-answer runner shows steps 1 to 4c real and passing, and a job on
 the fake shop goes open → scheduled (to a certified person only) → done. **Done 2026-12-06.**
 
-## Phase 2 build order (DRAFT 2026-12-06, waiting for Derek)
+## Phase 2 build order (approved by Derek 2026-12-07, with the Phase 2 specs)
 
 Specs: the "Phase 2" parts at the end of `modules/jobs/SPEC.md` and `modules/scheduling/SPEC.md`.
 

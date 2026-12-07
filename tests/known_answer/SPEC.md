@@ -53,9 +53,12 @@ Dates are relative to the day of the run ("today + 2 days"), matching the seed.
 | 4a | Schedule: no certs | scheduling, 1 | Try to schedule Jordan Price for today + 2 | **Blocked**, message names both missing certifications |
 | 4b | Schedule: cert expired by then | scheduling, 1 | Try to schedule Tom Kowalczyk for today + 10, after his Lockout/tagout expires | **Blocked**, message names Lockout/tagout and its expiry date |
 | 4c | Schedule: certified | scheduling, 1 | Schedule Tom Kowalczyk for today + 2 (cert still valid that day) | Scheduled; status `scheduled`; assigned to Tom |
-| 5 | Check out | jobs 2, inventory 3 | Tom checks the job out to his tablet with parts: seal kit SK-220 × 1, hydraulic oil × 4 L | Status `checked_out`; parts allocated; stock on hand down by those amounts |
-| 6 | Work offline | jobs, 2 | Offline: 3.5 h labour, both parts used, one photo, a note "Replaced shaft seal, pressure tested OK" | Saved on the device, marked not synced |
-| 7 | Check in | jobs, 2 | Back online, the job syncs | Status `done`; 3.5 h, both parts, photo and note on the job exactly once |
+| 5 | Check out | jobs, 2 | Tom checks the job out to his tablet | Status `checked_out` |
+| 5p | Check out: parts | inventory, 3 | The check-out carries parts: seal kit SK-220 × 1, hydraulic oil × 4 L | Parts allocated; stock on hand down by those amounts |
+| 6 | Work offline | jobs, 2 | Offline: 3.5 h labour, one photo, a note "Replaced shaft seal, pressure tested OK" | Saved on the device, marked not synced |
+| 6p | Work offline: parts | inventory, 3 | Offline: both parts marked used | Saved on the device with the rest, marked not synced |
+| 7 | Check in | jobs, 2 | Back online, the job syncs | Status `done`; 3.5 h, photo and note on the job exactly once |
+| 7p | Check in: parts | inventory, 3 | The same sync | Both parts on the job exactly once |
 | 8 | Invoice | money, 3 | Invoice made from the finished job | Labour 3.5 h × $110.00 = **38500**; seal kit **6450**; oil 4 × 925 = **3700**; subtotal **48650**; HST 13% = 6324.5 rounded half up = **6325**; total **54975** cents CAD; invoice number next for Grand River |
 | 9 | Isolation spot-check | foundation, **0** (for tables that exist) | Olive Other (Other Shop) signs in | Sees none of: Known Answer Co., the new job, its schedule, the invoice. 0 rows changed when she tries to edit them |
 
@@ -114,3 +117,6 @@ None right now. Answered: 13% HST on the subtotal, rounded half up (Derek, 2026-
   setup "not done", saves its business details, and ends "done"
 - 2026-12-01: approved by Derek. Changes from here on need his OK and a dated line here
 - 2026-12-01: step 1 runs backoffice's create-client script (foundation spec review change)
+- 2026-12-07: parts split out of steps 5 to 7 into 5p, 6p, 7p (inventory, Phase 3), so steps 5
+  to 7 can be real in Phase 2 before inventory exists (Derek approved, Phase 2 question Q3). No
+  expected answer changed; only which phase checks the parts. The runner gains three stub checks (shell's change)

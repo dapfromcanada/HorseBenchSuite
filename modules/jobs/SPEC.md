@@ -161,12 +161,14 @@ None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, ca
   session in slice (h) (`dba3333`)
 - 2026-12-06: Phase 2 part drafted below (overseer). **Not approved yet**; nothing in it is built
   until Derek approves it
+- 2026-12-07: Phase 2 part approved by Derek, with the recommended answers to Q1 to Q4.
+  Changes from here on need his OK and a dated line here
 
 ---
 
-# Phase 2: field work (check-out, offline work, check-in) · DRAFT, not approved
+# Phase 2: field work (check-out, offline work, check-in) · approved 2026-12-07
 
-**Status:** draft by the overseer 2026-12-06, waiting for Derek · **Depends on:** Phase 1 of
+**Status:** approved by Derek 2026-12-07 · **Depends on:** Phase 1 of
 jobs, `scheduling` (the check and recall), `people` (through scheduling), `foundation`
 (`foundation_client_today`), shell (the offline app). Phase 1 above stays as it is.
 
@@ -283,6 +285,10 @@ folder; app users can't delete. The isolation test covers it.
 - [ ] Screens built; images approved by Derek; `module_versions` jobs `0.3.0`; full suite passes
 
 ## Open questions for Derek (Phase 2)
+
+None right now. Answered (Derek, 2026-12-07): the recommended answer to each of Q1 to Q4
+below.
+
 
 - **Q1. Work that arrives after a recall** (business plan: Proposed). *Recommended:* keep it, flag
   it "needs review", don't change the job; the office reads it and marks it reviewed. The office

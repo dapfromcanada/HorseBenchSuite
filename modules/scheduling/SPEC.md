@@ -102,7 +102,7 @@ and `scheduling_setup_status()` always says done. A step comes with working hour
 | --- | --- | --- |
 | Isolation | foundation's `isolation.sql` | Passes with `assignments` in it |
 | The cert check | `modules/scheduling/db/tests/certs.sql` | On the seed, a Hydraulic pump rebuild job: Jordan, today+2 → refused naming both certs; Tom, today+10 → refused naming Lockout/tagout and its expiry; Tom, today+7 (the last valid day) → allowed; Tom, today+2 → allowed, job `scheduled`; Mei, a CNC turned part today → refused (expired); a job type with no certifications → any active person allowed; a disabled person → refused; another business's person → refused without their name |
-| Live problems | same file | Schedule Tom for today+2, then shorten his cert's expiry to today+1 (as an Admin): the view shows the problem; `jobs_mark_done` for today+2 refuses; restore it: problem gone |
+| Live problems | same file | Schedule Tom for today+2, then shorten his cert's expiry to today+1 (as an Admin): the view shows the problem; restore it: problem gone. Mark done: a job scheduled for today whose cert expired yesterday: `jobs_mark_done` for today refuses (a future done day is refused anyway) |
 | Rules | `modules/scheduling/db/tests/rules.sql` | Every blocked case in "Rules", for a tech and for direct table writes |
 | All or nothing | same file | If `jobs_mark_scheduled` fails, no assignment is saved |
 | Seed | `tools/check_seed.py` | 13 scheduled future jobs and the history's people loaded; every scheduled seed job passes the check on its day [the generator must have made them that way; if not, that's a finding about the data, not a reason to loosen the check] |
@@ -131,12 +131,14 @@ None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no 
 - 2026-12-06: Phase 2 part (recall) drafted below (overseer). **Not approved yet**. Also
   proposed with it: the "Live problems" test line above should test mark done with the done day
   today and the cert expired yesterday, since a future done day is refused anyway (finding 56)
+- 2026-12-07: approved by Derek: the Phase 2 part, and the "Live problems" test line reworded
+  as proposed (finding 56). Changes from here on need his OK and a dated line here
 
 ---
 
-# Phase 2: recall · DRAFT, not approved
+# Phase 2: recall · approved 2026-12-07
 
-**Status:** draft by the overseer 2026-12-06, waiting for Derek · **Depends on:** jobs Phase 2
+**Status:** approved by Derek 2026-12-07 · **Depends on:** jobs Phase 2
 (`job_checkouts`, `jobs_mark_recalled`)
 
 ## Goal, in one sentence

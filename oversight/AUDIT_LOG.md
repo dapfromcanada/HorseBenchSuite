@@ -538,3 +538,4 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     but a future done date is refused anyway, so that test would pass for the wrong reason.
     Scheduling tests it with the done day today and the cert expired yesterday instead. **Open,
     minor:** reword the SPEC line when the SPEC next changes (Derek's OK).
+    **Fixed** 2026-12-07: SPEC line reworded, approved by Derek with the Phase 2 specs.
