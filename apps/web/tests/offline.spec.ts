@@ -59,7 +59,7 @@ async function appKeptForOffline(page: Page): Promise<void> {
       () =>
         page.evaluate(async () => {
           if (!navigator.serviceWorker.controller) return false;
-          return Boolean(await caches.match("/"));
+          return Boolean(await caches.match("/", { ignoreVary: true }));
         }),
       { timeout: 30_000 },
     )

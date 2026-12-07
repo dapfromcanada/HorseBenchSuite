@@ -168,7 +168,12 @@ export async function setBusinessDetails(clientId: string, details: Record<strin
   if (r.status !== 200) throw new Error(`changing ${clientId} details failed: HTTP ${r.status} ${JSON.stringify(r.body)}`);
 }
 /** Reset the database (migrations + seed), set the test passwords and write the local directory rows. */
-export function resetDatabase(): void {
+/**
+ * A fresh database with the seed and the test passwords. `photoFiles` also puts a file in
+ * storage for each seeded job photo (for the screens); the closing reset leaves them out, so the
+ * database ends as a plain `supabase db reset` leaves it (pgTAP counts files in an empty bucket).
+ */
+export function resetDatabase({ photoFiles = true }: { photoFiles?: boolean } = {}): void {
   execFileSync("npx", ["supabase", "db", "reset"], {
     cwd: REPO,
     shell: process.platform === "win32",
@@ -184,7 +189,7 @@ export function resetDatabase(): void {
       // written here, never in the seed or Git (finding #36).
       execFileSync("python", ["tools/set_local_directory.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
       // The seeded field-work photos need files in storage (jobs, 2026-12-07).
-      execFileSync("python", ["tools/seed_photo_files.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
+      if (photoFiles) execFileSync("python", ["tools/seed_photo_files.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
       return;
     } catch (e) {
       if (i >= 9) throw e;

@@ -12,7 +12,7 @@
  * day), so shown dates ("Nov 30, 2026") are masked; "Expires in 7 days" and the like are not.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { api, PEOPLE, recoveryLink, testPassword } from "./local";
+import { api, PEOPLE, recoveryLink, testPassword, tokenFor } from "./local";
 
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
 
@@ -26,6 +26,41 @@ async function customerId(name: string): Promise<string> {
   const rows = r.body as { id: string }[];
   expect(rows).toHaveLength(1);
   return rows[0]!.id;
+}
+
+// Scheduling's slice (j) helpers (their text, mailed 2026-12-07).
+const MARCUS_ID = "d1000000-0000-4000-8000-000000000003";
+
+/** Marcus's first scheduled job (seed), taken out on his tablet as Marcus (jobs_check_out). */
+async function takeOutAsMarcus(): Promise<{ id: string; number: number; workOn: string }> {
+  const r = await api(
+    `/rest/v1/assignments?select=job_id,work_on,jobs!inner(number,status)&user_id=eq.${MARCUS_ID}&jobs.status=eq.scheduled&order=work_on.asc,job_id.asc&limit=1`,
+    { key: "service" },
+  );
+  const rows = r.body as { job_id: string; work_on: string; jobs: { number: number } }[];
+  expect(rows).toHaveLength(1);
+  const token = await tokenFor(PEOPLE.marcus.email, testPassword());
+  const out = await api("/rest/v1/rpc/jobs_check_out", {
+    method: "POST", bearer: token, body: { job_id: rows[0]!.job_id, device_id: "tablet-playwright" },
+  });
+  expect(out.status, JSON.stringify(out.body)).toBe(200);
+  return { id: rows[0]!.job_id, number: rows[0]!.jobs.number, workOn: rows[0]!.work_on };
+}
+
+/** Recall it again (as Priya) if it's still out, so later tests see the seed as it was. */
+async function recallIfOut(jobIdValue: string): Promise<void> {
+  const s = await api(`/rest/v1/jobs?select=status&id=eq.${jobIdValue}`, { key: "service" });
+  if ((s.body as { status: string }[])[0]?.status !== "checked_out") return;
+  const token = await tokenFor(PEOPLE.priya.email, testPassword());
+  const r = await api("/rest/v1/rpc/scheduling_recall", {
+    method: "POST", bearer: token, body: { job_id: jobIdValue, reason: "Playwright clean-up" },
+  });
+  expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+}
+
+async function jobStatus(id: string): Promise<string> {
+  const s = await api(`/rest/v1/jobs?select=status&id=eq.${id}`, { key: "service" });
+  return (s.body as { status: string }[])[0]!.status;
 }
 
 const BAD_IMPORT = [
@@ -280,6 +315,65 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-mark-done");
       await expect(page.getByTestId("mark-done-assigned")).toContainText("Aaron Little");
       await expect(page).toHaveScreenshot(`mark-done-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    // Scheduling's slice (j) screens (their text, mailed 2026-12-07): the Out badge, Move refused
+    // while out, the Recall dialog. Each takes Marcus's first scheduled job out and recalls it after.
+    test(`schedule, a job out on a tablet (${scheme})`, async ({ page }) => {
+      const job = await takeOutAsMarcus();
+      try {
+        await signInAs(page, PEOPLE.priya.email);
+        await page.goto("/m/scheduling");
+        await settle(page, "screen-schedule");
+        await page.locator("#schedule-from").fill(job.workOn);
+        await expect(page.getByTestId("schedule-out")).toHaveCount(1);
+        await expect(page.getByTestId("schedule-out")).toHaveText("Out");
+        await expect(page).toHaveScreenshot(`schedule-out-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      } finally {
+        await recallIfOut(job.id);
+      }
+    });
+
+    test(`move refused while out (${scheme})`, async ({ page }) => {
+      const job = await takeOutAsMarcus();
+      try {
+        await signInAs(page, PEOPLE.priya.email);
+        await page.goto(`/m/scheduling/job/${job.id}`);
+        await settle(page, "screen-schedule-form");
+        await expect(page.getByTestId("screen-schedule-form")).toContainText("This job is out on Marcus Bell's tablet. Recall it first.");
+        await expect(page.getByRole("button", { name: "Save schedule" })).toHaveCount(0);
+        await expect(page).toHaveScreenshot(`schedule-form-out-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      } finally {
+        await recallIfOut(job.id);
+      }
+    });
+
+    test(`recall dialog (${scheme})`, async ({ page }) => {
+      const job = await takeOutAsMarcus();
+      try {
+        await signInAs(page, PEOPLE.priya.email);
+        await page.goto(`/m/jobs/job/${job.id}`);
+        await settle(page, "screen-job");
+        await page.getByRole("button", { name: "Recall", exact: true }).click();
+        const dialog = page.getByTestId("confirm-dialog");
+        await expect(dialog).toContainText(`Recall job ${job.number} from Marcus Bell's tablet?`);
+        // Blank reason: refused, dialog stays open, still out.
+        await dialog.getByRole("button", { name: "Recall", exact: true }).click();
+        await expect(dialog).toContainText("Say why you're recalling it.");
+        await expect(page).toHaveScreenshot(`recall-blank-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        // Keep it out: closes, nothing changes.
+        await dialog.getByRole("button", { name: "Keep it out" }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(await jobStatus(job.id)).toBe("checked_out");
+        // Recall with a reason: back to scheduled.
+        await page.getByRole("button", { name: "Recall", exact: true }).click();
+        await page.getByLabel("Reason").fill("Customer moved the visit");
+        await page.getByTestId("confirm-dialog").getByRole("button", { name: "Recall", exact: true }).click();
+        await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+        await expect.poll(() => jobStatus(job.id)).toBe("scheduled");
+      } finally {
+        await recallIfOut(job.id);
+      }
     });
 
     test(`home (${scheme})`, async ({ page }) => {

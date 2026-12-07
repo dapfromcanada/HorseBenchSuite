@@ -13,7 +13,7 @@
  * The page also sends the list of files it loaded before this worker took over
  * ({type: "keep", urls}), so the first visit is enough to open offline afterwards.
  */
-const CACHE = "hbs-app-v1";
+const CACHE = "hbs-app-v2";
 const SHELL = "/";
 
 self.addEventListener("install", (event) => {
@@ -42,7 +42,7 @@ async function keep(urls) {
   const cache = await caches.open(CACHE);
   await Promise.all(
     urls.filter(sameOrigin).map(async (u) => {
-      if (await cache.match(u)) return;
+      if (await cache.match(u, { ignoreVary: true })) return;
       try {
         const res = await fetch(u, { credentials: "same-origin" });
         if (res.ok) await cache.put(u, res);
@@ -77,7 +77,9 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       } catch (e) {
-        const saved = await cache.match(page ? SHELL : req);
+        // ignoreVary: the dev server answers "Vary: Origin", and the files kept for the first visit
+        // were fetched here without the Origin header a page's script request carries.
+        const saved = await cache.match(page ? SHELL : req, { ignoreVary: true });
         if (saved) return saved;
         throw e;
       }

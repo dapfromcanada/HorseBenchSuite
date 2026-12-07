@@ -1,3 +1,4 @@
+import { MESSAGES } from "@modules/jobs/ui/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteByIndex, getAll, getOne, write } from "./idb";
 import { shrinkPhoto } from "./photo";
@@ -320,11 +321,14 @@ export async function takeOut(jobId: string): Promise<OfflineJob> {
 /** Time worked. `workOn` null means "the done day" (jobs_check_in uses the done day then). */
 export async function addTime(checkoutId: string, minutes: number, workOn: string | null = null): Promise<void> {
   const job = editable(checkoutId);
+  // jobs_check_in would refuse the whole check-in for it; jobs' own sentence.
+  if (!Number.isInteger(minutes) || minutes <= 0) throw new OfflineError(MESSAGES.minutesOver0, "OFFLINE-MINUTES");
   await saveJob({ ...job, timeEntries: [...job.timeEntries, { id: crypto.randomUUID(), work_on: workOn, minutes }] });
 }
 
 export async function addNote(checkoutId: string, body: string): Promise<void> {
   const job = editable(checkoutId);
+  if (!body.trim()) throw new OfflineError(MESSAGES.noteEmpty, "OFFLINE-NOTE");
   await saveJob({
     ...job,
     notes: [...job.notes, { id: crypto.randomUUID(), body: body.trim(), written_at: new Date().toISOString() }],
