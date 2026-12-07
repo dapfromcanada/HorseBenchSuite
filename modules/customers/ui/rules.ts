@@ -184,6 +184,7 @@ export type JobBadgeTone = "done" | "todo" | "danger" | "neutral";
 export const JOB_STATUS_BADGE: Readonly<Record<string, { tone: JobBadgeTone; label: string }>> = {
   open: { tone: "todo", label: "Open" },
   scheduled: { tone: "todo", label: "Scheduled" },
+  checked_out: { tone: "todo", label: "Out" },
   done: { tone: "done", label: "Done" },
   cancelled: { tone: "neutral", label: "Cancelled" },
 };
@@ -191,8 +192,11 @@ export function jobBadge(status: string): { tone: JobBadgeTone; label: string } 
   return JOB_STATUS_BADGE[status] ?? { tone: "danger", label: status };
 }
 
-/** Open jobs = work still to do: status open or scheduled (the list's "Open jobs" column). */
-export const OPEN_JOB_STATUSES: ReadonlyArray<string> = ["open", "scheduled"];
+/**
+ * Open jobs = work still to do: status open, scheduled or checked_out (out on a tech's tablet: the
+ * work is happening now). Done and cancelled are history. The list's "Open jobs" column.
+ */
+export const OPEN_JOB_STATUSES: ReadonlyArray<string> = ["open", "scheduled", "checked_out"];
 
 /** jobs' Job page. */
 export const jobPath = (id: string) => `/m/jobs/job/${encodeURIComponent(id)}`;
