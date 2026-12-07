@@ -2,7 +2,7 @@
 
 The fake test shop's data, by owning module. Once a module's tables exist, its file is loaded
 by `../data.sql`, generated from these files by `python tools/make_seed_data_sql.py` (loaded
-now: `certifications.json`, `customers.json`, `job_types.json`, `jobs.json`). `tools/check_seed.py` checks every file, and
+now: `certifications.json`, `customers.json`, `job_types.json`, `jobs.json`, `field_work.json`). `tools/check_seed.py` checks every file, and
 the database rows of the loaded ones.
 Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`).
 
@@ -14,6 +14,7 @@ Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`
 | `job_types.json` | Kinds of job and the certifications each needs | jobs, scheduling |
 | `parts.json` | Parts: number, cost, price, stock, reorder level | inventory |
 | `jobs.json` | A year of jobs. **Generated** by `python tools/make_fake_jobs.py`; never edit by hand | jobs, scheduling, money |
+| `field_work.json` | Jobs taken out on a tablet and what came back: check-outs (checked in or recalled), check-ins (applied or needs review), time, notes, photos. Jobs by business and number; `out`, `recalled`, `received`, `written`, `taken` are `{day, time}` (the shop's clock on the seed day + day). No job changes status, and none is out yet (slice j) | jobs (Phase 2) |
 
 ## Format
 

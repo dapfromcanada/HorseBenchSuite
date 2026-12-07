@@ -47,7 +47,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(self.quiet(["--check"]), 2)
 
     def test_holds_every_row_of_the_data_files(self) -> None:
-        settings, certs, customers, _types, _jobs, _assign = embedded(gen.render())
+        settings, certs, customers, _types, _jobs, _assign, _field = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         self.assertEqual(sorted((s["client_id"], s["tracks_certifications"]) for s in settings),
                          [("d1000000-0000-4000-8000-000000000000", True), ("d2000000-0000-4000-8000-000000000000", True)])
@@ -61,7 +61,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
 
     def test_only_the_stored_columns(self) -> None:
-        settings, certs, customers, types, jobs, assign = embedded(gen.render())
+        settings, certs, customers, types, jobs, assign, field = embedded(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual({k for t in types for k in t}, set(gen.JOB_TYPE_KEYS))
@@ -71,6 +71,50 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({k for c in customers for k in c}, set(gen.CUSTOMER_KEYS) | {"sites"})
         assert isinstance(assign, list)
         self.assertEqual({k for a in assign for k in a}, set(gen.ASSIGNMENT_KEYS))
+        assert isinstance(field, list)
+        self.assertEqual({k for r in field for k in r}, set(gen.FIELD_WORK_KEYS))
+
+    def test_field_work_matches_the_jobs(self) -> None:
+        # Slice (i): jobs' five field-work tables, both shops (isolation needs rows in each).
+        # No job changes status: applied check-ins on done jobs, recalls on scheduled ones.
+        jobs = {(j["client_id"], j["number"]): j for j in json.loads(
+            (gen.DATA / "jobs.json").read_text(encoding="utf-8"))["rows"]}
+        rows = gen.field_work()
+        ids = [r["checkout_id"] for r in rows]
+        for r in rows:
+            j = jobs[(r["client_id"], r["number"])]
+            ci = r["checkin"]
+            with self.subTest(job=r["number"]):
+                self.assertTrue(r["checkout_id"].startswith(r["client_id"][:8]))
+                self.assertEqual(r["user_id"], j["assigned_user_id"])
+                self.assertIn(r["state"], ("checked_in", "recalled"))  # no "out" job until slice (j)
+                if r["state"] == "checked_in":
+                    self.assertEqual(j["status"], "done")
+                    self.assertIsNone(r["recalled"])
+                    self.assertEqual((ci["outcome"], ci["problems"]), ("applied", []))
+                    self.assertEqual(ci["done_day"], j["done_day"])
+                    self.assertEqual(sum(t["minutes"] for t in ci["time_entries"]), j["labour_minutes"])
+                    self.assertLessEqual(r["out"]["day"], ci["done_day"])
+                else:
+                    self.assertEqual(j["status"], "scheduled")
+                    self.assertTrue(r["recalled"]["reason"])
+                    self.assertLessEqual(r["out"]["day"], r["recalled"]["day"])
+                    if ci is not None:
+                        self.assertEqual((ci["outcome"], ci["problems"]), ("needs_review", ["recalled"]))
+                if ci is not None:
+                    ids.append(ci["id"])
+                    for kind in ("time_entries", "notes", "photos"):
+                        ids += [x["id"] for x in ci[kind]]
+                    self.assertTrue(all(t["minutes"] > 0 for t in ci["time_entries"]))
+                    self.assertTrue(all(n["body"].strip() for n in ci["notes"]))
+        self.assertEqual(len(ids), len(set(ids)), "ids are unique")
+        for shop in ("d1", "d2"):
+            mine = [r for r in rows if r["client_id"].startswith(shop)]
+            with self.subTest(shop=shop):
+                self.assertTrue(any(r["checkin"] for r in mine))
+                for kind in ("time_entries", "notes", "photos"):
+                    self.assertTrue(any(r["checkin"] and r["checkin"][kind] for r in mine), kind)
+        self.assertIn("insert into public.job_checkouts", gen.render())
 
     def test_customer_and_sites_in_one_block(self) -> None:
         sql = gen.render()
@@ -80,7 +124,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertLess(block.index("insert into public.customer_sites"), block.index("end\n$load$;"))
 
     def test_job_types_and_jobs(self) -> None:
-        _s, _c, _cu, types, jobs, _a = embedded(gen.render())
+        _s, _c, _cu, types, jobs, _a, _f = embedded(gen.render())
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual(len(types), 10)
         general = [t for t in types if t["name"] == "General repair"]

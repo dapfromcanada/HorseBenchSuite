@@ -21,6 +21,7 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 
 import make_seed_data_sql
@@ -287,6 +288,7 @@ def check_database(c: Checks) -> None:
     check_people_and_customers(c)
     check_jobs(c)
     check_assignments(c, api, _anon)
+    check_field_work(c, api, _anon)
     check_directory(c, api, _anon)
 
 
@@ -521,6 +523,163 @@ def check_assignments(c: Checks, api: str, anon: str) -> None:
         c.that(len(mine) == ASSIGNMENTS[cid] and not bad,
                f"database: {cid}'s assigned jobs must pass scheduling_check_assignment on their day, "
                f"asked by {email} ({len(mine)} asked; failing: {bad[:5]})")
+
+
+# Slice (i): jobs' field work (field_work.json; jobs' and foundation's notes, 2026-12-07). Both
+# shops have rows in all five tables (the isolation test needs them). It is as jobs' functions
+# leave it: an applied check-in has its done job's day, minutes and person and its check-out is
+# checked_in; a recalled check-out's job is scheduled. No check-out is out yet (slice j). The real
+# jobs_check_in, sent a seeded check-in again by its tech, gives the stored answer and changes
+# nothing; each business's office reads only its own field work through jobs_field_work_v1.
+FIELD_WORK = {GR: (3, 2, 3, 2, 2), OS: (2, 1, 1, 1, 1)}  # check-outs, check-ins, time, notes, photos
+FIELD_TABLES = ("job_checkouts", "job_checkins", "job_time_entries", "job_notes", "job_photos")
+
+
+def field_work_sql() -> str:
+    counts = " union all ".join(
+        f"select 'count', '{t}', client_id::text, count(*)::text from public.{t} group by client_id"
+        for t in FIELD_TABLES)
+    items = " union all ".join(
+        f"select '{t}', x.id, x.job_id, x.user_id, x.client_id from public.{t} x" for t in FIELD_TABLES[2:])
+    return (
+        counts + ";\n"
+        "select 'co', co.client_id, j.number::text, co.id, co.state, co.user_id, co.device_id,"
+        f" ((co.checked_out_at at time zone cl.time_zone)::date - {SHOP_TODAY})::text,"
+        " (co.checked_in_at is not null)::text,"
+        f" coalesce(((co.recalled_at at time zone cl.time_zone)::date - {SHOP_TODAY})::text, ''),"
+        " coalesce(co.recall_reason, ''), coalesce(co.recalled_by::text, ''), j.status,"
+        " (co.work_on = a.work_on)::text, ((co.packet ->> 'job_number') = j.number::text and"
+        " (co.packet ->> 'checkout_id') = co.id::text and (co.packet ->> 'user_id') = co.user_id::text)::text,"
+        " coalesce(rb.role, ''), coalesce((rb.client_id = co.client_id)::text, '')"
+        " from public.job_checkouts co join public.jobs j on j.id = co.job_id"
+        " join public.clients cl on cl.id = co.client_id"
+        " left join public.assignments a on a.job_id = j.id"
+        " left join public.users rb on rb.id = co.recalled_by;\n"
+        "select 'ci', ci.client_id, ci.id, ci.checkout_id, ci.outcome, array_to_string(ci.problems, '|'),"
+        f" (ci.done_on - {SHOP_TODAY})::text, j.status, coalesce((j.done_on = ci.done_on)::text, 'false'),"
+        " coalesce((j.labour_minutes = (select sum(t.minutes) from public.job_time_entries t"
+        "  where t.checkin_id = ci.id))::text, 'false'), coalesce((j.done_by = co.user_id)::text, 'false'),"
+        " co.state, co.job_id, co.user_id, u.email, j.number::text,"
+        " (ci.client_id = co.client_id)::text,"
+        f" coalesce(((co.recalled_at at time zone cl.time_zone)::date)::text, '')"
+        " from public.job_checkins ci join public.job_checkouts co on co.id = ci.checkout_id"
+        " join public.jobs j on j.id = co.job_id join public.users u on u.id = co.user_id"
+        " join public.clients cl on cl.id = ci.client_id;\n"
+        "select 'bad', count(*)::text from (" + items + ") i"
+        " join (select t.id, t.checkin_id from public.job_time_entries t union all"
+        "  select n.id, n.checkin_id from public.job_notes n union all"
+        "  select p.id, p.checkin_id from public.job_photos p) w on w.id = i.id"
+        " join public.job_checkins ci on ci.id = w.checkin_id"
+        " join public.job_checkouts co on co.id = ci.checkout_id"
+        " where i.job_id <> co.job_id or i.user_id <> co.user_id or i.client_id <> co.client_id;\n"
+        "select 'path', count(*)::text from public.job_photos p"
+        " where p.storage_path <> format('%s/%s/%s.jpg', p.client_id, p.job_id, p.id);\n"
+    )
+
+
+def check_field_work(c: Checks, api: str, anon: str) -> None:
+    rows = local_sql(field_work_sql())
+    counts = {(r[1], r[2]): int(r[3]) for r in rows if r[0] == "count"}
+    for cid, want in FIELD_WORK.items():
+        got = tuple(counts.get((t, cid), 0) for t in FIELD_TABLES)
+        c.that(got == want, f"database: {cid} field work (check-outs, check-ins, time, notes, photos) "
+               f"should be {want}, is {got}")
+
+    want_co = {(r["client_id"], str(r["number"]), r["checkout_id"], r["state"], r["user_id"],
+                r["device_id"], str(r["out"]["day"]), str(r["state"] == "checked_in").lower(),
+                str(r["recalled"]["day"]) if r["recalled"] else "",
+                r["recalled"]["reason"] if r["recalled"] else "",
+                r["recalled"]["by"] if r["recalled"] else "")
+               for r in make_seed_data_sql.field_work()}
+    cos = [r for r in rows if r[0] == "co"]
+    c.that({tuple(r[1:12]) for r in cos} == want_co,
+           "database: check-outs (job, person, tablet, state, out and recall day) don't match "
+           "field_work.json")
+    c.that(not any(r[4] == "out" for r in cos), "database: no check-out may be out yet (slice j)")
+    c.that(all(r[12] == "done" for r in cos if r[4] == "checked_in") and
+           all(r[12] == "scheduled" for r in cos if r[4] == "recalled"),
+           "database: a checked-in check-out's job must be done, a recalled one's scheduled")
+    c.that(all(r[13] == "true" and r[14] == "true" for r in cos),
+           "database: a check-out's day and packet must be its job's assignment and number")
+    c.that(all(r[15] in ("owner", "admin", "office") and r[16] == "true" for r in cos if r[4] == "recalled"),
+           "database: a recall must be by an admin or office person of the same business")
+
+    cis = [r for r in rows if r[0] == "ci"]
+    want_ci = {(r["checkin"]["id"], r["checkin"]["outcome"], str(r["checkin"]["done_day"]))
+               for r in make_seed_data_sql.field_work() if r["checkin"]}
+    c.that({(r[2], r[4], r[6]) for r in cis} == want_ci,
+           "database: check-ins (id, outcome, done day) don't match field_work.json")
+    for r in cis:
+        if r[4] == "applied":
+            c.that(r[5] == "" and r[11] == "checked_in" and r[8] == r[9] == r[10] == "true",
+                   f"database: applied check-in on job {r[15]} must leave the job done on its done day "
+                   "with its minutes and person, and the check-out checked in")
+        else:
+            day = date.fromisoformat(r[17]) if r[17] else None
+            words = (f"This job was recalled on {day:%b} {day.day}, {day.year} before this work arrived."
+                     if day else "")
+            c.that(r[11] == "recalled" and r[5] == words and r[7] == "scheduled",
+                   f"database: needs-review check-in on job {r[15]} must name the recall "
+                   f"({words!r}), is {r[5]!r}")
+    c.that(all(r[16] == "true" for r in cis), "database: a check-in's business differs from its check-out's")
+    c.that([r[1] for r in rows if r[0] == "bad"] == ["0"],
+           "database: field work must be on its check-out's job, person and business")
+    c.that([r[1] for r in rows if r[0] == "path"] == ["0"],
+           "database: photo storage_path must be <client_id>/<job_id>/<id>.jpg")
+
+    password = test_password()
+
+    def sign_in(email: str) -> str | None:
+        code, body = call("POST", f"{api}/auth/v1/token?grant_type=password", anon,
+                          {"email": email, "password": password})
+        token = body.get("access_token") if code == 200 and isinstance(body, dict) else None
+        c.that(bool(token), f"database: {email} couldn't sign in (HTTP {code})")
+        return token
+
+    # A needs-review check-in names only the recall: the real check-in's other checks find
+    # nothing on its done day (scheduling_check_assignment, asked by the office).
+    for cid, email in CHECKERS.items():
+        token = sign_in(email)
+        mine = [r for r in cis if r[1] == cid and r[4] == "needs_review"]
+        if not token:
+            continue
+        for r in mine:
+            code, problems = call("POST", f"{api}/rest/v1/rpc/scheduling_check_assignment", anon,
+                                  {"job_id": r[12], "on_day": str(done_on(r))}, bearer=token)
+            c.that(code == 200 and problems == [], f"database: job {r[15]} on its check-in's done day "
+                   f"must pass scheduling_check_assignment (HTTP {code}: {str(problems)[:160]})")
+        # Each office reads only its own field work.
+        code, seen = call("GET", f"{api}/rest/v1/jobs_field_work_v1?select=item_id,job_id", anon, bearer=token)
+        own = sum(FIELD_WORK[cid][2:])
+        c.that(code == 200 and isinstance(seen, list) and len(seen) == own,
+               f"database: {email} should see {own} field-work items, sees "
+               f"{len(seen) if isinstance(seen, list) else seen} (HTTP {code})")
+
+    # Exactly once, through the real function: the tech sends a seeded check-in again.
+    before = {k: v for k, v in counts.items()}
+    for r in cis:
+        token = sign_in(r[14])
+        if not token:
+            continue
+        body = {"id": r[2], "client_id": r[1], "user_id": r[13], "checkout_id": r[3],
+                "done_on": str(done_on(r))}
+        code, answer = call("POST", f"{api}/rest/v1/rpc/jobs_check_in", anon, {"checkin": body}, bearer=token)
+        want = {"checkin_id": r[2], "outcome": r[4], "problems": r[5].split("|") if r[5] else []}
+        c.that(code == 200 and answer == want, f"database: sending job {r[15]}'s check-in again must give "
+               f"the stored answer {want}, gave HTTP {code}: {str(answer)[:200]}")
+    after = {(r[1], r[2]): int(r[3]) for r in local_sql(field_work_sql()) if r[0] == "count"}
+    c.that(after == before, "database: sending a check-in again changed the field work")
+
+
+def done_on(r: list[str]) -> date:
+    """A 'ci' row's done day, from the shop's date + its offset."""
+    return shop_today_for(r[1]) + timedelta(days=int(r[6]))
+
+
+def shop_today_for(client_id: str) -> date:
+    rows = local_sql("select (now() at time zone time_zone)::date::text from public.clients"
+                     f" where id = '{client_id}';\n")
+    return date.fromisoformat(rows[0][0])
 
 
 def directory_sql(emails: list[str]) -> str:
