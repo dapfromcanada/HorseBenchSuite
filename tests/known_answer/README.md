@@ -32,6 +32,14 @@ python tests/known_answer/run.py --keep    # leave Known Answer Co. in the datab
 
 Unit tests (no database): `tests/tools/test_known_answer.py`, run with the tools tests.
 
+## Parts split out (2026-12-07)
+
+Steps 5, 6 and 7 each have a parts half: 5p, 6p and 7p (inventory, Phase 3). This lets 5 to 7
+turn real in Phase 2, before inventory exists. The answers were moved, not changed: 5 keeps
+`checked_out` and 5p has the parts allocated and the stock change. 6 keeps the labour, photo and
+note, and 6p has the parts used. 7 keeps the status, labour, photo and note, and 7p has the parts
+on the job. The chain is 14 checks: 7 real and 7 stubs (5, 5p, 6, 6p, 7, 7p, 8).
+
 ## Phase 1 (slice h)
 
 Steps 3, 4a, 4b and 4c are real (`real_create_job`, `real_try_schedule`), with scheduling's

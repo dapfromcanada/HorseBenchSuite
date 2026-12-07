@@ -7,3 +7,4 @@ step is wrong until Derek says otherwise (`../SPEC.md`).
 | Date | Step | What changed | Why | Derek's OK |
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | all | First answers, written from the SPEC's step table (approved 2026-12-01) | Slice (e), Phase 0 | SPEC approved 2026-12-01 |
+| 2026-12-07 | 5, 6, 7 → 5p, 6p, 7p | Parts keys moved, values unchanged: `parts_allocated` and `stock_change` from 5 to 5p; `parts_used` from 6 to 6p (with `saved_on_device` and `synced`); `parts_used` from 7 to 7p | So 5 to 7 (jobs) can be real in Phase 2 before inventory (Phase 3) exists | Phase 2 question Q3, 2026-12-07 (SPEC.md, a1e1612) |
