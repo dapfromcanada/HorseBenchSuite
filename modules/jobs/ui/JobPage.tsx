@@ -6,6 +6,7 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { RecallDialog } from "@modules/scheduling/ui";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import {
@@ -34,7 +35,7 @@ import {
 import { FieldWorkTab } from "./FieldWork";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { minutesToWords, outWords, recallTitle, statusBadge, todayIn } from "./rules";
+import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
 
 /** assignment and checkout: undefined = the view couldn't be read; null = none. */
 type Data = {
@@ -60,7 +61,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  *              the schedule first)
  *   checked_out (Phase 2): "Out on Tom Kowalczyk's tablet since Dec 9, 2026" (jobs_checkout_v1,
  *              the shop's date); the only button is Recall (asks with scheduling's words and a
- *              reason; scheduling_recall). Everything else is frozen while out.
+ *              reason: scheduling's RecallDialog, which calls scheduling_recall). Everything else is frozen while out.
  * A tech sees the page read-only, plus Mark done on a job assigned to them.
  * A red "Needs review" badge sits beside the status while a check-in from the tablet needs review;
  * the Field work tab (FieldWork.tsx) shows the reasons and the office's Reviewed.
@@ -118,17 +119,15 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
 
   // Cancel: an open job through jobs_cancel; a scheduled one through scheduling_cancel_job, which
   // takes it off the schedule first. Take off schedule: scheduling_unassign.
-  const run = async (what: "cancel" | "unassign" | "recall") => {
+  const run = async (what: "cancel" | "unassign") => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const code = what === "cancel" ? "JOB-CANCEL" : what === "recall" ? "JOB-RECALL" : "JOB-UNASSIGN";
+    const code = what === "cancel" ? "JOB-CANCEL" : "JOB-UNASSIGN";
     try {
       const r = reason.trim() || null;
       const { error: e } =
-        what === "recall"
-          ? await db().rpc("scheduling_recall", { job_id: job.id, reason: reason.trim() })
-          : what === "unassign"
+        what === "unassign"
           ? await db().rpc("scheduling_unassign", { job_id: job.id })
           : scheduled
             ? await db().rpc("scheduling_cancel_job", { job_id: job.id, reason: r })
@@ -264,18 +263,16 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
         ]}
       />
       {asking === "recall" ? (
-        <ConfirmDialog
-          title={recallTitle(job.number, outPerson)}
-          message={<Field id="recall-reason" label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />}
-          confirmLabel="Recall"
-          cancelLabel="Keep it out"
-          busyLabel="Recalling…"
-          busy={busy}
-          onConfirm={() => void run("recall")}
-          onCancel={() => setAsking(null)}
-        >
-          {error ? <ErrorBox error={error} /> : null}
-        </ConfirmDialog>
+        <RecallDialog
+          jobId={job.id}
+          jobNumber={job.number}
+          outOn={outPerson}
+          onRecalled={() => {
+            setAsking(null);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
       ) : null}
       {asking === "unassign" ? (
         <ConfirmDialog
