@@ -76,7 +76,8 @@ class MakeSeedDataSqlTests(unittest.TestCase):
 
     def test_field_work_matches_the_jobs(self) -> None:
         # Slice (i): jobs' five field-work tables, both shops (isolation needs rows in each).
-        # No job changes status: applied check-ins on done jobs, recalls on scheduled ones.
+        # Applied check-ins on done jobs, recalls on scheduled ones. Slice (j): "out" rows are on a
+        # scheduled job (the loader makes it checked_out), at most one per job, no check-in.
         jobs = {(j["client_id"], j["number"]): j for j in json.loads(
             (gen.DATA / "jobs.json").read_text(encoding="utf-8"))["rows"]}
         rows = gen.field_work()
@@ -87,8 +88,14 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             with self.subTest(job=r["number"]):
                 self.assertTrue(r["checkout_id"].startswith(r["client_id"][:8]))
                 self.assertEqual(r["user_id"], j["assigned_user_id"])
-                self.assertIn(r["state"], ("checked_in", "recalled"))  # no "out" job until slice (j)
-                if r["state"] == "checked_in":
+                self.assertIn(r["state"], ("checked_in", "recalled", "out"))
+                if r["state"] == "out":
+                    self.assertEqual(j["status"], "scheduled")
+                    self.assertIsNone(r["recalled"])
+                    self.assertIsNone(ci)
+                    self.assertLessEqual(r["out"]["day"], 0)
+                    self.assertLessEqual(r["out"]["day"], j["scheduled_day"])
+                elif r["state"] == "checked_in":
                     self.assertEqual(j["status"], "done")
                     self.assertIsNone(r["recalled"])
                     self.assertEqual((ci["outcome"], ci["problems"]), ("applied", []))
@@ -108,10 +115,13 @@ class MakeSeedDataSqlTests(unittest.TestCase):
                     self.assertTrue(all(t["minutes"] > 0 for t in ci["time_entries"]))
                     self.assertTrue(all(n["body"].strip() for n in ci["notes"]))
         self.assertEqual(len(ids), len(set(ids)), "ids are unique")
+        outs = [(r["client_id"], r["number"]) for r in rows if r["state"] == "out"]
+        self.assertEqual(len(outs), len(set(outs)), "at most one out check-out per job")
         for shop in ("d1", "d2"):
             mine = [r for r in rows if r["client_id"].startswith(shop)]
             with self.subTest(shop=shop):
                 self.assertTrue(any(r["checkin"] for r in mine))
+                self.assertTrue(any(r["state"] == "out" for r in mine), "a job out on a tablet")
                 for kind in ("time_entries", "notes", "photos"):
                     self.assertTrue(any(r["checkin"] and r["checkin"][kind] for r in mine), kind)
         self.assertIn("insert into public.job_checkouts", gen.render())

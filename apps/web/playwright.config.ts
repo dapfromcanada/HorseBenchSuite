@@ -7,6 +7,7 @@ import { defineConfig } from "@playwright/test";
  *   npm run test:screens   the four screens on desktop, tablet and phone, light and dark
  *   npm run test:e2e       sign in, sign out, reset with the mail catcher, isolation, auth rules
  *   npm run test:modes     hosted vs self-hosted sign-in, lock-out messages, the settings check
+ *   npm run test:field     the tablet: offline app and jobs' field screens (resets around itself)
  *
  * Before: the database is reset and seeded and test passwords set (tests/global-setup.ts).
  * After: reset again, so other tests start clean (tests/global-teardown.ts).
@@ -64,6 +65,14 @@ export default defineConfig({
     {
       name: "e2e",
       testMatch: /(e2e|setup|modules)\.spec\.ts/,
+      use: { viewport: { width: 1280, height: 800 } },
+    },
+    {
+      // Slice (j): the tablet (jobs' field screens and the offline app). These change the
+      // database, so each file resets it before and after itself; each makes its own tablet,
+      // phone or desktop window.
+      name: "field",
+      testMatch: /(offline|jobs-field)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

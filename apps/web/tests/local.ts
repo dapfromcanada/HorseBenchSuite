@@ -183,6 +183,8 @@ export function resetDatabase(): void {
       // Hosted sign-in needs the directory rows; they hold the local public key, so they are
       // written here, never in the seed or Git (finding #36).
       execFileSync("python", ["tools/set_local_directory.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
+      // The seeded field-work photos need files in storage (jobs, 2026-12-07).
+      execFileSync("python", ["tools/seed_photo_files.py", "--json"], { cwd: REPO, stdio: "ignore", timeout: 120_000 });
       return;
     } catch (e) {
       if (i >= 9) throw e;

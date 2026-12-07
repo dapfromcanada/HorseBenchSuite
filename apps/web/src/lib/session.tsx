@@ -213,8 +213,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setState((s) => ({ status: "signed-out", notice: notice ?? (s.status === "signed-out" ? s.notice : null) }));
     };
 
-    /** No signal: open signed in from the saved copy, or say we can't reach the server. */
+    /**
+     * No signal: open signed in from the saved copy. Only when the device itself has no
+     * connection (navigator.onLine false); a server that can't be reached while the device is
+     * online keeps the usual "We can't reach the server" on Sign in (e2e.spec.ts).
+     */
     const openOffline = (): boolean => {
+      if (navigator.onLine) return false;
       const saved = savedMe();
       if (!saved) return false;
       offlineNow = true;

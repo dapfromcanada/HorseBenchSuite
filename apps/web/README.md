@@ -68,7 +68,7 @@ active. Contact HorseBenchSuite."
   `/` with no signal. `src/lib/offline/install.ts` registers it and hands it the files the first
   page already loaded, so one online visit is enough.
 - **Signed in with no signal.** `session.tsx` saves the person, business, role, modules and setup
-  steps after each online sign-in (`hbs.offline-me`). Starting with no signal, and the session
+  steps after each online sign-in (`hbs.offline-me`). Starting with no signal (the device says it is offline), and the session
   saved here is that same person's: the app opens signed in with `state.offline === true`. When
   the signal comes back it connects again from scratch (hosted: a fresh directory lookup). A real
   refusal or sign-out forgets the saved copy.

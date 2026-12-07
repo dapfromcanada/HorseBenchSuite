@@ -402,7 +402,8 @@ def check_people_and_customers(c: Checks) -> None:
 # job_type_certifications row), 365 jobs, Grand River's highest number 1360 and next 1361, and the
 # required Jobs setup step done for both shops (a job type that isn't archived, and a first number).
 JOB_TYPES = {GR: 9, OS: 1}
-JOB_STATUSES = {"done": 333, "cancelled": 10, "open": 9, "scheduled": 13}
+# Slice (j): 3 of the 13 scheduled jobs are out on a tablet (field_work.json "out" rows).
+JOB_STATUSES = {"done": 333, "cancelled": 10, "open": 9, "scheduled": 10, "checked_out": 3}
 NEXT_NUMBER = {GR: 1361, OS: 1006}
 
 
@@ -445,7 +446,11 @@ def check_jobs(c: Checks) -> None:
     for st, n in JOB_STATUSES.items():
         got = sum(r[3] == st for r in jobs)
         c.that(got == n, f"database: {n} {st} jobs expected, found {got}")
-    want_jobs = {(j["client_id"], str(j["number"]), j["status"], j["customer"], j["site"], j["machine"] or "",
+    # jobs.json keeps "scheduled" for a job that is out on a tablet now (field_work.json state out).
+    out_now = {(r["client_id"], r["number"]) for r in make_seed_data_sql.field_work() if r["state"] == "out"}
+    want_jobs = {(j["client_id"], str(j["number"]),
+                  "checked_out" if (j["client_id"], j["number"]) in out_now else j["status"],
+                  j["customer"], j["site"], j["machine"] or "",
                   j["job_type"], j["description"], "" if j["done_day"] is None else str(j["done_day"]),
                   "" if j["labour_minutes"] is None else str(j["labour_minutes"]), j["done_by"] or "",
                   j["cancel_reason"] or "") for j in make_seed_data_sql.jobs()}
@@ -514,7 +519,7 @@ def check_assignments(c: Checks, api: str, anon: str) -> None:
             c.that(False, f"database: {email} couldn't sign in to run the cert check (HTTP {code})")
             continue
         bad: list[str] = []
-        mine = [r for r in got if r[1] == cid and r[3] in ("scheduled", "done")]
+        mine = [r for r in got if r[1] == cid and r[3] in ("scheduled", "checked_out", "done")]
         for r in mine:
             code, problems = call("POST", f"{api}/rest/v1/rpc/scheduling_check_assignment", anon,
                                   {"job_id": r[7], "on_day": r[8]}, bearer=token)
@@ -528,10 +533,12 @@ def check_assignments(c: Checks, api: str, anon: str) -> None:
 # Slice (i): jobs' field work (field_work.json; jobs' and foundation's notes, 2026-12-07). Both
 # shops have rows in all five tables (the isolation test needs them). It is as jobs' functions
 # leave it: an applied check-in has its done job's day, minutes and person and its check-out is
-# checked_in; a recalled check-out's job is scheduled. No check-out is out yet (slice j). The real
+# checked_in; a recalled check-out's job is scheduled (unless the job is out again later). Slice
+# (j): an "out" check-out is the job's only out one, its job is checked_out, it has no check-in,
+# and each office sees its own out jobs in jobs_checkout_v1. The real
 # jobs_check_in, sent a seeded check-in again by its tech, gives the stored answer and changes
 # nothing; each business's office reads only its own field work through jobs_field_work_v1.
-FIELD_WORK = {GR: (3, 2, 3, 2, 2), OS: (2, 1, 1, 1, 1)}  # check-outs, check-ins, time, notes, photos
+FIELD_WORK = {GR: (5, 2, 3, 2, 2), OS: (3, 1, 1, 1, 1)}  # check-outs, check-ins, time, notes, photos
 FIELD_TABLES = ("job_checkouts", "job_checkins", "job_time_entries", "job_notes", "job_photos")
 
 
@@ -595,10 +602,16 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
     c.that({tuple(r[1:12]) for r in cos} == want_co,
            "database: check-outs (job, person, tablet, state, out and recall day) don't match "
            "field_work.json")
-    c.that(not any(r[4] == "out" for r in cos), "database: no check-out may be out yet (slice j)")
+    outs = [r for r in cos if r[4] == "out"]
+    out_jobs = {(r[1], r[2]) for r in outs}
+    for cid in FIELD_WORK:
+        c.that(any(r[1] == cid for r in outs), f"database: {cid} needs a job out on a tablet (slice j)")
+    c.that(len(out_jobs) == len(outs), "database: a job has more than one out check-out")
+    c.that(all(r[12] == "checked_out" and r[8] == "false" and r[9] == "" for r in outs),
+           "database: an out check-out's job must be checked_out, not checked in or recalled")
     c.that(all(r[12] == "done" for r in cos if r[4] == "checked_in") and
-           all(r[12] == "scheduled" for r in cos if r[4] == "recalled"),
-           "database: a checked-in check-out's job must be done, a recalled one's scheduled")
+           all(r[12] == "scheduled" or (r[1], r[2]) in out_jobs for r in cos if r[4] == "recalled"),
+           "database: a checked-in check-out's job must be done, a recalled one's scheduled (or out again)")
     c.that(all(r[13] == "true" and r[14] == "true" for r in cos),
            "database: a check-out's day and packet must be its job's assignment and number")
     c.that(all(r[15] in ("owner", "admin", "office") and r[16] == "true" for r in cos if r[4] == "recalled"),
@@ -648,6 +661,12 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
                                   {"job_id": r[12], "on_day": str(done_on(r))}, bearer=token)
             c.that(code == 200 and problems == [], f"database: job {r[15]} on its check-in's done day "
                    f"must pass scheduling_check_assignment (HTTP {code}: {str(problems)[:160]})")
+        # Each office sees its own out jobs, and only those, in jobs_checkout_v1.
+        code, seen = call("GET", f"{api}/rest/v1/jobs_checkout_v1?select=checkout_id", anon, bearer=token)
+        want_out = {r[3] for r in outs if r[1] == cid}
+        c.that(code == 200 and isinstance(seen, list) and {s["checkout_id"] for s in seen} == want_out,
+               f"database: {email} should see its {len(want_out)} out jobs in jobs_checkout_v1, sees "
+               f"{len(seen) if isinstance(seen, list) else seen} (HTTP {code})")
         # Each office reads only its own field work.
         code, seen = call("GET", f"{api}/rest/v1/jobs_field_work_v1?select=item_id,job_id", anon, bearer=token)
         own = sum(FIELD_WORK[cid][2:])

@@ -1,5 +1,5 @@
 {
- "about": "Field work (jobs, Phase 2 slice (i)): jobs taken out on a tablet and what came back. Loaded by tools/make_seed_data_sql.py into job_checkouts, job_checkins, job_time_entries, job_notes and job_photos. Jobs are by business and number (jobs.json); days are offsets from the shop's own date and times are its clock (clients.time_zone). Ids are fixed, as a tablet makes them. No job changes status: an applied check-in is on a done job (its done day, minutes and person), a recalled check-out is on a scheduled job (recall puts it back to scheduled). Photo files are not in storage. problems: 'recalled' is jobs_check_in's recall sentence, with the recall day.",
+ "about": "Field work (jobs, Phase 2 slice (i)): jobs taken out on a tablet and what came back. Loaded by tools/make_seed_data_sql.py into job_checkouts, job_checkins, job_time_entries, job_notes and job_photos. Jobs are by business and number (jobs.json); days are offsets from the shop's own date and times are its clock (clients.time_zone). Ids are fixed, as a tablet makes them. An applied check-in is on a done job (its done day, minutes and person); a recalled check-out is on a scheduled job (recall puts it back to scheduled), unless the same job is out again later. State 'out' (slice (j)): the job is on that person's tablet now, so the loader moves the job from scheduled to checked_out (jobs.json keeps 'scheduled', as before it was taken out); out rows have no check-in. Photo files are not in storage. problems: 'recalled' is jobs_check_in's recall sentence, with the recall day.",
  "version": 1,
  "rows": [
   {
@@ -101,6 +101,39 @@
    "state": "recalled",
    "out": {"day": -1, "time": "07:30"},
    "recalled": {"day": -1, "time": "09:00", "by": "d2000000-0000-4000-8000-000000000001", "reason": "Customer moved the visit."},
+   "checkin": null
+  },
+  {
+   "client_id": "d1000000-0000-4000-8000-000000000000",
+   "number": 1350,
+   "checkout_id": "d1000000-0000-4000-a000-000000000004",
+   "user_id": "d1000000-0000-4000-8000-000000000006",
+   "device_id": "tablet-aaron",
+   "state": "out",
+   "out": {"day": -1, "time": "16:30"},
+   "recalled": null,
+   "checkin": null
+  },
+  {
+   "client_id": "d1000000-0000-4000-8000-000000000000",
+   "number": 1351,
+   "checkout_id": "d1000000-0000-4000-a000-000000000005",
+   "user_id": "d1000000-0000-4000-8000-000000000004",
+   "device_id": "tablet-sofia",
+   "state": "out",
+   "out": {"day": -1, "time": "16:30"},
+   "recalled": null,
+   "checkin": null
+  },
+  {
+   "client_id": "d2000000-0000-4000-8000-000000000000",
+   "number": 1004,
+   "checkout_id": "d2000000-0000-4000-a000-000000000003",
+   "user_id": "d2000000-0000-4000-8000-000000000002",
+   "device_id": "tablet-otto",
+   "state": "out",
+   "out": {"day": -1, "time": "16:30"},
+   "recalled": null,
    "checkin": null
   }
  ]

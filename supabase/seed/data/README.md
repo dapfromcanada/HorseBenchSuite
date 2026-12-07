@@ -14,7 +14,7 @@ Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`
 | `job_types.json` | Kinds of job and the certifications each needs | jobs, scheduling |
 | `parts.json` | Parts: number, cost, price, stock, reorder level | inventory |
 | `jobs.json` | A year of jobs. **Generated** by `python tools/make_fake_jobs.py`; never edit by hand | jobs, scheduling, money |
-| `field_work.json` | Jobs taken out on a tablet and what came back: check-outs (checked in or recalled), check-ins (applied or needs review), time, notes, photos. Jobs by business and number; `out`, `recalled`, `received`, `written`, `taken` are `{day, time}` (the shop's clock on the seed day + day). No job changes status, and none is out yet (slice j) | jobs (Phase 2) |
+| `field_work.json` | Jobs taken out on a tablet and what came back: check-outs (checked in or recalled), check-ins (applied or needs review), time, notes, photos. Jobs by business and number; `out`, `recalled`, `received`, `written`, `taken` are `{day, time}` (the shop's clock on the seed day + day). An applied check-in is on a done job, a recalled check-out on a scheduled one. Slice (j): state `out` (no check-in) is a job on that tech's tablet now: the loader moves it to `checked_out` (jobs.json keeps `scheduled`): Grand River 1350 and 1351, Other Shop 1004. Photo files aren't in the seed: `tools/seed_photo_files.py` uploads one per row after each reset | jobs (Phase 2) |
 
 ## Format
 

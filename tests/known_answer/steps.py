@@ -50,11 +50,11 @@ USE: dict[str, str] = {
     "4a": "real",   # scheduling, Phase 1 (slice h)
     "4b": "real",   # scheduling, Phase 1 (slice h)
     "4c": "real",   # scheduling, Phase 1 (slice h)
-    "5": "stub",    # jobs, Phase 2
+    "5": "real",    # jobs, Phase 2 (slice j)
     "5p": "stub",   # inventory, Phase 3 (parts of step 5)
-    "6": "stub",    # jobs, Phase 2
+    "6": "real",    # jobs, Phase 2 (slice j)
     "6p": "stub",   # inventory, Phase 3 (parts of step 6)
-    "7": "stub",    # jobs, Phase 2
+    "7": "real",    # jobs, Phase 2 (slice j)
     "7p": "stub",   # inventory, Phase 3 (parts of step 7)
     "8": "stub",    # money, Phase 3
     "9": "real",    # foundation, Phase 0 (for the tables that exist)
@@ -237,7 +237,9 @@ def stub_check_in_parts(ctx: Context) -> dict:
 
 
 def stub_invoice(ctx: Context) -> dict:
-    job = ctx.data["job"]
+    # What step 7 left on the job (real from slice j: the hours read back from the database), and
+    # 7p's parts; run alone, the work step 6 put in.
+    job = {"labour_h": str(LABOUR_H), "parts_used": dict(PARTS_OUT), **ctx.data.get("job", {})}
     shop = next(c for c in rows("clients") if c["client_id"] == GRAND_RIVER)
     price = {p["part_number"]: p["price_cents"] for p in gr(rows("parts"))}
     lines = {"labour": cents(Decimal(job["labour_h"]) * shop["labour_rate_cents_per_h"])}
@@ -278,6 +280,23 @@ class Session:
     def insert(self, path: str, body: dict) -> tuple[int, object]:
         """A POST that returns the new rows (as supabase-js .insert().select() does)."""
         return self.write("POST", path, body)
+
+    def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> tuple[int, object]:
+        """A file into storage, as supabase-js storage.from(bucket).upload(path, blob) does."""
+        require_local(self.api)
+        req = urllib.request.Request(
+            f"{self.api}/storage/v1/object/{bucket}/{path}", data=data, method="POST",
+            headers={"apikey": self.key, "Authorization": f"Bearer {self.token}",
+                     "Content-Type": content_type, "x-upsert": "false"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            try:
+                return exc.code, json.loads(raw)
+            except ValueError:
+                return exc.code, raw.decode("utf-8", "replace")
 
     def write(self, method: str, path: str, body: dict) -> tuple[int, object]:
         require_local(self.api)
@@ -632,6 +651,117 @@ def real_schedule_certified(ctx: Context) -> dict:
     return real_try_schedule(ctx, "Tom Kowalczyk", 2)
 
 
+# Steps 5 to 7, real (jobs Phase 2, slice j): the tablet's calls, made the way the offline app
+# (apps/web/src/lib/offline) makes them, as Tom. The device itself (IndexedDB, no signal, the
+# service worker) is proved by apps/web/tests/offline.spec.ts; here step 6 holds the work as the
+# device does (every id made on the device, nothing sent) and checks the server has none of it.
+
+TOM = "tom.kowalczyk@grandriver.test"
+DEVICE_ID = "known-answer-tablet"
+TIME_MINUTES = (120, 90)  # 3.5 h, in two entries, so "summed once" is checked too
+# The smallest JPEG a camera could hand over: what matters here is that it lands in storage.
+PHOTO_JPEG = bytes.fromhex(
+    "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c19"
+    "12130f141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27393d38323c2e333432ffc0000b08"
+    "0001000101011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b51000"
+    "02010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f0"
+    "2433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768"
+    "696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3"
+    "c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffda0008010100003f00fb"
+    "d3ffd9")
+
+
+def tech(ctx: Context) -> Session:
+    if "tom" not in ctx.data:
+        ctx.data["tom"] = sign_in(ctx, TOM, ctx.password)
+    return ctx.data["tom"]
+
+
+def job_now(ctx: Context) -> dict:
+    """The job as the office's Job page reads it (jobs_job_v1)."""
+    job_id = ctx.data.get("job_id")
+    if not job_id:
+        raise StepFailed("step 3 made no job")
+    return one(office(ctx).get(f"jobs_job_v1?select=status,labour_minutes&id=eq.{job_id}"), "the job")
+
+
+def field_work(ctx: Context) -> list[dict]:
+    """The job's field work as the office reads it (jobs_field_work_v1)."""
+    return office(ctx).get(f"jobs_field_work_v1?select=kind,item_id,needs_review,minutes,body"
+                           f"&job_id=eq.{ctx.data['job_id']}")
+
+
+def hours(minutes: int) -> str:
+    return str((Decimal(minutes) / 60).normalize())
+
+
+def real_check_out(ctx: Context) -> dict:
+    """Take out: jobs_check_out(job_id, device_id) as Tom, the person step 4c scheduled."""
+    job_id = ctx.data.get("job_id")
+    if not job_id:
+        raise StepFailed("step 3 made no job to take out")
+    code, packet = tech(ctx).rpc("jobs_check_out", {"job_id": job_id, "device_id": DEVICE_ID})
+    if code != 200 or not isinstance(packet, dict):
+        raise StepFailed(f"jobs_check_out gave HTTP {code}: {packet}")
+    if packet.get("job_id") != job_id or packet.get("device_id") != DEVICE_ID:
+        raise StepFailed(f"the packet is for another job or device: {packet}")
+    ctx.data["packet"] = packet
+    return {"status": job_now(ctx)["status"]}
+
+
+def real_work_offline(ctx: Context) -> dict:
+    """The work, held as the tablet holds it: every id made on the device, nothing sent yet."""
+    packet = ctx.data.get("packet")
+    if not packet:
+        raise StepFailed("step 5 took no job out")
+    today = shop_today().isoformat()
+    now = datetime.now().astimezone().isoformat()
+    body = {
+        "id": str(uuid.uuid4()), "client_id": packet["client_id"], "user_id": packet["user_id"],
+        "checkout_id": packet["checkout_id"], "done_on": today,
+        "time_entries": [{"id": str(uuid.uuid4()), "work_on": today, "minutes": m} for m in TIME_MINUTES],
+        "notes": [{"id": str(uuid.uuid4()), "body": NOTE, "written_at": now}],
+        "photos": [{"id": str(uuid.uuid4()), "taken_at": now, "caption": None}],
+    }
+    ctx.data["device_checkin"] = body
+    sent = field_work(ctx)
+    synced = bool(sent) or job_now(ctx)["status"] != "checked_out"
+    return {"saved_on_device": True, "labour_h": hours(sum(t["minutes"] for t in body["time_entries"])),
+            "photos": len(body["photos"]), "notes": [n["body"] for n in body["notes"]], "synced": synced}
+
+
+def real_check_in(ctx: Context) -> dict:
+    """Back online: photos first, then jobs_check_in; then the same check-in again (a tablet that
+    lost its signal half-way sends again). Everything must be on the job exactly once."""
+    body = ctx.data.get("device_checkin")
+    if not body:
+        raise StepFailed("step 6 held no work")
+    tom = tech(ctx)
+    for photo in body["photos"]:
+        path = f"{body['client_id']}/{ctx.data['job_id']}/{photo['id']}.jpg"
+        code, answer = tom.upload("job-photos", path, PHOTO_JPEG, "image/jpeg")
+        if code >= 300:
+            raise StepFailed(f"uploading the photo gave HTTP {code}: {answer}")
+    answers = []
+    for _ in range(2):
+        code, answer = tom.rpc("jobs_check_in", {"checkin": body})
+        if code != 200 or not isinstance(answer, dict):
+            raise StepFailed(f"jobs_check_in gave HTTP {code}: {answer}")
+        answers.append(answer)
+    if answers[0] != answers[1] or answers[0].get("outcome") != "applied":
+        raise StepFailed(f"the check-in wasn't applied once: {answers}")
+    job = job_now(ctx)
+    items = [i for i in field_work(ctx) if not i["needs_review"]]
+    minutes = sum(i["minutes"] for i in items if i["kind"] == "time")
+    if job["labour_minutes"] != minutes:
+        raise StepFailed(f"the job says {job['labour_minutes']} minutes, its time entries {minutes}")
+    out = {"status": job["status"], "labour_h": hours(minutes),
+           "photos": sum(i["kind"] == "photo" for i in items),
+           "notes": [i["body"] for i in items if i["kind"] == "note"]}
+    ctx.data.setdefault("job", {}).update(out)  # what step 8's stub reads while it is a stub
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
@@ -657,11 +787,11 @@ STEPS: list[Step] = [
     Step("4b", "Schedule: cert expired by then", stub_schedule_expired, real_schedule_expired,
          blocking=True),
     Step("4c", "Schedule: certified", stub_schedule_certified, real_schedule_certified),
-    Step("5", "Check out", stub_check_out),
+    Step("5", "Check out", stub_check_out, real_check_out),
     Step("5p", "Check out: parts", stub_check_out_parts),
-    Step("6", "Work offline", stub_work_offline),
+    Step("6", "Work offline", stub_work_offline, real_work_offline),
     Step("6p", "Work offline: parts", stub_work_offline_parts),
-    Step("7", "Check in", stub_check_in),
+    Step("7", "Check in", stub_check_in, real_check_in),
     Step("7p", "Check in: parts", stub_check_in_parts),
     Step("8", "Invoice", stub_invoice),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
