@@ -50,9 +50,12 @@ USE: dict[str, str] = {
     "4a": "real",   # scheduling, Phase 1 (slice h)
     "4b": "real",   # scheduling, Phase 1 (slice h)
     "4c": "real",   # scheduling, Phase 1 (slice h)
-    "5": "stub",    # jobs 2, inventory 3
+    "5": "stub",    # jobs, Phase 2
+    "5p": "stub",   # inventory, Phase 3 (parts of step 5)
     "6": "stub",    # jobs, Phase 2
+    "6p": "stub",   # inventory, Phase 3 (parts of step 6)
     "7": "stub",    # jobs, Phase 2
+    "7p": "stub",   # inventory, Phase 3 (parts of step 7)
     "8": "stub",    # money, Phase 3
     "9": "real",    # foundation, Phase 0 (for the tables that exist)
 }
@@ -184,30 +187,53 @@ def stub_schedule_certified(ctx: Context) -> dict:
     return _try_schedule(ctx, "Tom Kowalczyk", 2)
 
 
+# Steps 5 to 7 are jobs' (Phase 2); their parts halves 5p, 6p, 7p are inventory's (Phase 3).
+# Split 2026-12-07 (SPEC.md, Derek's Q3); no expected answer changed, only which step checks it.
+
 def stub_check_out(ctx: Context) -> dict:
     job = ctx.data.setdefault("job", {})  # set by step 3 (real or stub); empty when run alone
+    job.update(status="checked_out")
+    return {"status": "checked_out"}
+
+
+def stub_check_out_parts(ctx: Context) -> dict:
+    job = ctx.data.setdefault("job", {})
     stock = {p["part_number"]: p["stock"] for p in gr(rows("parts"))}
     after = {n: stock[n] - q for n, q in PARTS_OUT.items()}
-    job.update(status="checked_out", parts=dict(PARTS_OUT))
+    job.update(parts=dict(PARTS_OUT))
     ctx.data["stock_after"] = after
-    return {"status": "checked_out", "parts_allocated": dict(PARTS_OUT),
+    return {"parts_allocated": dict(PARTS_OUT),
             "stock_change": {n: after[n] - stock[n] for n in PARTS_OUT}}
 
 
 def stub_work_offline(ctx: Context) -> dict:
-    device = {"labour_h": str(LABOUR_H), "parts_used": dict(PARTS_OUT), "photos": 1,
-              "notes": [NOTE], "synced": False}
-    ctx.data["device"] = device
-    return {"saved_on_device": True, **device}
+    device = ctx.data.setdefault("device", {})
+    device.update(labour_h=str(LABOUR_H), photos=1, notes=[NOTE], synced=False)
+    return {"saved_on_device": True, "labour_h": device["labour_h"], "photos": device["photos"],
+            "notes": list(device["notes"]), "synced": device["synced"]}
+
+
+def stub_work_offline_parts(ctx: Context) -> dict:
+    device = ctx.data.setdefault("device", {"synced": False})
+    device["parts_used"] = dict(PARTS_OUT)
+    return {"saved_on_device": True, "parts_used": dict(device["parts_used"]),
+            "synced": device["synced"]}
 
 
 def stub_check_in(ctx: Context) -> dict:
-    job, device = ctx.data["job"], ctx.data["device"]
-    job.update(status="done", labour_h=device["labour_h"], parts_used=device["parts_used"],
-               photos=device["photos"], notes=list(device["notes"]))
+    job = ctx.data.setdefault("job", {})
+    device = ctx.data["device"]
+    job.update(status="done", labour_h=device["labour_h"], photos=device["photos"],
+               notes=list(device["notes"]))
     device["synced"] = True
-    return {"status": "done", "labour_h": job["labour_h"], "parts_used": job["parts_used"],
-            "photos": job["photos"], "notes": job["notes"]}
+    return {"status": "done", "labour_h": job["labour_h"], "photos": job["photos"],
+            "notes": job["notes"]}
+
+
+def stub_check_in_parts(ctx: Context) -> dict:
+    job = ctx.data.setdefault("job", {})
+    job["parts_used"] = dict(ctx.data["device"]["parts_used"])
+    return {"parts_used": dict(job["parts_used"])}
 
 
 def stub_invoice(ctx: Context) -> dict:
@@ -632,8 +658,11 @@ STEPS: list[Step] = [
          blocking=True),
     Step("4c", "Schedule: certified", stub_schedule_certified, real_schedule_certified),
     Step("5", "Check out", stub_check_out),
+    Step("5p", "Check out: parts", stub_check_out_parts),
     Step("6", "Work offline", stub_work_offline),
+    Step("6p", "Work offline: parts", stub_work_offline_parts),
     Step("7", "Check in", stub_check_in),
+    Step("7p", "Check in: parts", stub_check_in_parts),
     Step("8", "Invoice", stub_invoice),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
 ]

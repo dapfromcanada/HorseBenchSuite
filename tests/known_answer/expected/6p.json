@@ -1,0 +1,13 @@
+{
+  "step": "6p",
+  "title": "Work offline: parts",
+  "source": "tests/known_answer/SPEC.md, step 6p (split from step 6, 2026-12-07)",
+  "answer": {
+    "saved_on_device": true,
+    "parts_used": {
+      "SK-220": 1,
+      "HYD-OIL-46": 4
+    },
+    "synced": false
+  }
+}

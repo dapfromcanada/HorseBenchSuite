@@ -171,13 +171,14 @@ class ChainTests(unittest.TestCase):
 
     def test_phase_1_chain_exits_1_naming_every_stub(self) -> None:
         # Slice (h): 3, 4a, 4b, 4c real (overseer 2026-12-06); 5 to 8 still stubs.
+        # Parts split out of 5-7 into 5p, 6p, 7p (SPEC.md 2026-12-07): 14 checks.
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (1, "warn"))
-        self.assertEqual(result["counts"], {"checks": 11, "failed": 0, "real": 7, "stub": 4})
-        self.assertEqual(result["summary"], "11 checks, 0 failed; 7 real, 4 stub; exit 1 (stubs)")
+        self.assertEqual(result["counts"], {"checks": 14, "failed": 0, "real": 7, "stub": 7})
+        self.assertEqual(result["summary"], "14 checks, 0 failed; 7 real, 7 stub; exit 1 (stubs)")
         named = [w.split(" ")[0] for w in result["warnings"]]
-        self.assertEqual(named, ["5", "6", "7", "8"])
+        self.assertEqual(named, ["5", "5p", "6", "6p", "7", "7p", "8"])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
         self.assertEqual(by_step["4a"], "PASS")
         self.assertEqual(by_step["4b"], "PASS")
@@ -264,6 +265,27 @@ class CompareTests(unittest.TestCase):
                         self.assertFalse(o.failed, o.problem)
                         self.assertEqual(o.status, "WARN (stub, not checked)" if s.blocking
                                          else "PASS (stub)")
+
+    def test_parts_split_kept_every_answer(self) -> None:
+        # SPEC.md 2026-12-07: parts moved from 5-7 into 5p-7p; no expected answer changed.
+        # Each pair together still gives the answer the step held before the split.
+        before = {
+            "5": {"status": "checked_out", "parts_allocated": {"SK-220": 1, "HYD-OIL-46": 4},
+                  "stock_change": {"SK-220": -1, "HYD-OIL-46": -4}},
+            "6": {"saved_on_device": True, "labour_h": "3.5",
+                  "parts_used": {"SK-220": 1, "HYD-OIL-46": 4}, "photos": 1,
+                  "notes": ["Replaced shaft seal, pressure tested OK"], "synced": False},
+            "7": {"status": "done", "labour_h": "3.5", "parts_used": {"SK-220": 1, "HYD-OIL-46": 4},
+                  "photos": 1, "notes": ["Replaced shaft seal, pressure tested OK"]},
+        }
+        for n, whole in before.items():
+            with self.subTest(step=n):
+                main_, parts = run.load_expected(n), run.load_expected(n + "p")
+                self.assertEqual({**main_, **parts}, whole)
+                self.assertFalse({"parts_allocated", "stock_change", "parts_used"} & set(main_),
+                                 "parts belong to the p step")
+        ids = [s.id for s in steps.STEPS]
+        self.assertEqual(ids[ids.index("5"):ids.index("8")], ["5", "5p", "6", "6p", "7", "7p"])
 
     def test_invoice_rounds_half_up(self) -> None:
         self.assertEqual(steps.cents(steps.Decimal("6324.5")), 6325)

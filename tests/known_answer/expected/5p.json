@@ -1,0 +1,15 @@
+{
+  "step": "5p",
+  "title": "Check out: parts",
+  "source": "tests/known_answer/SPEC.md, step 5p (split from step 5, 2026-12-07)",
+  "answer": {
+    "parts_allocated": {
+      "SK-220": 1,
+      "HYD-OIL-46": 4
+    },
+    "stock_change": {
+      "SK-220": -1,
+      "HYD-OIL-46": -4
+    }
+  }
+}

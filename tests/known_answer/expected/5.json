@@ -3,14 +3,6 @@
   "title": "Check out",
   "source": "tests/known_answer/SPEC.md, step 5",
   "answer": {
-    "status": "checked_out",
-    "parts_allocated": {
-      "SK-220": 1,
-      "HYD-OIL-46": 4
-    },
-    "stock_change": {
-      "SK-220": -1,
-      "HYD-OIL-46": -4
-    }
+    "status": "checked_out"
   }
 }
