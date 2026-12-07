@@ -133,6 +133,8 @@ None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no 
   today and the cert expired yesterday, since a future done day is refused anyway (finding 56)
 - 2026-12-07: approved by Derek: the Phase 2 part, and the "Live problems" test line reworded
   as proposed (finding 56). Changes from here on need his OK and a dated line here
+- 2026-12-07: the "out" columns go in a new `scheduling_assignment_v2`, not in v1, because a view
+  another module reads never changes shape (`docs/CONTRACTS.md`). Derek approved
 
 ---
 
@@ -160,7 +162,7 @@ else or cancelled, without losing whatever the tablet sends later.
 | --- | --- | --- |
 | `scheduling_recall(job_id, reason)` | Office only. Job must be `checked_out`. Calls `jobs_mark_recalled`: the job is back to `scheduled` with the same person and day, and the tablet is told at its next sync ("Recalled by the office: <reason>"). A reason is required | Job page |
 | Changes to `scheduling_assign` / `_unassign` / `_cancel_job` | Refused while the job is out: "This job is out on Tom Kowalczyk's tablet. Recall it first." | |
-| `scheduling_assignment_v1` | Adds `checked_out` (true/false) and the device's owner, read from jobs' `jobs_checkout_v1` | Schedule list |
+| `scheduling_assignment_v2` (new; v1 unchanged, `docs/CONTRACTS.md`) | v1's columns plus `checked_out` (true/false) and the device's owner, read from jobs' `jobs_checkout_v1` | Schedule list |
 
 ## Rules
 
