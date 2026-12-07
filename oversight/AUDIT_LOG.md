@@ -574,3 +574,10 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     wrong OK on certification or isolation (same role check, own business only), but it breaks
     the approved rule "A reason". **Open:** jobs to refuse a blank reason in
     `jobs_mark_recalled` too, with a test.
+    **Fixed** 2026-12-07: jobs `51bb3b1`; probe 46 passes. Merged with slice (i).
+- **Slice (i) merged** 2026-12-07 (`93aba30`, from `shell/phase2` `706cf23`) [measured on that
+  commit]: pgTAP 29 files, 1943, all pass; check_seed 189; Playwright 174; tools OK; sync, types,
+  build pass; foundation Python 30; backoffice Python 22; node 45; probes 38/38, 44/44, 49/49,
+  7/7, 63/63 (slice i; probe 18 corrected to expect a refusal); known-answer 14 checks, 0
+  failed, 7 real, 7 stub (exit 1). Derek approved the 8 words, test 30 (`paused`) and the v2 SPEC
+  line (`2b3e840`).
