@@ -138,7 +138,7 @@ each message is word for word in the migration).
 | mail | jobs ↔ scheduling | Phase 2 recall seam: `jobs_mark_recalled`, `jobs_checkout_v1` columns | agreed 2026-12-07 |
 | mail | jobs → foundation | Isolation: the five field-work tables and the `job-photos` folder | sent 2026-12-07 |
 | mail | jobs → shell | Seed rows in the five tables for both shops; known-answer steps 5 to 7; the offline app's sync | sent 2026-12-07 |
-| mail | jobs → overseer | Derek's OK for the new words (slice i) | sent 2026-12-07 |
+| mail | jobs → overseer | Derek's OK for the new words (slice i) and status.sql's odd status | done: approved by Derek 2026-12-07 |
 
 ## Known limits
 
@@ -163,3 +163,4 @@ each message is word for word in the migration).
 - 2026-12-07: Phase 2 slice (i), database only: five field-work tables, `checked_out` status, check-out, check-in (exactly once, needs review), review, recall, two views, `job-photos` bucket; out means frozen. Version stays 0.2.0 until slice (j)
 - 2026-12-07: checkout.sql / checkin.sql count only rows that aren't Other Shop's when checking Olive sees nothing of Grand River's (shell now seeds field work for both shops)
 - 2026-12-07: `jobs_mark_recalled` refuses a blank or missing reason (finding 57: office could skip scheduling_recall's rule by calling it directly)
+- 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)
