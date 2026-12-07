@@ -11,6 +11,9 @@
 --   (naming it): a wall check with no rows to check can never fail. Needs the seed.
 --   isolation_probe: a scratch table made here and protected with foundation_protect_table,
 --   so the fill-in trigger is tested on a table with no other rules.
+-- File storage: every bucket must be private, and each fake shop's people read, list, change, add
+-- and move files only under <own client_id>/...; app users delete nothing, not even their own
+-- files. job-photos (jobs) must exist. The test puts its own files in every bucket.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -320,6 +323,172 @@ select throws_ok(
   $$update public.isolation_probe set client_id = 'b0000000-0000-4000-8000-00000000000b' where note = 'A row'$$,
   '42501', 'A record can''t be moved to another business.',
   'our side (postgres) can''t move a row to another business');
+
+-- ---------------------------------------------------------------- file storage (photo folder)
+
+-- Every bucket in storage.buckets is checked, so buckets added later are covered too. A file
+-- belongs to the business named by its first folder: <client_id>/... (jobs: job-photos,
+-- <client_id>/<job_id>/<id>.jpg). The test puts its own files in every bucket (as postgres), one
+-- per fake shop plus one outside any business folder, so it doesn't need seeded photos.
+-- Listing a folder (the Storage API's list) runs on the same row rules as reading, so the read
+-- checks cover it. Deletes: the Storage API sets storage.allow_delete_query before deleting, and
+-- anyone can set it; it is a guard against mistakes, not a wall. So the delete checks set it too
+-- and rely on the row rules alone.
+
+select ok(exists (select 1 from storage.buckets where id = 'job-photos'),
+          'the job-photos bucket exists (jobs, Phase 2 slice (i))');
+
+select ok(not b.public, format('storage bucket %s is private (a public bucket has no wall)', b.id))
+from storage.buckets b order by b.id;
+
+create temp table storage_probe_files as
+select b.id as bucket, f.client, f.name
+from storage.buckets b
+cross join lateral (values
+  ('d1000000-0000-4000-8000-000000000000'::uuid,
+   'd1000000-0000-4000-8000-000000000000/isolation-probe/grand-river.jpg'),
+  ('d2000000-0000-4000-8000-000000000000'::uuid,
+   'd2000000-0000-4000-8000-000000000000/isolation-probe/other-shop.jpg'),
+  (null::uuid, 'isolation-probe-no-business.jpg')) f(client, name);
+-- People can't read storage.buckets, so the checks below take the bucket list from here.
+grant select on storage_probe_files to public;
+insert into storage.objects (bucket_id, name) select bucket, name from storage_probe_files;
+
+-- Files per bucket and first folder (run as postgres, which sees every file).
+create function pg_temp.file_counts() returns table (bucket text, folder text, n bigint)
+language sql as $$
+  select o.bucket_id, coalesce((storage.foldername(o.name))[1], '(none)'), count(*)
+  from storage.objects o group by 1, 2;
+$$;
+create temp table file_counts_before as select * from pg_temp.file_counts();
+grant select on file_counts_before to public;
+
+-- The wall in storage, from the signed-in user's side, for every bucket.
+create function pg_temp.storage_wall_checks(me uuid, other uuid, who text) returns setof text
+language plpgsql as $$
+declare
+  b text;
+  n bigint;
+begin
+  perform set_config('storage.allow_delete_query', 'true', true);
+  for b in select distinct p.bucket from storage_probe_files p order by 1 loop
+    select count(*) into n from storage.objects o
+    where o.bucket_id = b and (storage.foldername(o.name))[1] is distinct from me::text;
+    return next is(n, 0::bigint,
+      format('storage %s: %s reads (and lists) no file outside its own business''s folder', b, who));
+
+    update storage.objects o set metadata = o.metadata
+    where o.bucket_id = b and (storage.foldername(o.name))[1] is distinct from me::text;
+    get diagnostics n = row_count;
+    return next is(n, 0::bigint, format('storage %s: %s changes no file outside its own folder', b, who));
+
+    delete from storage.objects o
+    where o.bucket_id = b and (storage.foldername(o.name))[1] is distinct from me::text;
+    get diagnostics n = row_count;
+    return next is(n, 0::bigint, format('storage %s: %s deletes no file outside its own folder', b, who));
+
+    return next throws_ok(
+      format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+             b, other::text || '/isolation-probe/sneaky.jpg'),
+      '42501', null,
+      format('storage %s: %s can''t add a file under another business''s folder', b, who));
+
+    return next throws_ok(
+      format('insert into storage.objects (bucket_id, name) values (%L, %L)', b, 'sneaky-no-folder.jpg'),
+      '42501', null,
+      format('storage %s: %s can''t add a file outside any business folder', b, who));
+
+    -- Moving its own file into the other folder (a rename): refused (42501) or nothing changed
+    -- (a bucket with no change rule at all, like job-photos, changes 0 rows). Both are safe.
+    begin
+      execute format('update storage.objects set name = %L where bucket_id = %L and name like %L',
+                     other::text || '/isolation-probe/moved.jpg', b, me::text || '/isolation-probe/%');
+      get diagnostics n = row_count;
+    exception when insufficient_privilege then
+      n := 0;
+    end;
+    return next is(n, 0::bigint,
+      format('storage %s: %s can''t move its own file into another business''s folder', b, who));
+  end loop;
+  perform set_config('storage.allow_delete_query', '', true);
+end $$;
+
+-- No file in any bucket is visible, and none can be added.
+create function pg_temp.storage_sees_nothing(who text) returns setof text language plpgsql as $$
+declare
+  b text;
+  n bigint;
+begin
+  for b in select distinct p.bucket from storage_probe_files p order by 1 loop
+    select count(*) into n from storage.objects o where o.bucket_id = b;
+    return next is(n, 0::bigint, format('storage %s: %s reads 0 files', b, who));
+    return next throws_ok(
+      format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+             b, 'd1000000-0000-4000-8000-000000000000/isolation-probe/sneaky.jpg'),
+      '42501', null, format('storage %s: %s can''t add a file', b, who));
+  end loop;
+end $$;
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+select pg_temp.storage_wall_checks('d1000000-0000-4000-8000-000000000000',
+                                   'd2000000-0000-4000-8000-000000000000', 'Grand River''s admin');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+select pg_temp.storage_wall_checks('d1000000-0000-4000-8000-000000000000',
+                                   'd2000000-0000-4000-8000-000000000000', 'Grand River''s tech');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
+select pg_temp.storage_wall_checks('d2000000-0000-4000-8000-000000000000',
+                                   'd1000000-0000-4000-8000-000000000000', 'Other Shop''s admin');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000002');
+select pg_temp.storage_wall_checks('d2000000-0000-4000-8000-000000000000',
+                                   'd1000000-0000-4000-8000-000000000000', 'Other Shop''s tech');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in_anon();
+select pg_temp.storage_sees_nothing('anonymous');
+select pg_temp.sign_out();
+select pg_temp.sign_in('c0000000-0000-4000-8000-0000000000c1');
+select pg_temp.storage_sees_nothing('a user with no users row');
+select pg_temp.sign_out();
+select pg_temp.sign_in('a0000000-0000-4000-8000-0000000000a3');
+select pg_temp.storage_sees_nothing('a disabled user');
+select pg_temp.sign_out();
+
+select results_eq(
+  'select bucket, folder, n from pg_temp.file_counts() order by 1, 2',
+  'select bucket, folder, n from file_counts_before order by 1, 2',
+  'Files per bucket and business folder are unchanged after every refused attempt');
+
+-- job-photos from the inside: a person reads and adds in their own folder, and can't delete,
+-- not even their own file (Grand River's tech, then Other Shop's admin).
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+select is((select count(*) from storage.objects
+           where bucket_id = 'job-photos' and name like 'd1000000-0000-4000-8000-000000000000/%'),
+          1::bigint, 'job-photos: Grand River''s tech reads Grand River''s file (the wall isn''t just "see nothing")');
+select lives_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('job-photos', 'd1000000-0000-4000-8000-000000000000/isolation-probe/new.jpg')$$,
+  'job-photos: Grand River''s tech adds a file under Grand River''s folder');
+select set_config('storage.allow_delete_query', 'true', true);
+delete from storage.objects where bucket_id = 'job-photos';
+select set_config('storage.allow_delete_query', '', true);
+select pg_temp.sign_out();
+select is((select count(*) from storage.objects
+           where bucket_id = 'job-photos' and name like 'd1000000-0000-4000-8000-000000000000/%'),
+          2::bigint, 'job-photos: Grand River''s tech deleted nothing, not even its own files');
+
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
+select is((select count(*) from storage.objects
+           where bucket_id = 'job-photos' and name like 'd2000000-0000-4000-8000-000000000000/%'),
+          1::bigint, 'job-photos: Other Shop''s admin reads Other Shop''s file');
+select set_config('storage.allow_delete_query', 'true', true);
+delete from storage.objects where bucket_id = 'job-photos';
+select set_config('storage.allow_delete_query', '', true);
+select pg_temp.sign_out();
+select is((select count(*) from storage.objects where bucket_id = 'job-photos'),
+          4::bigint, 'job-photos: Other Shop''s admin deleted nothing (admins can''t delete photos either)');
 
 select * from finish();
 rollback;
