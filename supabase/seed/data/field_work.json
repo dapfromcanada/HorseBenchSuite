@@ -1,0 +1,107 @@
+{
+ "about": "Field work (jobs, Phase 2 slice (i)): jobs taken out on a tablet and what came back. Loaded by tools/make_seed_data_sql.py into job_checkouts, job_checkins, job_time_entries, job_notes and job_photos. Jobs are by business and number (jobs.json); days are offsets from the shop's own date and times are its clock (clients.time_zone). Ids are fixed, as a tablet makes them. No job changes status: an applied check-in is on a done job (its done day, minutes and person), a recalled check-out is on a scheduled job (recall puts it back to scheduled). Photo files are not in storage. problems: 'recalled' is jobs_check_in's recall sentence, with the recall day.",
+ "version": 1,
+ "rows": [
+  {
+   "client_id": "d1000000-0000-4000-8000-000000000000",
+   "number": 1335,
+   "checkout_id": "d1000000-0000-4000-a000-000000000001",
+   "user_id": "d1000000-0000-4000-8000-000000000003",
+   "device_id": "tablet-marcus",
+   "state": "checked_in",
+   "out": {"day": -19, "time": "07:30"},
+   "recalled": null,
+   "checkin": {
+    "id": "d1000000-0000-4000-a000-000000000101",
+    "received": {"day": -19, "time": "16:10"},
+    "outcome": "applied",
+    "problems": [],
+    "done_day": -19,
+    "time_entries": [
+     {"id": "d1000000-0000-4000-a000-000000000201", "day": -19, "minutes": 90},
+     {"id": "d1000000-0000-4000-a000-000000000202", "day": -19, "minutes": 30}
+    ],
+    "notes": [
+     {"id": "d1000000-0000-4000-a000-000000000301", "body": "Work finished and tested.", "written": {"day": -19, "time": "15:55"}}
+    ],
+    "photos": [
+     {"id": "d1000000-0000-4000-a000-000000000401", "taken": {"day": -19, "time": "15:50"}, "caption": "Finished part"}
+    ]
+   }
+  },
+  {
+   "client_id": "d1000000-0000-4000-8000-000000000000",
+   "number": 1352,
+   "checkout_id": "d1000000-0000-4000-a000-000000000002",
+   "user_id": "d1000000-0000-4000-8000-000000000004",
+   "device_id": "tablet-sofia",
+   "state": "recalled",
+   "out": {"day": -2, "time": "07:45"},
+   "recalled": {"day": -2, "time": "10:15", "by": "d1000000-0000-4000-8000-000000000002", "reason": "Customer moved the visit."},
+   "checkin": {
+    "id": "d1000000-0000-4000-a000-000000000102",
+    "received": {"day": -2, "time": "15:20"},
+    "outcome": "needs_review",
+    "problems": ["recalled"],
+    "done_day": -2,
+    "time_entries": [
+     {"id": "d1000000-0000-4000-a000-000000000203", "day": -2, "minutes": 45}
+    ],
+    "notes": [
+     {"id": "d1000000-0000-4000-a000-000000000302", "body": "Belt tracking checked before the call came. Nothing replaced.", "written": {"day": -2, "time": "11:05"}}
+    ],
+    "photos": [
+     {"id": "d1000000-0000-4000-a000-000000000402", "taken": {"day": -2, "time": "10:50"}, "caption": "Belt before"}
+    ]
+   }
+  },
+  {
+   "client_id": "d1000000-0000-4000-8000-000000000000",
+   "number": 1358,
+   "checkout_id": "d1000000-0000-4000-a000-000000000003",
+   "user_id": "d1000000-0000-4000-8000-000000000004",
+   "device_id": "tablet-sofia",
+   "state": "recalled",
+   "out": {"day": -1, "time": "07:40"},
+   "recalled": {"day": -1, "time": "08:05", "by": "d1000000-0000-4000-8000-000000000002", "reason": "Taken out by mistake."},
+   "checkin": null
+  },
+  {
+   "client_id": "d2000000-0000-4000-8000-000000000000",
+   "number": 1003,
+   "checkout_id": "d2000000-0000-4000-a000-000000000001",
+   "user_id": "d2000000-0000-4000-8000-000000000002",
+   "device_id": "tablet-otto",
+   "state": "checked_in",
+   "out": {"day": -19, "time": "08:00"},
+   "recalled": null,
+   "checkin": {
+    "id": "d2000000-0000-4000-a000-000000000101",
+    "received": {"day": -19, "time": "17:00"},
+    "outcome": "applied",
+    "problems": [],
+    "done_day": -19,
+    "time_entries": [
+     {"id": "d2000000-0000-4000-a000-000000000201", "day": -19, "minutes": 150}
+    ],
+    "notes": [
+     {"id": "d2000000-0000-4000-a000-000000000301", "body": "Work finished and tested.", "written": {"day": -19, "time": "16:40"}}
+    ],
+    "photos": [
+     {"id": "d2000000-0000-4000-a000-000000000401", "taken": {"day": -19, "time": "16:35"}, "caption": "Pump running"}
+    ]
+   }
+  },
+  {
+   "client_id": "d2000000-0000-4000-8000-000000000000",
+   "number": 1004,
+   "checkout_id": "d2000000-0000-4000-a000-000000000002",
+   "user_id": "d2000000-0000-4000-8000-000000000002",
+   "device_id": "tablet-otto",
+   "state": "recalled",
+   "out": {"day": -1, "time": "07:30"},
+   "recalled": {"day": -1, "time": "09:00", "by": "d2000000-0000-4000-8000-000000000001", "reason": "Customer moved the visit."},
+   "checkin": null
+  }
+ ]
+}

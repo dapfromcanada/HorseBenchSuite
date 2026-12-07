@@ -131,11 +131,11 @@ select throws_ok(
   '23514', null, 'a done job with no done date or time worked is refused, even for our side');
 select throws_ok(
   $$insert into public.jobs (client_id, number, customer_id, site_id, job_type_id, description, status)
-    select c.client_id, 9003, c.id, s.id, t.id, 'Odd status', 'checked_out'
+    select c.client_id, 9003, c.id, s.id, t.id, 'Odd status', 'paused'
     from public.customers c join public.customer_sites s on s.customer_id = c.id
     join public.job_types t on t.client_id = c.client_id and t.name = 'Inspection'
     where c.name = 'Cambridge Conveyor Co.'$$,
-  '23514', null, 'a status that isn''t open, scheduled, done or cancelled is refused');
+  '23514', null, 'a status that isn''t open, scheduled, checked_out, done or cancelled is refused');
 select ok((select count(*) from public.jobs where status = 'scheduled') > 0
           and (select count(*) from public.jobs where status = 'done') > 0,
           'the fake shop has scheduled and done jobs loaded');

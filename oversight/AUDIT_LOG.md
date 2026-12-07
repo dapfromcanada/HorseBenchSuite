@@ -539,3 +539,38 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
     Scheduling tests it with the done day today and the cert expired yesterday instead. **Open,
     minor:** reword the SPEC line when the SPEC next changes (Derek's OK).
     **Fixed** 2026-12-07: SPEC line reworded, approved by Derek with the Phase 2 specs.
+
+## Slice (i): field work database part (jobs, scheduling, foundation, shell), checked 2026-12-07
+
+- **Full run on shell's integration branch `shell/phase2` `1662445`, overseer's own copy
+  [measured]:** pgTAP 29 files, 1940 tests, 1 failed (jobs_status 30, below); isolation passes in
+  full; check_seed 189 passed; Playwright 174 passed (no screenshot changed); tools OK; sync,
+  types, build pass; foundation Python 30 OK; backoffice Python 22 OK; node 45 pass; probes
+  38/38, 44/44, 49/49, 7/7; known-answer 14 checks, 0 failed, 7 real, 7 stub (exit 1).
+- **New slice (i) probes [measured]: 61 of 63 passed.** They try: another shop, another tech
+  and the office taking a job out; spoofed check-ins (another business's id, another person, a
+  photo not uploaded, 0 or negative minutes), and that nothing is saved when refused; exactly
+  once (same check-in twice; the same items under a new check-in id: 2 time entries and 210
+  minutes stay); a future done day and work after a recall saved as needs review with the job
+  unchanged; out means frozen (move, take off, cancel, mark done, edit, direct status change);
+  review rules; Other Shop and anonymous seeing nothing, photo files included.
+  - Probe 18 was my mistake: Supabase refuses any direct delete from storage tables, which is
+    stronger than the "0 rows" I expected.
+  - Probe 46 is finding 57.
+- **View shape [confirmed]:** scheduling first appended columns to `scheduling_assignment_v1`,
+  which jobs reads; CONTRACTS forbids it. Moved to `scheduling_assignment_v2` (`60470d0`); v1
+  is defined only by its Phase 1 migration. The SPEC line said v1 (my drafting mistake); its
+  rewording waits on Derek's OK.
+- **Test changes:** scheduling `rules.sql` expects 0.2.0, as the approved SPEC says (accepted).
+  Jobs' own new checkin/checkout tests narrowed from "Other Shop sees 0 rows" to "sees none of
+  Grand River's" once the seed had Other Shop rows; same protection. **jobs_status test 30**
+  uses `checked_out` as its "odd" status, which the approved SPEC made valid: waiting on
+  Derek's OK to use `paused`, unchanged until then.
+- **Words:** 8 new messages from jobs wait on Derek's OK.
+
+57. **[measured]** `jobs_mark_recalled` is callable by any admin or office person directly, and
+    takes a blank reason: probe 46 recalled a job with `reason = null`. `scheduling_recall`
+    requires a reason ("Say why you're recalling it."), but the direct call skips it. Not a
+    wrong OK on certification or isolation (same role check, own business only), but it breaks
+    the approved rule "A reason". **Open:** jobs to refuse a blank reason in
+    `jobs_mark_recalled` too, with a test.

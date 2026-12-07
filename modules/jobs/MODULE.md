@@ -1,7 +1,7 @@
 # MODULE: jobs
 
-**Version:** 0.2.0 · **Status:** Phase 1 built (slices g and h); slice (h) tested against stand-ins until scheduling is merged · **Last verified against code:** branch `jobs/phase1`, slice (h) commit (2026-12-06)
-**Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers` · **Depends on:** foundation, customers, people, scheduling
+**Version:** 0.2.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) (field work, database only) built on `jobs/phase2`, no screens yet · **Last verified against code:** branch `jobs/phase2`, slice (i) commit (2026-12-07)
+**Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 
@@ -10,7 +10,9 @@ Keep this file short: two pages at most. It describes what the code does now, no
 The office keeps job types (each with the certifications the work needs) and creates numbered
 jobs for a customer's site and machine, which it can edit and cancel; scheduling moves a job to
 scheduled and back through jobs' functions, and the assigned person (or the office) marks it done
-once scheduling's check finds them certified on the done date.
+once scheduling's check finds them certified on the done date. In the database (no screens yet),
+the assigned tech can take a scheduled job out onto a tablet and check the work back in exactly
+once: applied (job done) when every check passes, otherwise kept as "needs review" for the office.
 
 ## Tables it owns
 
@@ -20,8 +22,16 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | --- | --- | --- |
 | `job_types` | A kind of work | `name` (unique per business, any case, archived included), `usual_labour_minutes` (≥ 0, optional), `archived_at` |
 | `job_type_certifications` | One certification a job type needs | `job_type_id`, `kind_id` → people's `certification_kinds`; unique pair |
-| `jobs` | One job | `number` (`unique (client_id, number)`, given by the database), `customer_id`, `site_id`, `equipment_id` (optional) → customers' tables; `job_type_id`; `description`; `due_on`; `status` (`open`, `scheduled`, `done`, `cancelled`); `done_on`, `labour_minutes`, `done_note`, `done_by`, `cancel_reason`; `created_by` |
+| `jobs` | One job | `number` (`unique (client_id, number)`, given by the database), `customer_id`, `site_id`, `equipment_id` (optional) → customers' tables; `job_type_id`; `description`; `due_on`; `status` (`open`, `scheduled`, `checked_out`, `done`, `cancelled`); `done_on`, `labour_minutes`, `done_note`, `done_by`, `cancel_reason`; `created_by` |
 | `job_numbers` | A business's next job number | `client_id` (one row), `next_number` ≥ 1 |
+| `job_checkouts` | One job taken onto one tablet | `job_id`, `user_id`, `device_id`, `work_on`, `packet` jsonb (as sent), `state` (`out`, `checked_in`, `recalled`), `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`; one `out` row per job (partial unique index) |
+| `job_checkins` | One check-in from a tablet | `id` (made on the tablet: exactly once), `checkout_id`, `received_at`, `outcome` (`applied`, `needs_review`), `problems` text[], `done_on`, `reviewed_by`, `reviewed_at`, `review_note` |
+| `job_time_entries`, `job_notes`, `job_photos` | Work typed on the tablet | `id` (tablet), `job_id`, `checkin_id`, `user_id`; time: `work_on`, `minutes` > 0; note: `body` (not blank), `written_at`; photo: `storage_path` `<client_id>/<job_id>/<id>.jpg`, `taken_at`, `caption` |
+
+App users read the five field-work tables (own business) but never write them: only jobs'
+functions do (trigger `jobs_rules`: "Field work is saved only by taking a job out and checking it
+in."). Photos: private bucket `job-photos`; a signed-in person reads and adds files only under
+their business's folder (`storage.foldername(name)[1]`); no update or delete rule.
 
 ## What it reads from other modules
 
@@ -31,9 +41,11 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1` | customers | Names on the screens; the Job form's choices |
 | `people_certification_kind_v1` | people | A job type's certifications: must be the business's own (app users) and not archived; names on the screens |
 | `scheduling_assignment_v1` | scheduling | Who is assigned when (Jobs list, Job page, Mark done); `problems` text[] for the "Problem" badge; mark scheduled / unscheduled check a row exists |
-| `scheduling_check_assignment(job_id, on_day)` | scheduling | Mark scheduled (for `work_on`) and mark done (for `done_on`): no rows = fine; read by column name |
+| `scheduling_check_assignment(job_id, on_day)` | scheduling | Mark scheduled (for `work_on`), mark done and check-in (for `done_on`): no rows = fine; read by column name |
+| `scheduling_cert_sentence(person_name, user_id, kind_ids, on_day)` | scheduling | Check-out: the refusal sentence for the assignment's day ("Tom Kowalczyk can't do this job on ...") |
+| `storage.objects` (`job-photos` rows) | Supabase storage | Check-in: every listed photo must already be uploaded |
 | `scheduling_unassign`, `scheduling_cancel_job` (RPC), route `/m/scheduling/job/:jobId` | scheduling | The Job page's Take off schedule, Cancel job (scheduled), Schedule and Move |
-| `foundation_client_today(client_id)` | foundation | Mark done: "in the future" means after the shop's own today. The business is passed: inside the definer function the no-argument form sees "our side" and refuses |
+| `foundation_client_today(client_id)`, `clients.time_zone` | foundation | Mark done and check-in: "in the future" means after the shop's own today; check-in turns the check-out and recall times into shop dates. The business is passed: inside the definer function the no-argument form sees "our side" and refuses |
 | `foundation_client_v1.time_zone` | foundation | The Mark done form's default date: the shop's today (`todayIn` in `ui/rules.ts`) |
 | `customers.client_id`, `certification_kinds.client_id` (tables) | customers, people | **Our side only** (seed, scripts: no signed-in business, so the views show nothing): the business check on a job's customer and a job type's certification. In `docs/DEPENDENCIES.md` |
 
@@ -49,6 +61,12 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `jobs_mark_done(job_id, done_on, labour_minutes, note)` | scheduled → done; `done_by` = the assigned person | the Mark done form |
 | `jobs_save_job_type(job_type_id, name, usual_labour_minutes, kind_ids)` | a type and its whole certification list, all or nothing | the Job type form |
 | `jobs_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
+| `jobs_checkout_v1` | Out check-outs only: `job_id`, `checkout_id`, `user_id`, `person_name`, `device_id`, `work_on`, `checked_out_at` (order agreed with scheduling) | scheduling (recall, schedule screens); Job page, Jobs list (slice j) |
+| `jobs_field_work_v1` | One row per item: `job_id`, `kind` (time, note, photo), `item_id`, `checkin_id`, `user_id`, `needs_review`, `problems`, `reviewed`, `work_on`, `minutes`, `body`, `storage_path`, `caption`, `at` | Job page (slice j); later money, reports |
+| `jobs_check_out(job_id, device_id)` | scheduled → checked_out; returns the packet (`checkout_id`, `job_id`, `client_id`, `user_id`, `person_name`, `device_id`, `work_on`, `start_time`, `expected_minutes`, `job_number`, `description`, `due_on`, `job_type`, `certifications`, `customer`, `customer_contact`, `customer_phone`, `site`{...}, `machine`{...} or null, `checked_out_at`) | the tablet |
+| `jobs_check_in(checkin jsonb)` | `{id, client_id, user_id, checkout_id, done_on, time_entries[], notes[], photos[]}` → `{checkin_id, outcome, problems}` | the tablet's sync (shell) |
+| `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
+| `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
 Module row `jobs` (core); `module_versions` jobs `0.2.0` (slice h); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
@@ -75,6 +93,13 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 | Jobs are never deleted from the app ("Jobs can't be deleted. Cancel it instead.") | `jobs_rules` | `rules.sql` |
 | Customers' rows with jobs can't be deleted (customers' rule, found through jobs' foreign keys) | customers | `rules.sql` |
 | Mark scheduled / unscheduled: admin or office only; scheduled only with a valid assignment ("This job has no valid assignment, so it can't be scheduled."); open only once it's gone ("Take the job off the schedule first.") | `jobs_mark_scheduled`, `jobs_mark_unscheduled` | `marks.sql` |
+| Out means frozen: edit, cancel, mark scheduled (a move), unscheduled and mark done refuse while out ("This job is out on Tom Kowalczyk's tablet. Recall it first.") | trigger `jobs_rules_out` on `jobs` (app users), `jobs_open_or_scheduled`, `jobs_cancel` (migration `20261209300000_jobs_phase2.sql`) | `checkout.sql` |
+| Check-out, refused in this order: another business's job; already out ("This job is already out on Tom Kowalczyk's tablet."); not scheduled ("Only a scheduled job can be taken out."); not the assigned, active person ("Only the person assigned to this job can take it out."); blank device id ("This device has no id. Reload the app and try again."); a certification problem on the assignment's day (scheduling's sentence) | `jobs_check_out` | `checkout.sql` |
+| Recall: admin or office only; a reason, not blank ("Say why you're recalling it.", scheduling's words; finding 57, migration `20261209300100_jobs_recall_reason.sql`); only an out job ("This job isn't out on a tablet."); reason trimmed | `jobs_mark_recalled` | `checkout.sql` |
+| Check-in, refused (nothing saved, the work stays on the tablet): someone else's ("This work belongs to someone else. It's kept on this tablet; ask the office."); a photo not in storage ("A photo didn't upload. It will try again.", code P0002); no id, no done day, an empty note or time of 0 | `jobs_check_in` | `checkin.sql` |
+| Check-in exactly once: the same id returns the first answer and changes nothing; an item id already saved is kept once | `jobs_check_in` (check-out row locked first) | `checkin.sql` |
+| Check-in needs review (saved, job and check-out unchanged), every reason named: recalled ("This job was recalled on Dec 9, 2026 before this work arrived."); already checked in; done day before the check-out's shop date or after today ("The done day (Dec 20, 2026) is outside the time this job was out."); scheduling's check for the done day (mark done's sentence) | `jobs_check_in` | `checkin.sql` |
+| Review: admin or office; needs-review only ("This check-in doesn't need review."), once ("This check-in is already reviewed."); never changes the job | `jobs_review_field_work` | `checkin.sql` |
 | Mark done: scheduled first ("Schedule this job before marking it done."); a done date ("Choose the done date."), not after the shop's today ("The done date can't be in the future."); time worked ≥ 0 ("Add the time worked."); the person assigned, an admin or office ("Only the person assigned, ..."); the assigned person certified on the done date, every problem named ("Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.") | `jobs_mark_done` | `marks.sql` |
 
 **Approved by Derek 2026-12-05** (SPEC rules added in 09bc0a7, merged here), with the pgTAP test that checks each:
@@ -110,6 +135,10 @@ each message is word for word in the migration).
 | mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | done: shell b7d03a1 (merged here) |
 | mail | jobs ↔ scheduling | The slice (h) seam (functions, view, check columns, form route) | agreed 2026-12-06 |
 | mail | jobs → overseer | Version bump for slice (h) | done: 0.2.0 (overseer, 2026-12-06) |
+| mail | jobs ↔ scheduling | Phase 2 recall seam: `jobs_mark_recalled`, `jobs_checkout_v1` columns | agreed 2026-12-07 |
+| mail | jobs → foundation | Isolation: the five field-work tables and the `job-photos` folder | sent 2026-12-07 |
+| mail | jobs → shell | Seed rows in the five tables for both shops; known-answer steps 5 to 7; the offline app's sync | sent 2026-12-07 |
+| mail | jobs → overseer | Derek's OK for the new words (slice i) and status.sql's odd status | done: approved by Derek 2026-12-07 |
 
 ## Known limits
 
@@ -131,3 +160,7 @@ each message is word for word in the migration).
 - 2026-12-06: slice (h): `jobs_mark_scheduled`, `jobs_mark_unscheduled`, `jobs_mark_done`; Mark done form; Job page assigned person, Schedule / Move / Take off schedule / Mark done; Jobs list Assigned column
 - 2026-12-06: version 0.2.0 for slice (h)
 - 2026-12-06: mark done passes the business to `foundation_client_today(client_id)` (it was refused every time on foundation's real function; found by scheduling); test stand-in made as strict as foundation's
+- 2026-12-07: Phase 2 slice (i), database only: five field-work tables, `checked_out` status, check-out, check-in (exactly once, needs review), review, recall, two views, `job-photos` bucket; out means frozen. Version stays 0.2.0 until slice (j)
+- 2026-12-07: checkout.sql / checkin.sql count only rows that aren't Other Shop's when checking Olive sees nothing of Grand River's (shell now seeds field work for both shops)
+- 2026-12-07: `jobs_mark_recalled` refuses a blank or missing reason (finding 57: office could skip scheduling_recall's rule by calling it directly)
+- 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)

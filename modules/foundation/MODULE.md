@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, 2026-12-06 commit (client_today definer note)
+**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, foundation/phase2, 2026-12-07 commit (storage in the isolation test)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -162,6 +162,7 @@ or `postgres` (migrations, seed).
 | Turning off deletes nothing; turned back on, the rows are there | only `is_on` and the times change | `modules.sql` |
 | Only migrations add modules or setup steps (the service key can't either) | register functions; writes revoked from `anon`, `authenticated`, `service_role` | `modules.sql`, `setup.sql` |
 | Every `public` table is protected or on the "not client data" list (`roles`, `plans`, `module_versions`, `modules`, `setup_steps`) | — | `isolation.sql` |
+| Files: every storage bucket is private; people read, list, change, add and move files only under `<own client_id>/`; app users delete no `job-photos` file (bucket and its rules are jobs') | checked only: foundation adds no storage rules | `isolation.sql` |
 
 ## Tests
 
@@ -175,6 +176,13 @@ or `postgres` (migrations, seed).
   and tech against Other Shop, and back), which have rows in every client table: **a client
   table with no rows for both fake shops fails, naming the table**, so every module's tables
   are checked with real rows. Needs the seed (a new client table needs seed rows for both shops).
+  **File storage:** every bucket in `storage.buckets` must be private, and `job-photos` must exist.
+  The test puts its own file in every bucket for each fake shop and one outside any business folder.
+  For each shop's admin and tech: reads (and lists), changes, deletes none outside its own folder;
+  can't add under the other folder or outside any folder; can't move its own file into the other
+  folder; file counts unchanged. Anonymous, no-`users`-row and disabled users see and add no files.
+  `job-photos`: reads own files, adds in its own folder, deletes nothing, admins included. Deletes
+  set `storage.allow_delete_query` as the Storage API does (anyone can set it, so it isn't a wall).
 - `roles.sql`: fixed lists, `foundation_current_client_id()` cases, owner-only and last-owner rules.
 - `audit.sql`: what gets written, add-only for app users and our side.
 - `create_client.sql`: every helper refused for anonymous, owner, office and tech; the service
@@ -324,3 +332,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   own time zone, for scheduling and jobs (finding #54); `client_today.sql`; version 0.2.0 (`roles.sql` expects it)
 - 2026-12-06: docs only: inside a trigger or `security definer` function use
   `foundation_client_today(client_id)`; the no-argument form refuses there (finding #55)
+- 2026-12-07: `isolation.sql` covers file storage (slice (i)): every bucket private, each shop's
+  folder walled off, `job-photos` exists and app users can't delete from it

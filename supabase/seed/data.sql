@@ -8489,3 +8489,299 @@ from jsonb_array_elements($json$[
 join public.clients cl on cl.id = (r ->> 'client_id')::uuid
 join public.jobs j on j.client_id = cl.id and j.number = (r ->> 'number')::int
 order by r ->> 'client_id', (r ->> 'number')::int;
+
+-- ---------------------------------------------------------------------------- field work (jobs)
+-- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
+-- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users); no job
+-- changes status (an applied check-in is on a done job, a recalled check-out on a scheduled one).
+-- A day and a time ({"day": -2, "time": "10:15"}) is that clock time on the shop's own date + day.
+create function pg_temp.shop_at(client uuid, at jsonb) returns timestamptz
+language sql stable set search_path = '' as $f$
+  select ((((now() at time zone c.time_zone)::date + (at ->> 'day')::int) + (at ->> 'time')::time)
+          at time zone c.time_zone)
+  from public.clients c where c.id = client
+$f$;
+
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1335,
+  "checkout_id": "d1000000-0000-4000-a000-000000000001",
+  "user_id": "d1000000-0000-4000-8000-000000000003",
+  "device_id": "tablet-marcus",
+  "state": "checked_in",
+  "out": {
+   "day": -19,
+   "time": "07:30"
+  },
+  "recalled": null,
+  "checkin": {
+   "id": "d1000000-0000-4000-a000-000000000101",
+   "received": {
+    "day": -19,
+    "time": "16:10"
+   },
+   "outcome": "applied",
+   "problems": [],
+   "done_day": -19,
+   "time_entries": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000201",
+     "day": -19,
+     "minutes": 90
+    },
+    {
+     "id": "d1000000-0000-4000-a000-000000000202",
+     "day": -19,
+     "minutes": 30
+    }
+   ],
+   "notes": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000301",
+     "body": "Work finished and tested.",
+     "written": {
+      "day": -19,
+      "time": "15:55"
+     }
+    }
+   ],
+   "photos": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000401",
+     "taken": {
+      "day": -19,
+      "time": "15:50"
+     },
+     "caption": "Finished part"
+    }
+   ]
+  }
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1352,
+  "checkout_id": "d1000000-0000-4000-a000-000000000002",
+  "user_id": "d1000000-0000-4000-8000-000000000004",
+  "device_id": "tablet-sofia",
+  "state": "recalled",
+  "out": {
+   "day": -2,
+   "time": "07:45"
+  },
+  "recalled": {
+   "day": -2,
+   "time": "10:15",
+   "by": "d1000000-0000-4000-8000-000000000002",
+   "reason": "Customer moved the visit."
+  },
+  "checkin": {
+   "id": "d1000000-0000-4000-a000-000000000102",
+   "received": {
+    "day": -2,
+    "time": "15:20"
+   },
+   "outcome": "needs_review",
+   "problems": [
+    "recalled"
+   ],
+   "done_day": -2,
+   "time_entries": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000203",
+     "day": -2,
+     "minutes": 45
+    }
+   ],
+   "notes": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000302",
+     "body": "Belt tracking checked before the call came. Nothing replaced.",
+     "written": {
+      "day": -2,
+      "time": "11:05"
+     }
+    }
+   ],
+   "photos": [
+    {
+     "id": "d1000000-0000-4000-a000-000000000402",
+     "taken": {
+      "day": -2,
+      "time": "10:50"
+     },
+     "caption": "Belt before"
+    }
+   ]
+  }
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1358,
+  "checkout_id": "d1000000-0000-4000-a000-000000000003",
+  "user_id": "d1000000-0000-4000-8000-000000000004",
+  "device_id": "tablet-sofia",
+  "state": "recalled",
+  "out": {
+   "day": -1,
+   "time": "07:40"
+  },
+  "recalled": {
+   "day": -1,
+   "time": "08:05",
+   "by": "d1000000-0000-4000-8000-000000000002",
+   "reason": "Taken out by mistake."
+  },
+  "checkin": null
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "number": 1003,
+  "checkout_id": "d2000000-0000-4000-a000-000000000001",
+  "user_id": "d2000000-0000-4000-8000-000000000002",
+  "device_id": "tablet-otto",
+  "state": "checked_in",
+  "out": {
+   "day": -19,
+   "time": "08:00"
+  },
+  "recalled": null,
+  "checkin": {
+   "id": "d2000000-0000-4000-a000-000000000101",
+   "received": {
+    "day": -19,
+    "time": "17:00"
+   },
+   "outcome": "applied",
+   "problems": [],
+   "done_day": -19,
+   "time_entries": [
+    {
+     "id": "d2000000-0000-4000-a000-000000000201",
+     "day": -19,
+     "minutes": 150
+    }
+   ],
+   "notes": [
+    {
+     "id": "d2000000-0000-4000-a000-000000000301",
+     "body": "Work finished and tested.",
+     "written": {
+      "day": -19,
+      "time": "16:40"
+     }
+    }
+   ],
+   "photos": [
+    {
+     "id": "d2000000-0000-4000-a000-000000000401",
+     "taken": {
+      "day": -19,
+      "time": "16:35"
+     },
+     "caption": "Pump running"
+    }
+   ]
+  }
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "number": 1004,
+  "checkout_id": "d2000000-0000-4000-a000-000000000002",
+  "user_id": "d2000000-0000-4000-8000-000000000002",
+  "device_id": "tablet-otto",
+  "state": "recalled",
+  "out": {
+   "day": -1,
+   "time": "07:30"
+  },
+  "recalled": {
+   "day": -1,
+   "time": "09:00",
+   "by": "d2000000-0000-4000-8000-000000000001",
+   "reason": "Customer moved the visit."
+  },
+  "checkin": null
+ }
+]$json$::jsonb;
+begin
+  -- The packet holds what jobs_check_out sends, with the same keys.
+  insert into public.job_checkouts (id, client_id, job_id, user_id, device_id, work_on, packet, state,
+                                    checked_out_at, checked_in_at, recalled_at, recalled_by, recall_reason)
+  select (r ->> 'checkout_id')::uuid, j.client_id, j.id, u.id, r ->> 'device_id', a.work_on,
+         jsonb_build_object(
+           'checkout_id', (r ->> 'checkout_id')::uuid, 'job_id', j.id, 'client_id', j.client_id,
+           'user_id', u.id, 'person_name', u.full_name, 'device_id', r ->> 'device_id',
+           'work_on', a.work_on, 'start_time', a.start_time, 'expected_minutes', a.expected_minutes,
+           'job_number', j.number, 'description', j.description, 'due_on', j.due_on, 'job_type', t.name,
+           'certifications', coalesce((select jsonb_agg(k.name order by k.name)
+                                       from public.job_type_certifications tc
+                                       join public.certification_kinds k on k.id = tc.kind_id
+                                       where tc.job_type_id = t.id), '[]'::jsonb),
+           'customer', c.name, 'customer_contact', c.contact_name, 'customer_phone', c.phone,
+           'site', jsonb_build_object('name', s.name, 'street', s.street, 'city', s.city,
+                                      'province', s.province, 'postal_code', s.postal_code),
+           'machine', case when e.id is null then null
+                           else jsonb_build_object('name', e.name, 'make', e.make, 'model', e.model, 'serial', e.serial) end,
+           'checked_out_at', pg_temp.shop_at(j.client_id, r -> 'out')),
+         r ->> 'state',
+         pg_temp.shop_at(j.client_id, r -> 'out'),
+         case when r ->> 'state' = 'checked_in' then pg_temp.shop_at(j.client_id, r -> 'checkin' -> 'received') end,
+         case when r -> 'recalled' <> 'null' then pg_temp.shop_at(j.client_id, r -> 'recalled') end,
+         (r -> 'recalled' ->> 'by')::uuid,
+         r -> 'recalled' ->> 'reason'
+  from jsonb_array_elements(src) r
+  join public.jobs j on j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'number')::int
+  join public.users u on u.id = (r ->> 'user_id')::uuid and u.client_id = j.client_id
+  join public.assignments a on a.job_id = j.id
+  join public.job_types t on t.id = j.job_type_id
+  join public.customers c on c.id = j.customer_id
+  join public.customer_sites s on s.id = j.site_id
+  left join public.customer_equipment e on e.id = j.equipment_id
+  order by r ->> 'client_id', (r ->> 'number')::int;
+
+  -- problems: "recalled" is jobs_check_in's sentence, with the shop's recall day.
+  insert into public.job_checkins (id, client_id, checkout_id, received_at, outcome, problems, done_on)
+  select (r -> 'checkin' ->> 'id')::uuid, co.client_id, co.id,
+         pg_temp.shop_at(co.client_id, r -> 'checkin' -> 'received'), r -> 'checkin' ->> 'outcome',
+         coalesce((select array_agg(case p.word
+                     when 'recalled' then format('This job was recalled on %s before this work arrived.',
+                       to_char((co.recalled_at at time zone cl.time_zone)::date, 'Mon FMDD, YYYY'))
+                     end order by p.n)
+                   from jsonb_array_elements_text(r -> 'checkin' -> 'problems') with ordinality p (word, n)), '{}'),
+         (now() at time zone cl.time_zone)::date + (r -> 'checkin' ->> 'done_day')::int
+  from jsonb_array_elements(src) r
+  join public.job_checkouts co on co.id = (r ->> 'checkout_id')::uuid
+  join public.clients cl on cl.id = co.client_id
+  where r -> 'checkin' <> 'null';
+
+  insert into public.job_time_entries (id, client_id, job_id, checkin_id, user_id, work_on, minutes)
+  select (x ->> 'id')::uuid, co.client_id, co.job_id, (r -> 'checkin' ->> 'id')::uuid, co.user_id,
+         (now() at time zone cl.time_zone)::date + (x ->> 'day')::int, (x ->> 'minutes')::int
+  from jsonb_array_elements(src) r
+  cross join jsonb_array_elements(r -> 'checkin' -> 'time_entries') x
+  join public.job_checkouts co on co.id = (r ->> 'checkout_id')::uuid
+  join public.clients cl on cl.id = co.client_id
+  where r -> 'checkin' <> 'null';
+
+  insert into public.job_notes (id, client_id, job_id, checkin_id, user_id, body, written_at)
+  select (x ->> 'id')::uuid, co.client_id, co.job_id, (r -> 'checkin' ->> 'id')::uuid, co.user_id,
+         x ->> 'body', pg_temp.shop_at(co.client_id, x -> 'written')
+  from jsonb_array_elements(src) r
+  cross join jsonb_array_elements(r -> 'checkin' -> 'notes') x
+  join public.job_checkouts co on co.id = (r ->> 'checkout_id')::uuid
+  where r -> 'checkin' <> 'null';
+
+  -- storage_path as jobs_check_in makes it; the files themselves are not in storage.
+  insert into public.job_photos (id, client_id, job_id, checkin_id, user_id, storage_path, taken_at, caption)
+  select (x ->> 'id')::uuid, co.client_id, co.job_id, (r -> 'checkin' ->> 'id')::uuid, co.user_id,
+         format('%s/%s/%s.jpg', co.client_id, co.job_id, (x ->> 'id')::uuid),
+         pg_temp.shop_at(co.client_id, x -> 'taken'), x ->> 'caption'
+  from jsonb_array_elements(src) r
+  cross join jsonb_array_elements(r -> 'checkin' -> 'photos') x
+  join public.job_checkouts co on co.id = (r ->> 'checkout_id')::uuid
+  where r -> 'checkin' <> 'null';
+end
+$load$;
