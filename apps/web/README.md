@@ -60,6 +60,31 @@ active. Contact HorseBenchSuite."
   on touch, in the bottom area above the menu, bottom right in thumb reach (bottom left when
   left-handed, `hbs.hand`) (§6). FormPage, ListPage and DetailPage all use it.
 
+## The offline app (slice (j), jobs Phase 2 "The tablet")
+
+- **Installs and opens with no signal.** `public/manifest.webmanifest` + `public/icon.svg` make it
+  installable; `public/sw.js` keeps the app's own files (same origin only; nothing from the
+  database, directory or storage) network-first, and every page address falls back to the saved
+  `/` with no signal. `src/lib/offline/install.ts` registers it and hands it the files the first
+  page already loaded, so one online visit is enough.
+- **Signed in with no signal.** `session.tsx` saves the person, business, role, modules and setup
+  steps after each online sign-in (`hbs.offline-me`). Starting with no signal, and the session
+  saved here is that same person's: the app opens signed in with `state.offline === true`. When
+  the signal comes back it connects again from scratch (hosted: a fresh directory lookup). A real
+  refusal or sign-out forgets the saved copy.
+- **The offline store** (`src/lib/offline/`, `@/lib/offline`; shape agreed with jobs by mail
+  2026-12-07): `useOffline()` (online, jobs, unsynced, syncing, lastSync), `takeOut`, `addTime`,
+  `addNote`, `addPhoto` (shrunk to 2000 px long side, JPEG), `photoUrl`, `finish`, `syncNow`,
+  `isPhone`, `deviceId`. Kept in IndexedDB `hbs-offline` (jobs, photos, answers). Every item id is
+  made on the device. Sync: photos to `job-photos` (`<client_id>/<job_id>/<id>.jpg`, "already
+  exists" counts as uploaded), then `jobs_check_in`; the answer is saved and the local copies
+  deleted in one IndexedDB write, never before. A refusal keeps everything. Recalls are read from
+  jobs' `jobs_my_checkout_state_v1`. It syncs on app open, when the signal comes back, after
+  Finish, and every 30 s while anything waits; one sync at a time across tabs (Web Locks).
+- **Sign-out is refused** while a job is still on the tablet or holds unanswered work: "1 job
+  isn't synced yet. Connect to the internet first." (the plural is new wording, for Derek).
+- The field screens themselves are jobs' (`/m/jobs/tablet`, inside `JobsRoutes`).
+
 ## Run it (local stack only)
 
 From the repo root, once: `npm install` (pins the Supabase CLI), `npx supabase start`, copy
