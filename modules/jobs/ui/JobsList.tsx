@@ -90,11 +90,24 @@ export function JobsList() {
     return state.data.rows.filter((r) => shown(r) && matchesSearch(r, search));
   }, [state, search, status]);
 
-  const actions = canChange ? (
-    <Button variant="main" onClick={() => void navigate(paths.addJob)}>
-      Add job
+  // "My jobs" (SPEC Phase 2 "Field screens"): the menu has one item per module, so the field
+  // screen is reached from here. Everyone gets it: a tech's only way there, and an office person
+  // can be assigned jobs too.
+  const myJobs = (
+    <Button data-testid="go-my-jobs" onClick={() => void navigate(paths.tablet)}>
+      My jobs
     </Button>
-  ) : null;
+  );
+  const actions = (
+    <>
+      {myJobs}
+      {canChange ? (
+        <Button variant="main" onClick={() => void navigate(paths.addJob)}>
+          Add job
+        </Button>
+      ) : null}
+    </>
+  );
 
   if (state.status !== "ready") {
     return (

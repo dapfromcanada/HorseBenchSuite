@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.3.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) merged; slice (j) field screens and office additions built on `jobs/phase2` (shell's store d129cb9 and scheduling's RecallDialog 23b4f04 merged in) · **Last verified against code:** branch `jobs/phase2`, slice (j) field screens commit (2026-12-07)
+**Version:** 0.3.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) merged; slice (j) field screens and office additions built on `jobs/phase2` (shell's store d129cb9 and scheduling's RecallDialog 23b4f04 merged in) · **Last verified against code:** branch `jobs/phase2`, My jobs link commit (2026-12-07)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -119,7 +119,7 @@ page says "We couldn't load the schedule." (never a blank that reads as "nobody"
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
-| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); Add job | List | `JobsList.tsx` |
+| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); "My jobs" button for everyone (to `/m/jobs/tablet`: the menu has one item per module, so this is how a tech reaches the field screen); Add job | List | `JobsList.tsx` |
 | Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; scheduled: "Assigned" (person, day, red "Problem" badge). Open: Cancel job, Edit job, Schedule. Scheduled: Cancel job (via `scheduling_cancel_job`), Take off schedule (asks), Edit job, Move, Mark done. Cancel asks ("Cancel job" / "Keep job"). **Out** (`checked_out`): badge "Out", side panel "Out: Out on Tom Kowalczyk's tablet since Dec 9, 2026" (`jobs_checkout_v1`, the shop's date) and Assigned; the only button is Recall (admin/office), which opens scheduling's `RecallDialog` (`@modules/scheduling/ui`; its words, its Reason box, `scheduling_recall`). A red "Needs review" badge beside the status while any check-in needs review | Detail | `JobPage.tsx` |
 | Job page, **Field work** tab: applied time (h/min on day), notes (with the shop's date), photos (signed links from `job-photos`); each needs-review check-in apart with its red badge, its reasons and its items, and Reviewed (asks, optional note, `jobs_review_field_work`); a reviewed one shows "Reviewed on ..." and its note | Detail tab | `FieldWork.tsx` |
 | Mark done (`/m/jobs/job/:jobId/done`): who is assigned for which day; done date (the shop's today by default, shown), time worked (hours, minutes), note; the database's refusal in the error box, nothing saved | Form | `MarkDone.tsx` |
@@ -183,3 +183,4 @@ each message is word for word in the migration).
 - 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)
 - 2026-12-07: slice (j), office part: Jobs list "Out" badge and "Needs review" filter; Job page "Out on ... since ...", Recall (stand-in for scheduling's dialog), red "Needs review" badge, Field work tab with Reviewed; view `jobs_my_checkout_state_v1` for the tablet's sync (test `checkout_state.sql`)
 - 2026-12-07: slice (j), field screens: My jobs and the job on the tablet on shell's offline store (merged d129cb9), offline banner; Recall now scheduling's `RecallDialog` (merged 23b4f04); version 0.3.0
+- 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
