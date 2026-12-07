@@ -163,6 +163,10 @@ None right now. Answered (Derek, 2026-12-05): statuses open, scheduled, done, ca
   until Derek approves it
 - 2026-12-07: Phase 2 part approved by Derek, with the recommended answers to Q1 to Q4.
   Changes from here on need his OK and a dated line here
+- 2026-12-07: eight rule rows added after "Every photo arrived" with their words, found by the
+  jobs session in slice (i) (Derek approved); plus the recall-reason row (finding 57). Test
+  `jobs_status` 30's "odd" status changes from `checked_out` (now valid) to `paused` (Derek agreed
+  the expected answer was wrong)
 
 ---
 
@@ -245,6 +249,13 @@ folder; app users can't delete. The isolation test covers it.
 | Certified on the done day | Check fails for `done_on` | Saved, needs review, with mark done's sentence ("…Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.") |
 | Recalled before it synced | Check-out is `recalled` | Saved, needs review: "This job was recalled on Dec 9, 2026 before this work arrived." |
 | Every photo arrived | A listed photo isn't in storage | Whole check-in refused (nothing saved, all kept on the tablet): "A photo didn't upload. It will try again." |
+| Field work only through check-in | Any direct app write to the five tables | "Field work is saved only by taking a job out and checking it in." |
+| A device id | Check-out with a blank device id | "This device has no id. Reload the app and try again." |
+| A check-in id | Check-in without an id | "This check-in has no id. Update the app and try again." |
+| Real time and notes | Time entry of 0 minutes or less; an empty note (whole check-in refused) | "Each time entry needs more than 0 minutes." / "A note can't be empty." |
+| Checked in once | A second, different check-in for a check-out already applied | Saved, needs review: "This job was already checked in before this work arrived." |
+| Review only what needs it, once | Review of an applied check-in; review twice | "This check-in doesn't need review." / "This check-in is already reviewed." |
+| A recall reason, at the source too | `jobs_mark_recalled` with a blank reason (finding 57) | scheduling's "Say why you're recalling it." |
 
 ## The tablet (built by shell, screens by jobs)
 
