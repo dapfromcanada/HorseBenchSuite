@@ -138,6 +138,13 @@ select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya
 select throws_ok(format('select public.jobs_mark_recalled(%L, %L)', pg_temp.j('b'), 'Not out'),
                  '23514', 'This job isn''t out on a tablet.', 'recalling a job that isn''t out is refused');
+-- Finding 57: a reason is required here too, not only in scheduling_recall (office could call this directly).
+select throws_ok(format('select public.jobs_mark_recalled(%L, %L)', pg_temp.j('a'), '   '),
+                 '23514', 'Say why you''re recalling it.', 'a blank reason is refused');
+select throws_ok(format('select public.jobs_mark_recalled(%L, null)', pg_temp.j('a')),
+                 '23514', 'Say why you''re recalling it.', 'no reason is refused');
+select results_eq(format($$select c.state, j.status from public.job_checkouts c join public.jobs j on j.id = c.job_id where c.job_id = %L$$, pg_temp.j('a')),
+                  $$values ('out'::text, 'checked_out'::text)$$, 'after those: the check-out is still out, the job still checked_out');
 select lives_ok(format('select public.jobs_mark_recalled(%L, %L)', pg_temp.j('a'), '  Customer called  '), 'Priya recalls job a');
 select is((select status from public.jobs where id = pg_temp.j('a')), 'scheduled', 'job a is scheduled again');
 select results_eq(format($$select state, recall_reason, recalled_by from public.job_checkouts where job_id = %L$$, pg_temp.j('a')),
