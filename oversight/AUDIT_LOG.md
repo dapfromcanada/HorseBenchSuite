@@ -581,3 +581,44 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
   7/7, 63/63 (slice i; probe 18 corrected to expect a refusal); known-answer 14 checks, 0
   failed, 7 real, 7 stub (exit 1). Derek approved the 8 words, test 30 (`paused`) and the v2 SPEC
   line (`2b3e840`).
+
+## Slice (j): the offline tablet app and screens (shell, jobs, scheduling, customers), checked 2026-12-07
+
+- **First run on `shell/phase2` `9522d05`, overseer's own copy [measured]:** pgTAP 1955 all pass;
+  check_seed 195; Playwright 186 passed, 12 failed (exactly the 12 approved Jobs and Job images
+  waiting for Derek); tools, sync, types, build pass; foundation Python 30; backoffice Python 22;
+  node 48; known-answer 14 checks, 0 failed, 10 real, 4 stub.
+- **New slice (j) probes [measured]: 22 of 22 passed.** `jobs_my_checkout_state_v1`: each tech sees
+  only their own check-outs (Aaron not Sofia's 1351, not Other Shop's 1004); no writes; a tech
+  can't recall; the office can't recall another shop's job or with a blank reason; the seeded out
+  job is frozen; after a recall the tablet's view shows `recalled` with the reason and the shop's
+  own date; Other Shop and anonymous see nothing of Grand River's.
+- **My older probes:** four assumed the slice (i) seed (no job out; out jobs not counted as open).
+  Updated to the new facts: out jobs keep their assignment, count as open (customers `8fc8fc9`),
+  and the seed has exactly 3 out, each with one out check-out. All pass.
+- **Found during integration and fixed before merge:** nothing linked to My jobs (jobs `8a03c95`,
+  a "My jobs" button on the Jobs page, tested); customers' copy of job badges lacked "Out" and
+  its open-jobs count dropped out jobs (`8fc8fc9`); customers' test 9 assumed no seeded out job
+  (`030d393`, counts against the seed, same proof); the service worker missed cached scripts
+  offline because of `Vary: Origin` (shell).
+- **Derek approved** 2026-12-07: 12 changed, 18 new, 8 field baselines, and the new words
+  (`84b43e6`). The 12 committed baselines are byte-identical to the approved copies [measured].
+- **Slice (j) merged** 2026-12-07 (`06c3132`, from `shell/phase2` `aaa8c23`) [measured on that
+  commit]: pgTAP 30 files, 1955, all pass; check_seed 195; Playwright 204 passed, 6 skipped by
+  design (field screens not on desktop; take out only on a tablet), 0 failed; tools OK; sync, types,
+  build pass; foundation Python 30; backoffice Python 22; node 48; probes 38/38, 44/44, 49/49, 7/7,
+  63/63, 22/22; known-answer 14 checks, 0 failed, 10 real, 4 stub (exit 1).
+
+58. **[confirmed]** The jobs Phase 2 SPEC asks for field screens in the "Shop floor skin"; no
+    such skin is built (jobs and shell both say so). **Open:** shell to build the skin per
+    `GUI_Standards.md`, then jobs' field screenshots retaken for Derek.
+59. **[confirmed by shell]** A tablet on Wi-Fi with no internet reports itself online, so the app
+    shows Sign in's "can't reach the server" instead of opening offline. Not a wrong OK (no work
+    is lost or let through), but a tech in a barn with a dead router can't start. **Open:** needs a
+    decision on how to test for real internet (Derek's call when it comes up).
+60. **[confirmed]** `GUI_Standards.md` section 9 names the offline banner as a shared component;
+    it lives in jobs (`OfflineBanner`) by shell and jobs' agreement. **Open:** move it to
+    `components/app` when a second module needs it.
+61. **[measured by jobs]** Jobs list: the search row sits inside the intro `<p>` (React warns "div
+    cannot be a descendant of p"). Pre-existing. **Open:** jobs to fix with its next screenshot
+    retake (moves the approved Jobs image, so Derek sees it then).
