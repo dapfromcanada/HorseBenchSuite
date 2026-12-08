@@ -376,6 +376,59 @@ for (const scheme of SCHEMES) {
       }
     });
 
+    // ---- jobs' field screens (jobs SPEC Phase 2 Tests row "Screens: Field screens"), written by
+    // jobs to sit inside the `for (const scheme of SCHEMES) { test.describe(...) }` block. Uses
+    // this file's signInAs, settle, daysAndDateFields, jobId and recallIfOut. Same screens as
+    // Derek's approved tablet-my-jobs, phone-my-jobs, tablet-job and tablet-finish-dialog
+    // (2026-12-07). Tom Kowalczyk has one scheduled job in the seed, 1354; the take-out is
+    // undone in a finally with the real recall, so 1354 is Scheduled again, same person and day.
+    // Nothing day-dependent is left unmasked: dates read "[date]", the date box is masked; these
+    // screens show no device id or sync time.
+
+    test(`my jobs, a tech (${scheme})`, async ({ page }) => {
+      const project = test.info().project.name;
+      test.skip(project === "screens-desktop", "a field screen: tablet and phone");
+      await signInAs(page, "tom.kowalczyk@grandriver.test");
+      await page.goto("/m/jobs/tablet");
+      await settle(page, "screen-my-jobs");
+      await expect(page.getByTestId("offline-banner")).toHaveText(/Online/);
+      if (project === "screens-phone") {
+        await expect(page.getByTestId("use-tablet")).toHaveText("Use a tablet to take a job out. On a phone, mark it done online.");
+        await expect(page.getByRole("button", { name: "Take out" })).toHaveCount(0);
+      } else {
+        await expect(page.getByTestId("scheduled-job-card")).toHaveCount(1);
+        await expect(page.getByTestId("scheduled-job-card")).toContainText("1354");
+        await expect(page.getByRole("button", { name: "Take out" })).toBeVisible();
+      }
+      await expect(page).toHaveScreenshot(`my-jobs-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`the job on the tablet (${scheme})`, async ({ page }) => {
+      test.skip(test.info().project.name !== "screens-tablet", "taking a job out is for a tablet");
+      const id = await jobId(1354);
+      await signInAs(page, "tom.kowalczyk@grandriver.test");
+      await page.goto("/m/jobs/tablet");
+      await settle(page, "screen-my-jobs");
+      try {
+        await page.getByTestId("scheduled-job-card").filter({ hasText: "1354" }).getByRole("button", { name: "Take out" }).click();
+        await settle(page, "screen-tablet-job");
+        await expect(page.getByText("Conveyor belt replacement").first()).toBeVisible();
+        await expect(page.getByTestId("offline-banner")).toHaveText(/Online/);
+        await expect(page).toHaveScreenshot(`tablet-job-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+
+        await page.getByRole("button", { name: "Finish job" }).click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toContainText("Finish job 1354?");
+        await expect(dialog.getByLabel("Done day")).toBeVisible();
+        await expect(page).toHaveScreenshot(`tablet-finish-${scheme}.png`, { mask: await daysAndDateFields(page) });
+        await dialog.getByRole("button", { name: "Keep working" }).click();
+        await expect(dialog).toHaveCount(0);
+      } finally {
+        await recallIfOut(id);
+        expect(await jobStatus(id)).toBe("scheduled");
+      }
+    });
+
     test(`home (${scheme})`, async ({ page }) => {
       await page.goto("/sign-in");
       await page.getByLabel("Email").fill(PEOPLE.priya.email);
