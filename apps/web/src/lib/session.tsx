@@ -9,8 +9,11 @@ import {
   mode,
   NOT_ACTIVE_MESSAGE,
   onClientChange,
+  restartConnection,
+  savedSessionUserId,
   startConnection,
 } from "./supabase";
+import { clearAnswers, setConnection, startOfflineStore, unsyncedCount } from "./offline/store";
 
 /**
  * Who is signed in, and to which business.
@@ -27,7 +30,28 @@ import {
  *
  * Hosted: the session's email must be the email the directory was asked about; otherwise the
  * session is dropped without asking that server anything.
+ *
+ * No signal (slice (j), the offline app): a tablet must open with no signal. After every online
+ * sign-in the person, business, role, modules and setup steps are saved in this browser
+ * (hbs.offline-me). When the app starts and can't reach the server, and the session saved here is
+ * that same person's, the app opens signed in with `offline: true`: the field screens work from
+ * the offline store; anything that needs the database shows "We can't reach the server". Nothing
+ * is decided from the saved copy: when the signal comes back the app connects again from scratch
+ * (hosted: a fresh directory lookup) and loads everything from the database. A real refusal or a
+ * sign-out forgets the saved copy.
+ *
+ * Sign-out is refused while the offline store holds work the server hasn't answered:
+ * "1 job isn't synced yet. Connect to the internet first."
  */
+
+export const SAVED_ME_KEY = "hbs.offline-me";
+
+/** modules/jobs/SPEC.md, "The tablet". The plural is new wording (listed for Derek). */
+export function unsyncedSignOutMessage(count: number): string {
+  return count === 1
+    ? "1 job isn't synced yet. Connect to the internet first."
+    : `${count} jobs aren't synced yet. Connect to the internet first.`;
+}
 
 export const DISABLED_MESSAGE = "This account is turned off. Ask your admin.";
 export const NO_ACCOUNT_MESSAGE = "This account isn't set up yet. Ask your admin.";
@@ -60,7 +84,37 @@ export type SetupStep = {
 type State =
   | { status: "loading" }
   | { status: "signed-out"; notice: string | null }
-  | { status: "signed-in"; me: Me; session: Session; modules: MyModule[]; setup: SetupStep[] };
+  | { status: "signed-in"; me: Me; session: Session | null; modules: MyModule[]; setup: SetupStep[]; offline: boolean };
+
+type SavedMe = { userId: string; me: Me; modules: MyModule[]; setup: SetupStep[] };
+
+function saveMe(saved: SavedMe): void {
+  try {
+    window.localStorage.setItem(SAVED_ME_KEY, JSON.stringify(saved));
+  } catch {
+    // no storage: the app just can't open offline
+  }
+}
+
+function forgetMe(): void {
+  try {
+    window.localStorage.removeItem(SAVED_ME_KEY);
+  } catch {
+    // nothing saved
+  }
+}
+
+/** The saved copy, only when the session saved in this browser is the same person's. */
+function savedMe(): SavedMe | null {
+  try {
+    const raw = window.localStorage.getItem(SAVED_ME_KEY);
+    const saved = raw ? (JSON.parse(raw) as SavedMe) : null;
+    const uid = savedSessionUserId();
+    return saved && uid && saved.userId === uid && saved.me?.userId === uid ? saved : null;
+  } catch {
+    return null;
+  }
+}
 
 /** True while any required setup step isn't done (Home's "Finish setting up"). */
 export function setupUnfinished(setup: readonly SetupStep[]): boolean {
@@ -69,7 +123,8 @@ export function setupUnfinished(setup: readonly SetupStep[]): boolean {
 
 type SessionApi = {
   state: State;
-  signOut: () => Promise<void>;
+  /** Resolves to null when signed out, or the sentence saying why it was refused. */
+  signOut: () => Promise<string | null>;
   clearNotice: () => void;
   refreshSetup: () => Promise<void>;
 };
@@ -149,8 +204,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let current = 0;
     let unsubscribe: (() => void) | null = null;
 
-    const signedOut = (notice: string | null) =>
+    startOfflineStore();
+    let offlineNow = false;
+
+    const signedOut = (notice: string | null) => {
+      offlineNow = false;
+      setConnection(null, null);
       setState((s) => ({ status: "signed-out", notice: notice ?? (s.status === "signed-out" ? s.notice : null) }));
+    };
+
+    /**
+     * No signal: open signed in from the saved copy. Only when the device itself has no
+     * connection (navigator.onLine false); a server that can't be reached while the device is
+     * online keeps the usual "We can't reach the server" on Sign in (e2e.spec.ts).
+     */
+    const openOffline = (): boolean => {
+      if (navigator.onLine) return false;
+      const saved = savedMe();
+      if (!saved) return false;
+      offlineNow = true;
+      setConnection(null, saved.userId);
+      setState({ status: "signed-in", me: saved.me, session: null, modules: saved.modules, setup: saved.setup, offline: true });
+      return true;
+    };
 
     const settle = async (client: SupabaseClient, session: Session | null) => {
       const mine = ++current;
@@ -162,7 +238,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (mode.kind === "hosted" && (session.user.email ?? "").toLowerCase() !== connectedEmail()) {
         await client.auth.signOut({ scope: "local" });
         forgetSavedSession();
-        if (mine === current) setState({ status: "signed-out", notice: WRONG_PLACE_MESSAGE });
+        forgetMe();
+        if (mine === current) signedOut(WRONG_PLACE_MESSAGE);
         return;
       }
       try {
@@ -170,20 +247,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (mine !== current || client !== currentClient()) return;
         if ("notice" in loaded) {
           await client.auth.signOut({ scope: "local" });
-          setState({ status: "signed-out", notice: loaded.notice });
+          forgetMe();
+          signedOut(loaded.notice);
           return;
         }
-        setState({ status: "signed-in", me: loaded.me, session, modules: loaded.modules, setup: loaded.setup });
+        saveMe({ userId: loaded.me.userId, me: loaded.me, modules: loaded.modules, setup: loaded.setup });
+        offlineNow = false;
+        setConnection(client, loaded.me.userId);
+        setState({ status: "signed-in", me: loaded.me, session, modules: loaded.modules, setup: loaded.setup, offline: false });
       } catch (e) {
         if (mine !== current) return;
         // Couldn't reach the database (no signal, or the page was left mid-load): keep the saved
-        // session so the next try needs no new sign-in. Only a real refusal signs the person out.
+        // session so the next try needs no new sign-in. Open offline if this person was signed in
+        // here before. Only a real refusal signs the person out.
         if (isNetworkFailure(e)) {
-          setState({ status: "signed-out", notice: CANT_REACH_MESSAGE });
+          if (!openOffline()) signedOut(CANT_REACH_MESSAGE);
           return;
         }
         await client.auth.signOut({ scope: "local" });
-        setState({ status: "signed-out", notice: "We couldn't load your account. Try signing in again." });
+        forgetMe();
+        signedOut("We couldn't load your account. Try signing in again.");
       }
     };
 
@@ -211,23 +294,54 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
 
     const stopWatching = onClientChange(listen);
-    void startConnection().then(({ notice }) => {
-      if (!alive) return;
-      const client = currentClient();
-      if (client) listen(client);
-      if (!client || notice) signedOut(notice);
-    });
+    const begin = (start: () => Promise<{ notice: string | null }>) =>
+      void start().then(async ({ notice }) => {
+        if (!alive) return;
+        const client = currentClient();
+        // Hosted with no signal: the directory couldn't be asked. Open offline if we can.
+        if (notice === CANT_REACH_MESSAGE && openOffline()) return;
+        if (client) listen(client);
+        if (!client || notice) {
+          signedOut(notice);
+          return;
+        }
+        // A fresh start after being offline: the auth listener won't fire again, so settle now.
+        if (start === restartConnection) {
+          const { data } = await client.auth.getSession();
+          await settle(client, data.session);
+        }
+      });
+    begin(startConnection);
+
+    // The signal came back while the app was open offline: connect again from scratch.
+    const onOnline = () => {
+      if (offlineNow) begin(restartConnection);
+    };
+    window.addEventListener("online", onOnline);
 
     return () => {
       alive = false;
       stopWatching();
       unsubscribe?.();
+      window.removeEventListener("online", onOnline);
     };
   }, []);
 
-  const signOut = useCallback(async () => {
-    await currentClient()?.auth.signOut();
+  const signOut = useCallback(async (): Promise<string | null> => {
+    const waiting = unsyncedCount();
+    if (waiting > 0) return unsyncedSignOutMessage(waiting);
+    await clearAnswers().catch(() => undefined);
+    forgetMe();
+    const client = currentClient();
+    if (client) {
+      // With no signal the server can't be told; signing out on this device is what matters.
+      const { error } = await client.auth.signOut();
+      if (error) await client.auth.signOut({ scope: "local" });
+    }
+    forgetSavedSession();
+    setConnection(null, null);
     setState({ status: "signed-out", notice: null });
+    return null;
   }, []);
   const clearNotice = useCallback(() => {
     setState((s) => (s.status === "signed-out" ? { ...s, notice: null } : s));

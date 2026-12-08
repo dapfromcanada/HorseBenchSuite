@@ -4,11 +4,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { installOfflineApp } from "./lib/offline/install";
 import { SessionProvider } from "./lib/session";
 import { startTheme } from "./lib/theme";
 import "./styles/index.css";
 
 startTheme();
+installOfflineApp();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");

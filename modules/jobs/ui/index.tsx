@@ -4,6 +4,7 @@ import { JobPage } from "./JobPage";
 import { JobsList } from "./JobsList";
 import { MarkDone } from "./MarkDone";
 import { JobTypeForm, JobTypes } from "./JobTypes";
+import { MyJobs, TabletJob } from "./Tablet";
 
 /**
  * jobs' screens, for the app shell (apps/web) to import as "@modules/jobs/ui".
@@ -24,6 +25,10 @@ import { JobTypeForm, JobTypes } from "./JobTypes";
  *   /m/jobs/types                Job types (List page) + the first job number; the setup step's screen
  *   /m/jobs/types/new            Add job type (Form; admin, office)
  *   /m/jobs/types/:typeId        Edit job type (Form; admin, office)
+ *   /m/jobs/tablet               My jobs (field screen: jobs on this tablet, and mine to take out)
+ *   /m/jobs/tablet/:checkoutId   The job on the tablet (Add time, Add note, Take photo, Finish job)
+ *   The field screens read and write only shell's offline store (@/lib/offline), so they open
+ *   with no signal; seam agreed by mail with shell 2026-12-07.
  */
 export function JobsRoutes() {
   return (
@@ -36,6 +41,8 @@ export function JobsRoutes() {
       <Route path="types" element={<JobTypes />} />
       <Route path="types/new" element={<JobTypeForm />} />
       <Route path="types/:typeId" element={<JobTypeForm />} />
+      <Route path="tablet" element={<MyJobs />} />
+      <Route path="tablet/:checkoutId" element={<TabletJob />} />
       <Route path="*" element={<Navigate to="/m/jobs" replace />} />
     </Routes>
   );
@@ -47,3 +54,4 @@ export { JobPage } from "./JobPage";
 export { JobForm } from "./JobForm";
 export { MarkDone } from "./MarkDone";
 export { JobTypes, JobTypeForm } from "./JobTypes";
+export { MyJobs, OfflineBanner, TabletJob } from "./Tablet";

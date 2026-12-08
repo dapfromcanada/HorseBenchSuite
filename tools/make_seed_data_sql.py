@@ -32,8 +32,10 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
 - jobs field work (Phase 2 slice (i)): field_work.json -> job_checkouts, job_checkins,
   job_time_entries, job_notes, job_photos, inserted directly as jobs_check_out / jobs_check_in /
   recall leave them (ids fixed, as a tablet makes them; times are the shop's clock on the seed
-  day + offset). No job changes status: applied check-ins are on done jobs (their done day,
-  minutes and person), recalled check-outs on scheduled jobs. No photo files in storage.
+  day + offset). Applied check-ins are on done jobs (their done day, minutes and person),
+  recalled check-outs on scheduled jobs. Slice (j): a check-out with state "out" (no check-in) is
+  on the person's tablet now, so its job moves from scheduled to checked_out (jobs.json keeps
+  "scheduled"). No photo files in storage.
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -272,8 +274,9 @@ order by r ->> 'client_id', (r ->> 'number')::int;
 
 -- ---------------------------------------------------------------------------- field work (jobs)
 -- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
--- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users); no job
--- changes status (an applied check-in is on a done job, a recalled check-out on a scheduled one).
+-- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users). An
+-- applied check-in is on a done job and a recalled check-out on a scheduled one; a job "out" now
+-- (state out, no check-in) moves from scheduled to checked_out at the end.
 -- A day and a time ({{"day": -2, "time": "10:15"}}) is that clock time on the shop's own date + day.
 create function pg_temp.shop_at(client uuid, at jsonb) returns timestamptz
 language sql stable set search_path = '' as $f$
@@ -362,6 +365,12 @@ begin
   cross join jsonb_array_elements(r -> 'checkin' -> 'photos') x
   join public.job_checkouts co on co.id = (r ->> 'checkout_id')::uuid
   where r -> 'checkin' <> 'null';
+
+  -- Out on a tablet now (slice (j)): the job moves from scheduled to checked_out, as
+  -- jobs_check_out leaves it.
+  update public.jobs j set status = 'checked_out'
+  from jsonb_array_elements(src) r
+  where r ->> 'state' = 'out' and j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'number')::int;
 end
 $load$;
 """

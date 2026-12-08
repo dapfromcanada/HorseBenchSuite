@@ -1,0 +1,38 @@
+import { useSyncExternalStore } from "react";
+import { getSnapshot, subscribe, type OfflineSnapshot } from "./store";
+
+/**
+ * The offline store, as jobs' field screens use it (seam agreed by mail, slice (j)).
+ * See store.ts for the rules it keeps.
+ */
+export {
+  addNote,
+  addPhoto,
+  addTime,
+  deviceId,
+  finish,
+  isPhone,
+  OfflineError,
+  photoUrl,
+  syncNow,
+  takeOut,
+  type Answer,
+  type Note,
+  type OfflineJob,
+  type OfflineSnapshot,
+  type Packet,
+  type PhotoInfo,
+  type SyncState,
+  type TimeEntry,
+} from "./store";
+export { PHOTO_LONG_SIDE } from "./photo";
+
+/** Everything the field screens show: the jobs on this tablet, sync state, online or not. */
+export function useOffline(): OfflineSnapshot {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/** True while the browser says it has a connection. */
+export function useOnline(): boolean {
+  return useOffline().online;
+}

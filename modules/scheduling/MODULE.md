@@ -1,9 +1,10 @@
 # MODULE: scheduling
 
 **Version:** 0.2.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
-Phase 2 database part built (slice i): recall, and the schedule frozen while a job is out on a
-tablet. Needs jobs' Phase 2 (`20261209300000_jobs_phase2.sql`) merged first; tested on a local
-merge with it. Recall screens (Out badge, Recall dialog) are slice (j), not built ·
+Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
+on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
+`RecallDialog` for jobs' Job page (placed by jobs; its Playwright tests asked of shell). Version
+stays 0.2.0 (the SPEC's Phase 2 number; no database change in slice j) ·
 **Last verified against code:** scheduling/phase2, 2026-12-07 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
@@ -42,7 +43,7 @@ unless that person is active and holds every certification the job type needs, v
 | `scheduling_check_assignment(job_id, on_day)` | → `kind_id`, `kind_name`, `problem`, `expires_on` (people's, in its order), `valid_from`, `user_id`, `person_name`, `message`; `not_assigned` when none; no rows = fine | `jobs_mark_done` |
 | `scheduling_assign(job_id, user_id, work_on, start_time, expected_minutes)` → id | save or move, then `jobs_mark_scheduled` (every save) | Schedule form; known answer 4a-4c |
 | `scheduling_unassign(job_id)`, `scheduling_cancel_job(job_id, reason)` | take off (then `jobs_mark_unscheduled`); cancel (take off, then `jobs_cancel`) | jobs' Job page |
-| `scheduling_recall(job_id, reason)` | admin / office; job `checked_out`; reason required; then `jobs_mark_recalled` (job back to scheduled, same person and day) | Recall dialog (slice j, not built) |
+| `scheduling_recall(job_id, reason)` | admin / office; job `checked_out`; reason required; then `jobs_mark_recalled` (job back to scheduled, same person and day) | `RecallDialog` (on jobs' Job page) |
 | `scheduling_out_sentence(job_id)` | "This job is out on <name>'s tablet. Recall it first." or null | the three writers (internal helper) |
 | `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason` | Schedule form |
 | `scheduling_setup_status()` | (`done` true, `missing` `{}`); no row with nobody signed in. No setup step registered | — |
@@ -67,8 +68,9 @@ unless that person is active and holds every certification the job type needs, v
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge | List page | `ScheduleList.tsx` |
-| Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown) | Form | `ScheduleForm.tsx` |
+| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`) | List page | `ScheduleList.tsx` |
+| Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
+| Recall dialog (jobs' Job page renders it behind its "Recall" button): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
 Routes (`index.tsx`, `SchedulingRoutes` under `/m/scheduling/*`): `/m/scheduling`,
 `/m/scheduling/job/:jobId`. The Job page's pieces are jobs' (agreed by mail 2026-12-06).
@@ -82,6 +84,8 @@ migration's).
 | mail | scheduling → foundation | `foundation_client_today()` | done: `80b66c3`, merged. Inside security definer functions use the `(client_id)` form |
 | mail | scheduling ↔ jobs | `jobs_mark_scheduled` / `_unscheduled` / `_done` | done: `dba3333`, and `1b62531` (mark done's `foundation_client_today(me)`), merged |
 | mail | scheduling → shell | seed assignments (both shops, done jobs too), routes, known answer 4a-4c | done in shell's `af9b1ef`; re-take the Schedule phone images after the search row change |
+| mail | scheduling ↔ jobs | Recall on the Job page: jobs' "Recall" button renders scheduling's `RecallDialog`; "Out" badge tone `todo` in both lists | agreed 2026-12-07; jobs' commit pending |
+| mail | scheduling → shell | Playwright for slice (j): Out badge, Move refused while out, Recall dialog (both buttons, blank reason); 18 new images | sent 2026-12-07 with the test code; open |
 
 ## Known limits
 
@@ -100,3 +104,6 @@ migration's).
   cancel refuse a checked-out job; new view `scheduling_assignment_v2` (v1's columns plus
   `checked_out`, `checked_out_by`, `checked_out_by_name`); v1 unchanged, per CONTRACTS (overseer,
   2026-12-07); test `recall.sql`
+- 2026-12-07: Phase 2 screens (slice j): Schedule list and form read `scheduling_assignment_v2`;
+  "Out" badge; Move refused while out; `RecallDialog` exported for jobs' Job page; Node tests for
+  the recall words (and the word-for-word check now reads both migrations)

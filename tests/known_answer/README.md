@@ -32,6 +32,18 @@ python tests/known_answer/run.py --keep    # leave Known Answer Co. in the datab
 
 Unit tests (no database): `tests/tools/test_known_answer.py`, run with the tools tests.
 
+## Phase 2 (slice j)
+
+Steps 5, 6 and 7 are real, as Tom (`real_check_out`, `real_work_offline`, `real_check_in`): the
+tablet's calls, made the way the offline app (`apps/web/src/lib/offline`) makes them.
+5: `jobs_check_out` with a device id; the job is `checked_out`. 6: the work is held the way the
+device holds it (3.5 h in two entries, the note, one photo, every id made on the device) and
+nothing has reached the server (`synced: false`). 7: the photo goes to storage first, then
+`jobs_check_in`, then the SAME check-in again; both answers must be equal and `applied`, and the
+office reads the job `done` with 3.5 h, one photo and the note, each once. The device itself (no
+signal, IndexedDB, reload) is proved by `apps/web/tests/offline.spec.ts`. 5p, 6p, 7p (inventory)
+and 8 (money) stay stubs until Phase 3: 14 checks, 10 real and 4 stubs. No expected answer changed.
+
 ## Parts split out (2026-12-07)
 
 Steps 5, 6 and 7 each have a parts half: 5p, 6p and 7p (inventory, Phase 3). This lets 5 to 7

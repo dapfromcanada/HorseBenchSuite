@@ -85,9 +85,15 @@ export type AssignmentRow = ScheduleRow & {
   usual_labour_minutes: number | null;
   customer_id: string;
   site_id: string;
+  /** Out on a tablet (jobs_checkout_v1): whose. Null when not out. */
+  checked_out: boolean;
+  checked_out_by: string | null;
+  checked_out_by_name: string | null;
 };
+/** scheduling's own screens read v2 (v1 stays as jobs reads it, docs/CONTRACTS.md). */
+export const ASSIGNMENT_VIEW = "scheduling_assignment_v2";
 export const ASSIGNMENT_COLUMNS =
-  "job_id, user_id, person_name, work_on, start_time, expected_minutes, problems, job_number, job_status, job_type_id, job_type_name, usual_labour_minutes, customer_id, site_id";
+  "job_id, user_id, person_name, work_on, start_time, expected_minutes, problems, job_number, job_status, job_type_id, job_type_name, usual_labour_minutes, customer_id, site_id, checked_out, checked_out_by, checked_out_by_name";
 
 export type PersonOption = { user_id: string; person_name: string; role: string; can_do: boolean; reason: string | null };
 

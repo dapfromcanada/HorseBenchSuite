@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.2.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) (field work, database only) built on `jobs/phase2`, no screens yet · **Last verified against code:** branch `jobs/phase2`, slice (i) commit (2026-12-07)
+**Version:** 0.3.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) merged; slice (j) field screens and office additions built on `jobs/phase2` (shell's store d129cb9 and scheduling's RecallDialog 23b4f04 merged in) · **Last verified against code:** branch `jobs/phase2`, My jobs link commit (2026-12-07)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -65,10 +65,11 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_field_work_v1` | One row per item: `job_id`, `kind` (time, note, photo), `item_id`, `checkin_id`, `user_id`, `needs_review`, `problems`, `reviewed`, `work_on`, `minutes`, `body`, `storage_path`, `caption`, `at` | Job page (slice j); later money, reports |
 | `jobs_check_out(job_id, device_id)` | scheduled → checked_out; returns the packet (`checkout_id`, `job_id`, `client_id`, `user_id`, `person_name`, `device_id`, `work_on`, `start_time`, `expected_minutes`, `job_number`, `description`, `due_on`, `job_type`, `certifications`, `customer`, `customer_contact`, `customer_phone`, `site`{...}, `machine`{...} or null, `checked_out_at`) | the tablet |
 | `jobs_check_in(checkin jsonb)` | `{id, client_id, user_id, checkout_id, done_on, time_entries[], notes[], photos[]}` → `{checkin_id, outcome, problems}` | the tablet's sync (shell) |
+| `jobs_my_checkout_state_v1` | The signed-in person's own check-outs only: `checkout_id`, `job_id`, `state` (out, checked_in, recalled), `recalled_at`, `recall_reason`, `recalled_on` (the shop's date). Migration `20261209300200_jobs_my_checkout_state.sql` (agreed with shell 2026-12-07) | the tablet's sync (shell), to show a recall |
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
-Module row `jobs` (core); `module_versions` jobs `0.2.0` (slice h); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.3.0` (slice j, migration `20261209300300_jobs_version_0_3_0.sql`); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -118,12 +119,23 @@ page says "We couldn't load the schedule." (never a blank that reads as "nobody"
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
-| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter; Add job | List | `JobsList.tsx` |
-| Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; scheduled: "Assigned" (person, day, red "Problem" badge). Open: Cancel job, Edit job, Schedule. Scheduled: Cancel job (via `scheduling_cancel_job`), Take off schedule (asks), Edit job, Move, Mark done. Cancel asks ("Cancel job" / "Keep job") | Detail | `JobPage.tsx` |
+| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); "My jobs" button for everyone (to `/m/jobs/tablet`: the menu has one item per module, so this is how a tech reaches the field screen); Add job | List | `JobsList.tsx` |
+| Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; scheduled: "Assigned" (person, day, red "Problem" badge). Open: Cancel job, Edit job, Schedule. Scheduled: Cancel job (via `scheduling_cancel_job`), Take off schedule (asks), Edit job, Move, Mark done. Cancel asks ("Cancel job" / "Keep job"). **Out** (`checked_out`): badge "Out", side panel "Out: Out on Tom Kowalczyk's tablet since Dec 9, 2026" (`jobs_checkout_v1`, the shop's date) and Assigned; the only button is Recall (admin/office), which opens scheduling's `RecallDialog` (`@modules/scheduling/ui`; its words, its Reason box, `scheduling_recall`). A red "Needs review" badge beside the status while any check-in needs review | Detail | `JobPage.tsx` |
+| Job page, **Field work** tab: applied time (h/min on day), notes (with the shop's date), photos (signed links from `job-photos`); each needs-review check-in apart with its red badge, its reasons and its items, and Reviewed (asks, optional note, `jobs_review_field_work`); a reviewed one shows "Reviewed on ..." and its note | Detail tab | `FieldWork.tsx` |
 | Mark done (`/m/jobs/job/:jobId/done`): who is assigned for which day; done date (the shop's today by default, shown), time worked (hours, minutes), note; the database's refusal in the error box, nothing saved | Form | `MarkDone.tsx` |
 | Add / Edit job (`/m/jobs/new`, `/m/jobs/job/:jobId/edit`) | Form | `JobForm.tsx` |
 | Job types (`/m/jobs/types`, the setup step's screen): list, archive / bring back, first or next job number | List | `JobTypes.tsx` |
 | Add / Edit job type (`/m/jobs/types/new`, `/m/jobs/types/:typeId`) | Form | `JobTypes.tsx` |
+
+**Field screens** (tablet; seam with shell agreed by mail 2026-12-07). They read and write only
+shell's offline store `@/lib/offline`, so they work with no signal; each shows the offline banner
+(`OfflineBanner`, in jobs for now: "Offline · 1 job not synced", "Online · All synced",
+"Online · Syncing…", Sync now).
+
+| Screen | Layout | File in `ui/` |
+| --- | --- | --- |
+| My jobs (`/m/jobs/tablet`): the jobs on this tablet (badge Out / Finished / Recalled with "Recalled by the office: <reason>" / Not synced with the server's sentence), then, online, the jobs scheduled for me with Take out (`scheduling_assignment_v1`). On a phone: no Take out, and the SPEC's "Use a tablet to take a job out. On a phone, mark it done online." | List | `Tablet.tsx` |
+| The job on the tablet (`/m/jobs/tablet/:checkoutId`): side panel from the packet (customer, contact, site, machine, job type, certifications needed, day, due); tabs Details, Time (hours, minutes, Add time; total), Notes (Add note), Photos (Take photo: camera or file); Finish job asks for the done day (the shop's today by default; time zone saved while online). After Finish, nothing more can be added; the store syncs | Detail | `Tablet.tsx` |
 
 Checks and words shared with the Node tests: `ui/rules.ts` (`tests/rules.test.ts` also checks
 each message is word for word in the migration).
@@ -139,6 +151,11 @@ each message is word for word in the migration).
 | mail | jobs → foundation | Isolation: the five field-work tables and the `job-photos` folder | sent 2026-12-07 |
 | mail | jobs → shell | Seed rows in the five tables for both shops; known-answer steps 5 to 7; the offline app's sync | sent 2026-12-07 |
 | mail | jobs → overseer | Derek's OK for the new words (slice i) and status.sql's odd status | done: approved by Derek 2026-12-07 |
+| mail | jobs ↔ shell | Slice (j) offline store seam (`@/lib/offline`, routes `/m/jobs/tablet`, `OfflineBanner` in jobs, `jobs_my_checkout_state_v1`) | agreed 2026-12-07 (shell's shapes) |
+| mail | jobs ↔ scheduling | Slice (j) Recall on the Job page: scheduling ships `RecallDialog`, jobs places it | done: 23b4f04 merged, rendered here |
+| mail | jobs → customers | `checked_out` in their copy of jobs' badges (their Node test fails until then); should their open-jobs count include it | sent 2026-12-07 |
+| mail | jobs → shell | Seed photo files in storage; where jobs' Playwright tests live | sent 2026-12-07 |
+| mail | jobs → overseer | Derek's OK for slice (j)'s new words and screenshots | to send with the slice (j) report |
 
 ## Known limits
 
@@ -164,3 +181,6 @@ each message is word for word in the migration).
 - 2026-12-07: checkout.sql / checkin.sql count only rows that aren't Other Shop's when checking Olive sees nothing of Grand River's (shell now seeds field work for both shops)
 - 2026-12-07: `jobs_mark_recalled` refuses a blank or missing reason (finding 57: office could skip scheduling_recall's rule by calling it directly)
 - 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)
+- 2026-12-07: slice (j), office part: Jobs list "Out" badge and "Needs review" filter; Job page "Out on ... since ...", Recall (stand-in for scheduling's dialog), red "Needs review" badge, Field work tab with Reviewed; view `jobs_my_checkout_state_v1` for the tablet's sync (test `checkout_state.sql`)
+- 2026-12-07: slice (j), field screens: My jobs and the job on the tablet on shell's offline store (merged d129cb9), offline banner; Recall now scheduling's `RecallDialog` (merged 23b4f04); version 0.3.0
+- 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
