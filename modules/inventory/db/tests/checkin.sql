@@ -154,15 +154,31 @@ select is(pg_temp.on_hand('TST-OIL'), 14::numeric, 'oil still 14');
 
 -- ---------------------------------------------------------------- more than on hand (job b)
 
--- Nothing allocated to b; the tablet adds 2 gaskets, the shop has 1. Applied, never refused.
+-- Nothing allocated to b; the tablet adds 2 gaskets, more than the shop has. Applied, never refused.
+-- With nothing on the job, the gaskets come from the business's first active location by name
+-- (the seed's "Shop" when it exists, else "Test shelf"), so the checks below look wherever the
+-- use landed, measured against what was there before.
+create temp table gsk_before as
+  select location_id, on_hand from public.inventory_item_v1 where part_number = 'TST-GSK' and location_id is not null;
 select is(pg_temp.apply(pg_temp.ci('b'), pg_temp.k('job_b'),
             jsonb_build_array(pg_temp.line('11111111-0000-4000-8000-0000000000b1', 'TST-GSK', 2)), 'applied'),
           'ok', 'job b: more gaskets used than on hand is applied');
 select is((select sum(qty) from public.inventory_job_parts_v1 where job_id = pg_temp.k('job_b') and kind = 'use'),
           2::numeric, '2 gaskets used on job b');
-select is(pg_temp.on_hand('TST-GSK'), -1::numeric, 'gaskets on hand: 1 - 2 = -1');
-select is((select warning from public.inventory_item_v1 where part_number = 'TST-GSK' and location_name = 'Test shelf'),
-          'Count this part: stock went below zero.', 'the part is flagged');
+create temp table gsk_where as
+  select location_id from public.inventory_job_parts_v1 where job_id = pg_temp.k('job_b') and kind = 'use';
+select is((select count(*) from gsk_where), 1::bigint, 'one use row, at one location');
+select is((select v.on_hand from public.inventory_item_v1 v join gsk_where w using (location_id) where v.part_number = 'TST-GSK'),
+          coalesce((select b.on_hand from gsk_before b join gsk_where w using (location_id)), 0) - 2,
+          'gaskets on hand there went down by 2');
+select cmp_ok((select v.on_hand from public.inventory_item_v1 v join gsk_where w using (location_id) where v.part_number = 'TST-GSK'),
+              '<', 0::numeric, 'and below zero');
+select is((select v.warning from public.inventory_item_v1 v join gsk_where w using (location_id) where v.part_number = 'TST-GSK'),
+          'Count this part: stock went below zero.', 'the part is flagged there');
+select is((select on_hand from public.inventory_item_v1 v where part_number = 'TST-GSK'
+             and location_id not in (select location_id from gsk_where) and location_id is not null),
+          (select on_hand from gsk_before where location_id not in (select location_id from gsk_where)),
+          'any other location''s gaskets are unchanged');
 select is((select warning from public.inventory_item_v1 where part_number = 'TST-OIL' and location_name = 'Test shelf'),
           null, 'a part above zero isn''t');
 select is((select reason from public.inventory_moves where job_id = pg_temp.k('job_b') and kind = 'allocate'),

@@ -622,3 +622,24 @@ with a plain message. #36 **fixed** (rows written after each reset, key read at 
 61. **[measured by jobs]** Jobs list: the search row sits inside the intro `<p>` (React warns "div
     cannot be a descendant of p"). Pre-existing. **Open:** jobs to fix with its next screenshot
     retake (moves the approved Jobs image, so Derek sees it then).
+
+## Slice (k): parts and invoices database part (inventory, money, jobs, foundation, shell), checked 2026-12-09
+
+Checked `shell/phase3` at `0b2bbc4` and again at `689996c` (only the 6 approved setup-list images
+changed, byte-identical to what Derek approved), from a fresh reset. Merged `4d77ef7`.
+
+- **[measured]** pgTAP 2615 passed (isolation included); check_seed 227; Playwright 204 passed,
+  6 skipped by design; types match; build ok; foundation 30, backoffice 22, node 48, tools OK.
+- **[measured]** Older probes all pass (38, 44, 49, 7, 63, 22). New slice (k) probe 55/55, each
+  refusal checked for the right reason: a tech, an agent token (both claim shapes), the service
+  role and a bare postgres session can't approve an invoice; Other Shop can't see, draft, approve,
+  pay or allocate Grand River's; anonymous sees nothing; a voided number (2326) isn't reused
+  (next 2327); over-payment, payment on a draft, editing an approved invoice, direct writes to
+  invoice totals, payments and stock moves are refused; allocation to a job out on a tablet, a
+  done job, or past stock is refused; half an "each" part refused, 2.5 L of oil allowed.
+- **[measured]** Known answer 14 checks, 0 failed, all real: invoice 2326, $549.75.
+- **No new findings.** Accepted by the overseer: a part with no location refuses the whole
+  check-in (it stays on the tablet); the parts seed leaves Other Shop with none (add-on off).
+- Docs difference noted by shell, not a bug: the seed README's "below reorder level" (5 parts)
+  differs from inventory's `low` flag (on hand <= level, 9 parts); check_seed checks both as
+  written. Settle the wording when the Parts screens are approved in slice (l).

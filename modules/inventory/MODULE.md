@@ -104,3 +104,4 @@ Waiting on Derek: the cancelled-job, barcode and history sentences
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-09: slice (k): tables, functions, views, setup step, tests (stock, addon, checkin, setup); module_versions 0.1.0
+- 2026-12-09: checkin.sql's overdraw case checks wherever the use lands (the seed's Shop sorts first), not only Test shelf
