@@ -275,6 +275,16 @@ export async function loadTimeZone(): Promise<string> {
   return row.time_zone;
 }
 
+/**
+ * Is this module on for the signed-in person's business (foundation_module_is_on)? Phase 3: the
+ * Job page shows inventory's Parts tab and money's Invoice piece only when theirs is on. Any
+ * failure reads as off: a hidden piece is safer than one that can't work.
+ */
+export async function loadModuleOn(code: string): Promise<boolean> {
+  const { data, error } = await db().rpc("foundation_module_is_on", { module: code });
+  return !error && data === true;
+}
+
 /** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
 export async function photoLink(path: string): Promise<string | null> {
   const { data, error } = await db().storage.from("job-photos").createSignedUrl(path, 3600);

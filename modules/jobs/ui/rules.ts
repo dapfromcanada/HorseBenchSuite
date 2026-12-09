@@ -78,7 +78,12 @@ export function isDatabaseMessage(m: string): boolean {
     /^.+ This job can't be marked done for that day\.$/.test(m) ||
     /^This job is out on .+'s tablet\. Recall it first\.$/.test(m) ||
     /^This job is already out on .+'s tablet\.$/.test(m) ||
-    /^.+ can't do this job on .+$/.test(m)
+    /^.+ can't do this job on .+$/.test(m) ||
+    // Parts (Phase 3): inventory's own sentences, also the offline store's for the tablet's Parts tab.
+    m === PART_WORDS.moreThan0 ||
+    m === PART_WORDS.notThisBusiness ||
+    m === PART_WORDS.turnedOff ||
+    /^.+ is counted in whole units\.$/.test(m)
   );
 }
 
@@ -273,4 +278,84 @@ export function checkFinish(doneOn: string, today: string): string | null {
   if (!doneOn) return MESSAGES.doneDate;
   if (doneOn > today) return MESSAGES.futureDone;
   return null;
+}
+// ---------------------------------------------------------------- Parts on the tablet (Phase 3)
+
+/**
+ * The tablet's Parts tab (jobs SPEC Phase 3; inventory SPEC "Tablet piece"). "Parts", "Used" and
+ * "Add part" are the SPEC's words. moreThan0, wholeUnits and notThisBusiness are inventory's
+ * database sentences. The rest are new and go to Derek with slice (l): onJob, usedWords, none,
+ * the "Part" field and the "Save" button.
+ */
+export const PART_WORDS = {
+  moreThan0: "Enter more than 0.",
+  notThisBusiness: "That part isn't in this business.",
+  turnedOff: "Parts isn't turned on for this business.",
+  none: "No parts on this job.",
+} as const;
+
+/** inventory's units; any other text is shown as it comes (the packet types it as a string). */
+export type PartUnit = "each" | "L" | "m" | "kg" | (string & {});
+export type PacketParts = {
+  allocated: { item_id: string; part_number: string; name: string; unit: PartUnit; qty: number }[];
+  list: { item_id: string; part_number: string; name: string; unit: PartUnit; category: string | null; barcode: string | null }[];
+};
+export type PartUsed = { id: string; item_id: string; qty: number };
+export type PartRow = { item_id: string; part_number: string; name: string; unit: PartUnit; onJob: number | null; used: number | null };
+
+/** "SK-220 is counted in whole units." (inventory's sentence). */
+export function wholeUnitsWords(partNumber: string): string {
+  return `${partNumber} is counted in whole units.`;
+}
+
+/** 1 for an "each" part; "4 L", "2.5 m" otherwise. */
+export function qtyWords(qty: number, unit: PartUnit): string {
+  const n = Number.isInteger(qty) ? String(qty) : String(Number(qty.toFixed(3)));
+  return unit === "each" ? n : `${n} ${unit}`;
+}
+
+/** "1 on this job", "4 L on this job": what the office put on the job. */
+export function onJobWords(qty: number, unit: PartUnit): string {
+  return `${qtyWords(qty, unit)} on this job`;
+}
+
+/** "Used: 4 L", for a finished job (read-only). */
+export function usedWords(qty: number, unit: PartUnit): string {
+  return `Used: ${qtyWords(qty, unit)}`;
+}
+
+/**
+ * The Parts tab's rows: the parts on the job (by part number), then any other part marked used
+ * (added from the list), by part number. A used line for a part not in the packet's list is
+ * still shown (by its id) so nothing typed is hidden.
+ */
+export function partRows(parts: PacketParts, used: PartUsed[]): PartRow[] {
+  const usedOf = new Map(used.map((u) => [u.item_id, u.qty]));
+  const byNumber = (a: { part_number: string }, b: { part_number: string }) => a.part_number.localeCompare(b.part_number);
+  const onJob = [...parts.allocated].sort(byNumber).map((a) => ({
+    item_id: a.item_id, part_number: a.part_number, name: a.name, unit: a.unit, onJob: a.qty, used: usedOf.get(a.item_id) ?? null,
+  }));
+  const seen = new Set(onJob.map((r) => r.item_id));
+  const extra = used
+    .filter((u) => !seen.has(u.item_id))
+    .map((u) => {
+      const item = parts.list.find((l) => l.item_id === u.item_id);
+      return { item_id: u.item_id, part_number: item?.part_number ?? u.item_id, name: item?.name ?? "", unit: item?.unit ?? "each", onJob: null, used: u.qty };
+    })
+    .sort(byNumber);
+  return [...onJob, ...extra];
+}
+
+/**
+ * A "Used" box: blank means not used (the line is removed); otherwise more than 0, and a whole
+ * number for an "each" part. The same rules as inventory_apply_checkin, so check-in never refuses.
+ */
+export function checkPartQty(text: string, unit: PartUnit, partNumber: string): { qty: number | null; problem: string | null } {
+  const s = text.trim().replace(",", ".");
+  if (s === "") return { qty: null, problem: null };
+  if (!/^\d*\.?\d+$/.test(s)) return { qty: null, problem: PART_WORDS.moreThan0 };
+  const qty = Number(s);
+  if (!(qty > 0)) return { qty: null, problem: PART_WORDS.moreThan0 };
+  if (unit === "each" && !Number.isInteger(qty)) return { qty: null, problem: wholeUnitsWords(partNumber) };
+  return { qty, problem: null };
 }
