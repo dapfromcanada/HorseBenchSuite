@@ -18,7 +18,7 @@ import { SCREEN_WORDS } from "./rules";
  * "Shop"), at /m/inventory/setup. Lists the business's stock locations and adds one: the box is
  * filled with "Shop" while there are none. After adding, the setup list is asked again
  * (refreshSetup), so its "Parts" row turns done. "Go to Parts" opens the list, to add parts
- * (by hand; the import is a later slice).
+ * (by hand) and "Import parts" opens the import.
  */
 export function PartsSetup() {
   const me = useMe();
@@ -78,9 +78,16 @@ export function PartsSetup() {
       testId="screen-parts-setup"
       intro={SCREEN_WORDS.addLocation}
       actions={
-        <Button variant="neutral" onClick={() => void navigate(paths.parts)}>
-          Go to Parts
-        </Button>
+        <>
+          {me.canChange ? (
+            <Button variant="neutral" onClick={() => void navigate(paths.importParts)}>
+              Import parts
+            </Button>
+          ) : null}
+          <Button variant="neutral" onClick={() => void navigate(paths.parts)}>
+            Go to Parts
+          </Button>
+        </>
       }
       search={
         me.canChange ? (

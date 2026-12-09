@@ -57,6 +57,7 @@ export const SCREEN_WORDS = {
   noHistory: "No stock moves yet.",
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
+  importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
 } as const;
 
 export type Unit = "each" | "L" | "m" | "kg";
@@ -404,3 +405,83 @@ export function dateWords(day: string | null | undefined): string {
 export function shopDay(at: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(at));
 }
+
+// ---------------------------------------------------------------- the parts import (CSV)
+
+/**
+ * The import file's columns: the header word people see, and the key inventory_import() reads.
+ * The file is split into lines by customers' CSV reader (modules/customers/ui/csv.ts parseCsv,
+ * passed in), so both imports read spreadsheets the same way.
+ */
+export const IMPORT_COLUMNS: ReadonlyArray<{ header: string; key: string; required: boolean }> = [
+  { header: "Part number", key: "part_number", required: true },
+  { header: "Name", key: "name", required: true },
+  { header: "Category", key: "category", required: false },
+  { header: "Unit", key: "unit", required: false },
+  { header: "Cost", key: "cost", required: false },
+  { header: "Price", key: "price", required: false },
+  { header: "Barcode", key: "barcode", required: false },
+  { header: "Reorder level", key: "reorder_level", required: false },
+  { header: "On hand", key: "on_hand", required: false },
+  { header: "Location", key: "location", required: false },
+];
+
+export const IMPORT_TEMPLATE = {
+  fileName: "parts-template.csv",
+  text:
+    [
+      "Part number,Name,Category,Unit,Cost,Price,Barcode,Reorder level,On hand,Location",
+      "SK-220,\"Seal kit, hydraulic pump SK-220\",seals,each,34.00,64.50,,4,12,Shop",
+      "HYD-OIL-46,Hydraulic oil AW46,hydraulic,L,4.80,9.25,,60,180,Shop",
+    ].join("\r\n") + "\r\n",
+};
+
+export const IMPORT_MAX_ROWS = 2000;
+
+export type ImportRead = { ok: true; rows: Record<string, string | number>[] } | { ok: false; problem: string };
+
+const sameHeader = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * The file's rows as inventory_import() reads them: one object per line, keyed by column, plus
+ * `line`. Column order doesn't matter; header words are matched ignoring case. Refuses a file that
+ * isn't the template's shape, in the same words as customers' import.
+ */
+export function readPartsFile(lines: ReadonlyArray<{ line: number; values: string[] }>): ImportRead {
+  const head = lines[0];
+  if (!head) return { ok: false, problem: "The file is empty. Download the template, fill it in and try again." };
+  const index = new Map<string, number>();
+  for (const [i, h] of head.values.entries()) {
+    if (!h.trim()) continue;
+    const col = IMPORT_COLUMNS.find((c) => sameHeader(c.header, h));
+    if (!col) return { ok: false, problem: `Line ${head.line}: "${h.trim()}" isn't one of the template's columns. Use the template's first line.` };
+    if (index.has(col.key)) return { ok: false, problem: `Line ${head.line}: the column "${col.header}" is there twice.` };
+    index.set(col.key, i);
+  }
+  const missing = IMPORT_COLUMNS.filter((c) => c.required && !index.has(c.key)).map((c) => `"${c.header}"`);
+  if (missing.length) {
+    return { ok: false, problem: `The file needs the column${missing.length > 1 ? "s" : ""} ${missing.join(" and ")}. Use the template's first line.` };
+  }
+  const body = lines.slice(1);
+  if (!body.length) return { ok: false, problem: "The file has no rows under its first line. Add one row per line." };
+  if (body.length > IMPORT_MAX_ROWS) return { ok: false, problem: `A file can have at most ${IMPORT_MAX_ROWS} rows. Split it into smaller files.` };
+  const rows: Record<string, string | number>[] = [];
+  for (const l of body) {
+    if (l.values.length > head.values.length && l.values.slice(head.values.length).some((v) => v.trim())) {
+      return { ok: false, problem: `Line ${l.line} has more values than the first line has columns. Check for an extra comma.` };
+    }
+    const row: Record<string, string | number> = { line: l.line };
+    for (const [key, i] of index) row[key] = l.values[i] ?? "";
+    rows.push(row);
+  }
+  return { ok: true, rows };
+}
+
+/** The import's own sentences (the database's, in migration 20261209600100), word for word. */
+export const IMPORT_MESSAGES = {
+  empty: "The file has no parts in it. Use the template: one row per part.",
+  unit: "Unit: use each, L, m or kg.",
+  cost: "Cost: Enter an amount of 0 or more, like 64.50.",
+  price: "Price: Enter an amount of 0 or more, like 64.50.",
+  onHand: "On hand: Enter 0 or more.",
+} as const;

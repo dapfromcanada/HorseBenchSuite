@@ -10,6 +10,7 @@ export const PARTS_SETUP_ROUTE = `${PARTS_BASE}/setup`;
 export const paths = {
   parts: PARTS_BASE,
   addPart: `${PARTS_BASE}/new`,
+  importParts: `${PARTS_BASE}/import`,
   part: (id: string) => `${PARTS_BASE}/part/${encodeURIComponent(id)}`,
   editPart: (id: string) => `${PARTS_BASE}/part/${encodeURIComponent(id)}/edit`,
   setup: PARTS_SETUP_ROUTE,
