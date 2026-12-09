@@ -1,0 +1,137 @@
+import type { BadgeTone } from "@/components/app/StatusBadge";
+
+/**
+ * The words money's screens use. MESSAGES are the database's own sentences (SPEC "Rules to
+ * enforce", migration 20261209700000_money_phase3.sql): a refused save shows one of these, or
+ * plain "couldn't save" words, never a raw database message. FORM_WORDS are the forms' own field
+ * hints, new in slice (l) (listed in the report for Derek's OK).
+ */
+export const MESSAGES = {
+  setUpTaxes: "Set up your labour rate and taxes first.",
+  setUpNumbers: "Set up your invoice numbers first.",
+  officeOnly: "Only the office can see invoices.",
+  notThisBusiness: "That invoice isn't in this business.",
+  locked: "An approved invoice can't be changed. Void it and make a new one.",
+  person: "A person has to approve this invoice.",
+  nothingToBill: "This invoice has nothing to bill.",
+  moreThanZero: "Enter more than 0.",
+  priceBelowZero: "A price can't be below 0.",
+  describeLine: "Say what this line is for.",
+  voidReason: "Say why you're voiding it.",
+  draftsDelete: "Drafts can be deleted instead.",
+  approveFirst: "Approve the invoice before recording a payment.",
+  throughPage: "Invoices are changed only through the invoice page.",
+  settingsKept: "Money settings can't be removed. Change them instead.",
+} as const;
+
+export function isDatabaseMessage(m: string): boolean {
+  return (
+    (Object.values(MESSAGES) as string[]).includes(m) ||
+    /^Job \d+ isn't done yet\.$/.test(m) ||
+    /^Job \d+ already has invoice \d+\.$/.test(m) ||
+    /^Job \d+ already has a draft invoice\.$/.test(m) ||
+    /^That's more than the \$[\d,]+\.\d\d still owing\.$/.test(m)
+  );
+}
+
+export const FORM_WORDS = {
+  amount: "Enter an amount like 110.00.",
+  number: "Enter a number, like 2 or 1.5.",
+  rate: "Enter a rate like 13 or 13.5.",
+  wholeDays: "Enter a whole number of days, 0 or more.",
+  wholeAboveZero: "Enter a whole number above 0.",
+  taxName: "Enter the tax name, like HST.",
+  date: "Choose a day.",
+  method: "Choose how it was paid.",
+  notRegistered: "Not registered for GST/HST: no tax is charged.",
+} as const;
+
+// ---------------------------------------------------------------- money in cents
+
+/** 54975 -> "$549.75" (the business's currency; CAD shows "$"). */
+export function dollars(cents: number, currency = "CAD"): string {
+  return (cents / 100).toLocaleString("en-CA", { style: "currency", currency });
+}
+
+/** "549.75", "$1,234.5", "110" -> cents; null when it isn't an amount (at most 2 decimals). */
+export function parseCents(text: string): number | null {
+  const t = text.trim().replace(/^\$/, "");
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(t)) return null;
+  const [whole, part = ""] = t.replace(/,/g, "").split(".");
+  return Number(whole) * 100 + Number((part + "00").slice(0, 2));
+}
+
+/** Cents back into the field's words: 11000 -> "110.00". */
+export function centsText(cents: number | null | undefined): string {
+  return cents === null || cents === undefined ? "" : (cents / 100).toFixed(2);
+}
+
+/** "2", "1.5", "0.25" -> the number; null when it isn't one (at most 4 decimals). */
+export function parseQty(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d+(\.\d{1,4})?$|^\.\d{1,4}$/.test(t)) return null;
+  return Number(t);
+}
+
+/** A whole number (digits only); null otherwise. */
+export function parseWhole(text: string): number | null {
+  const t = text.trim();
+  return /^\d+$/.test(t) ? Number(t) : null;
+}
+
+/** A tax rate: up to 2 decimals, below 100; null otherwise. */
+export function parseRate(text: string): number | null {
+  const t = text.trim().replace(/%$/, "").trim();
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return null;
+  return Number(t);
+}
+
+/** A quantity as people write it: 3.5, 4, 1.6667 -> "1.67". */
+export function qtyWords(qty: number): string {
+  return String(Math.round(qty * 100) / 100);
+}
+
+// ---------------------------------------------------------------- status
+
+export type InvoiceStatus = "draft" | "approved" | "void";
+export type ShownStatus = "draft" | "approved" | "paid" | "overdue" | "void";
+
+/** Badges (SPEC "Screens": Draft, Approved, Paid, Overdue, Void). */
+export const STATUS_BADGE: Readonly<Record<ShownStatus, { tone: BadgeTone; label: string }>> = {
+  draft: { tone: "todo", label: "Draft" },
+  approved: { tone: "todo", label: "Approved" },
+  paid: { tone: "done", label: "Paid" },
+  overdue: { tone: "danger", label: "Overdue" },
+  void: { tone: "neutral", label: "Void" },
+};
+
+/** What an invoice shows: Paid and Overdue are approved invoices with their balance. */
+export function shownStatus(i: { status: string; paid: boolean; overdue: boolean }): ShownStatus {
+  if (i.status === "draft") return "draft";
+  if (i.status === "void") return "void";
+  if (i.paid) return "paid";
+  if (i.overdue) return "overdue";
+  return "approved";
+}
+
+/** "Invoice 2326"; a draft has no number yet. */
+export function invoiceTitle(number: number | null): string {
+  return number === null ? "Draft invoice" : `Invoice ${number}`;
+}
+
+export const KIND_WORDS: Readonly<Record<string, string>> = { labour: "Labour", part: "Part", other: "Other" };
+
+export const METHODS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "e-transfer", label: "E-transfer" },
+  { value: "cheque", label: "Cheque" },
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card" },
+  { value: "other", label: "Other" },
+];
+
+/** The list's search: number or customer name. */
+export function matchesSearch(r: { number: number | null; customer_name: string | null }, words: string): boolean {
+  const w = words.trim().toLowerCase();
+  if (!w) return true;
+  return String(r.number ?? "").includes(w) || (r.customer_name ?? "").toLowerCase().includes(w);
+}

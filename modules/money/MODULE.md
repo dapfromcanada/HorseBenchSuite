@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.1.0 · **Status:** slice (k) built: database only (screens are slice l) ·
-**Last verified against code:** money/phase3, slice (k) commit (see "Changes")
+**Version:** 0.1.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
+**Last verified against code:** money/phase3, slice (l) commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -70,7 +70,22 @@ rule: an active owner or office person; a tech sees no rows). Migration
 
 ## Screens
 
-None yet (slice l).
+`ui/` (React), exported from `ui/index.tsx` as `MoneyRoutes` (shell mounts it at `/m/money/*`)
+and `JobInvoice` (jobs' Job page). Office only: a tech is told "Only the office can see
+invoices." and the database shows them nothing. Shared components only (GUI_Standards).
+
+| Screen | Path | What it does | Test id |
+| --- | --- | --- | --- |
+| Invoices (List) | `/m/money` | number, customer, job, issued, due, total, balance, badge (Draft/Approved/Paid/Overdue/Void); filter by status; search number or customer; drafts first | `screen-invoices` |
+| Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason). Approve is offered only to the office; the database decides | `screen-invoice` |
+| Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line` | `screen-invoice-line` |
+| Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment` | `screen-invoice-payment` |
+| Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); drafts refused | `screen-invoice-print` |
+| Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; insert or update `money_settings` | `screen-money-settings` |
+| Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing for a tech | `job-invoice`, `make-invoice` |
+
+Screenshot tests: a block mailed to shell for `apps/web/tests/screens.spec.ts` (2026-12-09), 48
+new images; not run on this branch (routes not wired here).
 
 ## Open requests
 
@@ -79,7 +94,10 @@ None yet (slice l).
 | Agent marker `hbs_agent` | money → overseer | the claim name | OK'd by the overseer 2026-12-09 (goes into CONTRACTS §5 when `ai` is specced) |
 | Two sentences not in the SPEC (direct writes, settings delete) | money → overseer | Derek's OK | asked 2026-12-09 |
 | `inventory_job_parts_v1` columns | money ↔ inventory | the seam | confirmed by inventory 2026-12-09 |
-| Seed: settings, 328 past invoices, payments | money ↔ shell | agreed 2026-12-09 (terms 30, numbers from 2001 pending overseer) | shell building |
+| Seed: settings, 328 past invoices, payments | money ↔ shell | agreed 2026-12-09; Derek OK'd terms 30, numbers from 2001 | merged (slice k) |
+| Routes `/m/money/*`, frame hidden on print, screenshot block | money → shell | wire `MoneyRoutes`, paste the tests | asked 2026-12-09 |
+| `JobInvoice` as the Job page's "Invoice" fact | money ↔ jobs | the seam | agreed by jobs 2026-12-09 |
+| New on-screen sentences (forms, dialogs, empty states) | money → overseer | Derek's OK | asked 2026-12-09 |
 
 ## Known limits
 
@@ -96,3 +114,5 @@ None yet (slice l).
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-09: slice (k): tables, functions, views, setup step, module_versions 0.1.0; tests
   totals (26), rules (79), no_inventory (8), setup (24)
+- 2026-12-09: slice (l): screens (Invoices, Invoice, line and payment forms, Print, Money
+  settings) and the Job page piece; screenshot-test block sent to shell
