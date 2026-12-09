@@ -82,7 +82,7 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 
 | Screen | Where | What it does |
 | --- | --- | --- |
-| Parts (List) | `/m/inventory` | Search by part number, name or barcode (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price; Add part (Admin, office) |
+| Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price; Add part (Admin, office) |
 | Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost, price, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
 | Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
@@ -128,3 +128,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-09: checkin.sql's overdraw case checks wherever the use lands (the seed's Shop sorts first), not only Test shelf
 - 2026-12-09: slice (l): the Parts screens (`ui/`), `JobPartsTab` for jobs, rules tests; the module is registered as "Parts" (migration 20261209600000); setup.sql checks the name
 - 2026-12-09: slice (l): Import parts (`inventory_import`, migration 20261209600100; import.sql; screen `/m/inventory/import`)
+- 2026-12-09: search kept as is by Derek's decision (each word in number, name or barcode; not category); test 67879fe
