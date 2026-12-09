@@ -8,6 +8,7 @@ import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { buildMenu, type MyModule } from "@/components/app/menu";
+import { InventoryRoutes, MoneyRoutes } from "@/lib/module-routes";
 import { setupUnfinished, useSession } from "@/lib/session";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
@@ -29,6 +30,9 @@ import { SignIn } from "@/pages/SignIn";
  *   customers  its 11 routes (/customers, /sites/..., /equipment/...)
  *   jobs       everything under /m/jobs (Jobs, Job, Add/Edit job, Mark done, Job types)
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
+ *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations)
+ *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
+ * inventory and money are mounted once their ui/index.tsx exports the routes (src/lib/module-routes.ts).
  */
 
 /**
@@ -115,6 +119,26 @@ export function App() {
             </WhenOn>
           }
         />
+        {InventoryRoutes ? (
+          <Route
+            path="/m/inventory/*"
+            element={
+              <WhenOn modules={modules} code="inventory">
+                <InventoryRoutes />
+              </WhenOn>
+            }
+          />
+        ) : null}
+        {MoneyRoutes ? (
+          <Route
+            path="/m/money/*"
+            element={
+              <WhenOn modules={modules} code="money">
+                <MoneyRoutes />
+              </WhenOn>
+            }
+          />
+        ) : null}
         {customersRoutes.map((r) => (
           <Route
             key={r.path}
