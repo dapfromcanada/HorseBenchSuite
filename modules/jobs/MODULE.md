@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) (parts in the packet and the check-in, database only) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, slice (k) commit (2026-12-09)
+**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, slice (l) commit (2026-12-09)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -126,6 +126,7 @@ page says "We couldn't load the schedule." (never a blank that reads as "nobody"
 | Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); "My jobs" button for everyone (to `/m/jobs/tablet`: the menu has one item per module, so this is how a tech reaches the field screen); Add job | List | `JobsList.tsx` |
 | Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; scheduled: "Assigned" (person, day, red "Problem" badge). Open: Cancel job, Edit job, Schedule. Scheduled: Cancel job (via `scheduling_cancel_job`), Take off schedule (asks), Edit job, Move, Mark done. Cancel asks ("Cancel job" / "Keep job"). **Out** (`checked_out`): badge "Out", side panel "Out: Out on Tom Kowalczyk's tablet since Dec 9, 2026" (`jobs_checkout_v1`, the shop's date) and Assigned; the only button is Recall (admin/office), which opens scheduling's `RecallDialog` (`@modules/scheduling/ui`; its words, its Reason box, `scheduling_recall`). A red "Needs review" badge beside the status while any check-in needs review | Detail | `JobPage.tsx` |
 | Job page, **Field work** tab: applied time (h/min on day), notes (with the shop's date), photos (signed links from `job-photos`); each needs-review check-in apart with its red badge, its reasons and its items, and Reviewed (asks, optional note, `jobs_review_field_work`); a reviewed one shows "Reviewed on ..." and its note | Detail tab | `FieldWork.tsx` |
+| Job page, **Parts** tab (Phase 3): inventory's `JobPartsTab` (its component, placed here), only when `foundation_module_is_on('inventory')`. Agreed by mail 2026-12-09. Money's `JobInvoice` (side-panel fact "Invoice", Admin/office, money on) is agreed but not placed yet: waiting on money's commit | Detail tab | `JobPage.tsx` (`loadModuleOn` in `data.ts`) |
 | Mark done (`/m/jobs/job/:jobId/done`): who is assigned for which day; done date (the shop's today by default, shown), time worked (hours, minutes), note; the database's refusal in the error box, nothing saved | Form | `MarkDone.tsx` |
 | Add / Edit job (`/m/jobs/new`, `/m/jobs/job/:jobId/edit`) | Form | `JobForm.tsx` |
 | Job types (`/m/jobs/types`, the setup step's screen): list, archive / bring back, first or next job number | List | `JobTypes.tsx` |
@@ -140,6 +141,7 @@ shell's offline store `@/lib/offline`, so they work with no signal; each shows t
 | --- | --- | --- |
 | My jobs (`/m/jobs/tablet`): the jobs on this tablet (badge Out / Finished / Recalled with "Recalled by the office: <reason>" / Not synced with the server's sentence), then, online, the jobs scheduled for me with Take out (`scheduling_assignment_v1`). On a phone: no Take out, and the SPEC's "Use a tablet to take a job out. On a phone, mark it done online." | List | `Tablet.tsx` |
 | The job on the tablet (`/m/jobs/tablet/:checkoutId`): side panel from the packet (customer, contact, site, machine, job type, certifications needed, day, due); tabs Details, Time (hours, minutes, Add time; total), Notes (Add note), Photos (Take photo: camera or file); Finish job asks for the done day (the shop's today by default; time zone saved while online). After Finish, nothing more can be added; the store syncs | Detail | `Tablet.tsx` |
+| The job on the tablet, **Parts** tab (Phase 3), only when the packet has `parts`: the parts on the job ("4 L on this job"), each with a "Used" box and Save (blank clears); then "Add part" (a "Part" select from the packet's list, a "Used" box). Checks as inventory: "Enter more than 0.", "SK-220 is counted in whole units.". Saved through shell's store (`setPartUsed`, `clearPartUsed`, `partsUsedOn`); after Finish read-only ("Used: 4 L") | Detail tab | `TabletParts.tsx`, rules in `rules.ts` |
 
 Checks and words shared with the Node tests: `ui/rules.ts` (`tests/rules.test.ts` also checks
 each message is word for word in the migration).
@@ -159,6 +161,9 @@ each message is word for word in the migration).
 | mail | jobs ↔ scheduling | Slice (j) Recall on the Job page: scheduling ships `RecallDialog`, jobs places it | done: 23b4f04 merged, rendered here |
 | mail | jobs → customers | `checked_out` in their copy of jobs' badges (their Node test fails until then); should their open-jobs count include it | sent 2026-12-07 |
 | mail | jobs → shell | Seed photo files in storage; where jobs' Playwright tests live | sent 2026-12-07 |
+| mail | jobs ↔ shell | Slice (l): parts in the offline store (`Packet.parts`, `partsUsedOn`, `setPartUsed`, `clearPartUsed`), the Parts tab's test hooks | agreed 2026-12-09 (shell's API) |
+| mail | jobs ↔ inventory | Slice (l): `JobPartsTab` on the Job page | agreed 2026-12-09 |
+| mail | jobs ↔ money | Slice (l): `JobInvoice` as the Job page's "Invoice" fact | agreed 2026-12-09 (money's shape); waiting on money's commit |
 | mail | jobs → overseer | Derek's OK for slice (j)'s new words and screenshots | to send with the slice (j) report |
 
 ## Known limits
@@ -187,5 +192,6 @@ each message is word for word in the migration).
 - 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)
 - 2026-12-07: slice (j), office part: Jobs list "Out" badge and "Needs review" filter; Job page "Out on ... since ...", Recall (stand-in for scheduling's dialog), red "Needs review" badge, Field work tab with Reviewed; view `jobs_my_checkout_state_v1` for the tablet's sync (test `checkout_state.sql`)
 - 2026-12-07: slice (j), field screens: My jobs and the job on the tablet on shell's offline store (merged d129cb9), offline banner; Recall now scheduling's `RecallDialog` (merged 23b4f04); version 0.3.0
+- 2026-12-09: slice (l): tablet Parts tab (`TabletParts.tsx`, rules `partRows`, `checkPartQty`, words); Job page places inventory's `JobPartsTab` (inventory/phase3 0d5a791 merged) when inventory is on; merged shell/phase3 524fc2f (store parts API); finding 61: the Jobs list's search row (and Job types' number row) moved out of the intro's `<p>` into ListPage's `search` slot
 - 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
