@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.3.0 · **Status:** Phase 1 built and merged; Phase 2 slice (i) merged; slice (j) field screens and office additions built on `jobs/phase2` (shell's store d129cb9 and scheduling's RecallDialog 23b4f04 merged in) · **Last verified against code:** branch `jobs/phase2`, My jobs link commit (2026-12-07)
+**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) (parts in the packet and the check-in, database only) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, slice (k) commit (2026-12-09)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -25,7 +25,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `jobs` | One job | `number` (`unique (client_id, number)`, given by the database), `customer_id`, `site_id`, `equipment_id` (optional) → customers' tables; `job_type_id`; `description`; `due_on`; `status` (`open`, `scheduled`, `checked_out`, `done`, `cancelled`); `done_on`, `labour_minutes`, `done_note`, `done_by`, `cancel_reason`; `created_by` |
 | `job_numbers` | A business's next job number | `client_id` (one row), `next_number` ≥ 1 |
 | `job_checkouts` | One job taken onto one tablet | `job_id`, `user_id`, `device_id`, `work_on`, `packet` jsonb (as sent), `state` (`out`, `checked_in`, `recalled`), `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`; one `out` row per job (partial unique index) |
-| `job_checkins` | One check-in from a tablet | `id` (made on the tablet: exactly once), `checkout_id`, `received_at`, `outcome` (`applied`, `needs_review`), `problems` text[], `done_on`, `reviewed_by`, `reviewed_at`, `review_note` |
+| `job_checkins` | One check-in from a tablet | `id` (made on the tablet: exactly once), `checkout_id`, `received_at`, `outcome` (`applied`, `needs_review`), `problems` text[], `done_on`, `reviewed_by`, `reviewed_at`, `review_note`, `parts_used` jsonb (Phase 3: the tablet's parts lines exactly as sent, an array, default `[]`; kept even when inventory refuses a line) |
 | `job_time_entries`, `job_notes`, `job_photos` | Work typed on the tablet | `id` (tablet), `job_id`, `checkin_id`, `user_id`; time: `work_on`, `minutes` > 0; note: `body` (not blank), `written_at`; photo: `storage_path` `<client_id>/<job_id>/<id>.jpg`, `taken_at`, `caption` |
 
 App users read the five field-work tables (own business) but never write them: only jobs'
@@ -43,6 +43,9 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `scheduling_assignment_v1` | scheduling | Who is assigned when (Jobs list, Job page, Mark done); `problems` text[] for the "Problem" badge; mark scheduled / unscheduled check a row exists |
 | `scheduling_check_assignment(job_id, on_day)` | scheduling | Mark scheduled (for `work_on`), mark done and check-in (for `done_on`): no rows = fine; read by column name |
 | `scheduling_cert_sentence(person_name, user_id, kind_ids, on_day)` | scheduling | Check-out: the refusal sentence for the assignment's day ("Tom Kowalczyk can't do this job on ...") |
+| `inventory_packet_parts(job_id)` | inventory | Phase 3, check-out: the packet's `parts` (`allocated` [{item_id, part_number, name, unit, qty}], `list` [{item_id, part_number, name, unit, category, barcode}]), only when `foundation_module_is_on('inventory')` |
+| `inventory_apply_checkin(checkin_id, job_id, lines, outcome)` | inventory | Phase 3, check-in: parts used, inside `jobs_check_in`'s transaction, after the check-in row is saved, in a savepoint; 42501 = a refused line (needs review); anything else refuses the whole check-in. Seam agreed by mail 2026-12-09 |
+| `foundation_module_is_on('inventory')` | foundation | Phase 3: parts only when the add-on is on |
 | `storage.objects` (`job-photos` rows) | Supabase storage | Check-in: every listed photo must already be uploaded |
 | `scheduling_unassign`, `scheduling_cancel_job` (RPC), route `/m/scheduling/job/:jobId` | scheduling | The Job page's Take off schedule, Cancel job (scheduled), Schedule and Move |
 | `foundation_client_today(client_id)`, `clients.time_zone` | foundation | Mark done and check-in: "in the future" means after the shop's own today; check-in turns the check-out and recall times into shop dates. The business is passed: inside the definer function the no-argument form sees "our side" and refuses |
@@ -63,13 +66,13 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()` |
 | `jobs_checkout_v1` | Out check-outs only: `job_id`, `checkout_id`, `user_id`, `person_name`, `device_id`, `work_on`, `checked_out_at` (order agreed with scheduling) | scheduling (recall, schedule screens); Job page, Jobs list (slice j) |
 | `jobs_field_work_v1` | One row per item: `job_id`, `kind` (time, note, photo), `item_id`, `checkin_id`, `user_id`, `needs_review`, `problems`, `reviewed`, `work_on`, `minutes`, `body`, `storage_path`, `caption`, `at` | Job page (slice j); later money, reports |
-| `jobs_check_out(job_id, device_id)` | scheduled → checked_out; returns the packet (`checkout_id`, `job_id`, `client_id`, `user_id`, `person_name`, `device_id`, `work_on`, `start_time`, `expected_minutes`, `job_number`, `description`, `due_on`, `job_type`, `certifications`, `customer`, `customer_contact`, `customer_phone`, `site`{...}, `machine`{...} or null, `checked_out_at`) | the tablet |
-| `jobs_check_in(checkin jsonb)` | `{id, client_id, user_id, checkout_id, done_on, time_entries[], notes[], photos[]}` → `{checkin_id, outcome, problems}` | the tablet's sync (shell) |
+| `jobs_check_out(job_id, device_id)` | scheduled → checked_out; returns the packet (`checkout_id`, `job_id`, `client_id`, `user_id`, `person_name`, `device_id`, `work_on`, `start_time`, `expected_minutes`, `job_number`, `description`, `due_on`, `job_type`, `certifications`, `customer`, `customer_contact`, `customer_phone`, `site`{...}, `machine`{...} or null, `checked_out_at`; Phase 3: `parts` from inventory, only when the inventory add-on is on, the key absent when off) | the tablet |
+| `jobs_check_in(checkin jsonb)` | `{id, client_id, user_id, checkout_id, done_on, time_entries[], notes[], photos[], parts_used[]}` → `{checkin_id, outcome, problems}` (Phase 3: `parts_used` [{id, item_id, qty}] passed to inventory) | the tablet's sync (shell) |
 | `jobs_my_checkout_state_v1` | The signed-in person's own check-outs only: `checkout_id`, `job_id`, `state` (out, checked_in, recalled), `recalled_at`, `recall_reason`, `recalled_on` (the shop's date). Migration `20261209300200_jobs_my_checkout_state.sql` (agreed with shell 2026-12-07) | the tablet's sync (shell), to show a recall |
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
-Module row `jobs` (core); `module_versions` jobs `0.3.0` (slice j, migration `20261209300300_jobs_version_0_3_0.sql`); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.4.0` (slice k, migration `20261211050100_jobs_version_0_4_0.sql`); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -100,6 +103,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 | Check-in, refused (nothing saved, the work stays on the tablet): someone else's ("This work belongs to someone else. It's kept on this tablet; ask the office."); a photo not in storage ("A photo didn't upload. It will try again.", code P0002); no id, no done day, an empty note or time of 0 | `jobs_check_in` | `checkin.sql` |
 | Check-in exactly once: the same id returns the first answer and changes nothing; an item id already saved is kept once | `jobs_check_in` (check-out row locked first) | `checkin.sql` |
 | Check-in needs review (saved, job and check-out unchanged), every reason named: recalled ("This job was recalled on Dec 9, 2026 before this work arrived."); already checked in; done day before the check-out's shop date or after today ("The done day (Dec 20, 2026) is outside the time this job was out."); scheduling's check for the done day (mark done's sentence) | `jobs_check_in` | `checkin.sql` |
+| Parts (Phase 3): the packet has `parts` only with the inventory add-on on; parts used land once with the check-in (inventory's exactly-once line ids); an applied check-in with no lines still lets inventory return the job's unused parts; a line inventory refuses (another business's part, or the add-on off) makes the check-in needs review, "A part on this check-in isn't in this business.", the job not done, the lines kept on `parts_used`; a line the app never sends (qty 0, part of an "each") refuses the whole check-in | `jobs_check_out`, `jobs_check_in` (migration `20261211050000_jobs_parts.sql`) | `checkin.sql` |
 | Review: admin or office; needs-review only ("This check-in doesn't need review."), once ("This check-in is already reviewed."); never changes the job | `jobs_review_field_work` | `checkin.sql` |
 | Mark done: scheduled first ("Schedule this job before marking it done."); a done date ("Choose the done date."), not after the shop's today ("The done date can't be in the future."); time worked ≥ 0 ("Add the time worked."); the person assigned, an admin or office ("Only the person assigned, ..."); the assigned person certified on the done date, every problem named ("Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.") | `jobs_mark_done` | `marks.sql` |
 
@@ -183,4 +187,5 @@ each message is word for word in the migration).
 - 2026-12-07: Derek approved the 8 new slice (i) messages; `status.sql`'s refused odd status is now `paused` (`checked_out` became valid in Phase 2)
 - 2026-12-07: slice (j), office part: Jobs list "Out" badge and "Needs review" filter; Job page "Out on ... since ...", Recall (stand-in for scheduling's dialog), red "Needs review" badge, Field work tab with Reviewed; view `jobs_my_checkout_state_v1` for the tablet's sync (test `checkout_state.sql`)
 - 2026-12-07: slice (j), field screens: My jobs and the job on the tablet on shell's offline store (merged d129cb9), offline banner; Recall now scheduling's `RecallDialog` (merged 23b4f04); version 0.3.0
+- 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell

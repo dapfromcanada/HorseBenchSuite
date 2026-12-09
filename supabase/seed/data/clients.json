@@ -1,5 +1,5 @@
 {
-  "about": "Business details, add-ons, labour rate and tax for both fake shops. Loaded by foundation (slice d: business details, client_modules) and money (labour rate, tax). Names and ids match seed.sql.",
+  "about": "Business details, add-ons, labour rate and tax for both fake shops. Loaded by foundation (slice d: business details, client_modules) and money (labour rate, tax; payment terms and the first invoice number, Derek 2026-12-09: 30 days, numbers from 2001). Names and ids match seed.sql.",
   "version": 1,
   "rows": [
     {
@@ -17,6 +17,8 @@
       "setup_done": true,
       "add_ons": ["inventory", "reports"],
       "labour_rate_cents_per_h": 11000,
+      "payment_terms_days": 30,
+      "first_invoice_number": 2001,
       "currency": "CAD",
       "tax": {"name": "HST", "province": "ON", "rate_percent": 13}
     },
@@ -35,6 +37,8 @@
       "setup_done": true,
       "add_ons": [],
       "labour_rate_cents_per_h": 9500,
+      "payment_terms_days": 30,
+      "first_invoice_number": 2001,
       "currency": "CAD",
       "tax": {"name": "GST", "province": "AB", "rate_percent": 5}
     }

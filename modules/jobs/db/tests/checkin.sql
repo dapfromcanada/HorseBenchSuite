@@ -4,6 +4,8 @@
 -- after; a failed certification check on the done day; recalled before it arrived); a missing photo
 -- refuses the whole check-in; another business's (or person's) check-in is refused; the office's
 -- review never changes the job; the photo folder is behind the business wall.
+-- Phase 3 (slice k): parts in the packet (inventory on only) and parts used landing once with the
+-- check-in; a refused part line makes it needs review, named, nothing lost.
 -- Dates are the shop's own (Grand River's time zone). Everything is rolled back.
 
 begin;
@@ -258,5 +260,178 @@ select ok(exists (select 1 from public.audit_log where table_name = 'job_checkin
           'the check-in is in the audit log');
 select ok(exists (select 1 from public.audit_log where table_name = 'job_time_entries'), 'time entries are audited');
 
+-- ---------------------------------------------------------------- Phase 3: parts (slice k)
+-- jobs SPEC "Phase 3: parts on the tablet", Tests "Check-in with parts". The seam agreed with
+-- inventory 2026-12-09: the packet's `parts` only with the add-on on; parts_used passed to
+-- inventory_apply_checkin inside this one transaction; a refused line (42501) makes the check-in
+-- needs review, naming it, with the lines kept on job_checkins.parts_used. The seed's SK-220
+-- (6450 each) and HYD-OIL-46 (925 a litre) in Grand River's "Shop".
+-- Jobs g (both parts used), h (a part that isn't this business's), i (nothing used: the
+-- allocation goes back), k (inventory off): Hydraulic pump rebuild for Tom today.
+
+create temp table parts_ref as
+  select (select id from public.inventory_items where client_id = 'd1000000-0000-4000-8000-000000000000' and part_number = 'SK-220') as sk,
+         (select id from public.inventory_items where client_id = 'd1000000-0000-4000-8000-000000000000' and part_number = 'HYD-OIL-46') as oil,
+         (select id from public.inventory_locations where client_id = 'd1000000-0000-4000-8000-000000000000' and name = 'Shop') as shop;
+grant select on parts_ref to public;
+-- Tom's Lockout/tagout was ended yesterday for job d above: valid again for these jobs.
+update public.person_certifications pc set expires_on = pg_temp.shop_today() + 30
+from public.certification_kinds k
+where k.id = pc.kind_id and k.name = 'Lockout/tagout' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
+select ok((select sk is not null and oil is not null and shop is not null from parts_ref), 'the seed has SK-220 and HYD-OIL-46 in Shop');
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya
+with x as (
+  insert into public.jobs (customer_id, site_id, job_type_id, description)
+  select c.id, s.id, t.id, 'Checkin test ' || g.k from public.customers c
+  join public.customer_sites s on s.customer_id = c.id and s.name = 'Pump shop'
+  join public.job_types t on t.name = 'Hydraulic pump rebuild'
+  cross join (values ('g'), ('h'), ('i'), ('k')) g (k)
+  where c.name = 'Brant Valley Pumps' returning id, description)
+insert into t_jobs (k, id) select right(description, 1), id from x;
+select public.scheduling_assign(pg_temp.j(k), 'd1000000-0000-4000-8000-000000000005', pg_temp.shop_today(), null, null)
+from (values ('g'), ('h'), ('i'), ('k')) v (k);
+select public.inventory_allocate(pg_temp.j('g'), (select sk from parts_ref), 1, (select shop from parts_ref));
+select public.inventory_allocate(pg_temp.j('g'), (select oil from parts_ref), 4, (select shop from parts_ref));
+select public.inventory_allocate(pg_temp.j('i'), (select sk from parts_ref), 1, (select shop from parts_ref));
+select pg_temp.sign_out();
+
+create temp table parts_packets (k text, p jsonb);
+grant select, insert on parts_packets to public;
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom
+insert into parts_packets select k, public.jobs_check_out(pg_temp.j(k), 'tab-1') from (values ('g'), ('h'), ('i')) v (k);
+update t_jobs t set checkout_id = (p.p->>'checkout_id')::uuid from parts_packets p where p.k = t.k;
+select pg_temp.sign_out();
+
+-- The packet.
+select ok((select p ? 'parts' from parts_packets where k = 'g'), 'with inventory on, the packet has parts');
+select results_eq($$select a->>'part_number', (a->>'qty')::numeric, a->>'unit'
+                    from parts_packets, jsonb_array_elements(p->'parts'->'allocated') a where k = 'g' order by 1$$,
+                  $$values ('HYD-OIL-46'::text, 4::numeric, 'L'::text), ('SK-220', 1, 'each')$$,
+                  'the packet carries the parts on the job: SK-220 x 1, HYD-OIL-46 x 4 L');
+select ok((select jsonb_array_length(p->'parts'->'list') > 0 from parts_packets where k = 'g'), 'and the parts list');
+select ok((select not exists (select 1 from jsonb_array_elements(p->'parts'->'list') l where l ? 'cost_cents' or l ? 'price_cents')
+           from parts_packets where k = 'g'), 'with no costs or prices');
+select is((select p->'parts'->'allocated' from parts_packets where k = 'h'), '[]'::jsonb, 'a job with no parts: allocated is [], not null');
+select ok((select packet ? 'parts' from public.job_checkouts where id = pg_temp.co('g')), 'the kept packet has them too');
+
+-- A body with parts lines (ids fixed per line, as the tablet makes them).
+create function pg_temp.with_parts(b jsonb, lines jsonb) returns jsonb language sql as $$
+  select b || jsonb_build_object('parts_used', lines)
+$$;
+create temp table g_lines as select jsonb_build_array(
+  jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a1', 'item_id', (select sk from parts_ref), 'qty', 1),
+  jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a2', 'item_id', (select oil from parts_ref), 'qty', 4)) as l;
+grant select on g_lines to public;
+
+-- Applied: both parts land on job g once, at the price that day.
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+insert into answers select 'g', public.jobs_check_in(pg_temp.with_parts(
+  pg_temp.body('g', 'c0000000-0000-4000-8000-0000000000a7', pg_temp.shop_today(), '{90}', null, null), (select l from g_lines)));
+select pg_temp.sign_out();
+select is((select a from answers where k = 'g'),
+          jsonb_build_object('checkin_id', 'c0000000-0000-4000-8000-0000000000a7', 'outcome', 'applied', 'problems', '[]'::jsonb),
+          'job g''s check-in with parts is applied');
+select is((select status from public.jobs where id = pg_temp.j('g')), 'done', 'job g is done');
+select is((select parts_used from public.job_checkins where id = 'c0000000-0000-4000-8000-0000000000a7'), (select l from g_lines),
+          'the parts lines are kept on the check-in as sent');
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya reads what landed
+select results_eq(format($$select part_number, qty, price_cents, checkin_id from public.inventory_job_parts_v1
+                           where job_id = %L and kind = 'use' order by part_number$$, pg_temp.j('g')),
+                  $$values ('HYD-OIL-46'::text, 4::numeric, 925, 'c0000000-0000-4000-8000-0000000000a7'::uuid),
+                           ('SK-220', 1, 6450, 'c0000000-0000-4000-8000-0000000000a7')$$,
+                  'used on job g: SK-220 x 1 at 6450 and HYD-OIL-46 x 4 at 925, from this check-in');
+select is((select count(*) from public.inventory_job_parts_v1 where job_id = pg_temp.j('g') and kind = 'return'), 0::bigint,
+          'everything allocated was used: nothing returned');
+select pg_temp.sign_out();
+
+-- The same check-in twice: the first answer, nothing doubled.
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+select is(public.jobs_check_in(pg_temp.with_parts(
+            pg_temp.body('g', 'c0000000-0000-4000-8000-0000000000a7', pg_temp.shop_today(), '{90}', null, null), (select l from g_lines))),
+          (select a from answers where k = 'g'), 'the same check-in again: the first answer');
+-- The same lines under a new check-in id (a tablet retrying): saved as needs review, no part twice.
+select is(public.jobs_check_in(pg_temp.with_parts(
+            pg_temp.body('g', 'c0000000-0000-4000-8000-0000000000a8', pg_temp.shop_today(), '{}', null, null), (select l from g_lines)))->>'outcome',
+          'needs_review', 'the same lines under a new check-in id: needs review (already checked in)');
+select pg_temp.sign_out();
+select is((select count(*) from public.inventory_moves where id in ('e0000000-0000-4000-8000-0000000000a1', 'e0000000-0000-4000-8000-0000000000a2')),
+          2::bigint, 'each tablet line is one move, however often it is sent');
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
+select is((select sum(qty) from public.inventory_job_parts_v1 where job_id = pg_temp.j('g') and kind = 'use'), 5::numeric,
+          'job g still has 5 used in all (1 + 4): nothing doubled');
+select pg_temp.sign_out();
+
+-- A refused line: a part that isn't this business's. The check-in is kept as needs review, naming it.
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+select is(public.jobs_check_in(pg_temp.with_parts(
+            pg_temp.body('h', 'c0000000-0000-4000-8000-0000000000a9', pg_temp.shop_today(), '{60}', 'Fitted a seal', null),
+            jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a3', 'item_id', (select sk from parts_ref), 'qty', 1),
+                              jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a4', 'item_id', 'f9999999-0000-4000-8000-000000000001', 'qty', 1)))),
+          jsonb_build_object('checkin_id', 'c0000000-0000-4000-8000-0000000000a9', 'outcome', 'needs_review',
+                             'problems', jsonb_build_array('A part on this check-in isn''t in this business.')),
+          'a part that isn''t in this business: needs review, named');
+select pg_temp.sign_out();
+select is((select status from public.jobs where id = pg_temp.j('h')), 'checked_out', 'job h is not done: still out');
+select is((select jsonb_array_length(parts_used) from public.job_checkins where id = 'c0000000-0000-4000-8000-0000000000a9'), 2,
+          'both lines are kept on the check-in: nothing lost');
+select is((select count(*) from public.job_time_entries where checkin_id = 'c0000000-0000-4000-8000-0000000000a9'), 1::bigint,
+          'and the time');
+select is((select count(*) from public.job_notes where checkin_id = 'c0000000-0000-4000-8000-0000000000a9'), 1::bigint,
+          'and the note');
+select is((select count(*) from public.inventory_moves where id in ('e0000000-0000-4000-8000-0000000000a3', 'e0000000-0000-4000-8000-0000000000a4')),
+          0::bigint, 'inventory saved neither line (no partial saves)');
+
+-- Nothing used: an applied check-in with no lines still returns the job's parts to the shelf.
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+select is(public.jobs_check_in(pg_temp.body('i', 'c0000000-0000-4000-8000-0000000000aa', pg_temp.shop_today(), '{30}', null, null))->>'outcome',
+          'applied', 'job i, no parts used: applied');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
+select results_eq(format($$select part_number, qty from public.inventory_job_parts_v1 where job_id = %L and kind = 'return'$$, pg_temp.j('i')),
+                  $$values ('SK-220'::text, 1::numeric)$$, 'job i''s unused SK-220 went back on the shelf');
+select pg_temp.sign_out();
+
+-- Inventory off (Grand River's add-on turned off, here only): no parts in the packet; parts lines
+-- that arrive anyway make the check-in needs review, named, kept.
+update public.client_modules set is_on = false
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+insert into parts_packets select 'k', public.jobs_check_out(pg_temp.j('k'), 'tab-1');
+update t_jobs t set checkout_id = (p.p->>'checkout_id')::uuid from parts_packets p where p.k = 'k' and t.k = 'k';
+select ok((select not (p ? 'parts') from parts_packets where k = 'k'), 'with inventory off, the packet has no parts key');
+select is(public.jobs_check_in(pg_temp.with_parts(
+            pg_temp.body('k', 'c0000000-0000-4000-8000-0000000000ab', pg_temp.shop_today(), '{45}', null, null),
+            jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a5', 'item_id', (select sk from parts_ref), 'qty', 1)))),
+          jsonb_build_object('checkin_id', 'c0000000-0000-4000-8000-0000000000ab', 'outcome', 'needs_review',
+                             'problems', jsonb_build_array('A part on this check-in isn''t in this business.')),
+          'parts lines with inventory off: needs review, named');
+select pg_temp.sign_out();
+select is((select jsonb_array_length(parts_used) from public.job_checkins where id = 'c0000000-0000-4000-8000-0000000000ab'), 1,
+          'the line is kept on the check-in');
+update public.client_modules set is_on = true
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
+
+-- A body the app never sends: inventory's refusal refuses the whole check-in (nothing saved).
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
+with x as (
+  insert into public.jobs (customer_id, site_id, job_type_id, description)
+  select c.id, s.id, t.id, 'Checkin test m' from public.customers c
+  join public.customer_sites s on s.customer_id = c.id and s.name = 'Pump shop'
+  join public.job_types t on t.name = 'Hydraulic pump rebuild'
+  where c.name = 'Brant Valley Pumps' returning id)
+insert into t_jobs (k, id) select 'm', id from x;
+select public.scheduling_assign(pg_temp.j('m'), 'd1000000-0000-4000-8000-000000000005', pg_temp.shop_today(), null, null);
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+update t_jobs set checkout_id = (public.jobs_check_out(id, 'tab-1')->>'checkout_id')::uuid where k = 'm';
+select throws_ok(pg_temp.send(pg_temp.with_parts(
+                   pg_temp.body('m', 'c0000000-0000-4000-8000-0000000000ac', pg_temp.shop_today(), '{30}', null, null),
+                   jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-4000-8000-0000000000a6', 'item_id', (select sk from parts_ref), 'qty', 0)))),
+                 '23514', 'Enter more than 0.', 'a part line of 0: the whole check-in is refused');
+select pg_temp.sign_out();
+select is((select count(*) from public.job_checkins where id = 'c0000000-0000-4000-8000-0000000000ac'), 0::bigint,
+          'nothing saved: the work stays on the tablet');
+select is((select status from public.jobs where id = pg_temp.j('m')), 'checked_out', 'job m is still out');
 select * from finish();
 rollback;
