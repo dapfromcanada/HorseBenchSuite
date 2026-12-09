@@ -208,7 +208,7 @@ tooling change, done before slice (b) below).
 | The audit log is add-only | Any edit or delete of an `audit_log` row, **our side included**; any row added through the app | "The audit log can't be changed." / "The audit log is written by the database only." |
 | Business details are real values | A province that isn't a Canadian code, a postal code not in `A1A 1A1` form, a tax number not in `123456789RT0001` form, or `tax_registered` true with no tax number | "Province must be a Canadian province or territory." / "Postal code looks like A1A 1A1." / "GST/HST number looks like 123456789RT0001." / "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
 | Only our side turns modules on or off | Anyone using the app calls `foundation_turn_module_on`/`_off` or writes `client_modules` | Refused: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." |
-| A module needs its required modules | Turning on `manufacturing` while `inventory` is off | Refused: "Turn on Inventory first." |
+| A module needs its required modules | Turning on `manufacturing` while `inventory` is off | Refused: "Turn on Parts first." |
 | Core modules stay on | Turning off a core module | Refused: "Core modules can't be turned off." |
 | A module that's off does no new work | A module's function called for a business that has it off | Refused: "<Module name> isn't turned on for your business." |
 | Turning off deletes nothing | Turning a module off | All its rows stay; turning it back on shows them again |
@@ -438,3 +438,4 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-05: no "Foundation" menu item (Derek): it isn't something a shop works in, and on a
   phone it took one of the four bottom spots. Foundation stays on for every business; only its
   menu item goes
+- 2026-12-09: the shop-facing name of `inventory` is "Parts" (Derek, docs/DECISIONS.md 2026-12-09), so the required-module message reads "Turn on Parts first." The module code stays `inventory`.
