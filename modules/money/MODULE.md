@@ -76,7 +76,9 @@ None yet (slice l).
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| Agent marker `hbs_agent`, two sentences not in the SPEC (direct writes, settings delete) | money → overseer | Derek's OK | asked 2026-12-09 |
+| Agent marker `hbs_agent` | money → overseer | the claim name | OK'd by the overseer 2026-12-09 (goes into CONTRACTS §5 when `ai` is specced) |
+| Two sentences not in the SPEC (direct writes, settings delete) | money → overseer | Derek's OK | asked 2026-12-09 |
+| `inventory_job_parts_v1` columns | money ↔ inventory | the seam | confirmed by inventory 2026-12-09 |
 | Seed: settings, 328 past invoices, payments | money ↔ shell | agreed 2026-12-09 (terms 30, numbers from 2001 pending overseer) | shell building |
 
 ## Known limits
