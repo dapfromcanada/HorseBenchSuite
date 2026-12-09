@@ -7,12 +7,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { parseCsv } from "../../customers/ui/csv.ts";
 import {
   checkCount,
   checkPart,
   checkQty,
   dateWords,
   filterParts,
+  IMPORT_COLUMNS,
+  IMPORT_MESSAGES,
+  IMPORT_TEMPLATE,
   isDatabaseMessage,
   jobParts,
   jobPartsButtons,
@@ -22,6 +26,7 @@ import {
   parseMoney,
   partsFromRows,
   qtyWords,
+  readPartsFile,
   SCREEN_WORDS,
   stockState,
   type JobMove,
@@ -247,4 +252,52 @@ test("history words", () => {
   assert.equal(moveQtyWords("return", 1, "each"), "+1");
   assert.equal(moveQtyWords("use", 1, "each"), "1");
   assert.equal(dateWords("2026-12-05"), "Dec 5, 2026");
+});
+
+const importMigration = readFileSync(new URL("../db/migrations/20261209600100_inventory_import.sql", import.meta.url), "utf8");
+
+test("the import's sentences are the database's, word for word", () => {
+  for (const m of Object.values(IMPORT_MESSAGES)) assert.ok(importMigration.includes(m.replace(/'/g, "''")), m);
+  for (const m of [SCREEN_WORDS.partNumber, SCREEN_WORDS.name, SCREEN_WORDS.reorderLevel, MESSAGES.noLocation]) {
+    assert.ok(importMigration.includes(m), m);
+  }
+});
+
+test("the template reads back as two rows with every column", () => {
+  const read = readPartsFile(parseCsv(IMPORT_TEMPLATE.text));
+  assert.ok(read.ok);
+  if (!read.ok) return;
+  assert.equal(read.rows.length, 2);
+  assert.deepEqual(read.rows[0], {
+    line: 2,
+    part_number: "SK-220",
+    name: "Seal kit, hydraulic pump SK-220",
+    category: "seals",
+    unit: "each",
+    cost: "34.00",
+    price: "64.50",
+    barcode: "",
+    reorder_level: "4",
+    on_hand: "12",
+    location: "Shop",
+  });
+  assert.equal(IMPORT_TEMPLATE.text.split("\r\n")[0], IMPORT_COLUMNS.map((c) => c.header).join(","));
+});
+
+test("the import file: any column order and case; refuses a file that isn't the template's shape", () => {
+  const read = readPartsFile(parseCsv("name,PART NUMBER\r\nBearing,BRG-1\r\n\r\nSeal,SEAL-1\r\n"));
+  assert.ok(read.ok);
+  if (read.ok) assert.deepEqual(read.rows, [{ line: 2, name: "Bearing", part_number: "BRG-1" }, { line: 4, name: "Seal", part_number: "SEAL-1" }]);
+  const problem = (text: string) => {
+    const r = readPartsFile(parseCsv(text));
+    return r.ok ? null : r.problem;
+  };
+  assert.equal(problem(""), "The file is empty. Download the template, fill it in and try again.");
+  assert.equal(problem("Part number,Name,Colour\r\n"), 'Line 1: "Colour" isn\'t one of the template\'s columns. Use the template\'s first line.');
+  assert.equal(problem("Part number,Part number,Name\r\n"), 'Line 1: the column "Part number" is there twice.');
+  assert.equal(problem("Name\r\nx\r\n"), 'The file needs the column "Part number". Use the template\'s first line.');
+  assert.equal(problem("Unit\r\nx\r\n"), 'The file needs the columns "Part number" and "Name". Use the template\'s first line.');
+  assert.equal(problem("Part number,Name\r\n"), "The file has no rows under its first line. Add one row per line.");
+  assert.equal(problem("Part number,Name\r\nA,B,C\r\n"), "Line 2 has more values than the first line has columns. Check for an extra comma.");
+  assert.equal(problem("Part number,Name\r\n" + "A,B\r\n".repeat(2001)), "A file can have at most 2000 rows. Split it into smaller files.");
 });

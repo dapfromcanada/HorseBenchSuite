@@ -15,7 +15,7 @@ import { categoryWords, filterParts, moneyWords, partsFromRows, qtyWords, SCREEN
  * Parts (SPEC "Screens": List page). Search by number, name or barcode (a scanner types into the
  * box and presses Enter: one exact match opens that part); category filter; "Show archived";
  * "Low" and "Out" badges (rules.ts stockState); on hand and allocated, added up over the
- * locations; price. Add part (Admin and office). On touch: one card per part.
+ * locations; price. Import parts and Add part (Admin and office). On touch: one card per part.
  */
 export function PartsList() {
   const me = useMe();
@@ -35,9 +35,14 @@ export function PartsList() {
   }, [state, search, category, showArchived]);
 
   const add = me.canChange ? (
-    <Button variant="main" onClick={() => void navigate(paths.addPart)}>
-      Add part
-    </Button>
+    <>
+      <Button variant="neutral" onClick={() => void navigate(paths.importParts)}>
+        Import parts
+      </Button>
+      <Button variant="main" onClick={() => void navigate(paths.addPart)}>
+        Add part
+      </Button>
+    </>
   ) : null;
 
   if (state.status !== "ready" || !view) {

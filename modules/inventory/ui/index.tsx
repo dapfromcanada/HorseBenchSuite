@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { ImportParts } from "./ImportParts";
 import { PartForm } from "./PartForm";
 import { PartPage } from "./PartPage";
 import { PartsList } from "./PartsList";
@@ -18,6 +19,7 @@ import { PartsSetup } from "./PartsSetup";
  *
  *   /m/inventory                  Parts (List page)
  *   /m/inventory/new              Add part (Form; admin, office)
+ *   /m/inventory/import           Import parts (Form, then a preview list; admin, office)
  *   /m/inventory/part/:partId     Part (Detail page): Receive, Count, Edit, Archive
  *   /m/inventory/part/:partId/edit  Edit part (Form; admin, office)
  *   /m/inventory/setup            Stock locations (the setup step's screen)
@@ -27,6 +29,7 @@ export function InventoryRoutes() {
     <Routes>
       <Route index element={<PartsList />} />
       <Route path="new" element={<PartForm />} />
+      <Route path="import" element={<ImportParts />} />
       <Route path="part/:partId" element={<PartPage />} />
       <Route path="part/:partId/edit" element={<PartForm />} />
       <Route path="setup" element={<PartsSetup />} />
@@ -41,3 +44,4 @@ export { PartsList } from "./PartsList";
 export { PartPage } from "./PartPage";
 export { PartForm } from "./PartForm";
 export { PartsSetup } from "./PartsSetup";
+export { ImportParts } from "./ImportParts";

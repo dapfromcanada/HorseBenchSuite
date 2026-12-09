@@ -35,6 +35,7 @@ allocation: anything used beyond it is first allocated automatically.
 | `foundation_module_is_on`, `foundation_current_client_id`, `users` (the caller's role) | foundation | the add-on, the business, office or not |
 | `jobs_job_v1` (id, number, status) | jobs | Part page: job numbers in "Allocated to jobs" and History |
 | `foundation_user_v1` (id, full_name), `foundation_client_v1` (time_zone) | foundation | Part page History: who, and the shop's day |
+| `parseCsv` in `modules/customers/ui/csv.ts` (code, not data) | customers | Import parts reads spreadsheets the same way as Import customers |
 
 ## What it offers other modules
 
@@ -47,6 +48,7 @@ allocation: anything used beyond it is first allocated automatically.
 | `inventory_use(job_id, lines [{item_id, qty, location_id?}])` | office; allocation first, then the location (not below zero) | Job page |
 | `inventory_packet_parts(job_id)` → `{allocated: [{item_id, part_number, name, unit, qty}], list: [{item_id, part_number, name, unit, category, barcode}]}` | no costs or prices; app roles can't execute it | `jobs_check_out` (only when the add-on is on) |
 | `inventory_apply_checkin(checkin_id, job_id, lines [{id, item_id, qty}], outcome)` → void | checks every line before saving any; raises 42501 (another business's part/job/line id, or lines with the add-on off: jobs makes the check-in needs review) or 22023/23514 (the whole check-in refused); app roles can't execute it | `jobs_check_in` only, in a savepoint, after saving the check-in row |
+| `inventory_import(rows jsonb, save boolean)` → (`line`, `part_number`, `name`, `problems`) | office, add-on; preview (save false) or all-or-nothing save; opening stock as `receive` moves | Import parts screen |
 | `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
 
 ## Rules it enforces
@@ -68,7 +70,8 @@ allocation: anything used beyond it is first allocated automatically.
 | Unused parts back on the shelf at an applied check-in (Q2) | `inventory_apply_checkin` | checkin.sql |
 | No edits to history (update/delete refused for everyone) | moves trigger | stock.sql |
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
-| "Add a stock location first." | moves trigger; `inventory_pick_location`; setup | setup.sql |
+| "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
+| Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
 
 ## Screens
 
@@ -83,6 +86,7 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost, price, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
 | Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
+| Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
 | Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list |
 | `JobPartsTab` | jobs' Job page, tab "Parts" (jobs places it) | One line per part: allocated, used (at the price that day), returned, on the job; needs-review lines apart; Add part (open, scheduled), Return, Record used (open, scheduled, done); nothing while out or cancelled |
 
@@ -109,8 +113,7 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 
 ## Known limits
 
-- Parts import (SPEC setup: "by hand, or an import with preview") is not built; parts are added
-  by hand. Locations can be added, not renamed or archived, on screen.
+- Locations can be added, not renamed or archived, on screen (not in the SPEC's Screens table).
 - Every image with the menu changes: it says "Parts", not "Inventory".
 - A location name already used gets the general "We couldn't save the location. Try again." (the
   database has no sentence for it).
@@ -124,3 +127,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-09: slice (k): tables, functions, views, setup step, tests (stock, addon, checkin, setup); module_versions 0.1.0
 - 2026-12-09: checkin.sql's overdraw case checks wherever the use lands (the seed's Shop sorts first), not only Test shelf
 - 2026-12-09: slice (l): the Parts screens (`ui/`), `JobPartsTab` for jobs, rules tests; the module is registered as "Parts" (migration 20261209600000); setup.sql checks the name
+- 2026-12-09: slice (l): Import parts (`inventory_import`, migration 20261209600100; import.sql; screen `/m/inventory/import`)

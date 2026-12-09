@@ -2042,6 +2042,17 @@ isOneToOne: false
 "inventory_check_qty":
 { Args: { "i": Omit<Database["public"]['Tables']["inventory_items"]['Row'], Database["public"]['Tables']["inventory_items"]['ComputedFields']>,"qty": number }; Returns: undefined
                            },
+"inventory_import":
+{ Args: { "rows": Json,"save": boolean }; Returns: {
+              "line": number,"name": string,"part_number": string,"problems": (string)[]
+            }[]
+                           },
+"inventory_import_money":
+{ Args: { "t": string }; Returns: number
+                           },
+"inventory_import_number":
+{ Args: { "t": string }; Returns: number
+                           },
 "inventory_job_allocation":
 { Args: { "client_id": string,"item_id": string,"job_id": string }; Returns: {
               "location_id": string,"qty": number
