@@ -907,6 +907,218 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"money_invoice_lines": {
+                  Row: {
+                    "amount_cents": number,"client_id": string,"created_at": string,"description": string,"id": string,"invoice_id": string,"kind": string,"part_number": string | null,"position": number,"qty": number,"unit_price_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number,"client_id": string,"created_at"?: string,"description": string,"id"?: string,"invoice_id": string,"kind": string,"part_number"?: string | null,"position"?: number,"qty": number,"unit_price_cents": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"client_id"?: string,"created_at"?: string,"description"?: string,"id"?: string,"invoice_id"?: string,"kind"?: string,"part_number"?: string | null,"position"?: number,"qty"?: number,"unit_price_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_invoice_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoice_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoices"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_job_invoice_v1"
+      referencedColumns: ["invoice_id"]
+    }
+                  ]
+                },"money_invoices": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"client_id": string,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"number": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"customer_id": string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"number"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name": string,"tax_rate_percent": number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"number"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name"?: string,"tax_rate_percent"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_voided_by_fkey"
+      columns: ["voided_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_voided_by_fkey"
+      columns: ["voided_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_payments": {
+                  Row: {
+                    "amount_cents": number,"by_user_id": string | null,"client_id": string,"created_at": string,"id": string,"invoice_id": string,"method": string,"note": string | null,"paid_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"by_user_id"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"invoice_id": string,"method": string,"note"?: string | null,"paid_on": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"by_user_id"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"invoice_id"?: string,"method"?: string,"note"?: string | null,"paid_on"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_payments_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoice_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoices"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_payments_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_job_invoice_v1"
+      referencedColumns: ["invoice_id"]
+    }
+                  ]
+                },"money_settings": {
+                  Row: {
+                    "client_id": string,"created_at": string,"currency": string,"id": string,"labour_rate_cents_per_h": number | null,"next_invoice_number": number | null,"payment_terms_days": number | null,"tax_name": string | null,"tax_rate_percent": number | null,"updated_at": string,"money_settings_can_number": boolean | null
+                  }
+                  ComputedFields: "money_settings_can_number"
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"currency": string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"payment_terms_days"?: number | null,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"payment_terms_days"?: number | null,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"people_settings": {
                   Row: {
                     "client_id": string,"id": string,"tracks_certifications": boolean,"updated_at": string,"updated_by": string | null
@@ -1412,6 +1624,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"money_invoice_v1": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_job_invoice_v1": {
+                  Row: {
+                    "balance_cents": number | null,"currency": string,"invoice_id": string,"job_id": string | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"status": string,"total_cents": number
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"people_certification_kind_v1": {
                   Row: {
                     "archived": boolean | null,"id": string,"name": string
@@ -1896,6 +2172,93 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"money_add_line":
+{ Args: { "description": string,"invoice_id": string,"kind": string,"part_number": string,"qty": number,"unit_price_cents": number }; Returns: string
+                           },
+"money_approve":
+{ Args: { "invoice_id": string }; Returns: number
+                           },
+"money_caller_is_office":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"money_caller_is_person":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"money_change_line":
+{ Args: { "description": string,"kind": string,"line_id": string,"part_number": string,"qty": number,"unit_price_cents": number }; Returns: undefined
+                           },
+"money_dollars":
+{ Args: { "cents": number }; Returns: string
+                           },
+"money_draft_for_change":
+{ Args: { "invoice_id": string }; Returns: {
+              "approved_at": string | null,
+"approved_by": string | null,
+"client_id": string,
+"created_at": string,
+"created_by": string | null,
+"currency": string,
+"customer_id": string,
+"due_on": string | null,
+"id": string,
+"issued_on": string | null,
+"job_id": string | null,
+"number": number | null,
+"status": string,
+"subtotal_cents": number,
+"tax_cents": number,
+"tax_name": string,
+"tax_rate_percent": number,
+"total_cents": number,
+"updated_at": string,
+"void_reason": string | null,
+"voided_at": string | null,
+"voided_by": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "money_invoices"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"money_draft_from_job":
+{ Args: { "job_id": string }; Returns: string
+                           },
+"money_line_amount":
+{ Args: { "qty": number,"unit_price_cents": number }; Returns: number
+                           },
+"money_office_client":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"money_record_payment":
+{ Args: { "amount_cents": number,"invoice_id": string,"method": string,"note": string,"paid_on": string }; Returns: string
+                           },
+"money_remove_line":
+{ Args: { "line_id": string }; Returns: undefined
+                           },
+"money_require_office":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"money_settings_can_draft":
+{ Args: { "registered": boolean,"s": Omit<Database["public"]['Tables']["money_settings"]['Row'], Database["public"]['Tables']["money_settings"]['ComputedFields']> }; Returns: boolean
+                           },
+"money_settings_can_number":
+{ Args: { "s": Omit<Database["public"]['Tables']["money_settings"]['Row'], Database["public"]['Tables']["money_settings"]['ComputedFields']> }; Returns: boolean
+                           },
+"money_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"money_tax":
+{ Args: { "rate_percent": number,"subtotal_cents": number }; Returns: number
+                           },
+"money_tax_registered":
+{ Args: { "client": string }; Returns: boolean
+                           },
+"money_void":
+{ Args: { "invoice_id": string,"reason": string }; Returns: undefined
                            },
 "people_caller_can_edit":
 { Args: Record<PropertyKey, never>; Returns: boolean
