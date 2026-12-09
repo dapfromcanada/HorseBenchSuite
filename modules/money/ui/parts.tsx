@@ -1,0 +1,127 @@
+import type { ReactNode } from "react";
+import { ErrorBox } from "@/components/app/ErrorBox";
+import { FormMessage, FormPage } from "@/components/app/FormPage";
+import { useFrame } from "@/components/app/AppFrame";
+import { ListCard, ListCards, ListCell, ListTable } from "@/components/app/ListPage";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { Button } from "@/components/ui/button";
+import type { InvoiceView, LineRow, Loaded } from "./data";
+import { dollars, KIND_WORDS, qtyWords, shownStatus, STATUS_BADGE } from "./rules";
+
+/** A quiet line of text: empty states, "Loading…", "None". */
+export function Note({ children, testId }: { children: ReactNode; testId?: string }) {
+  return (
+    <p data-testid={testId} className="m-0 text-body text-text-muted">
+      {children}
+    </p>
+  );
+}
+
+/** A page whose data isn't ready: "Loading…", or the error box with "Try again". */
+export function NotReady<T>({ title, testId, state, reload }: { title: string; testId: string; state: Loaded<T>; reload: () => void }) {
+  if (state.status === "failed") {
+    return (
+      <FormPage title={title} testId={testId} actions={<Button onClick={reload}>Try again</Button>}>
+        <ErrorBox error={state.error} />
+      </FormPage>
+    );
+  }
+  return (
+    <FormPage title={title} testId={testId}>
+      <FormMessage>Loading…</FormMessage>
+    </FormPage>
+  );
+}
+
+/** An invoice's badge: Draft, Approved, Paid, Overdue or Void. */
+export function InvoiceBadge({ invoice, testId }: { invoice: Pick<InvoiceView, "status" | "paid" | "overdue">; testId?: string }) {
+  const b = STATUS_BADGE[shownStatus(invoice)];
+  return <StatusBadge tone={b.tone} label={b.label} testId={testId} />;
+}
+
+/** "HST 13%" (a whole rate shows no decimals). */
+export function taxWords(i: Pick<InvoiceView, "tax_name" | "tax_rate_percent">): string {
+  const rate = Number(i.tax_rate_percent);
+  return `${i.tax_name || "Tax"} ${Number.isInteger(rate) ? rate : rate.toFixed(2).replace(/0$/, "")}%`;
+}
+
+/**
+ * The lines and the totals under them (Invoice page, Print page): description, qty, unit price,
+ * amount (numbers right-aligned, units in the header); then subtotal, tax and total.
+ * `actions` gives each line's buttons (drafts only).
+ */
+export function LinesTable({
+  invoice,
+  lines,
+  actions,
+  forPrint = false,
+}: {
+  invoice: InvoiceView;
+  lines: LineRow[];
+  actions?: (l: LineRow) => ReactNode;
+  /** The Print page: always the table, whatever the device. */
+  forPrint?: boolean;
+}) {
+  const { layout } = useFrame();
+  const money = (c: number) => dollars(c, invoice.currency);
+  const right = "text-right tabular-nums";
+  if (layout === "touch" && !forPrint) {
+    const sum = (label: string, value: string, testId: string) => (
+      <div data-testid={testId} className="flex justify-between gap-4 text-body text-text">
+        <span className="font-medium">{label}</span>
+        <span className="tabular-nums font-medium">{value}</span>
+      </div>
+    );
+    return (
+      <div className="flex flex-col gap-4">
+        <ListCards>
+          {lines.map((l) => (
+            <ListCard
+              key={l.id}
+              testId="invoice-line"
+              title={l.description}
+              badge={<span className="tabular-nums text-body text-text">{money(l.amount_cents)}</span>}
+              facts={[KIND_WORDS[l.kind] ?? l.kind, l.part_number ?? "", `${qtyWords(Number(l.qty))} × ${money(l.unit_price_cents)}`]
+                .filter(Boolean)
+                .join(" · ")}
+              actions={actions ? actions(l) : undefined}
+            />
+          ))}
+        </ListCards>
+        {sum("Subtotal", money(invoice.subtotal_cents), "invoice-subtotal")}
+        {sum(taxWords(invoice), money(invoice.tax_cents), "invoice-tax")}
+        {sum("Total", money(invoice.total_cents), "invoice-total")}
+      </div>
+    );
+  }
+  const total = (label: string, value: string, testId: string) => (
+    <tr data-testid={testId}>
+      <ListCell className="font-medium">{label}</ListCell>
+      <ListCell />
+      <ListCell />
+      <ListCell />
+      <ListCell className={`${right} font-medium`}>{value}</ListCell>
+      {actions ? <ListCell /> : null}
+    </tr>
+  );
+  return (
+    <ListTable head={["Line", "Part number", "Qty", "Unit price ($)", "Amount ($)", ...(actions ? [""] : [])]}>
+      {lines.map((l) => (
+        <tr key={l.id} data-testid="invoice-line">
+          <ListCell>
+            {l.description}
+            <span className="block text-note text-text-muted">{KIND_WORDS[l.kind] ?? l.kind}</span>
+          </ListCell>
+          <ListCell>{l.part_number ?? ""}</ListCell>
+          <ListCell className={right}>{qtyWords(Number(l.qty))}</ListCell>
+          <ListCell className={right}>{money(l.unit_price_cents)}</ListCell>
+          <ListCell className={right}>{money(l.amount_cents)}</ListCell>
+          {actions ? <ListCell>{actions(l)}</ListCell> : null}
+        </tr>
+      ))}
+      {total("Subtotal", money(invoice.subtotal_cents), "invoice-subtotal")}
+      {total(taxWords(invoice), money(invoice.tax_cents), "invoice-tax")}
+      {total("Total", money(invoice.total_cents), "invoice-total")}
+    </ListTable>
+  );
+}
