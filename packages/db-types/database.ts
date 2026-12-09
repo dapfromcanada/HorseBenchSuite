@@ -395,14 +395,14 @@ isOneToOne: false
                   ]
                 },"job_checkins": {
                   Row: {
-                    "checkout_id": string,"client_id": string,"done_on": string | null,"id": string,"outcome": string,"problems": (string)[],"received_at": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null
+                    "checkout_id": string,"client_id": string,"done_on": string | null,"id": string,"outcome": string,"parts_used": NonNullable<Json>,"problems": (string)[],"received_at": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkout_id": string,"client_id": string,"done_on"?: string | null,"id": string,"outcome": string,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
+                    "checkout_id": string,"client_id": string,"done_on"?: string | null,"id": string,"outcome": string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
                   }
                   Update: {
-                    "checkout_id"?: string,"client_id"?: string,"done_on"?: string | null,"id"?: string,"outcome"?: string,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
+                    "checkout_id"?: string,"client_id"?: string,"done_on"?: string | null,"id"?: string,"outcome"?: string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
                   }
                   Relationships: [
                     {
