@@ -31,7 +31,7 @@ export function useFrame(): FrameInfo {
 
 export function TopBar({ user }: { user: FrameUser }) {
   return (
-    <header className="flex min-h-touch shrink-0 flex-wrap items-center justify-between gap-x-4 border-b border-border bg-surface px-4 py-2">
+    <header className="flex min-h-touch shrink-0 print:hidden flex-wrap items-center justify-between gap-x-4 border-b border-border bg-surface px-4 py-2">
       <span data-testid="business-name" className="text-emphasis font-semibold text-text">
         {user.businessName}
       </span>
@@ -59,7 +59,7 @@ function itemClass(active: boolean): string {
 
 export function SideMenu({ items }: { items: MenuItem[] }) {
   return (
-    <nav aria-label="Menu" className="w-menu shrink-0 border-r border-border bg-surface p-3">
+    <nav aria-label="Menu" className="w-menu shrink-0 print:hidden border-r border-border bg-surface p-3">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map(({ label, to, icon: Icon }) => (
           <li key={to}>
@@ -95,7 +95,7 @@ export function BottomBar({ items }: { items: MenuItem[] }) {
   // Going somewhere closes the "More" list.
   useEffect(() => setOpen(false), [pathname]);
   return (
-    <nav aria-label="Menu" className="border-t border-border bg-surface px-2 py-1">
+    <nav aria-label="Menu" className="print:hidden border-t border-border bg-surface px-2 py-1">
       {open ? (
         <ul id="menu-more" data-testid="menu-more" className="m-0 flex list-none flex-col gap-1 border-b border-border p-0 pb-1">
           {rest.map(({ label, to, icon: Icon }) => (

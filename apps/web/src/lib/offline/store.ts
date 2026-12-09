@@ -8,7 +8,7 @@ import { shrinkPhoto } from "./photo";
  * jobs it took out, the work typed on it, and the sync that sends that work back.
  *
  * Rules it keeps (modules/jobs/SPEC.md, "The tablet" and "Decisions"):
- *  - Every item made here (check-in, time entry, note, photo) gets an id made here, so sending the
+ *  - Every item made here (check-in, time entry, part used, note, photo) gets an id made here, so sending the
  *    same check-in twice is applied once by jobs_check_in.
  *  - Photos go first, to job-photos at <client_id>/<job_id>/<id>.jpg; then jobs_check_in.
  *  - Local copies are deleted ONLY when the server has answered, in the same write that saves
@@ -41,7 +41,18 @@ export type Packet = {
   site: { name: string | null; street: string | null; city: string | null; province: string | null; postal_code: string | null };
   machine: { name: string | null; make: string | null; model: string | null; serial: string | null } | null;
   checked_out_at: string;
+  /** Only when the Parts add-on is on (inventory_packet_parts, slice (k)); absent otherwise. */
+  parts?: PacketParts;
 };
+
+/** A part on the job when it went out (qty in the part's unit). */
+export type AllocatedPart = { item_id: string; part_number: string; name: string; unit: string; qty: number };
+/** A part from the business's list, for "Add part". */
+export type ListPart = { item_id: string; part_number: string; name: string; unit: string; category: string | null; barcode: string | null };
+export type PacketParts = { allocated: AllocatedPart[]; list: ListPart[] };
+
+/** A part used on the job: one line per part, its id made here and kept (jobs_check_in's parts_used). */
+export type PartUsed = { id: string; item_id: string; qty: number };
 
 export type TimeEntry = { id: string; work_on: string | null; minutes: number };
 export type Note = { id: string; body: string; written_at: string };
@@ -58,6 +69,8 @@ export type OfflineJob = {
   userId: string;
   packet: Packet;
   timeEntries: TimeEntry[];
+  /** Absent on a job taken out before slice (l): read it with partsUsedOn(). */
+  partsUsed?: PartUsed[];
   notes: Note[];
   photos: PhotoInfo[];
   finished: { checkinId: string; doneOn: string } | null;
@@ -142,7 +155,14 @@ function isOnline(): boolean {
 }
 
 function hasWork(j: OfflineJob): boolean {
-  return j.finished !== null || j.timeEntries.length > 0 || j.notes.length > 0 || j.photos.length > 0;
+  return (
+    j.finished !== null || j.timeEntries.length > 0 || partsUsedOn(j).length > 0 || j.notes.length > 0 || j.photos.length > 0
+  );
+}
+
+/** The parts marked used on a job ([] for one taken out before parts were carried). */
+export function partsUsedOn(j: OfflineJob): PartUsed[] {
+  return j.partsUsed ?? [];
 }
 
 /**
@@ -306,6 +326,7 @@ export async function takeOut(jobId: string): Promise<OfflineJob> {
     userId: packet.user_id,
     packet,
     timeEntries: [],
+    partsUsed: [],
     notes: [],
     photos: [],
     finished: null,
@@ -324,6 +345,36 @@ export async function addTime(checkoutId: string, minutes: number, workOn: strin
   // jobs_check_in would refuse the whole check-in for it; jobs' own sentence.
   if (!Number.isInteger(minutes) || minutes <= 0) throw new OfflineError(MESSAGES.minutesOver0, "OFFLINE-MINUTES");
   await saveJob({ ...job, timeEntries: [...job.timeEntries, { id: crypto.randomUUID(), work_on: workOn, minutes }] });
+}
+
+/**
+ * Mark a part used: `qty` in the part's unit, the whole amount used on this job (setting it again
+ * replaces it; the line keeps its id). Only what inventory_apply_checkin would refuse for the whole
+ * check-in is refused here, in inventory's own words, so the work never gets stuck on the tablet:
+ * a part not on this job's packet, 0 or less, or part of a unit for an `each` part.
+ */
+export async function setPartUsed(checkoutId: string, itemId: string, qty: number): Promise<void> {
+  const job = editable(checkoutId);
+  const parts = job.packet.parts;
+  if (!parts) throw new OfflineError("Parts isn't turned on for this business.", "OFFLINE-PARTS-OFF");
+  const part = parts.list.find((p) => p.item_id === itemId) ?? parts.allocated.find((p) => p.item_id === itemId);
+  if (!part) throw new OfflineError("That part isn't in this business.", "OFFLINE-PART");
+  if (!Number.isFinite(qty) || qty <= 0) throw new OfflineError("Enter more than 0.", "OFFLINE-PART-QTY");
+  if (part.unit === "each" && !Number.isInteger(qty)) {
+    throw new OfflineError(`${part.part_number} is counted in whole units.`, "OFFLINE-PART-QTY");
+  }
+  const lines = partsUsedOn(job);
+  const had = lines.find((l) => l.item_id === itemId);
+  const line: PartUsed = { id: had?.id ?? crypto.randomUUID(), item_id: itemId, qty };
+  await saveJob({ ...job, partsUsed: had ? lines.map((l) => (l.item_id === itemId ? line : l)) : [...lines, line] });
+}
+
+/** Unmark a part (nothing used after all). Nothing to do if it wasn't marked. */
+export async function clearPartUsed(checkoutId: string, itemId: string): Promise<void> {
+  const job = editable(checkoutId);
+  const lines = partsUsedOn(job);
+  if (!lines.some((l) => l.item_id === itemId)) return;
+  await saveJob({ ...job, partsUsed: lines.filter((l) => l.item_id !== itemId) });
 }
 
 export async function addNote(checkoutId: string, body: string): Promise<void> {
@@ -459,6 +510,8 @@ async function sendOne(job: OfflineJob): Promise<boolean> {
     time_entries: job.timeEntries.map((t) => (t.work_on ? t : { id: t.id, minutes: t.minutes })),
     notes: job.notes,
     photos: job.photos,
+    // Only with the add-on on (jobs_check_in passes them to inventory in its one transaction).
+    ...(job.packet.parts ? { parts_used: partsUsedOn(job) } : {}),
   };
   let answer: { checkin_id: string; outcome: "applied" | "needs_review"; problems: string[] };
   try {
