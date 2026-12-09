@@ -1,47 +1,96 @@
 # MODULE: money
 
-**Version:** 0.0.0 · **Status:** not started · **Last verified against code:** none yet
-**Owner of:** (none yet) · **Depends on:** foundation
+**Version:** 0.1.0 · **Status:** slice (k) built: database only (screens are slice l) ·
+**Last verified against code:** money/phase3, slice (k) commit (see "Changes")
+**Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
+**Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
-Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-_Planned:_ Quotes, invoices, payments, accounting sync.
+A done job becomes a draft invoice (labour from its minutes, parts from inventory when on, typed
+lines), worked out to the cent with the business's tax; a person in the office approves it to
+give it the next number, and payments are recorded against it.
 
 ## Tables it owns
 
+All client data: `foundation_protect_table`, audited, and **office only** (a restrictive row
+rule: an active owner or office person; a tech sees no rows). Migration
+`db/migrations/20261209700000_money_phase3.sql`.
+
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `money_settings` | One business's invoicing settings (one row each) | `labour_rate_cents_per_h` (> 0), `currency`, `tax_name`, `tax_rate_percent` numeric(5,2) (≥ 0), `payment_terms_days` (≥ 0), `next_invoice_number` (> 0); each may be empty until set up |
+| `money_invoices` | One invoice | `number` (unique per business, given on approval), `job_id` (one invoice that isn't void per job), `customer_id`, `status` draft/approved/void, tax copied from settings, `subtotal_cents`/`tax_cents`/`total_cents` (worked out from lines), `currency`, `issued_on`, `due_on`, `approved_by/_at`, `void_reason`, `voided_by/_at`, `created_by` |
+| `money_invoice_lines` | One line | `kind` labour/part/other, `description`, `qty` > 0, `unit_price_cents` ≥ 0, `amount_cents` (worked out), `part_number`, `position` |
+| `money_payments` | Money received | `amount_cents` > 0, `paid_on`, `method` cash/cheque/e-transfer/card/other, `note`, `by_user_id` |
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
+| `jobs_job_v1` (`id`, `number`, `customer_id`, `status`, `labour_minutes`) | jobs | drafting; job number in `money_invoice_v1` |
+| `jobs.client_id`, `customers.client_id` (inside money's functions and row rules, by id) | jobs, customers | the business check, as scheduling does; FKs `job_id` → jobs, `customer_id` → customers |
+| `customers_customer_v1` (`name`) | customers | customer name in `money_invoice_v1` |
+| `clients.tax_registered` (inside `money_tax_registered`) and `clients.currency` | foundation | tax must match registration; settings' currency |
+| `inventory_job_parts_v1` (`job_id`, `kind`, `item_id`, `part_number`, `name`, `qty`, `price_cents`, `needs_review`) | inventory | part lines (kind `use`, not needs review), only when `foundation_module_is_on('inventory')`; agreed by mail 2026-12-09 |
+| `foundation_module_is_on`, `foundation_client_today(client_id)`, `foundation_current_client_id` | foundation | add-on check; issue day; overdue |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
+| `money_invoice_v1` | `id`, `number`, `status`, `job_id`, `job_number`, `customer_id`, `customer_name`, `issued_on`, `due_on`, `tax_name`, `tax_rate_percent`, `subtotal_cents`, `tax_cents`, `total_cents`, `currency`, `paid_cents`, `balance_cents`, `paid`, `overdue`, `approved_by`, `approved_at`, `void_reason`, `voided_at`, `created_at` | money's screens (slice l), reports (planned) |
+| `money_job_invoice_v1` | `job_id`, `invoice_id`, `number`, `status`, `total_cents`, `balance_cents`, `paid`, `overdue`, `currency` (invoice that isn't void; no row = none) | jobs' Job page piece (slice l) |
+| `money_draft_from_job(job_id)` → invoice id | office | Job page "Make invoice" (slice l) |
+| `money_add_line(invoice_id, kind, description, qty, unit_price_cents, part_number)` → line id; `money_change_line(line_id, …)`; `money_remove_line(line_id)` | office, draft only | Invoice page (slice l) |
+| `money_approve(invoice_id)` → number | a person: office or owner, token role `authenticated`, not `hbs_agent` | Invoice page (slice l) |
+| `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | office | Invoice page (slice l) |
+| `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
 ## Rules it enforces
 
-| Rule | Where (constraint, function, screen) | Test |
+| Rule | Where | Test |
 | --- | --- | --- |
+| No guessing: "Set up your labour rate and taxes first." (no rate, or tax not matching registration) | `money_draft_from_job`, invoice insert rule | setup.sql |
+| "Set up your invoice numbers first." (no terms or next number) | `money_approve` | setup.sql |
+| Office only: "Only the office can see invoices." (techs see no rows) | restrictive row rule; every function; settings rule | rules.sql |
+| Own business: "That invoice isn't in this business." | every function; invoice and line rules | rules.sql |
+| "Job N isn't done yet." / "Job N already has invoice M." / "…a draft invoice." | `money_draft_from_job`; unique index on job_id (not void) | rules.sql |
+| Locked: "An approved invoice can't be changed. Void it and make a new one." | invoice and line rules (our side too) | rules.sql |
+| "A person has to approve this invoice." | `money_approve` (`money_caller_is_person`) | rules.sql |
+| "This invoice has nothing to bill." | `money_approve`; invoice rule | rules.sql |
+| "Enter more than 0." / "A price can't be below 0." / "Say what this line is for." | line rule | rules.sql |
+| "Say why you're voiding it." / "Drafts can be deleted instead." | `money_void`; invoice rule | rules.sql |
+| "Approve the invoice before recording a payment." / "That's more than the $54.75 still owing." / "Enter more than 0." | payment rule | rules.sql |
+| Numbers never reused: settings row locked during approval; skips any number already given; unique (client_id, number) | `money_approve`; constraint | rules.sql |
+| Totals never typed: line amount qty × price rounded half up; tax on the subtotal rounded half up | line and invoice rules | totals.sql |
+| Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
 
-| Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
-| --- | --- | --- |
+None yet (slice l).
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
+| Agent marker `hbs_agent`, two sentences not in the SPEC (direct writes, settings delete) | money → overseer | Derek's OK | asked 2026-12-09 |
+| Seed: settings, 328 past invoices, payments | money ↔ shell | agreed 2026-12-09 (terms 30, numbers from 2001 pending overseer) | shell building |
 
 ## Known limits
+
+- On `money/phase3` alone the seed has no money rows, so foundation's isolation test fails its 4
+  "has rows for both fake shops" checks until shell's seed is merged (the wall checks pass with
+  rows: checked with scratch rows, 882 passed).
+- A draft with parts from inventory is only testable once inventory's view is merged (shell's
+  integration branch); on this branch Grand River's tests turn inventory off and type the parts.
+- Two approvals at the very same moment can't be run from one pgTAP session; covered by the
+  settings-row lock and the unique number constraint.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
+- 2026-12-09: slice (k): tables, functions, views, setup step, module_versions 0.1.0; tests
+  totals (26), rules (79), no_inventory (8), setup (24)

@@ -8490,11 +8490,6 @@ join public.clients cl on cl.id = (r ->> 'client_id')::uuid
 join public.jobs j on j.client_id = cl.id and j.number = (r ->> 'number')::int
 order by r ->> 'client_id', (r ->> 'number')::int;
 
--- ---------------------------------------------------------------------------- field work (jobs)
--- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
--- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users). An
--- applied check-in is on a done job and a recalled check-out on a scheduled one; a job "out" now
--- (state out, no check-in) moves from scheduled to checked_out at the end.
 -- A day and a time ({"day": -2, "time": "10:15"}) is that clock time on the shop's own date + day.
 create function pg_temp.shop_at(client uuid, at jsonb) returns timestamptz
 language sql stable set search_path = '' as $f$
@@ -8503,6 +8498,541 @@ language sql stable set search_path = '' as $f$
   from public.clients c where c.id = client
 $f$;
 
+-- ---------------------------------------------------------------------------- inventory
+-- parts.json (businesses with the add-on on): one "Shop" location, the items, and stock as moves.
+-- Each part with stock is received once at Shop, stock + what the out jobs hold, so on hand is
+-- parts.json's stock exactly after the allocations below (agreed with inventory 2026-12-09). Our
+-- side inserts directly (inventory checks only that item, location and job are the row's
+-- business). Moves are never changed, so ids are md5 of fixed text: the same rows every load.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6204",
+  "name": "Ball bearing 6204-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 650,
+  "price_cents": 1295,
+  "stock": 24,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6205",
+  "name": "Ball bearing 6205-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 720,
+  "price_cents": 1395,
+  "stock": 18,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6305",
+  "name": "Ball bearing 6305-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 980,
+  "price_cents": 1895,
+  "stock": 4,
+  "reorder_level": 8
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-22212",
+  "name": "Spherical roller bearing 22212",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 8800,
+  "price_cents": 15900,
+  "stock": 2,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-UCP205",
+  "name": "Pillow block bearing UCP205",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 2100,
+  "price_cents": 3995,
+  "stock": 0,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-30206",
+  "name": "Tapered roller bearing 30206",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 1400,
+  "price_cents": 2650,
+  "stock": 12,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-35X52",
+  "name": "Shaft seal 35x52x7",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 310,
+  "price_cents": 695,
+  "stock": 40,
+  "reorder_level": 15
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-45X62",
+  "name": "Shaft seal 45x62x8",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 360,
+  "price_cents": 795,
+  "stock": 30,
+  "reorder_level": 15
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-ORK",
+  "name": "O-ring kit, metric",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 2400,
+  "price_cents": 4495,
+  "stock": 5,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-220",
+  "name": "Seal kit, hydraulic pump SK-220",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 3400,
+  "price_cents": 6450,
+  "stock": 12,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-310",
+  "name": "Seal kit, hydraulic cylinder 2 in",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 2900,
+  "price_cents": 5495,
+  "stock": 3,
+  "reorder_level": 5
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-410",
+  "name": "Seal kit, hydraulic cylinder 3 in",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 3600,
+  "price_cents": 6795,
+  "stock": 0,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-OIL-46",
+  "name": "Hydraulic oil AW46",
+  "category": "hydraulic",
+  "unit": "L",
+  "cost_cents": 480,
+  "price_cents": 925,
+  "stock": 180,
+  "reorder_level": 60
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-OIL-68",
+  "name": "Hydraulic oil AW68",
+  "category": "hydraulic",
+  "unit": "L",
+  "cost_cents": 520,
+  "price_cents": 995,
+  "stock": 40,
+  "reorder_level": 60
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0404",
+  "name": "JIC fitting 1/4 x 1/4",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 280,
+  "price_cents": 595,
+  "stock": 50,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0606",
+  "name": "JIC fitting 3/8 x 3/8",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 340,
+  "price_cents": 695,
+  "stock": 45,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0808",
+  "name": "JIC fitting 1/2 x 1/2",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 420,
+  "price_cents": 850,
+  "stock": 30,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-HOSE-08",
+  "name": "Hydraulic hose 1/2 in",
+  "category": "hydraulic",
+  "unit": "m",
+  "cost_cents": 950,
+  "price_cents": 1850,
+  "stock": 60,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-QC-08",
+  "name": "Quick coupler 1/2 in",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 1650,
+  "price_cents": 3195,
+  "stock": 10,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FLT-10",
+  "name": "Hydraulic return filter, 10 micron",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 2200,
+  "price_cents": 4195,
+  "stock": 7,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-A42",
+  "name": "V-belt A42",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 890,
+  "price_cents": 1695,
+  "stock": 14,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-B55",
+  "name": "V-belt B55",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 1150,
+  "price_cents": 2195,
+  "stock": 9,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-B68",
+  "name": "V-belt B68",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 1290,
+  "price_cents": 2450,
+  "stock": 2,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-5V1000",
+  "name": "Wedge belt 5V1000",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 2650,
+  "price_cents": 4995,
+  "stock": 6,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-CONV-24",
+  "name": "Conveyor belt 24 in",
+  "category": "belts",
+  "unit": "m",
+  "cost_cents": 7200,
+  "price_cents": 12900,
+  "stock": 30,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-LACE-24",
+  "name": "Belt lacing kit 24 in",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 3800,
+  "price_cents": 7195,
+  "stock": 0,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-CNMG432",
+  "name": "Turning insert CNMG 432",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1050,
+  "price_cents": 1995,
+  "stock": 40,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-DNMG432",
+  "name": "Turning insert DNMG 432",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1120,
+  "price_cents": 2095,
+  "stock": 30,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-TNMG332",
+  "name": "Turning insert TNMG 332",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 980,
+  "price_cents": 1850,
+  "stock": 8,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-APKT1604",
+  "name": "Milling insert APKT 1604",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1300,
+  "price_cents": 2450,
+  "stock": 25,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-VCMT331",
+  "name": "Turning insert VCMT 331",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1150,
+  "price_cents": 2195,
+  "stock": 20,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-ER70S6-09",
+  "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 6400,
+  "price_cents": 11500,
+  "stock": 6,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-ER308L-09",
+  "name": "Stainless MIG wire 308L, 0.9 mm, 15 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 24500,
+  "price_cents": 39900,
+  "stock": 2,
+  "reorder_level": 1
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-E7018-32",
+  "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 3900,
+  "price_cents": 6995,
+  "stock": 8,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-E71T1-12",
+  "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 9800,
+  "price_cents": 16900,
+  "stock": 4,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-HHCS-M12",
+  "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 1850,
+  "price_cents": 3495,
+  "stock": 12,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-NUT-M12",
+  "name": "Hex nut M12, box of 50",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 950,
+  "price_cents": 1795,
+  "stock": 10,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-WSH-M12",
+  "name": "Flat washer M12, box of 100",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 700,
+  "price_cents": 1295,
+  "stock": 9,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-SHCS-M8",
+  "name": "Socket cap screw M8 x 25, box of 50",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 1600,
+  "price_cents": 2995,
+  "stock": 7,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-ANCH-12",
+  "name": "Wedge anchor 1/2 in, box of 25",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 2700,
+  "price_cents": 4995,
+  "stock": 5,
+  "reorder_level": 3
+ }
+]$json$::jsonb;
+  held jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1350,
+  "at": {
+   "day": -1,
+   "time": "16:00"
+  },
+  "part_number": "FST-ANCH-12",
+  "qty": 1
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1351,
+  "at": {
+   "day": -1,
+   "time": "16:00"
+  },
+  "part_number": "FST-ANCH-12",
+  "qty": 2
+ }
+]$json$::jsonb;
+begin
+  insert into public.inventory_locations (client_id, name)
+  select distinct (r ->> 'client_id')::uuid, 'Shop' from jsonb_array_elements(src) r;
+
+  insert into public.inventory_items (client_id, part_number, name, category, unit, cost_cents,
+                                      price_cents, reorder_level)
+  select (r ->> 'client_id')::uuid, r ->> 'part_number', r ->> 'name', r ->> 'category', r ->> 'unit',
+         (r ->> 'cost_cents')::int, (r ->> 'price_cents')::int, (r ->> 'reorder_level')::numeric
+  from jsonb_array_elements(src) r
+  order by r ->> 'client_id', r ->> 'part_number';
+
+  -- by: the business's office person (the first by id).
+  insert into public.inventory_moves (id, client_id, item_id, kind, qty, location_id, by_user_id, at)
+  select md5(format('seed receive %s %s', i.client_id, i.part_number))::uuid, i.client_id, i.id, 'receive',
+         (r ->> 'stock')::numeric + coalesce(h.qty, 0), l.id,
+         (select u.id from public.users u where u.client_id = i.client_id and u.role = 'office' order by u.id limit 1),
+         pg_temp.shop_at(i.client_id, '{"day": -30, "time": "09:00"}')
+  from jsonb_array_elements(src) r
+  join public.inventory_items i on i.client_id = (r ->> 'client_id')::uuid and i.part_number = r ->> 'part_number'
+  join public.inventory_locations l on l.client_id = i.client_id and l.name = 'Shop'
+  left join (select x ->> 'client_id' as client, x ->> 'part_number' as part, sum((x ->> 'qty')::numeric) as qty
+             from jsonb_array_elements(held) x group by 1, 2) h
+    on h.client = r ->> 'client_id' and h.part = r ->> 'part_number'
+  where (r ->> 'stock')::numeric + coalesce(h.qty, 0) > 0
+  order by i.client_id, i.part_number;
+
+  -- field_work.json out rows' "parts": put on the job from Shop before it went out.
+  insert into public.inventory_moves (id, client_id, item_id, kind, qty, location_id, job_id, by_user_id, at)
+  select md5(format('seed allocate %s %s %s', j.client_id, j.number, i.part_number))::uuid, j.client_id, i.id,
+         'allocate', (x ->> 'qty')::numeric, l.id, j.id,
+         (select u.id from public.users u where u.client_id = j.client_id and u.role = 'office' order by u.id limit 1),
+         pg_temp.shop_at(j.client_id, x -> 'at')
+  from jsonb_array_elements(held) x
+  join public.jobs j on j.client_id = (x ->> 'client_id')::uuid and j.number = (x ->> 'number')::int
+  join public.inventory_items i on i.client_id = j.client_id and i.part_number = x ->> 'part_number'
+  join public.inventory_locations l on l.client_id = j.client_id and l.name = 'Shop'
+  order by j.client_id, j.number, i.part_number;
+end
+$load$;
+
+-- The packet's `parts`, exactly as jobs_check_out gets it: inventory_packet_parts, run as the
+-- business's owner (it needs a signed-in business); null when the add-on is off (no key then).
+create function pg_temp.packet_parts(client uuid, job uuid) returns jsonb
+language plpgsql volatile set search_path = '' as $f$
+declare
+  owner  uuid;
+  result jsonb;
+begin
+  select u.id into owner from public.users u where u.client_id = client and u.role = 'owner' order by u.id limit 1;
+  perform set_config('request.jwt.claims', json_build_object('sub', owner, 'role', 'authenticated')::text, true);
+  if public.foundation_module_is_on('inventory') then
+    result := public.inventory_packet_parts(job);
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  return result;
+end
+$f$;
+
+-- ---------------------------------------------------------------------------- field work (jobs)
+-- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
+-- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users). An
+-- applied check-in is on a done job and a recalled check-out on a scheduled one; a job "out" now
+-- (state out, no check-in) moves from scheduled to checked_out at the end.
 do $load$
 declare
   src jsonb := $json$[
@@ -8768,7 +9298,8 @@ begin
                                       'province', s.province, 'postal_code', s.postal_code),
            'machine', case when e.id is null then null
                            else jsonb_build_object('name', e.name, 'make', e.make, 'model', e.model, 'serial', e.serial) end,
-           'checked_out_at', pg_temp.shop_at(j.client_id, r -> 'out')),
+           'checked_out_at', pg_temp.shop_at(j.client_id, r -> 'out'))
+         || case when pp.parts is null then '{}'::jsonb else jsonb_build_object('parts', pp.parts) end,
          r ->> 'state',
          pg_temp.shop_at(j.client_id, r -> 'out'),
          case when r ->> 'state' = 'checked_in' then pg_temp.shop_at(j.client_id, r -> 'checkin' -> 'received') end,
@@ -8783,6 +9314,7 @@ begin
   join public.customers c on c.id = j.customer_id
   join public.customer_sites s on s.id = j.site_id
   left join public.customer_equipment e on e.id = j.equipment_id
+  cross join lateral (select pg_temp.packet_parts(j.client_id, j.id) as parts) pp
   order by r ->> 'client_id', (r ->> 'number')::int;
 
   -- problems: "recalled" is jobs_check_in's sentence, with the shop's recall day.
@@ -8832,5 +9364,4957 @@ begin
   update public.jobs j set status = 'checked_out'
   from jsonb_array_elements(src) r
   where r ->> 'state' = 'out' and j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'number')::int;
+end
+$load$;
+
+-- ---------------------------------------------------------------------------- money
+-- clients.json: each business's invoicing settings (agreed with money 2026-12-09). Payment terms
+-- and the first invoice number stay null until clients.json has them (waiting for Derek).
+insert into public.money_settings (client_id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent,
+                                   payment_terms_days, next_invoice_number)
+select (r ->> 'client_id')::uuid, (r ->> 'labour_rate_cents_per_h')::int, r ->> 'currency', r ->> 'tax_name',
+       (r ->> 'tax_rate_percent')::numeric, (r ->> 'payment_terms_days')::int, (r ->> 'next_invoice_number')::int
+from jsonb_array_elements($json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "labour_rate_cents_per_h": 11000,
+  "currency": "CAD",
+  "tax_name": "HST",
+  "tax_rate_percent": 13,
+  "payment_terms_days": 30,
+  "next_invoice_number": 2001
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "labour_rate_cents_per_h": 9500,
+  "currency": "CAD",
+  "tax_name": "GST",
+  "tax_rate_percent": 5,
+  "payment_terms_days": 30,
+  "next_invoice_number": 2001
+ }
+]$json$::jsonb) r
+order by r ->> 'client_id';
+
+-- jobs.json's invoiced jobs: one approved invoice each, paid in full (Derek 2026-12-09: numbers from
+-- first_invoice_number in invoice-day order; paid 14 days after issue by e-transfer). As money
+-- agreed: the draft (tax copied from settings), its lines (amounts and totals worked out by the
+-- database), then approved by our side with its number (next_invoice_number moves past it), then
+-- the payment of the invoice's own total. The labour line is money_draft_from_job's: "Labour, 3.5 h",
+-- hours at the labour rate. Approved by the business's office person, else its owner, at 10:00.
+do $load$
+declare
+  src  jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1001,
+  "number": 2001,
+  "invoice_day": -360,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 2,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1002,
+  "number": 2002,
+  "invoice_day": -358,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1004,
+  "number": 2003,
+  "invoice_day": -356,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1003,
+  "number": 2004,
+  "invoice_day": -354,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1005,
+  "number": 2005,
+  "invoice_day": -354,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1006,
+  "number": 2006,
+  "invoice_day": -349,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1007,
+  "number": 2007,
+  "invoice_day": -345,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1012,
+  "number": 2008,
+  "invoice_day": -343,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 1,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1008,
+  "number": 2009,
+  "invoice_day": -341,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1010,
+  "number": 2010,
+  "invoice_day": -341,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 8,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1013,
+  "number": 2011,
+  "invoice_day": -341,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1015,
+  "number": 2012,
+  "invoice_day": -340,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1009,
+  "number": 2013,
+  "invoice_day": -339,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1011,
+  "number": 2014,
+  "invoice_day": -337,
+  "parts": [
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1014,
+  "number": 2015,
+  "invoice_day": -337,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1016,
+  "number": 2016,
+  "invoice_day": -334,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1019,
+  "number": 2017,
+  "invoice_day": -333,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1017,
+  "number": 2018,
+  "invoice_day": -330,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1018,
+  "number": 2019,
+  "invoice_day": -328,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1021,
+  "number": 2020,
+  "invoice_day": -328,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1022,
+  "number": 2021,
+  "invoice_day": -327,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1026,
+  "number": 2022,
+  "invoice_day": -326,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1023,
+  "number": 2023,
+  "invoice_day": -325,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1020,
+  "number": 2024,
+  "invoice_day": -323,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 13,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 2,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1028,
+  "number": 2025,
+  "invoice_day": -323,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1025,
+  "number": 2026,
+  "invoice_day": -321,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1030,
+  "number": 2027,
+  "invoice_day": -321,
+  "parts": [
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 2,
+    "price_cents": 7195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1024,
+  "number": 2028,
+  "invoice_day": -319,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1034,
+  "number": 2029,
+  "invoice_day": -318,
+  "parts": [
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 2,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 2,
+    "price_cents": 6450
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1027,
+  "number": 2030,
+  "invoice_day": -317,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1036,
+  "number": 2031,
+  "invoice_day": -317,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1031,
+  "number": 2032,
+  "invoice_day": -315,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1029,
+  "number": 2033,
+  "invoice_day": -312,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 2,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1032,
+  "number": 2034,
+  "invoice_day": -311,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1035,
+  "number": 2035,
+  "invoice_day": -311,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1037,
+  "number": 2036,
+  "invoice_day": -311,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1039,
+  "number": 2037,
+  "invoice_day": -311,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1033,
+  "number": 2038,
+  "invoice_day": -310,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1038,
+  "number": 2039,
+  "invoice_day": -307,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 2,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1047,
+  "number": 2040,
+  "invoice_day": -306,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 1,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1041,
+  "number": 2041,
+  "invoice_day": -305,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1040,
+  "number": 2042,
+  "invoice_day": -304,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1045,
+  "number": 2043,
+  "invoice_day": -303,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1046,
+  "number": 2044,
+  "invoice_day": -303,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1042,
+  "number": 2045,
+  "invoice_day": -302,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1052,
+  "number": 2046,
+  "invoice_day": -302,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1044,
+  "number": 2047,
+  "invoice_day": -301,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 8,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 2,
+    "price_cents": 4495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1050,
+  "number": 2048,
+  "invoice_day": -300,
+  "parts": [
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 1,
+    "price_cents": 1295
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1043,
+  "number": 2049,
+  "invoice_day": -298,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1048,
+  "number": 2050,
+  "invoice_day": -298,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1056,
+  "number": 2051,
+  "invoice_day": -298,
+  "parts": [
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1054,
+  "number": 2052,
+  "invoice_day": -296,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1049,
+  "number": 2053,
+  "invoice_day": -295,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1051,
+  "number": 2054,
+  "invoice_day": -295,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1053,
+  "number": 2055,
+  "invoice_day": -295,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1055,
+  "number": 2056,
+  "invoice_day": -294,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1058,
+  "number": 2057,
+  "invoice_day": -294,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1062,
+  "number": 2058,
+  "invoice_day": -291,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1059,
+  "number": 2059,
+  "invoice_day": -290,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1070,
+  "number": 2060,
+  "invoice_day": -290,
+  "parts": [
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1057,
+  "number": 2061,
+  "invoice_day": -289,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1065,
+  "number": 2062,
+  "invoice_day": -289,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 3,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 1,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1069,
+  "number": 2063,
+  "invoice_day": -288,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 8,
+    "price_cents": 12900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1060,
+  "number": 2064,
+  "invoice_day": -287,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1064,
+  "number": 2065,
+  "invoice_day": -287,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1067,
+  "number": 2066,
+  "invoice_day": -287,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1071,
+  "number": 2067,
+  "invoice_day": -287,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1066,
+  "number": 2068,
+  "invoice_day": -284,
+  "parts": [
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 2,
+    "price_cents": 7195
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 1,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1068,
+  "number": 2069,
+  "invoice_day": -284,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1073,
+  "number": 2070,
+  "invoice_day": -284,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1063,
+  "number": 2071,
+  "invoice_day": -283,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1072,
+  "number": 2072,
+  "invoice_day": -281,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1075,
+  "number": 2073,
+  "invoice_day": -280,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1074,
+  "number": 2074,
+  "invoice_day": -274,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1079,
+  "number": 2075,
+  "invoice_day": -273,
+  "parts": [
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 1,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1077,
+  "number": 2076,
+  "invoice_day": -272,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1083,
+  "number": 2077,
+  "invoice_day": -272,
+  "parts": [
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 1,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1086,
+  "number": 2078,
+  "invoice_day": -271,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1085,
+  "number": 2079,
+  "invoice_day": -269,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1076,
+  "number": 2080,
+  "invoice_day": -268,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1080,
+  "number": 2081,
+  "invoice_day": -268,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1082,
+  "number": 2082,
+  "invoice_day": -268,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1081,
+  "number": 2083,
+  "invoice_day": -267,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1087,
+  "number": 2084,
+  "invoice_day": -267,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1088,
+  "number": 2085,
+  "invoice_day": -266,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1089,
+  "number": 2086,
+  "invoice_day": -266,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1078,
+  "number": 2087,
+  "invoice_day": -265,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1084,
+  "number": 2088,
+  "invoice_day": -262,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 13,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 1,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1092,
+  "number": 2089,
+  "invoice_day": -261,
+  "parts": [
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1095,
+  "number": 2090,
+  "invoice_day": -261,
+  "parts": [
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 2,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1098,
+  "number": 2091,
+  "invoice_day": -261,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 12,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 2,
+    "price_cents": 7195
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 1,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1090,
+  "number": 2092,
+  "invoice_day": -260,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1096,
+  "number": 2093,
+  "invoice_day": -255,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1093,
+  "number": 2094,
+  "invoice_day": -253,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1097,
+  "number": 2095,
+  "invoice_day": -253,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1099,
+  "number": 2096,
+  "invoice_day": -253,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 2,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1102,
+  "number": 2097,
+  "invoice_day": -250,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 1,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1101,
+  "number": 2098,
+  "invoice_day": -249,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1103,
+  "number": 2099,
+  "invoice_day": -246,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1108,
+  "number": 2100,
+  "invoice_day": -246,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1100,
+  "number": 2101,
+  "invoice_day": -245,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1104,
+  "number": 2102,
+  "invoice_day": -244,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1110,
+  "number": 2103,
+  "invoice_day": -242,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1105,
+  "number": 2104,
+  "invoice_day": -241,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1109,
+  "number": 2105,
+  "invoice_day": -240,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 1,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1113,
+  "number": 2106,
+  "invoice_day": -240,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1106,
+  "number": 2107,
+  "invoice_day": -239,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1112,
+  "number": 2108,
+  "invoice_day": -236,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1107,
+  "number": 2109,
+  "invoice_day": -235,
+  "parts": [
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 2,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1115,
+  "number": 2110,
+  "invoice_day": -234,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1117,
+  "number": 2111,
+  "invoice_day": -234,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1116,
+  "number": 2112,
+  "invoice_day": -233,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1111,
+  "number": 2113,
+  "invoice_day": -232,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1121,
+  "number": 2114,
+  "invoice_day": -232,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1114,
+  "number": 2115,
+  "invoice_day": -230,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 5,
+    "price_cents": 12900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1118,
+  "number": 2116,
+  "invoice_day": -229,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1119,
+  "number": 2117,
+  "invoice_day": -228,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1123,
+  "number": 2118,
+  "invoice_day": -227,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1127,
+  "number": 2119,
+  "invoice_day": -227,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1126,
+  "number": 2120,
+  "invoice_day": -226,
+  "parts": [
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1131,
+  "number": 2121,
+  "invoice_day": -225,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1122,
+  "number": 2122,
+  "invoice_day": -224,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1120,
+  "number": 2123,
+  "invoice_day": -223,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1125,
+  "number": 2124,
+  "invoice_day": -223,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1129,
+  "number": 2125,
+  "invoice_day": -222,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 1,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1128,
+  "number": 2126,
+  "invoice_day": -221,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 15,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 1,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1137,
+  "number": 2127,
+  "invoice_day": -221,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1124,
+  "number": 2128,
+  "invoice_day": -220,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1133,
+  "number": 2129,
+  "invoice_day": -220,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1130,
+  "number": 2130,
+  "invoice_day": -219,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1135,
+  "number": 2131,
+  "invoice_day": -219,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1138,
+  "number": 2132,
+  "invoice_day": -219,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1132,
+  "number": 2133,
+  "invoice_day": -218,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 1,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1134,
+  "number": 2134,
+  "invoice_day": -217,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1141,
+  "number": 2135,
+  "invoice_day": -217,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1140,
+  "number": 2136,
+  "invoice_day": -214,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1136,
+  "number": 2137,
+  "invoice_day": -213,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1139,
+  "number": 2138,
+  "invoice_day": -212,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1142,
+  "number": 2139,
+  "invoice_day": -209,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 1,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1144,
+  "number": 2140,
+  "invoice_day": -208,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1146,
+  "number": 2141,
+  "invoice_day": -208,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1143,
+  "number": 2142,
+  "invoice_day": -204,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1148,
+  "number": 2143,
+  "invoice_day": -204,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1145,
+  "number": 2144,
+  "invoice_day": -202,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1151,
+  "number": 2145,
+  "invoice_day": -202,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1154,
+  "number": 2146,
+  "invoice_day": -202,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1150,
+  "number": 2147,
+  "invoice_day": -200,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1147,
+  "number": 2148,
+  "invoice_day": -199,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1149,
+  "number": 2149,
+  "invoice_day": -199,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1158,
+  "number": 2150,
+  "invoice_day": -199,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 1,
+    "price_cents": 1895
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1164,
+  "number": 2151,
+  "invoice_day": -199,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1157,
+  "number": 2152,
+  "invoice_day": -198,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1162,
+  "number": 2153,
+  "invoice_day": -198,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1155,
+  "number": 2154,
+  "invoice_day": -197,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1165,
+  "number": 2155,
+  "invoice_day": -197,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1153,
+  "number": 2156,
+  "invoice_day": -195,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1161,
+  "number": 2157,
+  "invoice_day": -195,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1163,
+  "number": 2158,
+  "invoice_day": -195,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1152,
+  "number": 2159,
+  "invoice_day": -193,
+  "parts": [
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 2,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1159,
+  "number": 2160,
+  "invoice_day": -191,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1160,
+  "number": 2161,
+  "invoice_day": -191,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1172,
+  "number": 2162,
+  "invoice_day": -191,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1156,
+  "number": 2163,
+  "invoice_day": -189,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1166,
+  "number": 2164,
+  "invoice_day": -189,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1167,
+  "number": 2165,
+  "invoice_day": -189,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1171,
+  "number": 2166,
+  "invoice_day": -185,
+  "parts": [
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 2,
+    "price_cents": 1295
+   },
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1174,
+  "number": 2167,
+  "invoice_day": -184,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 1,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1168,
+  "number": 2168,
+  "invoice_day": -183,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1179,
+  "number": 2169,
+  "invoice_day": -183,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1170,
+  "number": 2170,
+  "invoice_day": -182,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1173,
+  "number": 2171,
+  "invoice_day": -181,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 2,
+    "price_cents": 1395
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1177,
+  "number": 2172,
+  "invoice_day": -181,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1180,
+  "number": 2173,
+  "invoice_day": -181,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1178,
+  "number": 2174,
+  "invoice_day": -180,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1175,
+  "number": 2175,
+  "invoice_day": -178,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1181,
+  "number": 2176,
+  "invoice_day": -176,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1183,
+  "number": 2177,
+  "invoice_day": -176,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1182,
+  "number": 2178,
+  "invoice_day": -175,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 1,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1176,
+  "number": 2179,
+  "invoice_day": -173,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1189,
+  "number": 2180,
+  "invoice_day": -171,
+  "parts": [
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 2,
+    "price_cents": 7195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1188,
+  "number": 2181,
+  "invoice_day": -169,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 11,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 1,
+    "price_cents": 3995
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 2,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1184,
+  "number": 2182,
+  "invoice_day": -168,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1193,
+  "number": 2183,
+  "invoice_day": -167,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1185,
+  "number": 2184,
+  "invoice_day": -166,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1187,
+  "number": 2185,
+  "invoice_day": -164,
+  "parts": [
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1195,
+  "number": 2186,
+  "invoice_day": -164,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1186,
+  "number": 2187,
+  "invoice_day": -163,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1191,
+  "number": 2188,
+  "invoice_day": -163,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1190,
+  "number": 2189,
+  "invoice_day": -160,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1199,
+  "number": 2190,
+  "invoice_day": -159,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1192,
+  "number": 2191,
+  "invoice_day": -158,
+  "parts": [
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 2,
+    "price_cents": 1295
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1194,
+  "number": 2192,
+  "invoice_day": -158,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1198,
+  "number": 2193,
+  "invoice_day": -157,
+  "parts": [
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1196,
+  "number": 2194,
+  "invoice_day": -156,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1205,
+  "number": 2195,
+  "invoice_day": -155,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1200,
+  "number": 2196,
+  "invoice_day": -154,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1197,
+  "number": 2197,
+  "invoice_day": -153,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1202,
+  "number": 2198,
+  "invoice_day": -153,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1208,
+  "number": 2199,
+  "invoice_day": -153,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1203,
+  "number": 2200,
+  "invoice_day": -151,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1204,
+  "number": 2201,
+  "invoice_day": -151,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1201,
+  "number": 2202,
+  "invoice_day": -148,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1207,
+  "number": 2203,
+  "invoice_day": -146,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 1,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1212,
+  "number": 2204,
+  "invoice_day": -145,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1210,
+  "number": 2205,
+  "invoice_day": -144,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1215,
+  "number": 2206,
+  "invoice_day": -143,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1211,
+  "number": 2207,
+  "invoice_day": -141,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1216,
+  "number": 2208,
+  "invoice_day": -141,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 9,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 1,
+    "price_cents": 7195
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 1,
+    "price_cents": 3995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1209,
+  "number": 2209,
+  "invoice_day": -140,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1213,
+  "number": 2210,
+  "invoice_day": -137,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 11,
+    "price_cents": 12900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1217,
+  "number": 2211,
+  "invoice_day": -137,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1218,
+  "number": 2212,
+  "invoice_day": -135,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1223,
+  "number": 2213,
+  "invoice_day": -135,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1214,
+  "number": 2214,
+  "invoice_day": -134,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 1,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1221,
+  "number": 2215,
+  "invoice_day": -131,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1220,
+  "number": 2216,
+  "invoice_day": -129,
+  "parts": [
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 1,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1228,
+  "number": 2217,
+  "invoice_day": -129,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 2,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 1,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1219,
+  "number": 2218,
+  "invoice_day": -127,
+  "parts": [
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1224,
+  "number": 2219,
+  "invoice_day": -127,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1225,
+  "number": 2220,
+  "invoice_day": -127,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 2,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 1,
+    "price_cents": 1295
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1230,
+  "number": 2221,
+  "invoice_day": -127,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1226,
+  "number": 2222,
+  "invoice_day": -126,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1227,
+  "number": 2223,
+  "invoice_day": -123,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1229,
+  "number": 2224,
+  "invoice_day": -123,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1233,
+  "number": 2225,
+  "invoice_day": -121,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1231,
+  "number": 2226,
+  "invoice_day": -119,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1232,
+  "number": 2227,
+  "invoice_day": -119,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 7,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1234,
+  "number": 2228,
+  "invoice_day": -119,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1237,
+  "number": 2229,
+  "invoice_day": -119,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1236,
+  "number": 2230,
+  "invoice_day": -118,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1239,
+  "number": 2231,
+  "invoice_day": -114,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 6,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 1,
+    "price_cents": 7195
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 2,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1243,
+  "number": 2232,
+  "invoice_day": -112,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1235,
+  "number": 2233,
+  "invoice_day": -111,
+  "parts": [
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 2,
+    "price_cents": 6450
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1238,
+  "number": 2234,
+  "invoice_day": -110,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1241,
+  "number": 2235,
+  "invoice_day": -110,
+  "parts": [
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 4,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1242,
+  "number": 2236,
+  "invoice_day": -110,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1240,
+  "number": 2237,
+  "invoice_day": -108,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1246,
+  "number": 2238,
+  "invoice_day": -107,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1244,
+  "number": 2239,
+  "invoice_day": -106,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1245,
+  "number": 2240,
+  "invoice_day": -104,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1249,
+  "number": 2241,
+  "invoice_day": -104,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1248,
+  "number": 2242,
+  "invoice_day": -102,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1251,
+  "number": 2243,
+  "invoice_day": -102,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1255,
+  "number": 2244,
+  "invoice_day": -101,
+  "parts": [
+   {
+    "part_number": "WW-E7018-32",
+    "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+    "qty": 2,
+    "price_cents": 6995
+   },
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1252,
+  "number": 2245,
+  "invoice_day": -98,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 3,
+    "price_cents": 925
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1254,
+  "number": 2246,
+  "invoice_day": -98,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 1,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 4,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1250,
+  "number": 2247,
+  "invoice_day": -97,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1253,
+  "number": 2248,
+  "invoice_day": -97,
+  "parts": [
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 1,
+    "price_cents": 1295
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 1,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1256,
+  "number": 2249,
+  "invoice_day": -96,
+  "parts": [
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 9,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 1,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1259,
+  "number": 2250,
+  "invoice_day": -94,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1261,
+  "number": 2251,
+  "invoice_day": -93,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1260,
+  "number": 2252,
+  "invoice_day": -90,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1262,
+  "number": 2253,
+  "invoice_day": -90,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1266,
+  "number": 2254,
+  "invoice_day": -89,
+  "parts": [
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 2,
+    "price_cents": 1295
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1268,
+  "number": 2255,
+  "invoice_day": -88,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 1,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1270,
+  "number": 2256,
+  "invoice_day": -88,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1263,
+  "number": 2257,
+  "invoice_day": -87,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1271,
+  "number": 2258,
+  "invoice_day": -87,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1272,
+  "number": 2259,
+  "invoice_day": -85,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 1,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1264,
+  "number": 2260,
+  "invoice_day": -84,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SEAL-ORK",
+    "name": "O-ring kit, metric",
+    "qty": 2,
+    "price_cents": 4495
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 1,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1265,
+  "number": 2261,
+  "invoice_day": -84,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1267,
+  "number": 2262,
+  "invoice_day": -84,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 2,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1269,
+  "number": 2263,
+  "invoice_day": -84,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1276,
+  "number": 2264,
+  "invoice_day": -83,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1277,
+  "number": 2265,
+  "invoice_day": -81,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1281,
+  "number": 2266,
+  "invoice_day": -80,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1273,
+  "number": 2267,
+  "invoice_day": -79,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 2,
+    "price_cents": 1295
+   },
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 1,
+    "price_cents": 1895
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1274,
+  "number": 2268,
+  "invoice_day": -79,
+  "parts": [
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 1,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1278,
+  "number": 2269,
+  "invoice_day": -79,
+  "parts": [
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 1,
+    "price_cents": 3995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1275,
+  "number": 2270,
+  "invoice_day": -78,
+  "parts": [
+   {
+    "part_number": "BRG-6305",
+    "name": "Ball bearing 6305-2RS",
+    "qty": 2,
+    "price_cents": 1895
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1279,
+  "number": 2271,
+  "invoice_day": -78,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1280,
+  "number": 2272,
+  "invoice_day": -76,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1285,
+  "number": 2273,
+  "invoice_day": -76,
+  "parts": [
+   {
+    "part_number": "BELT-LACE-24",
+    "name": "Belt lacing kit 24 in",
+    "qty": 2,
+    "price_cents": 7195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1286,
+  "number": 2274,
+  "invoice_day": -76,
+  "parts": [
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 1,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1284,
+  "number": 2275,
+  "invoice_day": -75,
+  "parts": [
+   {
+    "part_number": "HYD-FLT-10",
+    "name": "Hydraulic return filter, 10 micron",
+    "qty": 2,
+    "price_cents": 4195
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 7,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 2,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1289,
+  "number": 2276,
+  "invoice_day": -75,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1283,
+  "number": 2277,
+  "invoice_day": -74,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1287,
+  "number": 2278,
+  "invoice_day": -70,
+  "parts": [
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1290,
+  "number": 2279,
+  "invoice_day": -70,
+  "parts": [
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 1,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 2,
+    "price_cents": 695
+   },
+   {
+    "part_number": "SEAL-45X62",
+    "name": "Shaft seal 45x62x8",
+    "qty": 2,
+    "price_cents": 795
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1291,
+  "number": 2280,
+  "invoice_day": -69,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   },
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 2,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-310",
+    "name": "Seal kit, hydraulic cylinder 2 in",
+    "qty": 2,
+    "price_cents": 5495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1288,
+  "number": 2281,
+  "invoice_day": -66,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1293,
+  "number": 2282,
+  "invoice_day": -66,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1296,
+  "number": 2283,
+  "invoice_day": -65,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1292,
+  "number": 2284,
+  "invoice_day": -63,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1295,
+  "number": 2285,
+  "invoice_day": -62,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 2,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 2,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1294,
+  "number": 2286,
+  "invoice_day": -61,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1300,
+  "number": 2287,
+  "invoice_day": -59,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   },
+   {
+    "part_number": "BRG-6205",
+    "name": "Ball bearing 6205-2RS",
+    "qty": 1,
+    "price_cents": 1395
+   },
+   {
+    "part_number": "SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1302,
+  "number": 2288,
+  "invoice_day": -59,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1297,
+  "number": 2289,
+  "invoice_day": -58,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1298,
+  "number": 2290,
+  "invoice_day": -58,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 1,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1299,
+  "number": 2291,
+  "invoice_day": -55,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1301,
+  "number": 2292,
+  "invoice_day": -55,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1305,
+  "number": 2293,
+  "invoice_day": -55,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1303,
+  "number": 2294,
+  "invoice_day": -54,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1308,
+  "number": 2295,
+  "invoice_day": -54,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1304,
+  "number": 2296,
+  "invoice_day": -53,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1309,
+  "number": 2297,
+  "invoice_day": -51,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1306,
+  "number": 2298,
+  "invoice_day": -49,
+  "parts": [
+   {
+    "part_number": "HYD-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 11,
+    "price_cents": 925
+   },
+   {
+    "part_number": "SK-220",
+    "name": "Seal kit, hydraulic pump SK-220",
+    "qty": 2,
+    "price_cents": 6450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1313,
+  "number": 2299,
+  "invoice_day": -47,
+  "parts": [
+   {
+    "part_number": "INS-DNMG432",
+    "name": "Turning insert DNMG 432",
+    "qty": 2,
+    "price_cents": 2095
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 2,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1318,
+  "number": 2300,
+  "invoice_day": -47,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1312,
+  "number": 2301,
+  "invoice_day": -46,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 10,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 1,
+    "price_cents": 3995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1314,
+  "number": 2302,
+  "invoice_day": -46,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1307,
+  "number": 2303,
+  "invoice_day": -45,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1310,
+  "number": 2304,
+  "invoice_day": -45,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 11,
+    "price_cents": 12900
+   },
+   {
+    "part_number": "BRG-UCP205",
+    "name": "Pillow block bearing UCP205",
+    "qty": 2,
+    "price_cents": 3995
+   },
+   {
+    "part_number": "FST-HHCS-M12",
+    "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+    "qty": 2,
+    "price_cents": 3495
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1311,
+  "number": 2305,
+  "invoice_day": -45,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1315,
+  "number": 2306,
+  "invoice_day": -45,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1317,
+  "number": 2307,
+  "invoice_day": -44,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 1,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1316,
+  "number": 2308,
+  "invoice_day": -43,
+  "parts": [
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1321,
+  "number": 2309,
+  "invoice_day": -41,
+  "parts": [
+   {
+    "part_number": "HYD-FIT-0606",
+    "name": "JIC fitting 3/8 x 3/8",
+    "qty": 1,
+    "price_cents": 695
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1326,
+  "number": 2310,
+  "invoice_day": -40,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1319,
+  "number": 2311,
+  "invoice_day": -38,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1323,
+  "number": 2312,
+  "invoice_day": -38,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1328,
+  "number": 2313,
+  "invoice_day": -38,
+  "parts": [
+   {
+    "part_number": "FST-ANCH-12",
+    "name": "Wedge anchor 1/2 in, box of 25",
+    "qty": 1,
+    "price_cents": 4995
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1322,
+  "number": 2314,
+  "invoice_day": -37,
+  "parts": [
+   {
+    "part_number": "INS-CNMG432",
+    "name": "Turning insert CNMG 432",
+    "qty": 2,
+    "price_cents": 1995
+   },
+   {
+    "part_number": "INS-VCMT331",
+    "name": "Turning insert VCMT 331",
+    "qty": 1,
+    "price_cents": 2195
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1325,
+  "number": 2315,
+  "invoice_day": -36,
+  "parts": [
+   {
+    "part_number": "BELT-CONV-24",
+    "name": "Conveyor belt 24 in",
+    "qty": 15,
+    "price_cents": 12900
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1320,
+  "number": 2316,
+  "invoice_day": -35,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1324,
+  "number": 2317,
+  "invoice_day": -35,
+  "parts": [
+   {
+    "part_number": "BRG-30206",
+    "name": "Tapered roller bearing 30206",
+    "qty": 1,
+    "price_cents": 2650
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1327,
+  "number": 2318,
+  "invoice_day": -35,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1329,
+  "number": 2319,
+  "invoice_day": -33,
+  "parts": [
+   {
+    "part_number": "WW-E71T1-12",
+    "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+    "qty": 2,
+    "price_cents": 16900
+   },
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 2,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1330,
+  "number": 2320,
+  "invoice_day": -30,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1332,
+  "number": 2321,
+  "invoice_day": -28,
+  "parts": [
+   {
+    "part_number": "WW-ER70S6-09",
+    "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+    "qty": 1,
+    "price_cents": 11500
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1334,
+  "number": 2322,
+  "invoice_day": -27,
+  "parts": [
+   {
+    "part_number": "INS-APKT1604",
+    "name": "Milling insert APKT 1604",
+    "qty": 2,
+    "price_cents": 2450
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1331,
+  "number": 2323,
+  "invoice_day": -24,
+  "parts": []
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1339,
+  "number": 2324,
+  "invoice_day": -24,
+  "parts": [
+   {
+    "part_number": "FST-SHCS-M8",
+    "name": "Socket cap screw M8 x 25, box of 50",
+    "qty": 1,
+    "price_cents": 2995
+   },
+   {
+    "part_number": "INS-TNMG332",
+    "name": "Turning insert TNMG 332",
+    "qty": 1,
+    "price_cents": 1850
+   }
+  ]
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1333,
+  "number": 2325,
+  "invoice_day": -23,
+  "parts": []
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "job_number": 1001,
+  "number": 2001,
+  "invoice_day": -118,
+  "parts": [
+   {
+    "part_number": "OS-BRG-6204",
+    "name": "Ball bearing 6204-2RS",
+    "qty": 2,
+    "price_cents": 1250
+   }
+  ]
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "job_number": 1002,
+  "number": 2002,
+  "invoice_day": -57,
+  "parts": [
+   {
+    "part_number": "OS-SEAL-35X52",
+    "name": "Shaft seal 35x52x7",
+    "qty": 1,
+    "price_cents": 650
+   }
+  ]
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "job_number": 1003,
+  "number": 2003,
+  "invoice_day": -19,
+  "parts": [
+   {
+    "part_number": "OS-OIL-46",
+    "name": "Hydraulic oil AW46",
+    "qty": 6,
+    "price_cents": 899
+   }
+  ]
+ }
+]$json$::jsonb;
+  inv  jsonb;
+  c    uuid;
+  iid  uuid;
+  job  public.jobs%rowtype;
+  who  uuid;
+  tz   text;
+  rate integer;
+  terms integer;
+  issued date;
+begin
+  for inv in select jsonb_array_elements(src) loop
+    c := (inv ->> 'client_id')::uuid;
+    select * into job from public.jobs j where j.client_id = c and j.number = (inv ->> 'job_number')::int;
+    select cl.time_zone into tz from public.clients cl where cl.id = c;
+    select s.labour_rate_cents_per_h, s.payment_terms_days into rate, terms from public.money_settings s where s.client_id = c;
+    select u.id into who from public.users u where u.client_id = c and u.role in ('office', 'owner')
+      order by (u.role = 'office') desc, u.id limit 1;
+    iid := md5(format('seed invoice %s %s', c, inv ->> 'number'))::uuid;
+    issued := (now() at time zone tz)::date + (inv ->> 'invoice_day')::int;
+
+    insert into public.money_invoices (id, client_id, job_id, customer_id) values (iid, c, job.id, job.customer_id);
+    insert into public.money_invoice_lines (client_id, invoice_id, kind, description, qty, unit_price_cents, part_number, position)
+    values (c, iid, 'labour', 'Labour, ' || trim_scale(round(job.labour_minutes / 60.0, 2)) || ' h',
+            job.labour_minutes / 60.0, rate, null, 1);
+    insert into public.money_invoice_lines (client_id, invoice_id, kind, description, qty, unit_price_cents, part_number, position)
+    select c, iid, 'part', p ->> 'name', (p ->> 'qty')::numeric, (p ->> 'price_cents')::int, p ->> 'part_number', 1 + n
+    from jsonb_array_elements(inv -> 'parts') with ordinality x (p, n);
+
+    update public.money_invoices
+       set status = 'approved', number = (inv ->> 'number')::int, issued_on = issued, due_on = issued + terms,
+           approved_by = who, approved_at = (issued + time '10:00') at time zone tz
+     where id = iid;
+    insert into public.money_payments (client_id, invoice_id, amount_cents, paid_on, method, by_user_id)
+    select i.client_id, i.id, i.total_cents, issued + 14, 'e-transfer', who
+    from public.money_invoices i where i.id = iid;
+  end loop;
 end
 $load$;

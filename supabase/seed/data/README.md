@@ -2,19 +2,20 @@
 
 The fake test shop's data, by owning module. Once a module's tables exist, its file is loaded
 by `../data.sql`, generated from these files by `python tools/make_seed_data_sql.py` (loaded
-now: `certifications.json`, `customers.json`, `job_types.json`, `jobs.json`, `field_work.json`). `tools/check_seed.py` checks every file, and
+now: `certifications.json`, `customers.json`, `job_types.json`, `jobs.json`, `field_work.json`,
+`parts.json` (Grand River's), and `clients.json`'s money settings (slice k)). `tools/check_seed.py` checks every file, and
 the database rows of the loaded ones.
 Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`).
 
 | File | What | Loaded by |
 | --- | --- | --- |
-| `clients.json` | Business details, add-ons, labour rate, tax | foundation (slice d), money |
+| `clients.json` | Business details, add-ons, labour rate, tax. Slice (k): loaded into `money_settings` (labour rate, currency, tax, `payment_terms_days` 30, `first_invoice_number` 2001: Derek 2026-12-09). Each job `jobs.json` marks `invoiced` gets an approved invoice numbered from 2001 in invoice-day order (Grand River 2001-2325, next 2326; Other Shop 2001-2003, next 2004), part lines at parts.json's prices, paid in full 14 days after issue by e-transfer | foundation (slice d), money |
 | `certifications.json` | Who holds which certification, issue and expiry day | people |
 | `customers.json` | Customers, each with its sites, each site with its equipment | customers |
 | `job_types.json` | Kinds of job and the certifications each needs | jobs, scheduling |
-| `parts.json` | Parts: number, cost, price, stock, reorder level | inventory |
+| `parts.json` | Parts: number, cost, price, stock, reorder level. Slice (k): Grand River's 40 are loaded into a "Shop" location; stock is a `receive` move of stock + what the out jobs hold, so on hand = `stock` exactly. Other Shop's 3 are history only (inventory off) | inventory |
 | `jobs.json` | A year of jobs. **Generated** by `python tools/make_fake_jobs.py`; never edit by hand | jobs, scheduling, money |
-| `field_work.json` | Jobs taken out on a tablet and what came back: check-outs (checked in or recalled), check-ins (applied or needs review), time, notes, photos. Jobs by business and number; `out`, `recalled`, `received`, `written`, `taken` are `{day, time}` (the shop's clock on the seed day + day). An applied check-in is on a done job, a recalled check-out on a scheduled one. Slice (j): state `out` (no check-in) is a job on that tech's tablet now: the loader moves it to `checked_out` (jobs.json keeps `scheduled`): Grand River 1350 and 1351, Other Shop 1004. Photo files aren't in the seed: `tools/seed_photo_files.py` uploads one per row after each reset | jobs (Phase 2) |
+| `field_work.json` | Jobs taken out on a tablet and what came back: check-outs (checked in or recalled), check-ins (applied or needs review), time, notes, photos. Jobs by business and number; `out`, `recalled`, `received`, `written`, `taken` are `{day, time}` (the shop's clock on the seed day + day). An applied check-in is on a done job, a recalled check-out on a scheduled one. Slice (j): state `out` (no check-in) is a job on that tech's tablet now: the loader moves it to `checked_out` (jobs.json keeps `scheduled`): Grand River 1350 and 1351, Other Shop 1004. Photo files aren't in the seed: `tools/seed_photo_files.py` uploads one per row after each reset Slice (k): `parts` on Grand River's out rows (1350: FST-ANCH-12 x 1; 1351: x 2) are `allocate` moves from Shop at `allocated_at`, and the packet carries them as `inventory_packet_parts` does | jobs (Phase 2) |
 
 ## Format
 

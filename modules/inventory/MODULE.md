@@ -1,47 +1,107 @@
 # MODULE: inventory
 
-**Version:** 0.0.0 · **Status:** not started · **Last verified against code:** none yet
-**Owner of:** (none yet) · **Depends on:** foundation
+**Version:** 0.1.0 · **Status:** slice (k) database built; screens are slice (l) · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
+**Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
-Plans go in GitHub issues. Update it on every commit that changes this module.
 
 ## What it does, in one sentence
 
-_Planned:_ Items, stock by location, allocations, returns, purchase orders, suppliers.
+Keeps the shop's parts and stock by location as moves (receive, count, allocate, use, return),
+puts parts on a job, sends them out in the check-out packet, and at check-in applies the parts the
+tablet marked used exactly once and puts the rest back on the shelf.
 
 ## Tables it owns
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `inventory_items` | A part | `part_number` (unique per business, any case), `name`, `category`, `unit` (each, L, m, kg), `cost_cents`, `price_cents`, `currency` (CAD), `barcode` (unique per business when set), `reorder_level`, `archived` |
+| `inventory_locations` | A place stock is kept | `name` (unique per business, any case), `archived` |
+| `inventory_moves` | One stock movement, never changed or deleted | `id` (the tablet's line id for tablet uses), `item_id`, `kind`, `qty` (> 0; a count is the signed change, ≠ 0), `location_id`, `job_id` (allocate/use/return), `checkin_id` (from a check-in), `price_cents` (use: the price that day), `reason` (count: required; "From check-in" on an automatic allocate), `needs_review` (a kept line that moved no stock), `by_user_id`, `at` |
+
+All three: `foundation_protect_table`, audited (`foundation_audit`), triggers `inventory_rules`.
+
+**The arithmetic** (needs-review lines left out): on hand at a location = receive + return + count
+− allocate; allocated to a job = allocate − return − use. A use always comes out of an
+allocation: anything used beyond it is first allocated automatically.
 
 ## What it reads from other modules
 
 | View or function | Owner | Why |
 | --- | --- | --- |
+| `public.jobs` (id, client_id, status), inside its security definer functions, filtered on the caller's business, `for share` | jobs | own business's job; done / cancelled / checked_out (as scheduling's functions do) |
+| `jobs_out_message(job_id)` | jobs | "This job is out on Tom Kowalczyk's tablet. Recall it first." |
+| `job_checkins.id` (foreign key from `inventory_moves.checkin_id`) | jobs | the check-in a tablet line came with |
+| `foundation_module_is_on`, `foundation_current_client_id`, `users` (the caller's role) | foundation | the add-on, the business, office or not |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
+| `inventory_item_v1` | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
+| `inventory_job_parts_v1` | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
+| `inventory_allocate(job_id, item_id, qty, location_id)` → move id | office; location null = the job's location | Job page (slice l); known answer 5p |
+| `inventory_return(job_id, item_id, qty)` | office | Job page |
+| `inventory_use(job_id, lines [{item_id, qty, location_id?}])` | office; allocation first, then the location (not below zero) | Job page |
+| `inventory_packet_parts(job_id)` → `{allocated: [{item_id, part_number, name, unit, qty}], list: [{item_id, part_number, name, unit, category, barcode}]}` | no costs or prices; app roles can't execute it | `jobs_check_out` (only when the add-on is on) |
+| `inventory_apply_checkin(checkin_id, job_id, lines [{id, item_id, qty}], outcome)` → void | checks every line before saving any; raises 42501 (another business's part/job/line id, or lines with the add-on off: jobs makes the check-in needs review) or 22023/23514 (the whole check-in refused); app roles can't execute it | `jobs_check_in` only, in a savepoint, after saving the check-in row |
+| `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
 
 ## Rules it enforces
 
-| Rule | Where (constraint, function, screen) | Test |
+| Rule | Where | Test |
 | --- | --- | --- |
+| Only when turned on: "Parts isn't turned on for this business." | `inventory_require_on` in every function and row trigger | addon.sql |
+| Own business: "That part isn't in this business." | functions; moves trigger (item, location, job) | stock.sql, checkin.sql |
+| Office does stock: "Only the office can change stock." (also a direct allocate/use/return move) | functions; the three triggers | stock.sql |
+| "Enter more than 0." / "SK-220 is counted in whole units." | functions; moves trigger | stock.sql, checkin.sql |
+| "Only 2 of SK-220 are in Shop." (allocate; online use beyond the allocation) | `inventory_check_on_hand`, item row locked | stock.sql |
+| Out means frozen (allocate, return, use) | `inventory_office_job` | stock.sql |
+| "This job is done. Parts can't be added now." / "This job is cancelled. Parts can't be added now." | `inventory_allocate` | stock.sql |
+| "Only 1 of SK-220 is on this job." | `inventory_return` | stock.sql |
+| "Part number SK-220 is already used." / "Barcode … is already used." | items trigger + unique indexes | stock.sql |
+| "Say why the count changed." | moves trigger + check | stock.sql |
+| Exactly once (tablet line id) | `inventory_apply_checkin` | checkin.sql |
+| Tablet work never lost (Q3): applied past zero, `warning` "Count this part: stock went below zero." | `inventory_apply_checkin`; `inventory_item_v1` | checkin.sql |
+| Unused parts back on the shelf at an applied check-in (Q2) | `inventory_apply_checkin` | checkin.sql |
+| No edits to history (update/delete refused for everyone) | moves trigger | stock.sql |
+| "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
+| "Add a stock location first." | moves trigger; `inventory_pick_location`; setup | setup.sql |
 
 ## Screens
 
-| Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
-| --- | --- | --- |
+None yet (slice l).
 
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
+| Seam: packet parts and check-in hook | jobs ↔ inventory | jobs' proposal, agreed: `mail\jobs\2026-12-09-inventory-agreed-parts-seam.md` | agreed 2026-12-09 |
+| Seam: `inventory_job_parts_v1` | inventory → money | `mail\money\2026-12-09-inventory-seam-job-parts-view.md` | agreed by money 2026-12-09 |
+| Seed | shell ↔ inventory | shell's proposal, agreed: `mail\shell\2026-12-09-inventory-agreed-seed.md` | agreed 2026-12-09 |
+| Isolation test | foundation ↔ inventory | `mail\foundation\2026-12-09-inventory-fits-isolation.md` | no clash; foundation runs it on shell's branch |
+| Details the SPEC doesn't name (signed counts, `needs_review`, `warning`, auto-allocate, 4th argument, cancelled-job and barcode sentences) | inventory → overseer (Derek's OK) | `mail\overseer\2026-12-09-inventory-seams-and-questions.md` | waiting |
+
+## Building details settled (overseer, 2026-12-09)
+
+Signed count change (0 refused); `needs_review` column; `warning` column; automatic allocate
+("From check-in") for a tablet part beyond its allocation; online use not below zero; direct
+allocate/use/return refused for app users. `inventory_apply_checkin` returns void and raises
+(jobs' design, agreed by mail); the overseer has been told this differs from its point 5.
+Waiting on Derek: the cancelled-job, barcode and history sentences
+(`mail\overseer\2026-12-09-inventory-point-5-changed-and-3-sentences.md`).
 
 ## Known limits
+
+- The seed's parts and "Shop" come from shell (slice k); until then Grand River's setup step is
+  not done, so its Home shows "Finish setting up" on this branch alone (Playwright: the 6 Home
+  images and the e2e menu test fail here). The setup list gains a "Parts" row, so its 6 approved
+  images change even with the seed: new baselines need Derek's approval.
+- A check-in with one part of another business saves none of its lines here (all or nothing);
+  jobs keeps the lines as sent on its own check-in row and saves it as needs review.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
+- 2026-12-09: slice (k): tables, functions, views, setup step, tests (stock, addon, checkin, setup); module_versions 0.1.0
+- 2026-12-09: checkin.sql's overdraw case checks wherever the use lands (the seed's Shop sorts first), not only Test shelf
