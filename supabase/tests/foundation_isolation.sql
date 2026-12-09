@@ -234,10 +234,34 @@ select pg_temp.sign_out();
 -- ---------------------------------------------------------------- the fake shops, every table with rows
 
 -- Grand River (Dana, admin; Marcus, tech) against Other Shop (Olive, admin; Otto, tech).
+-- A table needs rows for every fake shop that has its module on. A table belongs to a module when
+-- its name is <module code>_... (inventory_items: inventory). Other Shop has the inventory add-on
+-- off, so it has no inventory rows; the wall checks below still prove it can't read or write
+-- Grand River's. Every table needs rows for at least one fake shop.
+create function pg_temp.module_off_for(tbl regclass, client uuid) returns text language sql as $$
+  select m.code from public.modules m
+  join pg_class c on c.oid = tbl
+  where (c.relname = m.code or c.relname like m.code || '\_%')
+    and not coalesce((select cm.is_on from public.client_modules cm
+                      where cm.client_id = client and cm.module = m.code), m.core)
+  limit 1;
+$$;
+
+select ok(exists (select 1 from counts_before rc where rc.tbl = t::text and rc.client = s.client)
+          or pg_temp.module_off_for(t, s.client) is not null,
+          format('%s has rows for %s (so its wall checks have rows to check)%s', t, s.shop,
+                 case when pg_temp.module_off_for(t, s.client) is not null
+                      then format(', or %s is off for it', pg_temp.module_off_for(t, s.client))
+                      else '' end))
+from pg_temp.client_tables() t
+cross join (values ('d1000000-0000-4000-8000-000000000000'::uuid, 'Grand River'),
+                   ('d2000000-0000-4000-8000-000000000000'::uuid, 'Other Shop')) s(client, shop)
+order by t::text, s.shop;
+
 select ok((select count(distinct client) from counts_before rc
            where rc.tbl = t::text
-             and rc.client in ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000')) = 2,
-          format('%s has rows for both fake shops (so its wall checks have rows to check)', t))
+             and rc.client in ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000')) >= 1,
+          format('%s has rows for at least one fake shop', t))
 from pg_temp.client_tables() t;
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');

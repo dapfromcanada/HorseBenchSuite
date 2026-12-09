@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, foundation/phase2, 2026-12-07 commit (storage in the isolation test)
+**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, foundation/phase3, 2026-12-09 commit (add-on aware row check)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -174,8 +174,11 @@ or `postgres` (migrations, seed).
   anonymous, no-`users`-row and disabled users read 0 rows; fill-in and no-move checks; every
   table protected. Then the same wall checks with the seed's fake shops (Grand River's admin
   and tech against Other Shop, and back), which have rows in every client table: **a client
-  table with no rows for both fake shops fails, naming the table**, so every module's tables
-  are checked with real rows. Needs the seed (a new client table needs seed rows for both shops).
+  table with no rows for a fake shop fails, naming the table and the shop**, so every module's tables
+  are checked with real rows. Exception: a shop with the table's add-on off (the table is named
+  `<module>_...`, e.g. Other Shop has `inventory` off) needs no rows; the wall checks still prove it
+  can't read or write the other shop's. Every client table needs rows for at least one fake shop.
+  Needs the seed (a new client table needs seed rows for each shop that has its module on).
   **File storage:** every bucket in `storage.buckets` must be private, and `job-photos` must exist.
   The test puts its own file in every bucket for each fake shop and one outside any business folder.
   For each shop's admin and tech: reads (and lists), changes, deletes none outside its own folder;
@@ -334,3 +337,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   `foundation_client_today(client_id)`; the no-argument form refuses there (finding #55)
 - 2026-12-07: `isolation.sql` covers file storage (slice (i)): every bucket private, each shop's
   folder walled off, `job-photos` exists and app users can't delete from it
+- 2026-12-09: `isolation.sql`: a fake shop with a table's add-on off needs no rows in it (Other Shop,
+  `inventory`); every table still needs rows for each shop with the module on, and for one shop at least
