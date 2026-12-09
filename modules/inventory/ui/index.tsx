@@ -1,0 +1,43 @@
+import { Navigate, Route, Routes } from "react-router";
+import { PartForm } from "./PartForm";
+import { PartPage } from "./PartPage";
+import { PartsList } from "./PartsList";
+import { PartsSetup } from "./PartsSetup";
+
+/**
+ * Parts' screens (module inventory; the shop-facing word is "Parts"), for the app shell
+ * (apps/web) to import as "@modules/inventory/ui". Agreed with shell by mail, 2026-12-09.
+ *
+ *   InventoryRoutes    every Parts screen, under /m/inventory (the shell wires
+ *                      <Route path="/m/inventory/*" element={<InventoryRoutes />} />, signed in,
+ *                      module on). Each screen checks the role itself (a tech sees read-only
+ *                      pages); the database is the real lock.
+ *   PARTS_SETUP_ROUTE  "/m/inventory/setup", the setup step's screen
+ *   JobPartsTab        the body of the "Parts" tab on jobs' Job page (agreed with jobs by mail,
+ *                      2026-12-09); jobs shows the tab only when the module is on
+ *
+ *   /m/inventory                  Parts (List page)
+ *   /m/inventory/new              Add part (Form; admin, office)
+ *   /m/inventory/part/:partId     Part (Detail page): Receive, Count, Edit, Archive
+ *   /m/inventory/part/:partId/edit  Edit part (Form; admin, office)
+ *   /m/inventory/setup            Stock locations (the setup step's screen)
+ */
+export function InventoryRoutes() {
+  return (
+    <Routes>
+      <Route index element={<PartsList />} />
+      <Route path="new" element={<PartForm />} />
+      <Route path="part/:partId" element={<PartPage />} />
+      <Route path="part/:partId/edit" element={<PartForm />} />
+      <Route path="setup" element={<PartsSetup />} />
+      <Route path="*" element={<Navigate to="/m/inventory" replace />} />
+    </Routes>
+  );
+}
+
+export { PARTS_BASE, PARTS_SETUP_ROUTE, paths } from "./paths";
+export { JobPartsTab } from "./JobPartsTab";
+export { PartsList } from "./PartsList";
+export { PartPage } from "./PartPage";
+export { PartForm } from "./PartForm";
+export { PartsSetup } from "./PartsSetup";
