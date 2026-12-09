@@ -9,7 +9,7 @@ Changing an expected value needs a note saying why (`modules/foundation/SPEC.md`
 
 | File | What | Loaded by |
 | --- | --- | --- |
-| `clients.json` | Business details, add-ons, labour rate, tax. Slice (k): loaded into `money_settings` (labour rate, currency, tax); `payment_terms_days` and `first_invoice_number` are added when Derek sets them (until then null, and the past invoices aren't loaded) | foundation (slice d), money |
+| `clients.json` | Business details, add-ons, labour rate, tax. Slice (k): loaded into `money_settings` (labour rate, currency, tax, `payment_terms_days` 30, `first_invoice_number` 2001: Derek 2026-12-09). Each job `jobs.json` marks `invoiced` gets an approved invoice numbered from 2001 in invoice-day order (Grand River 2001-2325, next 2326; Other Shop 2001-2003, next 2004), part lines at parts.json's prices, paid in full 14 days after issue by e-transfer | foundation (slice d), money |
 | `certifications.json` | Who holds which certification, issue and expiry day | people |
 | `customers.json` | Customers, each with its sites, each site with its equipment | customers |
 | `job_types.json` | Kinds of job and the certifications each needs | jobs, scheduling |

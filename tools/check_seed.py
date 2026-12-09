@@ -22,6 +22,7 @@ import re
 import sys
 from collections import Counter
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import make_seed_data_sql
@@ -290,7 +291,7 @@ def check_database(c: Checks) -> None:
     check_assignments(c, api, _anon)
     check_field_work(c, api, _anon)
     check_inventory(c, api, _anon)
-    check_money(c)
+    check_money(c, api, _anon)
     check_directory(c, api, _anon)
 
 
@@ -830,18 +831,119 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
                f"database: inventory_job_parts_v1 should hold only the out jobs' allocations, holds {kinds}")
 
 
-# money (slice (k), agreed with money 2026-12-09): settings from clients.json. Payment terms, the
-# first invoice number and the past invoices wait for Derek's values.
-def check_money(c: Checks) -> None:
-    rows = local_sql("select client_id, labour_rate_cents_per_h::text, currency, tax_name,"
-                     " trim_scale(tax_rate_percent)::text, coalesce(payment_terms_days::text, ''),"
-                     " coalesce(next_invoice_number::text, '') from public.money_settings;\n")
+# money (slice (k), agreed with money 2026-12-09; values Derek 2026-12-09): settings from
+# clients.json; one approved invoice per invoiced job, numbered from 2001 in invoice-day order,
+# paid in full 14 days after issue by e-transfer; the next number follows them.
+INVOICES = {GR: 325, OS: 3}
+NEXT_INVOICE = {GR: 2326, OS: 2004}
+
+
+def half_up(n: Decimal) -> int:
+    return int(n.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def money_sql() -> str:
+    return (
+        "select 'settings', client_id, labour_rate_cents_per_h::text, currency, tax_name,"
+        " trim_scale(tax_rate_percent)::text, payment_terms_days::text, next_invoice_number::text"
+        " from public.money_settings;\n"
+        "select 'inv', i.client_id, i.id, i.number::text, i.status, j.number::text, (i.customer_id = j.customer_id)::text,"
+        f" (i.issued_on - {SHOP_TODAY})::text, (i.due_on - i.issued_on)::text, i.tax_name,"
+        " trim_scale(i.tax_rate_percent)::text, i.subtotal_cents::text, i.tax_cents::text, i.total_cents::text,"
+        " i.currency, coalesce(u.role, ''), coalesce((u.client_id = i.client_id)::text, ''),"
+        " to_char(i.approved_at at time zone cl.time_zone, 'HH24:MI'), coalesce(j.labour_minutes, 0)::text"
+        " from public.money_invoices i join public.jobs j on j.id = i.job_id"
+        " join public.clients cl on cl.id = i.client_id left join public.users u on u.id = i.approved_by;\n"
+        "select 'line', l.invoice_id, l.kind, l.description, trim_scale(l.qty)::text, l.unit_price_cents::text,"
+        " l.amount_cents::text, coalesce(l.part_number, ''), l.position::text, (l.client_id = i.client_id)::text"
+        " from public.money_invoice_lines l join public.money_invoices i on i.id = l.invoice_id;\n"
+        "select 'pay', p.invoice_id, p.amount_cents::text, (p.paid_on - i.issued_on)::text, p.method,"
+        " (p.by_user_id = i.approved_by)::text, (p.client_id = i.client_id)::text"
+        " from public.money_payments p join public.money_invoices i on i.id = p.invoice_id;\n"
+    )
+
+
+def check_money(c: Checks, api: str, anon: str) -> None:
+    rows = local_sql(money_sql())
+    by_client = {cl["client_id"]: cl for cl in make_seed_data_sql.load("clients")}
     want = {(s["client_id"], str(s["labour_rate_cents_per_h"]), s["currency"], s["tax_name"],
-             str(s["tax_rate_percent"]), "" if s["payment_terms_days"] is None else str(s["payment_terms_days"]),
-             "" if s["next_invoice_number"] is None else str(s["next_invoice_number"]))
+             str(s["tax_rate_percent"]), str(s["payment_terms_days"]), str(NEXT_INVOICE[s["client_id"]]))
             for s in make_seed_data_sql.money_settings()}
-    c.that(len(rows) == 2 and {tuple(r) for r in rows} == want,
-           f"database: money_settings should be {sorted(want)}, is {sorted(tuple(r) for r in rows)}")
+    got = {tuple(r[1:]) for r in rows if r[0] == "settings"}
+    c.that(got == want, f"database: money_settings should be {sorted(want)}, is {sorted(got)}")
+
+    invs = [r for r in rows if r[0] == "inv"]
+    lines: dict[str, list[list[str]]] = {}
+    for r in rows:
+        if r[0] == "line":
+            lines.setdefault(r[1], []).append(r)
+    pays: dict[str, list[list[str]]] = {}
+    for r in rows:
+        if r[0] == "pay":
+            pays.setdefault(r[1], []).append(r)
+    expected = {(e["client_id"], str(e["job_number"])): e for e in make_seed_data_sql.invoices()}
+    for cid, n in INVOICES.items():
+        mine = [r for r in invs if r[1] == cid]
+        first = by_client[cid]["first_invoice_number"]
+        c.that(len(mine) == n and sorted(int(r[3]) for r in mine) == list(range(first, first + n)),
+               f"database: {cid} should have {n} invoices numbered {first}-{first + n - 1} with no gap or repeat")
+        c.that(NEXT_INVOICE[cid] == first + n, f"files: {cid}'s next invoice number should follow its {n} invoices")
+    c.that({(r[1], r[5]) for r in invs} == set(expected) and len(invs) == len(expected),
+           "database: one invoice per job jobs.json marks invoiced, and none for any other job")
+
+    bad: list[str] = []
+    for r in invs:
+        e = expected.get((r[1], r[5]))
+        shop = by_client[r[1]]
+        if not e:
+            continue
+        mine = sorted(lines.get(r[2], []), key=lambda x: int(x[8]))
+        minutes = int(r[18])
+        labour = [x for x in mine if x[2] == "labour"]
+        hours = (Decimal(minutes) / 60).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP).normalize()
+        ok = (r[3] == str(e["number"]) and r[4] == "approved" and r[6] == "true" and
+              r[7] == str(e["invoice_day"]) and r[8] == str(shop["payment_terms_days"]) and
+              r[9] == shop["tax"]["name"] and r[10] == str(shop["tax"]["rate_percent"]) and r[14] == "CAD" and
+              r[15] in ("office", "owner") and r[16] == "true" and r[17] == "10:00")
+        ok = ok and len(labour) == 1 and labour[0][8] == "1" and \
+            labour[0][3] == f"Labour, {hours:f} h" and labour[0][5] == str(shop["labour_rate_cents_per_h"]) and \
+            Decimal(labour[0][4]) * 60 == minutes
+        parts = [(x[7], x[3], x[4], x[5]) for x in mine if x[2] == "part"]
+        ok = ok and parts == [(p["part_number"], p["name"], str(p["qty"]), str(p["price_cents"])) for p in e["parts"]]
+        amounts = [half_up(Decimal(x[4]) * int(x[5])) for x in mine]
+        subtotal = sum(amounts)
+        tax = half_up(Decimal(subtotal) * Decimal(str(shop["tax"]["rate_percent"])) / 100)
+        ok = ok and [int(x[6]) for x in mine] == amounts and all(x[9] == "true" for x in mine) and \
+            (int(r[11]), int(r[12]), int(r[13])) == (subtotal, tax, subtotal + tax)
+        p = pays.get(r[2], [])
+        ok = ok and len(p) == 1 and p[0][2] == r[13] and p[0][3] == str(make_seed_data_sql.PAID_AFTER_DAYS) and \
+            p[0][4] == make_seed_data_sql.PAID_BY and p[0][5] == "true" and p[0][6] == "true"
+        if not ok:
+            bad.append(f"{r[1][:2]} job {r[5]} invoice {r[3]}")
+    c.that(not bad, f"database: {len(bad)} invoices don't match jobs.json, their lines' arithmetic or "
+           f"their payment (first: {bad[:3]})")
+
+    # One worked by hand: Grand River job 1001: Labour, 5 h 55000; HYD-FLT-10 2 x 4195 = 8390;
+    # SK-220 2 x 6450 = 12900; subtotal 76290; HST 13% = 9917.7 -> 9918; total 86208; invoice 2001.
+    one = [r for r in invs if r[1] == GR and r[5] == "1001"]
+    c.that(bool(one) and (one[0][3], one[0][11], one[0][12], one[0][13]) == ("2001", "76290", "9918", "86208"),
+           "database: Grand River job 1001's invoice should be 2001: 76290 + 9918 = 86208 (worked by hand)")
+
+    # As each office sees them: all approved, paid, nothing owing or overdue.
+    password = test_password()
+    for cid, email in CHECKERS.items():
+        code, body = call("POST", f"{api}/auth/v1/token?grant_type=password", anon,
+                          {"email": email, "password": password})
+        token = body.get("access_token") if code == 200 and isinstance(body, dict) else None
+        if not token:
+            c.that(False, f"database: {email} couldn't sign in (HTTP {code})")
+            continue
+        code, seen = call("GET", f"{api}/rest/v1/money_invoice_v1?select=number,status,balance_cents,paid,overdue",
+                          anon, bearer=token)
+        ok = code == 200 and isinstance(seen, list) and len(seen) == INVOICES[cid] and all(
+            s["status"] == "approved" and s["balance_cents"] == 0 and s["paid"] and not s["overdue"] for s in seen)
+        c.that(ok, f"database: {email} should see {INVOICES[cid]} invoices, all approved, paid and not overdue "
+               f"(HTTP {code}, {len(seen) if isinstance(seen, list) else seen})")
 
 
 def done_on(r: list[str]) -> date:

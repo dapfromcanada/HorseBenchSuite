@@ -36,7 +36,7 @@ def embedded(sql: str) -> list[object]:
 # data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
 # allocations and money settings; parts must load before the field work's packets).
 SECTIONS = ("settings", "certs", "customers", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money")
+            "field", "money", "invoices")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -251,6 +251,32 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             c = clients[r["client_id"]]
             self.assertEqual((r["payment_terms_days"], r["next_invoice_number"]),
                              (c.get("payment_terms_days"), c.get("first_invoice_number")))
+        # Derek, 2026-12-09: 30 days, numbers from 2001 in both shops.
+        self.assertEqual({(c["payment_terms_days"], c["first_invoice_number"]) for c in clients.values()}, {(30, 2001)})
+
+    def test_one_invoice_per_invoiced_job_numbered_in_invoice_day_order(self) -> None:
+        v = sections(gen.render())
+        invs = v["invoices"]
+        assert isinstance(invs, list)
+        jobs = {(j["client_id"], j["number"]): j for j in gen.load("jobs")}
+        self.assertEqual({(i["client_id"], i["job_number"]) for i in invs},
+                         {k for k, j in jobs.items() if j["invoiced"]})
+        for client, count in (("d1000000-0000-4000-8000-000000000000", 325), ("d2000000-0000-4000-8000-000000000000", 3)):
+            mine = [i for i in invs if i["client_id"] == client]
+            self.assertEqual([i["number"] for i in mine], list(range(2001, 2001 + count)))
+            order = [(i["invoice_day"], i["job_number"]) for i in mine]
+            self.assertEqual(order, sorted(order))
+        parts = {(p["client_id"], p["part_number"]): p for p in gen.load("parts")}
+        for i in invs:
+            used = jobs[(i["client_id"], i["job_number"])]["parts_used"]
+            self.assertEqual(sorted((p["part_number"], p["qty"]) for p in i["parts"]),
+                             sorted((u["part_number"], u["qty"]) for u in used))
+            for p in i["parts"]:
+                self.assertEqual(p["price_cents"], parts[(i["client_id"], p["part_number"])]["price_cents"])
+        text = gen.render()
+        self.assertIn("'Labour, ' || trim_scale(round(job.labour_minutes / 60.0, 2)) || ' h'", text)
+        self.assertIn("issued + 14, 'e-transfer'", text)
+        self.assertLess(text.index("insert into public.money_settings"), text.index("insert into public.money_invoices"))
 
 
 if __name__ == "__main__":

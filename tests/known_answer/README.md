@@ -41,10 +41,11 @@ this has to come first and step 5 does it when 5p is real). 5p then checks the j
 (`inventory_job_parts_v1`), Shop's on hand down by those amounts, and the packet carrying them.
 6p: both parts marked used on the device (`parts_used`, ids made on the device) and none on the
 server yet. 7p: step 7's two sends carry them; each is used on the job once, at 6450 and 925
-a litre, and nothing is left allocated. Step 8 is written (`real_invoice`: `money_draft_from_job`
-and `money_approve` as Priya) but stays a stub until the seed has invoice numbers (Derek's
-values, 2026-12-09); with them set by hand in a scratch run it passed: 14 real, 0 failed, number
-next for Grand River. Now: 14 checks, 13 real and 1 stub. No expected answer changed.
+a litre, and nothing is left allocated. Step 8 (`real_invoice`): Priya makes the invoice with
+`money_draft_from_job` and approves it with `money_approve`; lines, totals and tax as money
+worked them out, and its number is the one `money_settings` said was next (2326, after the seed's
+325 past invoices, Derek's numbering 2026-12-09). Now: 14 checks, all 14 real. No expected
+answer changed.
 
 ## Phase 2 (slice j)
 

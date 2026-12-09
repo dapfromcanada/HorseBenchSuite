@@ -56,7 +56,7 @@ USE: dict[str, str] = {
     "6p": "real",   # inventory, Phase 3 slice (k) (parts_used held on the device)
     "7": "real",    # jobs, Phase 2 (slice j)
     "7p": "real",   # inventory and jobs, Phase 3 slice (k)
-    "8": "stub",    # money, Phase 3: real once the seed has invoice numbers (waiting for Derek)
+    "8": "real",    # money, Phase 3 slice (k) (number next for Grand River: 2326 after the seed's 325)
     "9": "real",    # foundation, Phase 0 (for the tables that exist)
 }
 

@@ -45,8 +45,11 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   business's owner) when the add-on is on. Move ids are md5 of fixed text, the same every load.
 - money (Phase 3 slice (k), agreed with money 2026-12-09): clients.json -> money_settings, one
   row per business: labour rate, currency, tax name and rate; payment_terms_days and
-  next_invoice_number from clients.json's payment_terms_days and first_invoice_number, null
-  while those aren't set (waiting for Derek; the past invoices come with them).
+  next_invoice_number from clients.json's payment_terms_days and first_invoice_number (Derek
+  2026-12-09: 30 days, from 2001). Then one approved invoice per job jobs.json marks invoiced,
+  numbered in (invoice day, job number) order: draft, lines, approved by our side, paid in full
+  14 days after issue by e-transfer; approving moves next_invoice_number past each (Grand
+  River's ends at 2326).
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -191,6 +194,31 @@ def allocations() -> list[dict]:
              "part_number": a["part_number"], "qty": a["qty"]}
             for r in load("field_work") if r.get("parts")
             for a in r["parts"]["allocated"]]
+
+
+# Past invoices (Derek, 2026-12-09): numbered from clients.json's first_invoice_number in
+# (invoice day, job number) order; each paid in full 14 days after issue, by e-transfer.
+PAID_AFTER_DAYS = 14
+PAID_BY = "e-transfer"
+
+
+def invoices() -> list[dict]:
+    """One approved, paid invoice per job jobs.json marks invoiced: its number, issue day and part
+    lines (name and today's price from parts.json for that business, in money_draft_from_job's
+    order: part number, then price). The labour line is made in SQL from the job's minutes."""
+    first = {c["client_id"]: c["first_invoice_number"] for c in load("clients")}
+    parts = {(p["client_id"], p["part_number"]): p for p in load("parts")}
+    out = []
+    for client in sorted(first):
+        mine = sorted((j for j in load("jobs") if j["client_id"] == client and j["invoiced"]),
+                      key=lambda j: (j["invoice_day"], j["number"]))
+        for n, j in enumerate(mine):
+            lines = sorted(({"part_number": u["part_number"], "name": parts[(client, u["part_number"])]["name"],
+                             "qty": u["qty"], "price_cents": parts[(client, u["part_number"])]["price_cents"]}
+                            for u in j["parts_used"]), key=lambda x: (x["part_number"], x["price_cents"]))
+            out.append({"client_id": client, "job_number": j["number"], "number": first[client] + n,
+                        "invoice_day": j["invoice_day"], "parts": lines})
+    return out
 
 
 def money_settings() -> list[dict]:
@@ -497,6 +525,54 @@ select (r ->> 'client_id')::uuid, (r ->> 'labour_rate_cents_per_h')::int, r ->> 
        (r ->> 'tax_rate_percent')::numeric, (r ->> 'payment_terms_days')::int, (r ->> 'next_invoice_number')::int
 from jsonb_array_elements({sql_json(money_settings())}) r
 order by r ->> 'client_id';
+
+-- jobs.json's invoiced jobs: one approved invoice each, paid in full (Derek 2026-12-09: numbers from
+-- first_invoice_number in invoice-day order; paid {PAID_AFTER_DAYS} days after issue by {PAID_BY}). As money
+-- agreed: the draft (tax copied from settings), its lines (amounts and totals worked out by the
+-- database), then approved by our side with its number (next_invoice_number moves past it), then
+-- the payment of the invoice's own total. The labour line is money_draft_from_job's: "Labour, 3.5 h",
+-- hours at the labour rate. Approved by the business's office person, else its owner, at 10:00.
+do $load$
+declare
+  src  jsonb := {sql_json(invoices())};
+  inv  jsonb;
+  c    uuid;
+  iid  uuid;
+  job  public.jobs%rowtype;
+  who  uuid;
+  tz   text;
+  rate integer;
+  terms integer;
+  issued date;
+begin
+  for inv in select jsonb_array_elements(src) loop
+    c := (inv ->> 'client_id')::uuid;
+    select * into job from public.jobs j where j.client_id = c and j.number = (inv ->> 'job_number')::int;
+    select cl.time_zone into tz from public.clients cl where cl.id = c;
+    select s.labour_rate_cents_per_h, s.payment_terms_days into rate, terms from public.money_settings s where s.client_id = c;
+    select u.id into who from public.users u where u.client_id = c and u.role in ('office', 'owner')
+      order by (u.role = 'office') desc, u.id limit 1;
+    iid := md5(format('seed invoice %s %s', c, inv ->> 'number'))::uuid;
+    issued := (now() at time zone tz)::date + (inv ->> 'invoice_day')::int;
+
+    insert into public.money_invoices (id, client_id, job_id, customer_id) values (iid, c, job.id, job.customer_id);
+    insert into public.money_invoice_lines (client_id, invoice_id, kind, description, qty, unit_price_cents, part_number, position)
+    values (c, iid, 'labour', 'Labour, ' || trim_scale(round(job.labour_minutes / 60.0, 2)) || ' h',
+            job.labour_minutes / 60.0, rate, null, 1);
+    insert into public.money_invoice_lines (client_id, invoice_id, kind, description, qty, unit_price_cents, part_number, position)
+    select c, iid, 'part', p ->> 'name', (p ->> 'qty')::numeric, (p ->> 'price_cents')::int, p ->> 'part_number', 1 + n
+    from jsonb_array_elements(inv -> 'parts') with ordinality x (p, n);
+
+    update public.money_invoices
+       set status = 'approved', number = (inv ->> 'number')::int, issued_on = issued, due_on = issued + terms,
+           approved_by = who, approved_at = (issued + time '10:00') at time zone tz
+     where id = iid;
+    insert into public.money_payments (client_id, invoice_id, amount_cents, paid_on, method, by_user_id)
+    select i.client_id, i.id, i.total_cents, issued + {PAID_AFTER_DAYS}, '{PAID_BY}', who
+    from public.money_invoices i where i.id = iid;
+  end loop;
+end
+$load$;
 """
 
 
