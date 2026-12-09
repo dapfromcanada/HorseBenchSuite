@@ -166,8 +166,8 @@ select pg_temp.make_user('e0000000-0000-4000-8000-0000000000e1', 'e0000000-0000-
 select pg_temp.sign_in_service();
 select throws_ok(
   $$select public.foundation_turn_module_on('e0000000-0000-4000-8000-00000000000e', 'manufacturing')$$,
-  '23514', 'Turn on Inventory first.',
-  'turning on manufacturing while inventory is off is refused, naming inventory');
+  '23514', 'Turn on Parts first.',
+  'turning on manufacturing while inventory is off is refused, naming it by its shop-facing name, Parts');
 select lives_ok(
   $$select public.foundation_turn_module_on('e0000000-0000-4000-8000-00000000000e', 'inventory')$$,
   'our side (service key) turns on inventory');
