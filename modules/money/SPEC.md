@@ -1,6 +1,6 @@
 # SPEC: money, Phase 3
 
-**Status:** draft, waiting for Derek's OK · **Phase:** 3 · **Depends on:** foundation (business
+**Status:** approved by Derek 2026-12-09 · **Phase:** 3 · **Depends on:** foundation (business
 details), customers, jobs, inventory (parts used, when the add-on is on) · **Add-on:** no (core)
 
 SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
@@ -129,6 +129,8 @@ a tax setting that matches its registration, payment terms and a next invoice nu
 
 ## Open questions for Derek
 
+None right now. Answered (Derek, 2026-12-09): the recommended answer to each question below.
+
 1. **QuickBooks / Xero** (Q1; the plan's open decision "build money features or hand off to
    QuickBooks/Xero sync"). *Recommended:* build our own invoices now (money is core, and the
    known-answer test needs an invoice), and add a sync to QuickBooks Online and Xero later, so a
@@ -142,3 +144,5 @@ a tax setting that matches its registration, payment terms and a next invoice nu
 
 - 2026-12-09: first draft (overseer), from the business plan (Money rows), known-answer step 8,
   `docs/DECISIONS.md` (money core, tax rounding) and `clients.json`.
+- 2026-12-09: approved by Derek, with the recommended answers to Q1 and Q4 (our own invoices
+  now, QuickBooks/Xero sync later; the number is given on approval and never reused).

@@ -1,6 +1,6 @@
 # SPEC: inventory, Phase 3
 
-**Status:** draft, waiting for Derek's OK · **Phase:** 3 · **Depends on:** foundation, jobs
+**Status:** approved by Derek 2026-12-09 · **Phase:** 3 · **Depends on:** foundation, jobs
 (Phase 2: the check-out packet and check-in), scheduling (through jobs) · **Add-on:** yes
 
 SPEC.md says **what to build and how it's tested**. MODULE.md says **what is actually built
@@ -130,6 +130,8 @@ active location.
 
 ## Open questions for Derek
 
+None right now. Answered (Derek, 2026-12-09): the recommended answer to each question below.
+
 1. **Parts not used** (Q2). *Recommended:* at check-in, parts on the job that weren't marked used
    go back on the shelf by themselves (a `return` move). *Other choice:* they stay on the job
    until the office returns them by hand.
@@ -143,3 +145,5 @@ active location.
 
 - 2026-12-09: first draft (overseer), from the business plan (Inventory rows), known-answer steps
   5p to 7p and `parts.json`.
+- 2026-12-09: approved by Derek, with the recommended answers to Q2 and Q3 (unused parts go
+  back on the shelf at check-in; a part really used is recorded even past zero stock and flagged).

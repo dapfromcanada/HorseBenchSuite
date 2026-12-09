@@ -315,9 +315,9 @@ below.
 
 ---
 
-# Phase 3: parts on the tablet · draft, waiting for Derek's OK
+# Phase 3: parts on the tablet · approved 2026-12-09
 
-**Status:** draft (2026-12-09) · **Depends on:** Phase 2 above; `inventory` Phase 3 (its SPEC
+**Status:** approved by Derek 2026-12-09 · **Depends on:** Phase 2 above; `inventory` Phase 3 (its SPEC
 holds the parts rules). Phase 1 and Phase 2 above stay as they are.
 
 ## What changes in jobs
@@ -350,4 +350,5 @@ holds the parts rules). Phase 1 and Phase 2 above stay as they are.
 
 ## Changes (Phase 3)
 
-- 2026-12-09: Phase 3 part drafted (overseer). **Not approved yet.**
+- 2026-12-09: Phase 3 part drafted (overseer).
+- 2026-12-09: approved by Derek, with the inventory and money specs.

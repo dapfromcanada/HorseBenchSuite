@@ -53,7 +53,7 @@ Phase 2 is done when a job is taken out, worked with the network cut, and lands 
 exactly once when the network is back, and work that can't be applied is kept and flagged,
 never lost.
 
-## Phase 3 build order (draft, waiting for Derek's OK)
+## Phase 3 build order (approved by Derek 2026-12-09, with the Phase 3 specs)
 
 Specs: `modules/inventory/SPEC.md`, `modules/money/SPEC.md`, and the "Phase 3" part at the end of
 `modules/jobs/SPEC.md`.
