@@ -197,6 +197,18 @@ test("search: number, name or barcode; category; archived hidden; an exact scan 
   assert.deepEqual(f("SK-310 "), ["SK-310"]);
 });
 
+test("search: a category word alone doesn't match (the category filter does that)", () => {
+  const parts = partsFromRows([
+    row({ id: "c1", part_number: "ORK-M", name: "O-ring kit, metric", category: "seals" }),
+    row({ id: "c2", part_number: "BRG-6204", name: "Ball bearing", category: "bearings" }),
+  ]);
+  const f = (search: string) => filterParts(parts, { search, category: "", showArchived: false }).map((p) => p.part_number);
+  assert.deepEqual(f("seals"), []);
+  assert.deepEqual(f("seal kit"), []);
+  assert.deepEqual(f("bearings"), []);
+  assert.deepEqual(f("bearing"), ["BRG-6204"]);
+});
+
 const move = (over: Partial<JobMove>): JobMove => ({
   job_id: "j",
   move_id: Math.random().toString(),
