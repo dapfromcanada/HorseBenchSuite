@@ -12,7 +12,7 @@
  * day), so shown dates ("Nov 30, 2026") are masked; "Expires in 7 days" and the like are not.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { api, PEOPLE, recoveryLink, testPassword, tokenFor } from "./local";
+import { api, GRAND_RIVER_ID, PEOPLE, recoveryLink, testPassword, tokenFor } from "./local";
 
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
 
@@ -89,7 +89,8 @@ const JORDAN_ID = "d1000000-0000-4000-8000-000000000008";
  */
 async function daysAndDateFields(page: Page) {
   await page.evaluate(() => {
-    const date = /\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), )?[A-Z][a-z]{2} \d{1,2}, \d{4}\b/g;
+    // Real month names only: "Pit 2, 1450 Haldimand Rd" (a site and a street number) isn't a date.
+    const date = /\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), )?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}\b/g;
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       if (n.nodeValue && date.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(date, "[date]");
@@ -125,6 +126,62 @@ async function signInAs(page: Page, email: string) {
   await page.getByLabel("Password").fill(testPassword());
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByTestId("screen-home")).toBeVisible();
+}
+
+// ---- inventory's slice (l) helper (their text, mailed 2026-12-09).
+
+/** A Grand River part's id by its number (seed). */
+async function partId(number: string): Promise<string> {
+  const r = await api(
+    `/rest/v1/inventory_items?select=id&client_id=eq.d1000000-0000-4000-8000-000000000000&part_number=eq.${encodeURIComponent(number)}`,
+    { key: "service" },
+  );
+  const rows = r.body as { id: string }[];
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
+
+// ---- money's slice (l) helpers (their text, mailed 2026-12-09).
+
+/** A Grand River invoice's id by its number (service key, local only). Seed: 2001-2325. */
+async function invoiceId(number: number): Promise<string> {
+  const r = await api(`/rest/v1/money_invoices?select=id&client_id=eq.${GRAND_RIVER_ID}&number=eq.${number}`, {
+    key: "service",
+  });
+  const rows = r.body as { id: string }[];
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
+
+/**
+ * The lowest-numbered Grand River job that's done with no invoice (the seed keeps 5 free for
+ * these screens). Always the same one on a fresh seed.
+ */
+async function doneJobWithoutInvoice(): Promise<{ id: string; number: number }> {
+  const jobs = await api(
+    `/rest/v1/jobs?select=id,number&client_id=eq.${GRAND_RIVER_ID}&status=eq.done&order=number.asc`,
+    { key: "service" },
+  );
+  const invoiced = await api(`/rest/v1/money_invoices?select=job_id&client_id=eq.${GRAND_RIVER_ID}`, { key: "service" });
+  const used = new Set((invoiced.body as { job_id: string }[]).map((i) => i.job_id));
+  const free = (jobs.body as { id: string; number: number }[]).filter((j) => !used.has(j.id));
+  expect(free.length).toBeGreaterThan(0);
+  return free[0]!;
+}
+
+/** A draft invoice for that job, made the real way (money_draft_from_job, as Priya). */
+async function makeDraft(): Promise<{ id: string; jobNumber: number }> {
+  const job = await doneJobWithoutInvoice();
+  const token = await tokenFor(PEOPLE.priya.email, testPassword());
+  const r = await api("/rest/v1/rpc/money_draft_from_job", { method: "POST", bearer: token, body: { job_id: job.id } });
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  return { id: r.body as string, jobNumber: job.number };
+}
+
+/** Remove a draft again (its lines go with it), so the seed is as it was. Drafts have no number. */
+async function deleteDraft(id: string): Promise<void> {
+  const r = await api(`/rest/v1/money_invoices?id=eq.${id}&status=eq.draft`, { method: "DELETE", key: "service" });
+  expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
 }
 
 for (const scheme of SCHEMES) {
@@ -436,6 +493,226 @@ for (const scheme of SCHEMES) {
       await page.getByRole("button", { name: "Sign in" }).click();
       await settle(page, "screen-home");
       await expect(page).toHaveScreenshot(`home-${scheme}.png`, { fullPage: true });
+    });
+
+    // ---- inventory's Parts screens (inventory SPEC Phase 3, Screens), written by inventory (slice (l)).
+
+    test(`parts (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/inventory");
+      await settle(page, "screen-parts");
+      await expect(page.getByRole("heading", { name: "Parts" })).toBeVisible();
+      await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(40);
+      await expect(page.getByTestId("part-out")).toHaveCount(3);
+      await expect(page.getByTestId("part-low")).toHaveCount(6);
+      await expect(page).toHaveScreenshot(`parts-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`parts, a search and a scan (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/inventory");
+      await settle(page, "screen-parts");
+      await page.locator("#parts-search").fill("seal kit");
+      // 4, not 3: "seal" also matches part number SEAL-ORK and "kit" its name "O-ring kit, metric".
+      // Each word may be in number, name or barcode (never category): Derek, 2026-12-09.
+      await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(4);
+      await expect(page).toHaveScreenshot(`parts-search-${scheme}.png`, { fullPage: true });
+      // A scanner types and presses Enter: one exact match opens the part.
+      await page.locator("#parts-search").fill("SK-220");
+      await page.locator("#parts-search").press("Enter");
+      await settle(page, "screen-part");
+      await expect(page.getByRole("heading", { name: "SK-220" })).toBeVisible();
+    });
+
+    test(`part (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/inventory/part/${await partId("FST-ANCH-12")}`);
+      await settle(page, "screen-part");
+      await expect(page.getByTestId("part-on-hand")).toHaveText("5");
+      await expect(page.getByTestId("part-job")).toHaveCount(2); // jobs 1350 (1) and 1351 (2)
+      await expect(page).toHaveScreenshot(`part-${scheme}.png`, { fullPage: true });
+      await page.getByRole("tab", { name: "History" }).click();
+      await expect(page.getByTestId("part-move").first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`part-history-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`receive and count (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/inventory/part/${await partId("HYD-OIL-46")}`);
+      await settle(page, "screen-part");
+      await page.getByRole("button", { name: "Receive", exact: true }).click();
+      await expect(page.getByTestId("confirm-dialog")).toContainText("Receive HYD-OIL-46");
+      await expect(page).toHaveScreenshot(`receive-${scheme}.png`);
+      await page.getByTestId("confirm-dialog").getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Count", exact: true }).click();
+      const dialog = page.getByTestId("confirm-dialog");
+      await dialog.getByLabel("Counted on the shelf (L)").fill("170");
+      await dialog.getByRole("button", { name: "Save count" }).click();
+      await expect(dialog.getByTestId("error-message")).toHaveText("Say why the count changed.");
+      await expect(page).toHaveScreenshot(`count-no-reason-${scheme}.png`, { mask: await daysAndDateFields(page) });
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByTestId("part-on-hand")).toHaveText("180 L");
+    });
+
+    test(`add part (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/inventory/new");
+      await settle(page, "screen-part-form");
+      await expect(page.getByRole("button", { name: "Save part" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`part-form-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`stock locations, the setup step (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/m/inventory/setup");
+      await settle(page, "screen-parts-setup");
+      await expect(page.getByTestId(touch() ? "location-card" : "location-row")).toHaveCount(1);
+      await expect(page).toHaveScreenshot(`parts-setup-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`import parts, a file with problems (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/inventory/import");
+      await settle(page, "screen-parts-import");
+      await expect(page.getByRole("heading", { name: "Import parts" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`parts-import-${scheme}.png`, { fullPage: true });
+      await page.locator("#import-file").setInputFiles({
+        name: "parts.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Part number,Name,Unit,Cost,On hand,Location\r\n" +
+            "IMP-1,Imported bearing,each,6.50,10,Shop\r\n" +
+            "SK-220,Duplicate,box,abc,1,Van\r\n",
+        ),
+      });
+      await expect(page.getByTestId("import-row")).toHaveCount(2);
+      await expect(page.getByText("Part number SK-220 is already used.", { exact: false })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Import \d+ part/ })).toHaveCount(0);
+      await expect(page).toHaveScreenshot(`parts-import-preview-${scheme}.png`, { fullPage: true });
+    });
+
+    // ---- money's screens (money SPEC Phase 3, Screens), written by money (slice (l)).
+
+    test(`invoices (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/money");
+      await settle(page, "screen-invoices");
+      await expect(page.getByText("2325").first()).toBeVisible();
+      // 325 invoices: the first screen only.
+      await expect(page).toHaveScreenshot(`invoices-${scheme}.png`, { mask: await daysAndDateFields(page) });
+    });
+
+    test(`invoice, paid (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/invoice/${await invoiceId(2325)}`);
+      await settle(page, "screen-invoice");
+      await expect(page.getByTestId("invoice-status")).toHaveText("Paid");
+      await expect(page.getByTestId("invoice-balance")).toHaveText("$0.00");
+      await expect(page).toHaveScreenshot(`invoice-paid-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`print invoice (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/invoice/${await invoiceId(2325)}/print`);
+      await settle(page, "screen-invoice-print");
+      await expect(page.getByTestId("print-balance")).toContainText("$0.00");
+      await expect(page).toHaveScreenshot(`invoice-print-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`invoice, draft and the Approve dialog (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      const draft = await makeDraft();
+      try {
+        await page.goto(`/m/money/invoice/${draft.id}`);
+        await settle(page, "screen-invoice");
+        await expect(page.getByTestId("invoice-status")).toHaveText("Draft");
+        await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+        await expect(page).toHaveScreenshot(`invoice-draft-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+
+        await page.getByRole("button", { name: "Approve" }).click();
+        const dialog = page.getByTestId("confirm-dialog");
+        await expect(dialog).toContainText(/Approve invoice for .+, \$[\d,]+\.\d\d\?/);
+        await expect(dialog).toContainText("It gets the next number and can't be changed after.");
+        await expect(page).toHaveScreenshot(`invoice-approve-${scheme}.png`, { mask: await daysAndDateFields(page) });
+        await dialog.getByRole("button").filter({ hasNotText: "Approve" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByTestId("invoice-status")).toHaveText("Draft");
+      } finally {
+        await deleteDraft(draft.id);
+      }
+    });
+
+    test(`add line (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      const draft = await makeDraft();
+      try {
+        await page.goto(`/m/money/invoice/${draft.id}/line/new`);
+        await settle(page, "screen-invoice-line");
+        await expect(page.getByLabel("Unit price ($)")).toBeVisible();
+        await expect(page).toHaveScreenshot(`invoice-line-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      } finally {
+        await deleteDraft(draft.id);
+      }
+    });
+
+    test(`money settings (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/money/settings");
+      await settle(page, "screen-money-settings");
+      await expect(page.getByLabel("Next invoice number")).toHaveValue("2326");
+      await expect(page).toHaveScreenshot(`money-settings-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`job, done, Make invoice (${scheme})`, async ({ page }) => {
+      // money's piece on jobs' Job page; needs jobs' slice (l) Job page in too.
+      await signInAs(page, PEOPLE.priya.email);
+      const job = await doneJobWithoutInvoice();
+      await page.goto(`/m/jobs/job/${job.id}`);
+      await settle(page, "screen-job");
+      await expect(page.getByTestId("make-invoice")).toHaveText("Make invoice");
+      await expect(page).toHaveScreenshot(`job-make-invoice-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    // ---- jobs' slice (l) screens (jobs SPEC Phase 3), written by jobs to sit inside the same
+    // `for (const scheme of SCHEMES) { test.describe(...) }` block as the field screens. Uses this
+    // file's signInAs, settle, daysAndDateFields, jobId, recallIfOut and jobStatus.
+    // NEW images, not yet approved by Derek: tablet-parts-<scheme> (tablet only) and
+    // job-parts-<scheme> (all three sizes).
+    // Seed facts: 1354 (Tom, scheduled) has no parts allocated, so its tab shows "No parts on this
+    // job." and Add part. 1350 (Aaron, out) holds FST-ANCH-12 x 1: inventory's tab with no
+    // buttons (out). Nothing is changed in the database except 1354's take-out, undone in finally.
+
+    test(`the tablet's Parts tab (${scheme})`, async ({ page }) => {
+      test.skip(test.info().project.name !== "screens-tablet", "taking a job out is for a tablet");
+      const id = await jobId(1354);
+      await signInAs(page, "tom.kowalczyk@grandriver.test");
+      await page.goto("/m/jobs/tablet");
+      await settle(page, "screen-my-jobs");
+      try {
+        await page.getByTestId("scheduled-job-card").filter({ hasText: "1354" }).getByRole("button", { name: "Take out" }).click();
+        await settle(page, "screen-tablet-job");
+        await page.getByRole("tab", { name: "Parts", exact: true }).click();
+        const tab = page.getByTestId("tablet-parts");
+        await expect(tab).toContainText("No parts on this job.");
+        await expect(page.getByTestId("tablet-part-add").getByLabel("Part")).toBeVisible();
+        await expect(page.getByTestId("tablet-part-add").getByRole("button", { name: "Add part" })).toBeVisible();
+        await expect(page).toHaveScreenshot(`tablet-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      } finally {
+        await recallIfOut(id);
+        expect(await jobStatus(id)).toBe("scheduled");
+      }
+    });
+
+    test(`the Job page's Parts tab (${scheme})`, async ({ page }) => {
+      const id = await jobId(1350);
+      await signInAs(page, "priya.raman@grandriver.test");
+      await page.goto(`/m/jobs/job/${id}`);
+      await settle(page, "screen-job");
+      await page.getByRole("tab", { name: "Parts", exact: true }).click();
+      const parts = page.getByTestId("job-parts");
+      await expect(parts).toContainText("FST-ANCH-12");
+      await expect(parts.getByRole("button")).toHaveCount(0); // out: frozen
+      await expect(page).toHaveScreenshot(`job-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
     });
   });
 }
