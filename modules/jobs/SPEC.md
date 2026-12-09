@@ -312,3 +312,42 @@ below.
   so steps 5 to 7 can be real now. No expected answer changes; only which phase checks it.
 - **Q4. Which devices may check out.** *Recommended for Phase 2:* any tablet-sized touch device
   the tech is signed in on; a proper "registered tablets" list comes with the field kit later.
+
+---
+
+# Phase 3: parts on the tablet · draft, waiting for Derek's OK
+
+**Status:** draft (2026-12-09) · **Depends on:** Phase 2 above; `inventory` Phase 3 (its SPEC
+holds the parts rules). Phase 1 and Phase 2 above stay as they are.
+
+## What changes in jobs
+
+- **The packet** gains `parts`: the job's allocated parts and the business's parts list, from
+  `inventory_packet_parts(job_id)`, only when the inventory add-on is on.
+- **The check-in** gains `parts_used`: `[{id, item_id, qty}]` (ids made on the tablet).
+  `jobs_check_in` passes them to `inventory_apply_checkin(checkin_id, job_id, lines)` **inside its
+  one transaction**, with the check-in's outcome (applied or needs review). If inventory refuses
+  a line (another business's part, inventory off), the whole check-in is saved as needs review
+  naming it ("A part on this check-in isn't in this business."), never lost.
+- **The tablet job page** gains a "Parts" tab (jobs' screen, inventory's data from the packet):
+  the allocated parts with "Used" and a qty, and "Add part" from the parts list; all offline,
+  through shell's offline store (which carries `parts_used` like time entries).
+- **The office Job page** shows inventory's "Parts" tab and money's "Make invoice" piece (each
+  module's own component, placed by jobs, as with scheduling's Recall).
+
+## Tests
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Check-in with parts | `modules/jobs/db/tests/checkin.sql` (added cases) | Parts used land once with the check-in; same check-in twice: nothing doubled; a refused part line makes the check-in needs review, nothing lost |
+| Offline with parts | `apps/web/tests/offline.spec.ts` (shell, added steps) | With the network cut: mark SK-220 × 1 and oil × 4 L used; network back: both on the job once |
+
+## Done when (Phase 3)
+
+- [ ] Packet and check-in carry parts; one transaction; `module_versions` jobs `0.4.0`
+- [ ] Known-answer steps 5p to 7p pass with inventory's part
+- [ ] Screens: tablet Parts tab approved by Derek; full suite passes
+
+## Changes (Phase 3)
+
+- 2026-12-09: Phase 3 part drafted (overseer). **Not approved yet.**

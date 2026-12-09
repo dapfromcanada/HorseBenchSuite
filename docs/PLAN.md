@@ -52,3 +52,17 @@ Specs: the "Phase 2" parts at the end of `modules/jobs/SPEC.md` and `modules/sch
 Phase 2 is done when a job is taken out, worked with the network cut, and lands on the job
 exactly once when the network is back, and work that can't be applied is kept and flagged,
 never lost.
+
+## Phase 3 build order (draft, waiting for Derek's OK)
+
+Specs: `modules/inventory/SPEC.md`, `modules/money/SPEC.md`, and the "Phase 3" part at the end of
+`modules/jobs/SPEC.md`.
+
+| Slice | What | Who | Done when |
+| --- | --- | --- | --- |
+| (k) | inventory: parts, locations, stock moves, allocate and return, the check-in hook; jobs: parts in the packet and the check-in; money: settings, invoices, lines, approve, void, payments. Database only | inventory, jobs and money sessions, side by side (they agree the seams by mail); foundation adds the new tables to the isolation test | their tests pass, including the arithmetic to the cent and the isolation test |
+| (l) | Screens: Parts, Part, the Job page Parts tab, the tablet Parts tab (offline), Invoices, Invoice, Approve, Print, Money settings, Make invoice | inventory, money, jobs sessions (screens), shell (offline store carries parts used) | the offline test marks parts used with the network cut; known-answer steps 5p, 6p, 7p and 8 real |
+| each | Seed (parts in Shop, parts on the out jobs, money settings, past invoices), routes, the known-answer steps | shell session | `check_seed.py` and the runner pass after each slice |
+
+Phase 3 is done when a finished job's parts and hours become an approved invoice whose numbers
+match the known answer to the cent, and every step of the known-answer test is real.
