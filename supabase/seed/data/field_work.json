@@ -1,5 +1,5 @@
 {
- "about": "Field work (jobs, Phase 2 slice (i)): jobs taken out on a tablet and what came back. Loaded by tools/make_seed_data_sql.py into job_checkouts, job_checkins, job_time_entries, job_notes and job_photos. Jobs are by business and number (jobs.json); days are offsets from the shop's own date and times are its clock (clients.time_zone). Ids are fixed, as a tablet makes them. An applied check-in is on a done job (its done day, minutes and person); a recalled check-out is on a scheduled job (recall puts it back to scheduled), unless the same job is out again later. State 'out' (slice (j)): the job is on that person's tablet now, so the loader moves the job from scheduled to checked_out (jobs.json keeps 'scheduled', as before it was taken out); out rows have no check-in. Photo files are not in storage. problems: 'recalled' is jobs_check_in's recall sentence, with the recall day.",
+ "about": "Field work (jobs, Phase 2 slice (i)): jobs taken out on a tablet and what came back. Loaded by tools/make_seed_data_sql.py into job_checkouts, job_checkins, job_time_entries, job_notes and job_photos. Jobs are by business and number (jobs.json); days are offsets from the shop's own date and times are its clock (clients.time_zone). Ids are fixed, as a tablet makes them. An applied check-in is on a done job (its done day, minutes and person); a recalled check-out is on a scheduled job (recall puts it back to scheduled), unless the same job is out again later. State 'out' (slice (j)): the job is on that person's tablet now, so the loader moves the job from scheduled to checked_out (jobs.json keeps 'scheduled', as before it was taken out); out rows have no check-in. Photo files are not in storage. Phase 3 slice (k): 'parts' (optional, Grand River's out jobs only; Other Shop has inventory off) are the parts the office put on the job before it went out: inventory 'allocate' moves from Shop at allocated_at, by part_number; the packet carries them as inventory_packet_parts does. problems: 'recalled' is jobs_check_in's recall sentence, with the recall day.",
  "version": 1,
  "rows": [
   {
@@ -112,7 +112,8 @@
    "state": "out",
    "out": {"day": -1, "time": "16:30"},
    "recalled": null,
-   "checkin": null
+   "checkin": null,
+   "parts": {"allocated_at": {"day": -1, "time": "16:00"}, "allocated": [{"part_number": "FST-ANCH-12", "qty": 1}]}
   },
   {
    "client_id": "d1000000-0000-4000-8000-000000000000",
@@ -123,7 +124,8 @@
    "state": "out",
    "out": {"day": -1, "time": "16:30"},
    "recalled": null,
-   "checkin": null
+   "checkin": null,
+   "parts": {"allocated_at": {"day": -1, "time": "16:00"}, "allocated": [{"part_number": "FST-ANCH-12", "qty": 2}]}
   },
   {
    "client_id": "d2000000-0000-4000-8000-000000000000",

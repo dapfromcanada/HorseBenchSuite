@@ -32,6 +32,20 @@ python tests/known_answer/run.py --keep    # leave Known Answer Co. in the datab
 
 Unit tests (no database): `tests/tools/test_known_answer.py`, run with the tools tests.
 
+## Phase 3 (slice k)
+
+Steps 5p, 6p and 7p are real, through inventory's and jobs' functions (no screens: the tablet's
+Parts tab is slice (l)). 5p: before step 5 takes the job out, Priya puts SK-220 x 1 and
+HYD-OIL-46 x 4 on it from Shop (`inventory_allocate`; a job that is out can't take parts, so
+this has to come first and step 5 does it when 5p is real). 5p then checks the job's allocation
+(`inventory_job_parts_v1`), Shop's on hand down by those amounts, and the packet carrying them.
+6p: both parts marked used on the device (`parts_used`, ids made on the device) and none on the
+server yet. 7p: step 7's two sends carry them; each is used on the job once, at 6450 and 925
+a litre, and nothing is left allocated. Step 8 is written (`real_invoice`: `money_draft_from_job`
+and `money_approve` as Priya) but stays a stub until the seed has invoice numbers (Derek's
+values, 2026-12-09); with them set by hand in a scratch run it passed: 14 real, 0 failed, number
+next for Grand River. Now: 14 checks, 13 real and 1 stub. No expected answer changed.
+
 ## Phase 2 (slice j)
 
 Steps 5, 6 and 7 are real, as Tom (`real_check_out`, `real_work_offline`, `real_check_in`): the

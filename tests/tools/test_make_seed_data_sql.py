@@ -33,6 +33,24 @@ def embedded(sql: str) -> list[object]:
     return [json.loads(m) for m in re.findall(r"\$json\$(.*?)\$json\$", sql, re.S)]
 
 
+# data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
+# allocations and money settings; parts must load before the field work's packets).
+SECTIONS = ("settings", "certs", "customers", "types", "jobs", "assign", "parts", "allocations",
+            "field", "money")
+
+
+def sections(sql: str) -> dict[str, object]:
+    values = embedded(sql)
+    assert len(values) == len(SECTIONS), f"data.sql has {len(values)} JSON values, {len(SECTIONS)} expected"
+    return dict(zip(SECTIONS, values))
+
+
+def first_seven(sql: str) -> list[object]:
+    """The seven values the slice (i) tests read, in their old order."""
+    v = sections(sql)
+    return [v[k] for k in ("settings", "certs", "customers", "types", "jobs", "assign", "field")]
+
+
 class MakeSeedDataSqlTests(unittest.TestCase):
 
     def quiet(self, argv: list[str]) -> int:
@@ -47,7 +65,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(self.quiet(["--check"]), 2)
 
     def test_holds_every_row_of_the_data_files(self) -> None:
-        settings, certs, customers, _types, _jobs, _assign, _field = embedded(gen.render())
+        settings, certs, customers, _types, _jobs, _assign, _field = first_seven(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         self.assertEqual(sorted((s["client_id"], s["tracks_certifications"]) for s in settings),
                          [("d1000000-0000-4000-8000-000000000000", True), ("d2000000-0000-4000-8000-000000000000", True)])
@@ -61,7 +79,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
 
     def test_only_the_stored_columns(self) -> None:
-        settings, certs, customers, types, jobs, assign, field = embedded(gen.render())
+        settings, certs, customers, types, jobs, assign, field = first_seven(gen.render())
         assert isinstance(settings, list) and isinstance(certs, list) and isinstance(customers, list)
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual({k for t in types for k in t}, set(gen.JOB_TYPE_KEYS))
@@ -134,7 +152,7 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertLess(block.index("insert into public.customer_sites"), block.index("end\n$load$;"))
 
     def test_job_types_and_jobs(self) -> None:
-        _s, _c, _cu, types, jobs, _a, _f = embedded(gen.render())
+        _s, _c, _cu, types, jobs, _a, _f = first_seven(gen.render())
         assert isinstance(types, list) and isinstance(jobs, list)
         self.assertEqual(len(types), 10)
         general = [t for t in types if t["name"] == "General repair"]
@@ -179,6 +197,60 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         for col in ("issued_day", "expires_day", "done_day"):
             self.assertIn(f"{shop_day} + (r ->> '{col}')::int", code, col)
         self.assertEqual(code.count("join public.clients cl on cl.id = (r ->> 'client_id')::uuid"), 3)
+
+    # ---- Phase 3 slice (k): parts and money settings (agreed with inventory and money 2026-12-09)
+
+    def test_parts_only_for_businesses_with_inventory_on(self) -> None:
+        v = sections(gen.render())
+        parts = v["parts"]
+        assert isinstance(parts, list)
+        self.assertEqual(gen.clients_with("inventory"), {"d1000000-0000-4000-8000-000000000000"})
+        self.assertEqual(len(parts), 40)
+        self.assertEqual({p["client_id"] for p in parts}, {"d1000000-0000-4000-8000-000000000000"})
+        self.assertEqual({k for p in parts for k in p}, set(gen.PART_KEYS))
+        self.assertEqual(sum(p["stock"] == 0 for p in parts), 3)
+        self.assertEqual(sum(0 < p["stock"] < p["reorder_level"] for p in parts), 5)
+        sk = [p for p in parts if p["part_number"] in ("SK-220", "HYD-OIL-46")]
+        self.assertEqual(sorted((p["part_number"], p["price_cents"], p["unit"]) for p in sk),
+                         [("HYD-OIL-46", 925, "L"), ("SK-220", 6450, "each")])
+
+    def test_out_jobs_parts_are_allocated_before_they_went_out(self) -> None:
+        v = sections(gen.render())
+        held = v["allocations"]
+        assert isinstance(held, list)
+        parts = {(p["client_id"], p["part_number"]): p for p in gen.parts()}
+        out = {(r["client_id"], r["number"]): r for r in gen.load("field_work") if r["state"] == "out"}
+        self.assertEqual(sorted((a["number"], a["part_number"], a["qty"]) for a in held),
+                         [(1350, "FST-ANCH-12", 1), (1351, "FST-ANCH-12", 2)])
+        for a in held:
+            r = out[(a["client_id"], a["number"])]  # only jobs out on a tablet now
+            self.assertIn((a["client_id"], a["part_number"]), parts, "a loaded part of that business")
+            self.assertLess((a["at"]["day"], a["at"]["time"]), (r["out"]["day"], r["out"]["time"]))
+            # Not the known-answer parts (step 5p allocates them to a new job).
+            self.assertNotIn(a["part_number"], ("SK-220", "HYD-OIL-46"))
+        self.assertFalse([r for r in gen.load("field_work") if r.get("parts") and r["state"] != "out"])
+        self.assertFalse([a for a in held if a["client_id"] not in gen.clients_with("inventory")])
+
+    def test_inventory_sql_keeps_on_hand_as_listed_and_loads_before_the_packets(self) -> None:
+        text = gen.render()
+        self.assertLess(text.index("insert into public.inventory_moves"), text.index("insert into public.job_checkouts"))
+        self.assertIn("(r ->> 'stock')::numeric + coalesce(h.qty, 0)", text)  # receive = stock + held
+        self.assertIn("public.inventory_packet_parts(job)", text)
+        self.assertIn("jsonb_build_object('parts', pp.parts)", text)
+        self.assertIn("md5(format('seed receive %s %s'", text)
+
+    def test_money_settings_from_clients(self) -> None:
+        v = sections(gen.render())
+        rows = v["money"]
+        assert isinstance(rows, list)
+        self.assertEqual(sorted((r["client_id"][:2], r["labour_rate_cents_per_h"], r["currency"], r["tax_name"],
+                                 r["tax_rate_percent"]) for r in rows),
+                         [("d1", 11000, "CAD", "HST", 13), ("d2", 9500, "CAD", "GST", 5)])
+        clients = {c["client_id"]: c for c in gen.load("clients")}
+        for r in rows:
+            c = clients[r["client_id"]]
+            self.assertEqual((r["payment_terms_days"], r["next_invoice_number"]),
+                             (c.get("payment_terms_days"), c.get("first_invoice_number")))
 
 
 if __name__ == "__main__":

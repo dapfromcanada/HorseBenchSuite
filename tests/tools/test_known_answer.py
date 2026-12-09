@@ -169,16 +169,17 @@ class ChainTests(unittest.TestCase):
         self.assertEqual(restored, [True], "the closing reset must run")
         return code, result
 
-    def test_phase_1_chain_exits_1_naming_every_stub(self) -> None:
+    def test_phase_3_chain_exits_1_naming_every_stub(self) -> None:
         # Slice (h): 3, 4a, 4b, 4c real (overseer 2026-12-06). Parts split out of 5-7 into 5p, 6p,
-        # 7p (SPEC.md 2026-12-07): 14 checks. Slice (j): 5, 6, 7 real; 5p-7p and 8 still stubs.
+        # 7p (SPEC.md 2026-12-07): 14 checks. Slice (j): 5, 6, 7 real. Slice (k): 5p, 6p, 7p real;
+        # 8 still a stub until the seed has invoice numbers (Derek's values, 2026-12-09).
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (1, "warn"))
-        self.assertEqual(result["counts"], {"checks": 14, "failed": 0, "real": 10, "stub": 4})
-        self.assertEqual(result["summary"], "14 checks, 0 failed; 10 real, 4 stub; exit 1 (stubs)")
+        self.assertEqual(result["counts"], {"checks": 14, "failed": 0, "real": 13, "stub": 1})
+        self.assertEqual(result["summary"], "14 checks, 0 failed; 13 real, 1 stub; exit 1 (stubs)")
         named = [w.split(" ")[0] for w in result["warnings"]]
-        self.assertEqual(named, ["5p", "6p", "7p", "8"])
+        self.assertEqual(named, ["8"])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
         self.assertEqual(by_step["4a"], "PASS")
         self.assertEqual(by_step["4b"], "PASS")
@@ -291,10 +292,11 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(steps.cents(steps.Decimal("6324.5")), 6325)
         self.assertEqual(steps.cents(steps.Decimal("6324.49")), 6324)
 
-    def test_phase_2_uses_real_steps_1_to_7_and_9(self) -> None:
-        # Slice (j): 5, 6, 7 real; the parts halves (inventory) and the invoice (money) are Phase 3.
+    def test_phase_3_uses_real_steps_1_to_7p_and_9(self) -> None:
+        # Slice (j): 5, 6, 7 real. Slice (k): the parts halves (inventory) real; the invoice (money)
+        # once the seed has invoice numbers.
         self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"),
-                         ["1", "2", "3", "4a", "4b", "4c", "5", "6", "7", "9"])
+                         ["1", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p", "7", "7p", "9"])
         self.assertEqual(set(steps.USE), {s.id for s in steps.STEPS})
 
 

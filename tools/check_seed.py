@@ -289,6 +289,8 @@ def check_database(c: Checks) -> None:
     check_jobs(c)
     check_assignments(c, api, _anon)
     check_field_work(c, api, _anon)
+    check_inventory(c, api, _anon)
+    check_money(c)
     check_directory(c, api, _anon)
 
 
@@ -688,6 +690,158 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
                f"the stored answer {want}, gave HTTP {code}: {str(answer)[:200]}")
     after = {(r[1], r[2]): int(r[3]) for r in local_sql(field_work_sql()) if r[0] == "count"}
     c.that(after == before, "database: sending a check-in again changed the field work")
+
+
+# Phase 3 slice (k), agreed with inventory 2026-12-09: Grand River's 40 parts in "Shop", on hand =
+# parts.json stock; the out jobs' parts allocated from Shop; Other Shop (inventory off) has none.
+INVENTORY_TABLES = ("inventory_items", "inventory_locations", "inventory_moves")
+LOW_FLAGS = 9  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level
+
+
+def inventory_sql() -> str:
+    counts = " union all ".join(
+        f"select 'count', '{t}', client_id::text, count(*)::text from public.{t} group by client_id"
+        for t in INVENTORY_TABLES)
+    return (
+        counts + ";\n"
+        "select 'item', i.client_id, i.part_number, i.name, coalesce(i.category, ''), i.unit,"
+        " i.cost_cents::text, i.price_cents::text, trim_scale(i.reorder_level)::text, i.currency,"
+        " coalesce(i.barcode, ''), i.archived::text from public.inventory_items i;\n"
+        "select 'loc', l.client_id, l.name, l.archived::text from public.inventory_locations l;\n"
+        "select 'move', m.client_id, m.kind, i.part_number, trim_scale(m.qty)::text, l.name,"
+        " coalesce(j.number::text, ''), coalesce(u.role, ''), coalesce((u.client_id = m.client_id)::text, ''),"
+        f" ((m.at at time zone cl.time_zone)::date - {SHOP_TODAY})::text,"
+        " to_char(m.at at time zone cl.time_zone, 'HH24:MI'),"
+        " (m.checkin_id is null and m.price_cents is null and m.reason is null and not m.needs_review)::text"
+        " from public.inventory_moves m join public.inventory_items i on i.id = m.item_id"
+        " join public.clients cl on cl.id = m.client_id"
+        " left join public.inventory_locations l on l.id = m.location_id"
+        " left join public.jobs j on j.id = m.job_id left join public.users u on u.id = m.by_user_id;\n"
+        "select 'packet', co.client_id, j.number::text, co.state, (co.packet ? 'parts')::text,"
+        " coalesce((select string_agg(a ->> 'part_number' || ' x' || (a ->> 'qty'), ',' order by a ->> 'part_number')"
+        "  from jsonb_array_elements(co.packet -> 'parts' -> 'allocated') a), ''),"
+        " coalesce(jsonb_array_length(co.packet -> 'parts' -> 'list'), 0)::text"
+        " from public.job_checkouts co join public.jobs j on j.id = co.job_id;\n"
+        "select 'module', cm.client_id, cm.module from public.client_modules cm where cm.module = 'inventory';\n"
+    )
+
+
+def check_inventory(c: Checks, api: str, anon: str) -> None:
+    rows = local_sql(inventory_sql())
+    counts = {(r[1], r[2]): int(r[3]) for r in rows if r[0] == "count"}
+    parts = make_seed_data_sql.parts()
+    held = make_seed_data_sql.allocations()
+    on = make_seed_data_sql.clients_with("inventory")
+    c.that(on == {GR}, f"files: inventory should be on for Grand River only, is on for {sorted(on)}")
+    c.that({r[1] for r in rows if r[0] == "module"} == {GR},
+           "database: client_modules should have inventory for Grand River only")
+    c.that(all(counts.get((t, OS), 0) == 0 for t in INVENTORY_TABLES),
+           "database: Other Shop has inventory off, so it must have no parts, locations or moves")
+
+    want_items = {(p["client_id"], p["part_number"], p["name"], p["category"] or "", p["unit"],
+                   str(p["cost_cents"]), str(p["price_cents"]), str(p["reorder_level"]), "CAD", "", "false")
+                  for p in parts}
+    items = {tuple(r[1:12]) for r in rows if r[0] == "item"}
+    c.that(len(parts) == 40 and items == want_items,
+           f"database: Grand River's 40 parts must match parts.json ({len(items)} found, "
+           f"{len(items ^ want_items)} differ)")
+    c.that(sorted(tuple(r[1:4]) for r in rows if r[0] == "loc") == [(GR, "Shop", "false")],
+           "database: Grand River must have one location, Shop")
+
+    moves = [r for r in rows if r[0] == "move"]
+    c.that(all(r[5] == "Shop" and r[7] == "office" and r[8] == "true" and r[11] == "true" for r in moves),
+           "database: every seeded move must be at Shop, by the business's office person, with no "
+           "check-in, price or reason")
+    alloc_by_part: Counter = Counter()
+    for a in held:
+        alloc_by_part[(a["client_id"], a["part_number"])] += a["qty"]
+    want_receive = {(p["client_id"], p["part_number"], str(p["stock"] + alloc_by_part[(p["client_id"], p["part_number"])]))
+                    for p in parts if p["stock"] + alloc_by_part[(p["client_id"], p["part_number"])] > 0}
+    receive = [r for r in moves if r[2] == "receive"]
+    c.that({(r[1], r[3], r[4]) for r in receive} == want_receive and len(receive) == len(want_receive),
+           f"database: one receive per part with stock, of stock + allocated ({len(receive)} found, "
+           f"{len(want_receive)} wanted)")
+    c.that(all(r[6] == "" and r[9] == "-30" and r[10] == "09:00" for r in receive),
+           "database: receive moves must be at day -30 09:00 with no job")
+    want_alloc = sorted((a["client_id"], a["part_number"], str(a["qty"]), str(a["number"]),
+                         str(a["at"]["day"]), a["at"]["time"]) for a in held)
+    got_alloc = sorted((r[1], r[3], r[4], r[6], r[9], r[10]) for r in moves if r[2] == "allocate")
+    c.that(want_alloc == got_alloc and len(held) > 0,
+           f"database: allocations should be {want_alloc}, are {got_alloc}")
+    c.that({r[2] for r in moves} <= {"receive", "allocate"}, "database: the seed makes only receive and allocate moves")
+
+    # The out jobs carry their parts in the packet, as jobs_check_out does when the add-on is on.
+    packets = [r for r in rows if r[0] == "packet"]
+    out_rows = {(r["client_id"], str(r["number"])): r for r in make_seed_data_sql.field_work() if r["state"] == "out"}
+    for r in packets:
+        if r[3] != "out":
+            continue
+        cid, number = r[1], r[2]
+        if cid in on:
+            want = ",".join(sorted(f"{a['part_number']} x{a['qty']}" for a in held
+                                   if a["client_id"] == cid and str(a["number"]) == number))
+            c.that(r[4] == "true" and r[5] == want and r[6] == str(sum(1 for p in parts if p["client_id"] == cid)),
+                   f"database: job {number}'s packet parts should be [{want}] with the whole parts list, "
+                   f"are [{r[5]}] with {r[6]} parts")
+        else:
+            c.that(r[4] == "false", f"database: job {number}'s packet must have no parts key (inventory off)")
+    c.that(len([r for r in packets if r[3] == "out"]) == len(out_rows), "database: an out job is missing its check-out")
+
+    # On hand through inventory's own view, as each office sees it.
+    password = test_password()
+    stock = {p["part_number"]: p["stock"] for p in parts}
+    level = {p["part_number"]: p["reorder_level"] for p in parts}
+    for cid, email in CHECKERS.items():
+        code, body = call("POST", f"{api}/auth/v1/token?grant_type=password", anon,
+                          {"email": email, "password": password})
+        token = body.get("access_token") if code == 200 and isinstance(body, dict) else None
+        c.that(bool(token), f"database: {email} couldn't sign in (HTTP {code})")
+        if not token:
+            continue
+        code, seen = call("GET", f"{api}/rest/v1/inventory_item_v1?select=part_number,on_hand,allocated,low",
+                          anon, bearer=token)
+        if cid != GR:
+            c.that(code == 200 and seen == [], f"database: {email} must see no parts, sees "
+                   f"{len(seen) if isinstance(seen, list) else seen} (HTTP {code})")
+            continue
+        if code != 200 or not isinstance(seen, list):
+            c.that(False, f"database: {email} couldn't read inventory_item_v1 (HTTP {code})")
+            continue
+        on_hand: Counter = Counter()
+        allocated: Counter = Counter()
+        for s in seen:
+            on_hand[s["part_number"]] += float(s["on_hand"])
+            allocated[s["part_number"]] += float(s["allocated"] or 0)
+        c.that(set(on_hand) == set(stock) and all(on_hand[p] == stock[p] for p in stock),
+               "database: on hand per part (inventory_item_v1) must be parts.json's stock")
+        c.that(sum(1 for p in stock if on_hand[p] == 0) == 3 and
+               sum(1 for p in stock if 0 < on_hand[p] < level[p]) == 5,
+               "database: 3 parts at 0 and 5 more below their reorder level (data README)")
+        lows = sum(1 for s in seen if s["low"])
+        c.that(lows == LOW_FLAGS, f"database: inventory_item_v1 should flag {LOW_FLAGS} low, flags {lows}")
+        want_held = {k[1]: v for k, v in alloc_by_part.items() if k[0] == cid}
+        c.that({p: q for p, q in allocated.items() if q} == want_held,
+               f"database: allocated per part should be {want_held}, is {dict((p, q) for p, q in allocated.items() if q)}")
+        code, seen = call("GET", f"{api}/rest/v1/inventory_job_parts_v1?select=job_id,kind,part_number,qty",
+                          anon, bearer=token)
+        kinds = Counter((s["kind"], s["part_number"], float(s["qty"])) for s in seen) if isinstance(seen, list) else None
+        want_kinds = Counter(("allocate", a["part_number"], float(a["qty"])) for a in held if a["client_id"] == cid)
+        c.that(code == 200 and kinds == want_kinds,
+               f"database: inventory_job_parts_v1 should hold only the out jobs' allocations, holds {kinds}")
+
+
+# money (slice (k), agreed with money 2026-12-09): settings from clients.json. Payment terms, the
+# first invoice number and the past invoices wait for Derek's values.
+def check_money(c: Checks) -> None:
+    rows = local_sql("select client_id, labour_rate_cents_per_h::text, currency, tax_name,"
+                     " trim_scale(tax_rate_percent)::text, coalesce(payment_terms_days::text, ''),"
+                     " coalesce(next_invoice_number::text, '') from public.money_settings;\n")
+    want = {(s["client_id"], str(s["labour_rate_cents_per_h"]), s["currency"], s["tax_name"],
+             str(s["tax_rate_percent"]), "" if s["payment_terms_days"] is None else str(s["payment_terms_days"]),
+             "" if s["next_invoice_number"] is None else str(s["next_invoice_number"]))
+            for s in make_seed_data_sql.money_settings()}
+    c.that(len(rows) == 2 and {tuple(r) for r in rows} == want,
+           f"database: money_settings should be {sorted(want)}, is {sorted(tuple(r) for r in rows)}")
 
 
 def done_on(r: list[str]) -> date:

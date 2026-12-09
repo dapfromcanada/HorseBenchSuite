@@ -8490,11 +8490,6 @@ join public.clients cl on cl.id = (r ->> 'client_id')::uuid
 join public.jobs j on j.client_id = cl.id and j.number = (r ->> 'number')::int
 order by r ->> 'client_id', (r ->> 'number')::int;
 
--- ---------------------------------------------------------------------------- field work (jobs)
--- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
--- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users). An
--- applied check-in is on a done job and a recalled check-out on a scheduled one; a job "out" now
--- (state out, no check-in) moves from scheduled to checked_out at the end.
 -- A day and a time ({"day": -2, "time": "10:15"}) is that clock time on the shop's own date + day.
 create function pg_temp.shop_at(client uuid, at jsonb) returns timestamptz
 language sql stable set search_path = '' as $f$
@@ -8503,6 +8498,541 @@ language sql stable set search_path = '' as $f$
   from public.clients c where c.id = client
 $f$;
 
+-- ---------------------------------------------------------------------------- inventory
+-- parts.json (businesses with the add-on on): one "Shop" location, the items, and stock as moves.
+-- Each part with stock is received once at Shop, stock + what the out jobs hold, so on hand is
+-- parts.json's stock exactly after the allocations below (agreed with inventory 2026-12-09). Our
+-- side inserts directly (inventory checks only that item, location and job are the row's
+-- business). Moves are never changed, so ids are md5 of fixed text: the same rows every load.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6204",
+  "name": "Ball bearing 6204-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 650,
+  "price_cents": 1295,
+  "stock": 24,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6205",
+  "name": "Ball bearing 6205-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 720,
+  "price_cents": 1395,
+  "stock": 18,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-6305",
+  "name": "Ball bearing 6305-2RS",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 980,
+  "price_cents": 1895,
+  "stock": 4,
+  "reorder_level": 8
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-22212",
+  "name": "Spherical roller bearing 22212",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 8800,
+  "price_cents": 15900,
+  "stock": 2,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-UCP205",
+  "name": "Pillow block bearing UCP205",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 2100,
+  "price_cents": 3995,
+  "stock": 0,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BRG-30206",
+  "name": "Tapered roller bearing 30206",
+  "category": "bearings",
+  "unit": "each",
+  "cost_cents": 1400,
+  "price_cents": 2650,
+  "stock": 12,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-35X52",
+  "name": "Shaft seal 35x52x7",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 310,
+  "price_cents": 695,
+  "stock": 40,
+  "reorder_level": 15
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-45X62",
+  "name": "Shaft seal 45x62x8",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 360,
+  "price_cents": 795,
+  "stock": 30,
+  "reorder_level": 15
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SEAL-ORK",
+  "name": "O-ring kit, metric",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 2400,
+  "price_cents": 4495,
+  "stock": 5,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-220",
+  "name": "Seal kit, hydraulic pump SK-220",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 3400,
+  "price_cents": 6450,
+  "stock": 12,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-310",
+  "name": "Seal kit, hydraulic cylinder 2 in",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 2900,
+  "price_cents": 5495,
+  "stock": 3,
+  "reorder_level": 5
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "SK-410",
+  "name": "Seal kit, hydraulic cylinder 3 in",
+  "category": "seals",
+  "unit": "each",
+  "cost_cents": 3600,
+  "price_cents": 6795,
+  "stock": 0,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-OIL-46",
+  "name": "Hydraulic oil AW46",
+  "category": "hydraulic",
+  "unit": "L",
+  "cost_cents": 480,
+  "price_cents": 925,
+  "stock": 180,
+  "reorder_level": 60
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-OIL-68",
+  "name": "Hydraulic oil AW68",
+  "category": "hydraulic",
+  "unit": "L",
+  "cost_cents": 520,
+  "price_cents": 995,
+  "stock": 40,
+  "reorder_level": 60
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0404",
+  "name": "JIC fitting 1/4 x 1/4",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 280,
+  "price_cents": 595,
+  "stock": 50,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0606",
+  "name": "JIC fitting 3/8 x 3/8",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 340,
+  "price_cents": 695,
+  "stock": 45,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FIT-0808",
+  "name": "JIC fitting 1/2 x 1/2",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 420,
+  "price_cents": 850,
+  "stock": 30,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-HOSE-08",
+  "name": "Hydraulic hose 1/2 in",
+  "category": "hydraulic",
+  "unit": "m",
+  "cost_cents": 950,
+  "price_cents": 1850,
+  "stock": 60,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-QC-08",
+  "name": "Quick coupler 1/2 in",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 1650,
+  "price_cents": 3195,
+  "stock": 10,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "HYD-FLT-10",
+  "name": "Hydraulic return filter, 10 micron",
+  "category": "hydraulic",
+  "unit": "each",
+  "cost_cents": 2200,
+  "price_cents": 4195,
+  "stock": 7,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-A42",
+  "name": "V-belt A42",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 890,
+  "price_cents": 1695,
+  "stock": 14,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-B55",
+  "name": "V-belt B55",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 1150,
+  "price_cents": 2195,
+  "stock": 9,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-B68",
+  "name": "V-belt B68",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 1290,
+  "price_cents": 2450,
+  "stock": 2,
+  "reorder_level": 6
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-5V1000",
+  "name": "Wedge belt 5V1000",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 2650,
+  "price_cents": 4995,
+  "stock": 6,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-CONV-24",
+  "name": "Conveyor belt 24 in",
+  "category": "belts",
+  "unit": "m",
+  "cost_cents": 7200,
+  "price_cents": 12900,
+  "stock": 30,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "BELT-LACE-24",
+  "name": "Belt lacing kit 24 in",
+  "category": "belts",
+  "unit": "each",
+  "cost_cents": 3800,
+  "price_cents": 7195,
+  "stock": 0,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-CNMG432",
+  "name": "Turning insert CNMG 432",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1050,
+  "price_cents": 1995,
+  "stock": 40,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-DNMG432",
+  "name": "Turning insert DNMG 432",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1120,
+  "price_cents": 2095,
+  "stock": 30,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-TNMG332",
+  "name": "Turning insert TNMG 332",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 980,
+  "price_cents": 1850,
+  "stock": 8,
+  "reorder_level": 20
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-APKT1604",
+  "name": "Milling insert APKT 1604",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1300,
+  "price_cents": 2450,
+  "stock": 25,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "INS-VCMT331",
+  "name": "Turning insert VCMT 331",
+  "category": "inserts",
+  "unit": "each",
+  "cost_cents": 1150,
+  "price_cents": 2195,
+  "stock": 20,
+  "reorder_level": 10
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-ER70S6-09",
+  "name": "MIG wire ER70S-6, 0.9 mm, 15 kg spool",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 6400,
+  "price_cents": 11500,
+  "stock": 6,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-ER308L-09",
+  "name": "Stainless MIG wire 308L, 0.9 mm, 15 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 24500,
+  "price_cents": 39900,
+  "stock": 2,
+  "reorder_level": 1
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-E7018-32",
+  "name": "Stick electrodes E7018, 3.2 mm, 5 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 3900,
+  "price_cents": 6995,
+  "stock": 8,
+  "reorder_level": 3
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "WW-E71T1-12",
+  "name": "Flux core wire E71T-1, 1.2 mm, 15 kg",
+  "category": "welding",
+  "unit": "each",
+  "cost_cents": 9800,
+  "price_cents": 16900,
+  "stock": 4,
+  "reorder_level": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-HHCS-M12",
+  "name": "Hex bolt M12 x 50, grade 8.8, box of 25",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 1850,
+  "price_cents": 3495,
+  "stock": 12,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-NUT-M12",
+  "name": "Hex nut M12, box of 50",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 950,
+  "price_cents": 1795,
+  "stock": 10,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-WSH-M12",
+  "name": "Flat washer M12, box of 100",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 700,
+  "price_cents": 1295,
+  "stock": 9,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-SHCS-M8",
+  "name": "Socket cap screw M8 x 25, box of 50",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 1600,
+  "price_cents": 2995,
+  "stock": 7,
+  "reorder_level": 4
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "part_number": "FST-ANCH-12",
+  "name": "Wedge anchor 1/2 in, box of 25",
+  "category": "fasteners",
+  "unit": "each",
+  "cost_cents": 2700,
+  "price_cents": 4995,
+  "stock": 5,
+  "reorder_level": 3
+ }
+]$json$::jsonb;
+  held jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1350,
+  "at": {
+   "day": -1,
+   "time": "16:00"
+  },
+  "part_number": "FST-ANCH-12",
+  "qty": 1
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "number": 1351,
+  "at": {
+   "day": -1,
+   "time": "16:00"
+  },
+  "part_number": "FST-ANCH-12",
+  "qty": 2
+ }
+]$json$::jsonb;
+begin
+  insert into public.inventory_locations (client_id, name)
+  select distinct (r ->> 'client_id')::uuid, 'Shop' from jsonb_array_elements(src) r;
+
+  insert into public.inventory_items (client_id, part_number, name, category, unit, cost_cents,
+                                      price_cents, reorder_level)
+  select (r ->> 'client_id')::uuid, r ->> 'part_number', r ->> 'name', r ->> 'category', r ->> 'unit',
+         (r ->> 'cost_cents')::int, (r ->> 'price_cents')::int, (r ->> 'reorder_level')::numeric
+  from jsonb_array_elements(src) r
+  order by r ->> 'client_id', r ->> 'part_number';
+
+  -- by: the business's office person (the first by id).
+  insert into public.inventory_moves (id, client_id, item_id, kind, qty, location_id, by_user_id, at)
+  select md5(format('seed receive %s %s', i.client_id, i.part_number))::uuid, i.client_id, i.id, 'receive',
+         (r ->> 'stock')::numeric + coalesce(h.qty, 0), l.id,
+         (select u.id from public.users u where u.client_id = i.client_id and u.role = 'office' order by u.id limit 1),
+         pg_temp.shop_at(i.client_id, '{"day": -30, "time": "09:00"}')
+  from jsonb_array_elements(src) r
+  join public.inventory_items i on i.client_id = (r ->> 'client_id')::uuid and i.part_number = r ->> 'part_number'
+  join public.inventory_locations l on l.client_id = i.client_id and l.name = 'Shop'
+  left join (select x ->> 'client_id' as client, x ->> 'part_number' as part, sum((x ->> 'qty')::numeric) as qty
+             from jsonb_array_elements(held) x group by 1, 2) h
+    on h.client = r ->> 'client_id' and h.part = r ->> 'part_number'
+  where (r ->> 'stock')::numeric + coalesce(h.qty, 0) > 0
+  order by i.client_id, i.part_number;
+
+  -- field_work.json out rows' "parts": put on the job from Shop before it went out.
+  insert into public.inventory_moves (id, client_id, item_id, kind, qty, location_id, job_id, by_user_id, at)
+  select md5(format('seed allocate %s %s %s', j.client_id, j.number, i.part_number))::uuid, j.client_id, i.id,
+         'allocate', (x ->> 'qty')::numeric, l.id, j.id,
+         (select u.id from public.users u where u.client_id = j.client_id and u.role = 'office' order by u.id limit 1),
+         pg_temp.shop_at(j.client_id, x -> 'at')
+  from jsonb_array_elements(held) x
+  join public.jobs j on j.client_id = (x ->> 'client_id')::uuid and j.number = (x ->> 'number')::int
+  join public.inventory_items i on i.client_id = j.client_id and i.part_number = x ->> 'part_number'
+  join public.inventory_locations l on l.client_id = j.client_id and l.name = 'Shop'
+  order by j.client_id, j.number, i.part_number;
+end
+$load$;
+
+-- The packet's `parts`, exactly as jobs_check_out gets it: inventory_packet_parts, run as the
+-- business's owner (it needs a signed-in business); null when the add-on is off (no key then).
+create function pg_temp.packet_parts(client uuid, job uuid) returns jsonb
+language plpgsql volatile set search_path = '' as $f$
+declare
+  owner  uuid;
+  result jsonb;
+begin
+  select u.id into owner from public.users u where u.client_id = client and u.role = 'owner' order by u.id limit 1;
+  perform set_config('request.jwt.claims', json_build_object('sub', owner, 'role', 'authenticated')::text, true);
+  if public.foundation_module_is_on('inventory') then
+    result := public.inventory_packet_parts(job);
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  return result;
+end
+$f$;
+
+-- ---------------------------------------------------------------------------- field work (jobs)
+-- field_work.json: check-outs, check-ins and the work on them, as jobs_check_out and
+-- jobs_check_in leave them. Our side inserts directly (jobs' rule refuses only app users). An
+-- applied check-in is on a done job and a recalled check-out on a scheduled one; a job "out" now
+-- (state out, no check-in) moves from scheduled to checked_out at the end.
 do $load$
 declare
   src jsonb := $json$[
@@ -8768,7 +9298,8 @@ begin
                                       'province', s.province, 'postal_code', s.postal_code),
            'machine', case when e.id is null then null
                            else jsonb_build_object('name', e.name, 'make', e.make, 'model', e.model, 'serial', e.serial) end,
-           'checked_out_at', pg_temp.shop_at(j.client_id, r -> 'out')),
+           'checked_out_at', pg_temp.shop_at(j.client_id, r -> 'out'))
+         || case when pp.parts is null then '{}'::jsonb else jsonb_build_object('parts', pp.parts) end,
          r ->> 'state',
          pg_temp.shop_at(j.client_id, r -> 'out'),
          case when r ->> 'state' = 'checked_in' then pg_temp.shop_at(j.client_id, r -> 'checkin' -> 'received') end,
@@ -8783,6 +9314,7 @@ begin
   join public.customers c on c.id = j.customer_id
   join public.customer_sites s on s.id = j.site_id
   left join public.customer_equipment e on e.id = j.equipment_id
+  cross join lateral (select pg_temp.packet_parts(j.client_id, j.id) as parts) pp
   order by r ->> 'client_id', (r ->> 'number')::int;
 
   -- problems: "recalled" is jobs_check_in's sentence, with the shop's recall day.
@@ -8834,3 +9366,32 @@ begin
   where r ->> 'state' = 'out' and j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'number')::int;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- money
+-- clients.json: each business's invoicing settings (agreed with money 2026-12-09). Payment terms
+-- and the first invoice number stay null until clients.json has them (waiting for Derek).
+insert into public.money_settings (client_id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent,
+                                   payment_terms_days, next_invoice_number)
+select (r ->> 'client_id')::uuid, (r ->> 'labour_rate_cents_per_h')::int, r ->> 'currency', r ->> 'tax_name',
+       (r ->> 'tax_rate_percent')::numeric, (r ->> 'payment_terms_days')::int, (r ->> 'next_invoice_number')::int
+from jsonb_array_elements($json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "labour_rate_cents_per_h": 11000,
+  "currency": "CAD",
+  "tax_name": "HST",
+  "tax_rate_percent": 13,
+  "payment_terms_days": null,
+  "next_invoice_number": null
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "labour_rate_cents_per_h": 9500,
+  "currency": "CAD",
+  "tax_name": "GST",
+  "tax_rate_percent": 5,
+  "payment_terms_days": null,
+  "next_invoice_number": null
+ }
+]$json$::jsonb) r
+order by r ->> 'client_id';

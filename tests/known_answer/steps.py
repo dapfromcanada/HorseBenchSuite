@@ -51,12 +51,12 @@ USE: dict[str, str] = {
     "4b": "real",   # scheduling, Phase 1 (slice h)
     "4c": "real",   # scheduling, Phase 1 (slice h)
     "5": "real",    # jobs, Phase 2 (slice j)
-    "5p": "stub",   # inventory, Phase 3 (parts of step 5)
+    "5p": "real",   # inventory, Phase 3 slice (k) (the office allocates before step 5 takes it out)
     "6": "real",    # jobs, Phase 2 (slice j)
-    "6p": "stub",   # inventory, Phase 3 (parts of step 6)
+    "6p": "real",   # inventory, Phase 3 slice (k) (parts_used held on the device)
     "7": "real",    # jobs, Phase 2 (slice j)
-    "7p": "stub",   # inventory, Phase 3 (parts of step 7)
-    "8": "stub",    # money, Phase 3
+    "7p": "real",   # inventory and jobs, Phase 3 slice (k)
+    "8": "stub",    # money, Phase 3: real once the seed has invoice numbers (waiting for Derek)
     "9": "real",    # foundation, Phase 0 (for the tables that exist)
 }
 
@@ -696,10 +696,15 @@ def hours(minutes: int) -> str:
 
 
 def real_check_out(ctx: Context) -> dict:
-    """Take out: jobs_check_out(job_id, device_id) as Tom, the person step 4c scheduled."""
+    """Take out: jobs_check_out(job_id, device_id) as Tom, the person step 4c scheduled. When
+    step 5p is real, the office first puts its parts on the job (inventory_allocate): a job that is
+    out can't take parts ("Out means frozen"), so they must be on it before it goes out. Step 5p
+    checks them."""
     job_id = ctx.data.get("job_id")
     if not job_id:
         raise StepFailed("step 3 made no job to take out")
+    if USE["5p"] == "real":
+        allocate_parts(ctx, job_id)
     code, packet = tech(ctx).rpc("jobs_check_out", {"job_id": job_id, "device_id": DEVICE_ID})
     if code != 200 or not isinstance(packet, dict):
         raise StepFailed(f"jobs_check_out gave HTTP {code}: {packet}")
@@ -762,6 +767,140 @@ def real_check_in(ctx: Context) -> dict:
     return out
 
 
+# Phase 3 slice (k): the parts halves (inventory) and the invoice (money), through their functions.
+
+def whole(qty: object) -> int | float:
+    """A quantity as the expected files write it: 4, not 4.0."""
+    q = Decimal(str(qty))
+    return int(q) if q == q.to_integral_value() else float(q)
+
+
+def on_hand(ctx: Context) -> dict[str, int | float]:
+    """Shop's on hand of the known-answer parts, as the office reads inventory_item_v1."""
+    names = ",".join(PARTS_OUT)
+    rows_ = office(ctx).get(f"inventory_item_v1?select=part_number,on_hand,location_name&part_number=in.({names})")
+    held: dict[str, Decimal] = {n: Decimal(0) for n in PARTS_OUT}
+    for r in rows_:
+        if r["location_name"] == "Shop":
+            held[r["part_number"]] += Decimal(str(r["on_hand"]))
+    return {n: whole(q) for n, q in held.items()}
+
+
+def job_parts(ctx: Context, kind: str) -> list[dict]:
+    return office(ctx).get(f"inventory_job_parts_v1?select=kind,item_id,part_number,qty,price_cents,needs_review"
+                           f"&job_id=eq.{ctx.data['job_id']}&kind=eq.{kind}")
+
+
+def allocate_parts(ctx: Context, job_id: str) -> None:
+    """The office puts SK-220 x 1 and HYD-OIL-46 x 4 on the job from Shop (before step 5's take-out)."""
+    names = ",".join(PARTS_OUT)
+    items = office(ctx).get(f"inventory_item_v1?select=id,part_number,location_id,location_name"
+                            f"&part_number=in.({names})&location_name=eq.Shop")
+    by_part = {r["part_number"]: r for r in items}
+    missing = [n for n in PARTS_OUT if n not in by_part]
+    if missing:
+        raise StepFailed(f"no {', '.join(missing)} in Shop (the seed's parts.json)")
+    ctx.data["stock_before"] = on_hand(ctx)
+    for part, qty in PARTS_OUT.items():
+        item = by_part[part]
+        code, answer = office(ctx).rpc("inventory_allocate", {"job_id": job_id, "item_id": item["id"],
+                                                              "qty": qty, "location_id": item["location_id"]})
+        if code >= 300:
+            raise StepFailed(f"inventory_allocate {part} x {qty} gave HTTP {code}: {answer}")
+    ctx.data["parts_allocated_by_5"] = True
+
+
+def real_check_out_parts(ctx: Context) -> dict:
+    """The parts went out with the job: allocated (inventory_job_parts_v1), Shop's on hand down by
+    them, and the packet carries them."""
+    if not ctx.data.get("parts_allocated_by_5"):
+        raise StepFailed("step 5 put no parts on the job before taking it out")
+    allocated: dict[str, Decimal] = {}
+    for r in job_parts(ctx, "allocate"):
+        allocated[r["part_number"]] = allocated.get(r["part_number"], Decimal(0)) + Decimal(str(r["qty"]))
+    packet = ctx.data.get("packet") or {}
+    in_packet = {a["part_number"]: whole(a["qty"]) for a in (packet.get("parts") or {}).get("allocated", [])}
+    got = {n: whole(q) for n, q in allocated.items()}
+    if in_packet != got:
+        raise StepFailed(f"the packet carries {in_packet}, the job has {got}")
+    before, after = ctx.data["stock_before"], on_hand(ctx)
+    return {"parts_allocated": got, "stock_change": {n: whole(Decimal(str(after[n])) - Decimal(str(before[n])))
+                                                     for n in PARTS_OUT}}
+
+
+def real_work_offline_parts(ctx: Context) -> dict:
+    """Both parts marked used on the tablet (ids made on the device), held with the rest of the
+    check-in; nothing sent yet."""
+    body = ctx.data.get("device_checkin")
+    packet = ctx.data.get("packet") or {}
+    if not body:
+        raise StepFailed("step 6 held no work")
+    allocated = (packet.get("parts") or {}).get("allocated", [])
+    if not allocated:
+        raise StepFailed("the packet carries no parts (step 5p)")
+    body["parts_used"] = [{"id": str(uuid.uuid4()), "item_id": a["item_id"], "qty": a["qty"]} for a in allocated]
+    used = job_parts(ctx, "use")
+    return {"saved_on_device": True,
+            "parts_used": {a["part_number"]: whole(a["qty"]) for a in allocated},
+            "synced": bool(used)}
+
+
+def real_check_in_parts(ctx: Context) -> dict:
+    """After step 7's two sends: each part used on the job exactly once at its price that day
+    (SK-220 6450, HYD-OIL-46 925 a litre), nothing left allocated, nothing needing review."""
+    if not (ctx.data.get("device_checkin") or {}).get("parts_used"):
+        raise StepFailed("step 6p marked no parts used")
+    used = job_parts(ctx, "use")
+    if any(r["needs_review"] for r in used):
+        raise StepFailed(f"a part line needs review: {used}")
+    counts: dict[str, int] = {}
+    for r in used:
+        counts[r["part_number"]] = counts.get(r["part_number"], 0) + 1
+    if any(n != 1 for n in counts.values()):
+        raise StepFailed(f"a part is on the job more than once: {counts}")
+    price = {p["part_number"]: p["price_cents"] for p in gr(rows("parts"))}
+    wrong = [r for r in used if r["price_cents"] != price[r["part_number"]]]
+    if wrong:
+        raise StepFailed(f"a part was used at the wrong price: {wrong}")
+    left = sum(Decimal(str(r["qty"])) for r in job_parts(ctx, "allocate")) - \
+        sum(Decimal(str(r["qty"])) for r in job_parts(ctx, "return")) - sum(Decimal(str(r["qty"])) for r in used)
+    if left != 0:
+        raise StepFailed(f"{left} still allocated to the job after its check-in")
+    parts = {r["part_number"]: whole(r["qty"]) for r in used}
+    ctx.data.setdefault("job", {})["parts_used"] = parts
+    return {"parts_used": parts}
+
+
+def real_invoice(ctx: Context) -> dict:
+    """The office makes the invoice from the finished job (money_draft_from_job) and approves it
+    (money_approve, a person): its lines, totals and number as money worked them out."""
+    job_id = ctx.data.get("job_id")
+    if not job_id:
+        raise StepFailed("step 3 made no job")
+    priya = office(ctx)
+    settings = one(priya.get("money_settings?select=next_invoice_number"), "Grand River's money settings")
+    code, invoice_id = priya.rpc("money_draft_from_job", {"job_id": job_id})
+    if code != 200 or not isinstance(invoice_id, str):
+        raise StepFailed(f"money_draft_from_job gave HTTP {code}: {invoice_id}")
+    code, number = priya.rpc("money_approve", {"invoice_id": invoice_id})
+    if code != 200:
+        raise StepFailed(f"money_approve gave HTTP {code}: {number}")
+    inv = one(priya.get(f"money_invoice_v1?select=number,status,subtotal_cents,tax_name,tax_cents,total_cents,"
+                        f"currency,job_id&id=eq.{invoice_id}"), "the invoice")
+    if inv["status"] != "approved" or inv["job_id"] != job_id:
+        raise StepFailed(f"the invoice isn't approved for this job: {inv}")
+    lines: dict[str, int] = {}
+    for line in priya.get(f"money_invoice_lines?select=kind,part_number,amount_cents,position"
+                          f"&invoice_id=eq.{invoice_id}&order=position"):
+        key = "labour" if line["kind"] == "labour" else line["part_number"] or line["kind"]
+        lines[key] = lines.get(key, 0) + line["amount_cents"]
+    want = settings["next_invoice_number"]
+    return {"lines": lines, "subtotal": inv["subtotal_cents"], "tax_name": inv["tax_name"],
+            "tax": inv["tax_cents"], "total": inv["total_cents"], "currency": inv["currency"],
+            "invoice_number": "next for Grand River" if inv["number"] == want == number
+            else f"{inv['number']} (the next number was {want})"}
+
+
 # ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
@@ -788,12 +927,12 @@ STEPS: list[Step] = [
          blocking=True),
     Step("4c", "Schedule: certified", stub_schedule_certified, real_schedule_certified),
     Step("5", "Check out", stub_check_out, real_check_out),
-    Step("5p", "Check out: parts", stub_check_out_parts),
+    Step("5p", "Check out: parts", stub_check_out_parts, real_check_out_parts),
     Step("6", "Work offline", stub_work_offline, real_work_offline),
-    Step("6p", "Work offline: parts", stub_work_offline_parts),
+    Step("6p", "Work offline: parts", stub_work_offline_parts, real_work_offline_parts),
     Step("7", "Check in", stub_check_in, real_check_in),
-    Step("7p", "Check in: parts", stub_check_in_parts),
-    Step("8", "Invoice", stub_invoice),
+    Step("7p", "Check in: parts", stub_check_in_parts, real_check_in_parts),
+    Step("8", "Invoice", stub_invoice, real_invoice),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
 ]
 
