@@ -123,8 +123,9 @@ Still open: anything left to do (optional)
   listed in `docs/DEPENDENCIES.md`. Need a change to someone else's table? Send its module a request by mail (below).
 - **Add-only database changes.** Never drop or rename a table or column. Rows can be deleted.
 - **Docs move with code.** Every commit that changes a module's code also updates its `MODULE.md`.
-  The commit check blocks it otherwise. If no doc change is needed, put `[no-doc: reason]` in the
-  commit message.
+  The commit check blocks it otherwise. A module's tests, `SPEC.md` and `CLAUDE.md` aren't its
+  code, and files outside `modules/` never count, so those commits need nothing. If a code change
+  really needs no doc change, put `[no-doc: reason]` in the commit message.
 - **Never edit generated files.** Regenerate them: `npx supabase gen types typescript --local > packages/db-types/database.ts`,
   run from Git Bash or `cmd /c "..."`. **Never with PowerShell's `>`**: it writes UTF-16 and the
   type check fails.
