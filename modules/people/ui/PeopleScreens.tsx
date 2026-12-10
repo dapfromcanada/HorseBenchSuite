@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { deleteCert, Refused, type Cert, type Person } from "./data";
-import { canEdit, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
+import { PersonMenu } from "./PersonMenu";
+import { canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
 
@@ -253,7 +254,10 @@ export function PersonPage() {
           { label: "Role", value: roleWords(person.role) },
           { label: "Certifications", value: holdingSummary(certs, loaded.today) },
         ]}
-        tabs={[{ id: "certifications", label: "Certifications", content: list }]}
+        tabs={[
+          { id: "certifications", label: "Certifications", content: list },
+          ...(canSetMenu(me.role) ? [{ id: "menu", label: "Menu", content: <PersonMenu person={person} business={business} /> }] : []),
+        ]}
       />
       {dialog}
     </>

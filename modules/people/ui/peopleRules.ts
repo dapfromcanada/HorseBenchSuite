@@ -57,6 +57,53 @@ export function isDatabaseMessage(message: string): boolean {
   return DATABASE_MESSAGES.includes(message) || DATABASE_PATTERNS.some((p) => p.test(message));
 }
 
+// ------------------------------------------------------------------------------- menu per person
+
+/**
+ * Foundation's refusals for the Menu section (foundation SPEC "Menu per person", migration
+ * modules/foundation/db/migrations/20261212100000_person_menu.sql), shown as is.
+ */
+export const MENU_MESSAGES: readonly string[] = [
+  "Only an admin can change this.",
+  "An admin always sees everything.",
+  "Money is only for the office.",
+  "That person isn't in this business.",
+  "There is no such module.",
+];
+
+export function isMenuMessage(message: string): boolean {
+  return MENU_MESSAGES.includes(message);
+}
+
+/** Only an admin (code owner) sets someone's menu; office and techs don't see the section. */
+export function canSetMenu(role: string | undefined | null): boolean {
+  return role === "owner";
+}
+
+/** One row of foundation_person_menu(user_id). */
+export type MenuRow = {
+  moduleCode: string;
+  name: string;
+  roleDefault: boolean;
+  /** null: no choice stored, the role default holds. */
+  choice: boolean | null;
+  shown: boolean;
+  changeable: boolean;
+  reason: string | null;
+};
+
+/** The line under each tick box: why it can't change, or what the role default is. */
+export function menuNote(row: MenuRow): string {
+  if (!row.changeable) return row.reason ?? "";
+  const dflt = row.roleDefault ? "shown" : "hidden";
+  return row.choice === null ? `Role default: ${dflt}.` : `Changed from the role default (${dflt}).`;
+}
+
+/** "Back to role defaults" has something to clear only when a choice is stored. */
+export function hasMenuChoices(rows: readonly MenuRow[]): boolean {
+  return rows.some((r) => r.changeable && r.choice !== null);
+}
+
 // ------------------------------------------------------------------------------------- days
 
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;

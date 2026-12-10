@@ -1,5 +1,5 @@
 import { currentClient } from "@/lib/supabase";
-import { isDatabaseMessage } from "./peopleRules";
+import { isDatabaseMessage, isMenuMessage, type MenuRow } from "./peopleRules";
 
 /**
  * People's reads and writes. Everything goes through the row rules, so only the signed-in
@@ -142,6 +142,51 @@ export async function setArchived(id: string, archived: boolean): Promise<Kind> 
   check(error);
   if (!data) throw new Error("no row");
   return toKind(data as KindRow);
+}
+
+// ------------------------------------------------------------------------------- menu per person
+// Foundation's functions (foundation SPEC "Menu per person"); admin only, same business only. A
+// refusal comes back with foundation's own sentence, thrown as Refused.
+
+function checkMenu(e: { message: string } | null): void {
+  if (!e) return;
+  if (isMenuMessage(e.message)) throw new Refused(e.message);
+  throw new Error(e.message);
+}
+
+type MenuDbRow = {
+  module_code: string;
+  name: string;
+  role_default: boolean;
+  choice: boolean | null;
+  shown: boolean;
+  changeable: boolean;
+  reason: string | null;
+};
+
+/** One row per module that is on and built for the business, in menu order. */
+export async function loadPersonMenu(userId: string): Promise<MenuRow[]> {
+  const { data, error } = await client().rpc("foundation_person_menu", { user_id: userId });
+  checkMenu(error);
+  return ((data ?? []) as MenuDbRow[]).map((r) => ({
+    moduleCode: r.module_code,
+    name: r.name,
+    roleDefault: r.role_default,
+    choice: r.choice,
+    shown: r.shown,
+    changeable: r.changeable,
+    reason: r.reason,
+  }));
+}
+
+export async function setPersonMenu(userId: string, moduleCode: string, shown: boolean): Promise<void> {
+  const { error } = await client().rpc("foundation_set_person_menu", { user_id: userId, module_code: moduleCode, shown });
+  checkMenu(error);
+}
+
+export async function resetPersonMenu(userId: string): Promise<void> {
+  const { error } = await client().rpc("foundation_reset_person_menu", { user_id: userId });
+  checkMenu(error);
 }
 
 /** The setup choice: true = we track certifications, false = "We don't track certifications". */

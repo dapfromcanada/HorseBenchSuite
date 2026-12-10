@@ -11,6 +11,7 @@ import {
   alreadyHolds,
   archivedKind,
   canEdit,
+  canSetMenu,
   certBadge,
   certRow,
   certState,
@@ -20,11 +21,15 @@ import {
   DATABASE_MESSAGES,
   daysBetween,
   duplicateName,
+  hasMenuChoices,
   holdingSummary,
   isDatabaseMessage,
+  isMenuMessage,
   isDay,
   kindBadge,
   matrixBadge,
+  MENU_MESSAGES,
+  menuNote,
   MESSAGES,
   personBadge,
   roleWords,
@@ -33,6 +38,7 @@ import {
   validOn,
   visiblePeople,
   type CertContext,
+  type MenuRow,
 } from "../ui/peopleRules.ts";
 
 const TODAY = "2026-12-05";
@@ -176,4 +182,52 @@ test("who: admin and office change; a tech sees only themself; words never say o
   assert.equal(roleWords("owner"), "Admin");
   assert.deepEqual(personBadge("active"), { tone: "done", label: "Active" });
   assert.deepEqual(personBadge("disabled"), { tone: "todo", label: "Turned off" });
+});
+
+// ------------------------------------------------------------------------------- menu per person
+
+const menuMigration = readFileSync(
+  new URL("../../foundation/db/migrations/20261212100000_person_menu.sql", import.meta.url),
+  "utf8",
+).replaceAll("''", "'");
+
+test("the Menu section's refusals are word for word foundation's", () => {
+  for (const m of MENU_MESSAGES) assert.ok(menuMigration.includes(`'${m}'`), m);
+  assert.ok(isMenuMessage("Money is only for the office."));
+  assert.ok(!isMenuMessage("permission denied for table person_menu"));
+  assert.ok(!isDatabaseMessage("An admin always sees everything."));
+});
+
+test("only an admin sets someone's menu", () => {
+  assert.equal(canSetMenu("owner"), true);
+  assert.equal(canSetMenu("office"), false);
+  assert.equal(canSetMenu("tech"), false);
+  assert.equal(canSetMenu(undefined), false);
+});
+
+const row = (over: Partial<MenuRow>): MenuRow => ({
+  moduleCode: "scheduling",
+  name: "Scheduling",
+  roleDefault: true,
+  choice: null,
+  shown: true,
+  changeable: true,
+  reason: null,
+  ...over,
+});
+
+test("each menu row names its role default, or why it can't change", () => {
+  assert.equal(menuNote(row({})), "Role default: shown.");
+  assert.equal(menuNote(row({ choice: false, shown: false })), "Changed from the role default (shown).");
+  assert.equal(
+    menuNote(row({ moduleCode: "money", roleDefault: false, shown: false, changeable: false, reason: "Money is only for the office." })),
+    "Money is only for the office.",
+  );
+  assert.equal(menuNote(row({ changeable: false, reason: "An admin always sees everything." })), "An admin always sees everything.");
+});
+
+test("Back to role defaults has work only when a choice is stored", () => {
+  assert.equal(hasMenuChoices([row({})]), false);
+  assert.equal(hasMenuChoices([row({}), row({ moduleCode: "jobs", choice: false, shown: false })]), true);
+  assert.equal(hasMenuChoices([row({ changeable: false, choice: null })]), false);
 });
