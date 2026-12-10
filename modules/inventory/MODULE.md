@@ -1,7 +1,7 @@
 # MODULE: inventory
 
 **Version:** 0.1.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
-**Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
+**Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 
@@ -19,7 +19,17 @@ tablet marked used exactly once and puts the rest back on the shelf.
 | `inventory_locations` | A place stock is kept | `name` (unique per business, any case), `archived` |
 | `inventory_moves` | One stock movement, never changed or deleted | `id` (the tablet's line id for tablet uses), `item_id`, `kind`, `qty` (> 0; a count is the signed change, ≠ 0), `location_id`, `job_id` (allocate/use/return), `checkin_id` (from a check-in), `price_cents` (use: the price that day), `reason` (count: required; "From check-in" on an automatic allocate), `needs_review` (a kept line that moved no stock), `by_user_id`, `at` |
 
-All three: `foundation_protect_table`, audited (`foundation_audit`), triggers `inventory_rules`.
+| `inventory_settings` | The business's Parts settings (one row at most; no row = all off) | `techs_see_prices` (default off; only an admin changes it) |
+
+All four: `foundation_protect_table`, audited (`foundation_audit`), triggers `inventory_rules`.
+
+**Prices and techs (column rights):** no app user (anon, authenticated) may select `cost_cents` or
+`price_cents` from `inventory_items`, or `price_cents` from `inventory_moves` (permission denied);
+every other column is granted by name, so a column added later must be granted too. The rows
+stay readable, so the row rules and the isolation wall behave as before. The numbers reach
+people only through the three views, by role: office and admin get both; a tech gets the sale
+price only when the switch is on, and never the cost. Our side (postgres, service_role, the
+security definer functions) sees everything.
 
 **The arithmetic** (needs-review lines left out): on hand at a location = receive + return + count
 − allocate; allocated to a job = allocate − return − use. A use always comes out of an
@@ -41,8 +51,12 @@ allocation: anything used beyond it is first allocated automatically.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `inventory_item_v1` | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
-| `inventory_job_parts_v1` | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
+| `inventory_item_v1` (runs as its owner; own business; `cost_cents` office only, `price_cents` by the switch, else null) | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
+| `inventory_job_parts_v1` (runs as its owner; own business; `price_cents` by the switch) | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
+| `inventory_move_v1` (runs as its owner; own business; `price_cents` by the switch) | `id`, `item_id`, `kind`, `qty`, `location_id`, `job_id`, `price_cents`, `reason`, `needs_review`, `by_user_id`, `at` | Part page History |
+| `inventory_techs_see_prices()` → boolean | the business's switch; anyone in it | Parts setup screen |
+| `inventory_caller_sees_prices()` / `inventory_caller_sees_cost()` → boolean | for the signed-in person | the views; screens may ask |
+| `inventory_set_techs_see_prices(see boolean)` → boolean | admin only; add-on on | Parts setup screen (the switch) |
 | `inventory_allocate(job_id, item_id, qty, location_id)` → move id | office; location null = the job's location | Job page (slice l); known answer 5p |
 | `inventory_return(job_id, item_id, qty)` | office | Job page |
 | `inventory_use(job_id, lines [{item_id, qty, location_id?}])` | office; allocation first, then the location (not below zero) | Job page |
@@ -71,6 +85,7 @@ allocation: anything used beyond it is first allocated automatically.
 | No edits to history (update/delete refused for everyone) | moves trigger | stock.sql |
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
 | "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
+| Techs see no prices with the switch off, never the cost; "Only an admin can change this." / "Choose on or off." | column rights; the three views; settings trigger; `inventory_set_techs_see_prices` | prices.sql |
 | Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
 
 ## Screens
@@ -82,13 +97,13 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 
 | Screen | Where | What it does |
 | --- | --- | --- |
-| Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price; Add part (Admin, office) |
-| Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost, price, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
+| Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price (no Price column when the database gives none: a tech with the switch off); Add part (Admin, office) |
+| Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost and price when the database gives them, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
 | Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
 | Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
-| Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list |
-| `JobPartsTab` | jobs' Job page, tab "Parts" (jobs places it) | One line per part: allocated, used (at the price that day), returned, on the job; needs-review lines apart; Add part (open, scheduled), Return, Record used (open, scheduled, done); nothing while out or cancelled |
+| Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list; below it, for Admin and office, the switch "Techs can see part prices" (`techs-see-prices`, in `parts-price-switch`): the admin changes it, the office sees it greyed with "Only an admin can change this." |
+| `JobPartsTab` | jobs' Job page, tab "Parts" (jobs places it) | One line per part: allocated, used (at the price that day; no price for a tech with the switch off), returned, on the job; needs-review lines apart; Add part (open, scheduled), Return, Record used (open, scheduled, done); nothing while out or cancelled |
 
 ## Open requests
 
@@ -102,6 +117,9 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | Seam: `JobPartsTab` on the Job page | jobs ↔ inventory | `mail\jobs\2026-12-09-inventory-parts-tab-agreed.md` | agreed 2026-12-09 |
 | Seam: routes and the menu word | shell ↔ inventory | `mail\shell\2026-12-09-inventory-menu-routes.md` | sent 2026-12-09 |
 | "Turn on Inventory first." becomes "Turn on Parts first." (the module's name) | inventory → foundation | `mail\foundation\2026-12-09-inventory-name-parts.md`; foundation's modules.sql line 169 and shell's setup.spec.ts expect "Inventory" until changed | waiting |
+
+| `audit_log` keeps old and new part prices; a tech could read them | inventory → foundation | `mail\foundation\2026-12-10-inventory-audit-log-prices.md`; fixed in foundation `829533a` (not merged here): prices.sql test 11 fails until it is, passes with it | fixed, waiting for merge |
+| Seed rows for `inventory_settings` (both fake shops, off), for the isolation test | inventory → shell | `mail\shell\2026-12-10-inventory-settings-seed-rows.md`; foundation's isolation tests 405 and 451 fail until then | sent 2026-12-10 |
 
 ## Building details settled (overseer, 2026-12-09)
 
@@ -129,3 +147,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-09: slice (l): the Parts screens (`ui/`), `JobPartsTab` for jobs, rules tests; the module is registered as "Parts" (migration 20261209600000); setup.sql checks the name
 - 2026-12-09: slice (l): Import parts (`inventory_import`, migration 20261209600100; import.sql; screen `/m/inventory/import`)
 - 2026-12-09: search kept as is by Derek's decision (each word in number, name or barcode; not category); test 67879fe
+- 2026-12-10: part prices and techs (Derek): `inventory_settings` and the admin switch, column rights on items and moves, the views run as owner and hide numbers by role, `inventory_move_v1` (Part page History), the moves rule reads only unit and number (migration 20261210500000; prices.sql; import.sql reads prices through the view); screens hide the price column when none comes
