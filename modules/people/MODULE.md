@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (Menu per person)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (foundation's office check)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -30,6 +30,7 @@ Also: `foundation_register_module('people', 'People', true, '{}')`, `module_vers
 | --- | --- | --- |
 | `users` (inside its own triggers and the check, through the row rules) | foundation | same business, person's name in messages, who may edit, active or not |
 | `foundation_user_v1`, `foundation_client_v1` | foundation | screens: the people list; the business's time zone for "today" |
+| `foundation_caller_is_office()` | foundation | who may change the matrix (`people_caller_can_edit()`; foundation's one list, no role list of people's own) |
 | `foundation_current_client_id()`, `foundation_module_is_on('people')`, `foundation_protect_table`, `foundation_audit`, `foundation_register_module`, `foundation_register_setup_step` | foundation | the wall, "off means off", audit, registration |
 | `foundation_person_menu(user_id)`, `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)` | foundation | the Person page's Menu tab (admin only; foundation checks admin and same business) |
 
@@ -50,7 +51,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 
 | Rule | Where | Test |
 | --- | --- | --- |
-| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger | `rules.sql` |
+| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160000_people_office_check.sql`) | `rules.sql` |
 | People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
 | Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
 | Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
@@ -124,3 +125,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-10: Menu per person: Person page tab "Menu" for admins (`PersonMenu.tsx`), on
   foundation's `foundation_person_menu` / `_set_` / `_reset_`; rules `canSetMenu`, `menuNote`,
   `hasMenuChoices`, `MENU_MESSAGES` (word for word foundation's migration) with tests
+- 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
