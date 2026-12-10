@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckboxField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { FormMessage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { loadPersonMenu, Refused, resetPersonMenu, setPersonMenu, type Person } from "./data";
@@ -55,6 +55,12 @@ export function PersonMenu({ person, business }: { person: Person; business: str
       await load();
     } catch (e) {
       fail(e, code);
+      // Put back what the database holds; keep the refusal on screen if this fails too.
+      try {
+        setRows(await loadPersonMenu(person.id));
+      } catch {
+        /* the refusal above is already shown */
+      }
     } finally {
       setBusy(false);
     }
@@ -64,7 +70,9 @@ export function PersonMenu({ person, business }: { person: Person; business: str
   return (
     <div data-testid="person-menu" className="flex flex-col gap-4">
       <FormMessage>
-        {`Choose what ${first} sees in the menu. This only tidies the menu: it doesn't give or take away access to anything.`}
+        {person.role === "owner"
+          ? `${first} is an admin, so their menu always shows everything that's turned on.`
+          : `Choose what ${first} sees in the menu. This only tidies the menu: it doesn't give or take away access to anything.`}
       </FormMessage>
       {error ? <ErrorBox error={error} /> : null}
       {rows === null ? null : rows.length === 0 ? (
@@ -74,21 +82,30 @@ export function PersonMenu({ person, business }: { person: Person; business: str
           {rows.map((r) => {
             const id = `menu-${r.moduleCode}`;
             return (
-              <li key={r.moduleCode} data-testid="menu-row" className="flex flex-col gap-1">
-                <CheckboxField
+              <li key={r.moduleCode} data-testid="menu-row" className="flex min-h-touch items-start gap-3">
+                {/* The shared tick box (ChoiceFields' CheckboxField) has no line under it, so the
+                    same input and label, with the note under the label. */}
+                <input
                   id={id}
-                  label={r.name}
+                  type="checkbox"
+                  className="mt-1 size-6 shrink-0 accent-primary"
                   checked={r.shown}
                   disabled={!r.changeable || busy}
                   aria-describedby={`${id}-note`}
                   onChange={(e) => {
                     const shown = e.target.checked;
+                    // Show the new tick at once; the reload after saving (or after a refusal)
+                    // puts back what the database holds.
+                    setRows((all) => all?.map((x) => (x.moduleCode === r.moduleCode ? { ...x, shown } : x)) ?? all);
                     void save("MENU-SET", () => setPersonMenu(person.id, r.moduleCode, shown));
                   }}
                 />
-                <p id={`${id}-note`} className="m-0 pl-9 text-note text-text-muted">
-                  {menuNote(r)}
-                </p>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={id}>{r.name}</Label>
+                  <p id={`${id}-note`} className="m-0 text-note text-text-muted">
+                    {menuNote(r)}
+                  </p>
+                </div>
               </li>
             );
           })}
