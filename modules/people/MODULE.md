@@ -119,3 +119,4 @@ eutral), Delete a person's
   one tab, Certifications)
 - 2026-12-05: `rules.sql`'s people_settings tests pass with or without the seed's settings rows
 - 2026-12-05: `check.sql` and `rules.sql` count from the shop's date (`pg_temp.shop_day()`), not UTC's
+- 2026-12-10: `ui/tsconfig.check.json` saved as UTF-8 without a byte-order mark (shell's encoding check)
