@@ -895,14 +895,14 @@ isOneToOne: false
                   ]
                 },"modules": {
                   Row: {
-                    "code": string,"core": boolean,"name": string,"requires": (string)[]
+                    "built": boolean,"code": string,"core": boolean,"name": string,"requires": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"core"?: boolean,"name": string,"requires"?: (string)[]
+                    "built"?: boolean,"code": string,"core"?: boolean,"name": string,"requires"?: (string)[]
                   }
                   Update: {
-                    "code"?: string,"core"?: boolean,"name"?: string,"requires"?: (string)[]
+                    "built"?: boolean,"code"?: string,"core"?: boolean,"name"?: string,"requires"?: (string)[]
                   }
                   Relationships: [
                     
@@ -1189,6 +1189,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"person_menu": {
+                  Row: {
+                    "client_id": string,"module_code": string,"shown": boolean,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"module_code": string,"shown": boolean,"user_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"module_code"?: string,"shown"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_menu_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_menu_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_menu_module_code_fkey"
+      columns: ["module_code"]
+isOneToOne: false
+      referencedRelation: "modules"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "person_menu_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_menu_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "users"
@@ -1980,16 +2024,30 @@ isOneToOne: false
 "foundation_is_time_zone":
 { Args: { "zone": string }; Returns: boolean
                            },
+"foundation_mark_module_built":
+{ Args: { "code": string }; Returns: undefined
+                           },
+"foundation_menu_admin_client":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"foundation_menu_person_role":
+{ Args: { "client_id": string,"user_id": string }; Returns: string
+                           },
 "foundation_module_is_on":
 { Args: { "module": string }; Returns: boolean
                            },
 "foundation_my_modules":
 { Args: Record<PropertyKey, never>; Returns: {
-              "code": string,"core": boolean,"name": string
+              "code": string,"core": boolean,"in_menu": boolean,"name": string
             }[]
                            },
 "foundation_my_status":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"foundation_person_menu":
+{ Args: { "user_id": string }; Returns: {
+              "can_change": boolean,"choice": boolean,"code": string,"name": string,"reason": string,"role_default": boolean,"shown": boolean
+            }[]
                            },
 "foundation_protect_table":
 { Args: { "target": unknown }; Returns: undefined
@@ -2005,8 +2063,14 @@ isOneToOne: false
 "foundation_register_setup_step":
 { Args: { "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string }; Returns: undefined
                            },
+"foundation_reset_person_menu":
+{ Args: { "user_id": string }; Returns: undefined
+                           },
 "foundation_rows_pointing_at_user":
 { Args: { "auth_id": string }; Returns: number
+                           },
+"foundation_set_person_menu":
+{ Args: { "module_code": string,"shown": boolean,"user_id": string }; Returns: undefined
                            },
 "foundation_setup_overview":
 { Args: Record<PropertyKey, never>; Returns: {
