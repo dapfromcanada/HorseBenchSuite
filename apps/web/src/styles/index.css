@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Tailwind, limited to our tokens. Tailwind's own colours, spacing scale, font sizes and radii
  * are cleared, so a class like bg-red-500, p-5 or text-lg makes no CSS at all; the lint also
  * fails on them. Only the token names below exist. No raw values in this file: they live in
@@ -80,7 +80,7 @@
   *::after {
     border-color: var(--hbs-border);
   }
-  /* Â§11: a visible focus outline for keyboard users. */
+  /* §11: a visible focus outline for keyboard users. */
   :focus-visible {
     outline: var(--hbs-size-focus) solid var(--hbs-primary);
     outline-offset: var(--hbs-size-focus);
