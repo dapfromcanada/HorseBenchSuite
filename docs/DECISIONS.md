@@ -53,3 +53,4 @@ with a new line that says what changed.
 - 2026-12-10: Slice (l) approved (Derek): the Parts, Invoices, Money settings, Print and tablet Parts screens (116 new images), 60 changed images (menu word Parts, jobs' Parts tab and Invoice fact, module styling fix), and every new sentence in mail\overseer\slice-l-images\README.md, including Low = at or below the reorder level.
 - 2026-12-10: Techs don't see Money in the menu (Derek, finding 62). Admin and office keep it. The database already shows a tech no invoices.
 - 2026-12-10: The 14 tech-menu images without Money approved (Derek).
+- 2026-12-10: Part prices and techs (Derek): an admin switch per business, "Techs can see part prices", starts off. When off, a tech gets no sale price or cost from the database at all; cost is never shown to a tech. Spec: modules/inventory/SPEC.md, "Part prices and techs".
