@@ -32,7 +32,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | roles | foundation | all (read-only, same for everyone) |
 | plans | foundation | backoffice (create-client script checks the plan code; billing, later); read-only to the app |
 | module_versions | foundation | backoffice |
-| audit_log | foundation | owners of each business (own rows only); written only by `foundation_audit()` |
+| audit_log | foundation | admins and office of each business (own rows only; techs read none, 2026-12-10); written only by `foundation_audit()` |
 | modules, client_modules | foundation | all modules (each updates its row with `foundation_register_module`; checks `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off with `foundation_turn_module_on/_off`); the seed (fake shops' modules, through `foundation_turn_module_on`); `tools/check_seed.py` (reads `modules`, `client_modules` with the local service key) |
 | setup_steps | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins, directory.default_address | backoffice | nobody directly (no app role, not even service_role); written only by `backoffice_directory_write`; the app reads only through `directory_lookup`. Hosted only: a self-hosted copy has the empty schema and never calls it |
@@ -84,6 +84,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | Function | Owner | What it does | Called by |
 | --- | --- | --- | --- |
 | `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
+| `foundation_current_role()` | foundation | The signed-in person's role code (`owner`, `office`, `tech`), or null (none, disabled, business not active) | `audit_log`'s read rule |
 | `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |
 | `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |
 | `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` | foundation | Our side only: new business + invited owner + the core modules on, returns client id | backoffice create-client script |
