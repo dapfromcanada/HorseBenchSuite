@@ -14,6 +14,7 @@ A snapshot is in `F:\Business Plan`. This file holds only the build order.
 | 3. Stock and money | `inventory`, then `money` (or QuickBooks/Xero sync) | Parts and invoices flow from a finished job |
 | 4. AI | AI reports, agents with approvals, metering | Agents propose and a person approves, all logged |
 | 5. Add-ons | `manuals`, `stations`, `manufacturing` | Each add-on's own known-answer test passes |
+| Go live (before the first real client; can start any time after Phase 3) | Hosting; daily backups and a tested restore; monitoring and alerts; tag the first release and freeze its migrations (a commit check refuses editing a released migration, a timestamp that isn't a real `YYYYMMDDHHMMSS` time, or one older than the newest); an upgrade test that runs the new migrations on a copy of the released database (`CONTRACTS.md` section 2) | A restore from last night's backup and an upgrade from the released database both pass on a copy, and a real client's data never sits on the fake shop's machine |
 
 ## The end-to-end known-answer test
 
@@ -66,3 +67,5 @@ Specs: `modules/inventory/SPEC.md`, `modules/money/SPEC.md`, and the "Phase 3" p
 
 Phase 3 is done when a finished job's parts and hours become an approved invoice whose numbers
 match the known answer to the cent, and every step of the known-answer test is real.
+
+Go-live row added 2026-12-10 (Derek, outside audit B6): migrations are only safe while every database is rebuilt from zero; before the first hosted client they need a release, a freeze and an upgrade test.
