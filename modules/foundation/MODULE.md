@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.2.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase0, foundation/phase3, 2026-12-09 commit (add-on aware row check)
+**Version:** 0.3.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase3, 2026-12-10 commit (audit log for admin and office)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -23,7 +23,7 @@ From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
-| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.2.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`) |
+| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.3.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`, 0.3.0 by `20261212050000_audit_log_office_only.sql`) |
 | `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]. Not client data: read by all, written only by migrations through `foundation_register_module` |
 | `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
 | `setup_steps` | One module's setup step | `module` key → `modules`; `title`; `required`; `after` text[]; `screen` (route); `add_on`. Not client data: read by all, migrations only |
@@ -50,6 +50,7 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
 | `foundation_current_client_id()` | none → uuid | Every row rule. Empty when nobody is signed in, the user has no `users` row, the user is `disabled`, or **the business isn't `active`** (suspended or closed: locked out at the wall, sessions already open included; nothing deleted). `invited` users get their client. Two primary-key lookups (`users`, `clients`) |
+| `foundation_current_role()` | none → text | The signed-in person's role code (`owner`, `office`, `tech`), or null: nobody signed in, no `users` row, disabled, or a business that isn't active. Security definer (reads `users` past its row rules). The `audit_log` read rule; any module's rule that depends on the role |
 | `foundation_my_status()` | none → text | The app shell, after sign-in, to pick the message when the row rules hide everything: `active` (may use the app; person `active` or `invited`, business active), `disabled` (person turned off; checked first), `client_not_active` (business suspended or closed), null (not signed in or no `users` row). Says nothing about any other business. `authenticated` and `service_role` only |
 | `foundation_protect_table(table)` | a table with `client_id uuid not null` | Every module's migration, once per client-data table. Turns row rules on and forced (read, add, change, delete: own client only; policies `foundation_client_read/add/change/remove`), adds trigger `_foundation_client_id` (fires before other BEFORE triggers), revokes TRUNCATE from the app roles. Safe to run twice. Migrations only (no API execute) |
 | `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id`. If the setting `hbs.audit_reason` is set in the transaction, `changes` also gets `"reason"` (the undo helpers set it to "undone: ...") |
@@ -149,6 +150,7 @@ or `postgres` (migrations, seed).
 | App users can't add a `users` row: "New people are added with an invite." | `foundation_users_rules` | `roles.sql` |
 | At least one active admin, our side included: "This business needs at least one admin." (an invited admin doesn't count; one change at a time per business) | `foundation_users_rules` | `roles.sql` |
 | Audit log add-only for everyone: "The audit log can't be changed." on edit, delete or truncate; app users can't add rows: "The audit log is written by the database only." | `foundation_audit_log_guard` | `audit.sql` |
+| Only admins and office read `audit_log`; a tech reads no audit rows (they hold part costs and prices, invoice totals, payments); nobody reads another business's | restrictive read policy `foundation_audit_office_only` (`foundation_current_role()` in `owner`, `office`) with the own-business rule | `audit_readers.sql` |
 | Changes to `clients` and `users` are audited | trigger `foundation_audit` on both | `audit.sql` |
 | `roles`, `plans`, `module_versions` read-only | revoked writes; RLS on, select only | `roles.sql`, `isolation.sql` |
 | A business that isn't `active` is locked out: its people read 0 rows and every write is refused; our side and other businesses unaffected; back to `active` gives everything back | `foundation_current_client_id()` | `lockout.sql` |
@@ -188,6 +190,9 @@ or `postgres` (migrations, seed).
   set `storage.allow_delete_query` as the Storage API does (anyone can set it, so it isn't a wall).
 - `roles.sql`: fixed lists, `foundation_current_client_id()` cases, owner-only and last-owner rules.
 - `audit.sql`: what gets written, add-only for app users and our side.
+- `audit_readers.sql` (needs the seed): the seed left part, invoice and payment audit rows; Tom, Marcus and
+  Otto (techs) read 0 audit rows; Priya (office) and Dana and Olive (admins) read their own business's and
+  none of the other's; `foundation_current_role()` cases.
 - `create_client.sql`: every helper refused for anonymous, owner, office and tech; the service
   key creates a business and invited people; each refusal; `foundation_client_is_owner` cases;
   invited → active (and not on a link alone, not for disabled); undo leaves nothing but marked
@@ -269,6 +274,7 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 | --- | --- | --- | --- |
 | seed rows | foundation → shell | The fake shops' business details and module rows (mail 2026-12-04) | done (shell a8bc336) |
 | app wiring | foundation → shell | Vite `resolve.dedupe`, route, Setup list, move `SelectField`/`CheckboxField` (mail 2026-12-04) | done (shell a8bc336) |
+| techs read audit rows | inventory → foundation | `audit_log` showed techs part costs and prices (and money figures) (mail 2026-12-10) | done: only admin and office read it |
 
 ## Known limits
 
@@ -341,3 +347,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   `inventory`); every table still needs rows for each shop with the module on, and for one shop at least
 - 2026-12-09: `modules.sql` expects "Turn on Parts first." (Derek, DECISIONS 2026-12-09: the shop-facing
   name is Parts; inventory re-registers its name in slice (l))
+- 2026-12-10: only admins and office read `audit_log`; techs read none (inventory's request, overseer
+  2026-12-10; Derek's part-price rule); `foundation_current_role()`; `audit_readers.sql`; version 0.3.0
