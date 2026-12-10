@@ -22,9 +22,11 @@ import re
 import sys
 
 SKIP = re.compile(r"^(Merge |Revert |fixup! |squash! )")
+# Text must follow on the same line: [ \t]* (not \s*), so an empty "Why:" can't borrow the next
+# line's words (outside audit B1, 2026-12-10).
 REQUIRED = {
-    "Why:": re.compile(r"^\s*Why:\s*\S", re.MULTILINE | re.IGNORECASE),
-    "Tested:": re.compile(r"^\s*Tested:\s*\S", re.MULTILINE | re.IGNORECASE),
+    "Why:": re.compile(r"^[ \t]*Why:[ \t]*\S", re.MULTILINE | re.IGNORECASE),
+    "Tested:": re.compile(r"^[ \t]*Tested:[ \t]*\S", re.MULTILINE | re.IGNORECASE),
 }
 
 
