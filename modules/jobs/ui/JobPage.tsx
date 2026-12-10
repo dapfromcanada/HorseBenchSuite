@@ -6,6 +6,8 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { JobPartsTab } from "@modules/inventory/ui";
+import { JobInvoice } from "@modules/money/ui";
 import { RecallDialog } from "@modules/scheduling/ui";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
@@ -15,6 +17,7 @@ import {
   JOB_COLUMNS,
   loadAssignments,
   loadCheckouts,
+  loadModuleOn,
   loadFieldWork,
   loadNames,
   loadTimeZone,
@@ -46,6 +49,9 @@ type Data = {
   checkins: CheckinRow[];
   items: FieldItem[];
   timeZone: string;
+  /** Phase 3: inventory's Parts tab and money's Invoice piece show only when their module is on. */
+  partsOn: boolean;
+  moneyOn: boolean;
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -69,13 +75,15 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names, assignments, checkouts, field, timeZone] = await Promise.all([
+    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadNames(),
       loadAssignments([jobId]),
       loadCheckouts([jobId]),
       loadFieldWork(jobId),
       loadTimeZone(),
+      loadModuleOn("inventory"),
+      loadModuleOn("money"),
     ]);
     const job = must(j) as JobRow | null;
     if (!job) return null;
@@ -87,6 +95,8 @@ export function JobPage() {
       checkins: field.checkins,
       items: field.items,
       timeZone,
+      partsOn,
+      moneyOn,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -250,6 +260,10 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
                 },
               ]
             : []),
+          // money's piece (agreed by mail 2026-12-09): office only, when money is on.
+          ...(canChange && data.moneyOn
+            ? [{ label: "Invoice", value: <JobInvoice jobId={job.id} jobNumber={job.number} jobStatus={job.status} onChanged={refresh} /> }]
+            : []),
         ]}
         tabs={[
           { id: "details", label: "Details", content: details },
@@ -260,6 +274,17 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
               <FieldWorkTab checkins={data.checkins} items={data.items} timeZone={data.timeZone} canChange={canChange} title={title} reload={refresh} />
             ),
           },
+          // inventory's tab (agreed by mail 2026-12-09), when the inventory add-on is on. The
+          // shop's word is "Parts" (Derek, 2026-12-09).
+          ...(data.partsOn
+            ? [{
+                id: "parts",
+                label: "Parts",
+                content: (
+                  <JobPartsTab jobId={job.id} jobNumber={job.number} status={job.status} canChange={canChange} outOn={out ? outPerson || null : null} onChanged={refresh} />
+                ),
+              }]
+            : []),
         ]}
       />
       {asking === "recall" ? (

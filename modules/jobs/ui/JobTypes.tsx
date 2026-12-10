@@ -130,7 +130,7 @@ export function JobTypes() {
           </Button>
         ) : null
       }
-      intro={
+      search={
         <span className="flex flex-col gap-4">
           {error ? <ErrorBox error={error} /> : null}
           {notice ? <FormMessage>{notice}</FormMessage> : null}

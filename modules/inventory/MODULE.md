@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.1.0 · **Status:** slice (k) database built; screens are slice (l) · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
+**Version:** 0.1.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -33,6 +33,9 @@ allocation: anything used beyond it is first allocated automatically.
 | `jobs_out_message(job_id)` | jobs | "This job is out on Tom Kowalczyk's tablet. Recall it first." |
 | `job_checkins.id` (foreign key from `inventory_moves.checkin_id`) | jobs | the check-in a tablet line came with |
 | `foundation_module_is_on`, `foundation_current_client_id`, `users` (the caller's role) | foundation | the add-on, the business, office or not |
+| `jobs_job_v1` (id, number, status) | jobs | Part page: job numbers in "Allocated to jobs" and History |
+| `foundation_user_v1` (id, full_name), `foundation_client_v1` (time_zone) | foundation | Part page History: who, and the shop's day |
+| `parseCsv` in `modules/customers/ui/csv.ts` (code, not data) | customers | Import parts reads spreadsheets the same way as Import customers |
 
 ## What it offers other modules
 
@@ -45,6 +48,7 @@ allocation: anything used beyond it is first allocated automatically.
 | `inventory_use(job_id, lines [{item_id, qty, location_id?}])` | office; allocation first, then the location (not below zero) | Job page |
 | `inventory_packet_parts(job_id)` → `{allocated: [{item_id, part_number, name, unit, qty}], list: [{item_id, part_number, name, unit, category, barcode}]}` | no costs or prices; app roles can't execute it | `jobs_check_out` (only when the add-on is on) |
 | `inventory_apply_checkin(checkin_id, job_id, lines [{id, item_id, qty}], outcome)` → void | checks every line before saving any; raises 42501 (another business's part/job/line id, or lines with the add-on off: jobs makes the check-in needs review) or 22023/23514 (the whole check-in refused); app roles can't execute it | `jobs_check_in` only, in a savepoint, after saving the check-in row |
+| `inventory_import(rows jsonb, save boolean)` → (`line`, `part_number`, `name`, `problems`) | office, add-on; preview (save false) or all-or-nothing save; opening stock as `receive` moves | Import parts screen |
 | `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
 
 ## Rules it enforces
@@ -66,11 +70,25 @@ allocation: anything used beyond it is first allocated automatically.
 | Unused parts back on the shelf at an applied check-in (Q2) | `inventory_apply_checkin` | checkin.sql |
 | No edits to history (update/delete refused for everyone) | moves trigger | stock.sql |
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
-| "Add a stock location first." | moves trigger; `inventory_pick_location`; setup | setup.sql |
+| "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
+| Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
 
 ## Screens
 
-None yet (slice l).
+In `ui/` (React; the shell mounts `InventoryRoutes` at `/m/inventory/*`). Every word a shop sees
+says "Parts". Checks and words in `ui/rules.ts` (tests: `node --test modules/inventory/tests/rules.test.ts`);
+type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `apps/web`; lint
+`apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/inventory/ui`.
+
+| Screen | Where | What it does |
+| --- | --- | --- |
+| Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price; Add part (Admin, office) |
+| Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost, price, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
+| Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
+| Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
+| Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
+| Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list |
+| `JobPartsTab` | jobs' Job page, tab "Parts" (jobs places it) | One line per part: allocated, used (at the price that day), returned, on the job; needs-review lines apart; Add part (open, scheduled), Return, Record used (open, scheduled, done); nothing while out or cancelled |
 
 ## Open requests
 
@@ -80,7 +98,10 @@ None yet (slice l).
 | Seam: `inventory_job_parts_v1` | inventory → money | `mail\money\2026-12-09-inventory-seam-job-parts-view.md` | agreed by money 2026-12-09 |
 | Seed | shell ↔ inventory | shell's proposal, agreed: `mail\shell\2026-12-09-inventory-agreed-seed.md` | agreed 2026-12-09 |
 | Isolation test | foundation ↔ inventory | `mail\foundation\2026-12-09-inventory-fits-isolation.md` | no clash; foundation runs it on shell's branch |
-| Details the SPEC doesn't name (signed counts, `needs_review`, `warning`, auto-allocate, 4th argument, cancelled-job and barcode sentences) | inventory → overseer (Derek's OK) | `mail\overseer\2026-12-09-inventory-seams-and-questions.md` | waiting |
+| Details the SPEC doesn't name (signed counts, `needs_review`, `warning`, auto-allocate, 4th argument, cancelled-job and barcode sentences) | inventory → overseer (Derek's OK) | `mail\overseer\2026-12-09-inventory-seams-and-questions.md` | approved 2026-12-09 |
+| Seam: `JobPartsTab` on the Job page | jobs ↔ inventory | `mail\jobs\2026-12-09-inventory-parts-tab-agreed.md` | agreed 2026-12-09 |
+| Seam: routes and the menu word | shell ↔ inventory | `mail\shell\2026-12-09-inventory-menu-routes.md` | sent 2026-12-09 |
+| "Turn on Inventory first." becomes "Turn on Parts first." (the module's name) | inventory → foundation | `mail\foundation\2026-12-09-inventory-name-parts.md`; foundation's modules.sql line 169 and shell's setup.spec.ts expect "Inventory" until changed | waiting |
 
 ## Building details settled (overseer, 2026-12-09)
 
@@ -88,15 +109,15 @@ Signed count change (0 refused); `needs_review` column; `warning` column; automa
 ("From check-in") for a tablet part beyond its allocation; online use not below zero; direct
 allocate/use/return refused for app users. `inventory_apply_checkin` returns void and raises
 (jobs' design, agreed by mail); the overseer has been told this differs from its point 5.
-Waiting on Derek: the cancelled-job, barcode and history sentences
-(`mail\overseer\2026-12-09-inventory-point-5-changed-and-3-sentences.md`).
+The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (docs/DECISIONS.md).
 
 ## Known limits
 
-- The seed's parts and "Shop" come from shell (slice k); until then Grand River's setup step is
-  not done, so its Home shows "Finish setting up" on this branch alone (Playwright: the 6 Home
-  images and the e2e menu test fail here). The setup list gains a "Parts" row, so its 6 approved
-  images change even with the seed: new baselines need Derek's approval.
+- Locations can be added, not renamed or archived, on screen (not in the SPEC's Screens table).
+- Every image with the menu changes: it says "Parts", not "Inventory".
+- A location name already used gets the general "We couldn't save the location. Try again." (the
+  database has no sentence for it).
+- `JobPartsTab` is seen running only once jobs places it on the Job page.
 - A check-in with one part of another business saves none of its lines here (all or nothing);
   jobs keeps the lines as sent on its own check-in row and saves it as needs review.
 
@@ -105,3 +126,6 @@ Waiting on Derek: the cancelled-job, barcode and history sentences
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-09: slice (k): tables, functions, views, setup step, tests (stock, addon, checkin, setup); module_versions 0.1.0
 - 2026-12-09: checkin.sql's overdraw case checks wherever the use lands (the seed's Shop sorts first), not only Test shelf
+- 2026-12-09: slice (l): the Parts screens (`ui/`), `JobPartsTab` for jobs, rules tests; the module is registered as "Parts" (migration 20261209600000); setup.sql checks the name
+- 2026-12-09: slice (l): Import parts (`inventory_import`, migration 20261209600100; import.sql; screen `/m/inventory/import`)
+- 2026-12-09: search kept as is by Derek's decision (each word in number, name or barcode; not category); test 67879fe

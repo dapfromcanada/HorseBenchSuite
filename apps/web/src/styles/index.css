@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Tailwind, limited to our tokens. Tailwind's own colours, spacing scale, font sizes and radii
  * are cleared, so a class like bg-red-500, p-5 or text-lg makes no CSS at all; the lint also
  * fails on them. Only the token names below exist. No raw values in this file: they live in
@@ -6,8 +6,10 @@
  */
 @import "tailwindcss";
 @import "./tokens.css";
-/* Module screens live outside apps/web (modules/<name>/ui/): scan them for classes too. */
-@source "../../../../modules/*/ui";
+/* Module screens live outside apps/web (modules/<name>/ui/): scan them for classes too. The .tsx
+ * files are named: the bare folder form scanned nothing there, so classes used only in a
+ * module (block, w-fit, tabular-nums, ...) made no CSS (found in slice (l), inventory's note). */
+@source "../../../../modules/*/ui/**/*.tsx";
 
 @theme inline {
   --color-*: initial;
@@ -78,7 +80,7 @@
   *::after {
     border-color: var(--hbs-border);
   }
-  /* §11: a visible focus outline for keyboard users. */
+  /* Â§11: a visible focus outline for keyboard users. */
   :focus-visible {
     outline: var(--hbs-size-focus) solid var(--hbs-primary);
     outline-offset: var(--hbs-size-focus);

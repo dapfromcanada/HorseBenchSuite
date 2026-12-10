@@ -31,6 +31,8 @@ select is((select array[title, screen] from public.setup_steps where module = 'i
 select ok((select required and add_on and after = array['foundation'] from public.setup_steps where module = 'inventory'),
           'required (when on), an add-on, after foundation');
 select ok((select not core from public.modules where code = 'inventory'), 'inventory is an add-on, not core');
+-- The shop-facing name (Derek, 2026-12-09): the menu says "Parts", never "Inventory".
+select is((select name from public.modules where code = 'inventory'), 'Parts', 'the module''s name is "Parts" (the menu word)');
 select is((select version from public.module_versions where module = 'inventory'), '0.1.0', 'module_versions: inventory 0.1.0');
 
 -- ---------------------------------------------------------------- Grand River: done

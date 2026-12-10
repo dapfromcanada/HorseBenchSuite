@@ -8,11 +8,12 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
-import { addNote, addPhoto, addTime, finish, isPhone, photoUrl, syncNow, takeOut, useOffline, type OfflineJob } from "@/lib/offline";
+import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, useOffline, type OfflineJob } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { dateWords, db, loadNames, must, saveError, useBusiness, useMyId } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
+import { TabletPartsTab } from "./TabletParts";
 import {
   bannerWords,
   checkAddNote,
@@ -345,6 +346,11 @@ function TabletJobView({ job }: { job: OfflineJob }) {
     if (await guard("FINISH", () => finish(job.checkoutId, doneOn))) setFinishing(false);
   };
 
+  // Phase 3: the Parts tab, only when the packet has parts (the inventory add-on is on).
+  const packetParts = p.parts ?? null;
+  const onSavePart = (itemId: string, qty: number | null) =>
+    guard("PART", () => (qty === null ? clearPartUsed(job.checkoutId, itemId) : setPartUsed(job.checkoutId, itemId, qty)));
+
   const total = job.timeEntries.reduce((n, t) => n + t.minutes, 0);
   const line = localLine(job);
   const site = p.site as { name?: string; street?: string; city?: string };
@@ -471,6 +477,13 @@ function TabletJobView({ job }: { job: OfflineJob }) {
           { id: "time", label: "Time", content: time },
           { id: "notes", label: "Notes", content: notes },
           { id: "photos", label: "Photos", content: photos },
+          ...(packetParts
+            ? [{
+                id: "parts",
+                label: "Parts",
+                content: <TabletPartsTab parts={packetParts} used={partsUsedOn(job)} locked={locked} busy={busy} save={onSavePart} />,
+              }]
+            : []),
         ]}
       />
       {finishing ? (

@@ -1,6 +1,8 @@
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
+import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes } from "@modules/jobs/ui";
+import { MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
 import { useMemo, type ReactNode } from "react";
@@ -29,6 +31,8 @@ import { SignIn } from "@/pages/SignIn";
  *   customers  its 11 routes (/customers, /sites/..., /equipment/...)
  *   jobs       everything under /m/jobs (Jobs, Job, Add/Edit job, Mark done, Job types)
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
+ *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations)
+ *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
  */
 
 /**
@@ -112,6 +116,22 @@ export function App() {
           element={
             <WhenOn modules={modules} code="scheduling">
               <SchedulingRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/inventory/*"
+          element={
+            <WhenOn modules={modules} code="inventory">
+              <InventoryRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/money/*"
+          element={
+            <WhenOn modules={modules} code="money">
+              <MoneyRoutes />
             </WhenOn>
           }
         />
