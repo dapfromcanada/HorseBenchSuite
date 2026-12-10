@@ -14,6 +14,7 @@ be refused or must hold, prints one line per check, and rolls everything back.
 | `probe_slice_i.sql` | (i) | field work: check-out, check-in once, needs review, recall |
 | `probe_slice_j.sql` | (j) | the tablet's checkout state and the seeded out jobs |
 | `probe_slice_k.sql` | (k) | money and inventory: approval by a person only, isolation, arithmetic, stock rules |
+| `probe_prices_menu.sql` | part prices, menu per person | a tech gets no price, cost or audit row unless the admin's switch allows prices; menus follow role and admin choices; no cross-business reads |
 
 Run them all, with the rest of the suite: `.\tools\run_all.ps1` (Windows PowerShell). One alone:
 
