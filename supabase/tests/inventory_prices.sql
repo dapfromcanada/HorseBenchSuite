@@ -123,10 +123,15 @@ select is(pg_temp.table_columns(), 0::bigint, 'the tables'' number columns stay 
 select pg_temp.sign_out();
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000002');   -- Otto, tech at Other Shop
 select is(public.inventory_techs_see_prices(), false, 'Other Shop''s switch is still off');
-select is((select count(*) from public.inventory_settings), 0::bigint, 'Otto sees no other business''s switch');
+-- The seed may give Other Shop its own row; Grand River's row (now on) must never show.
+select is((select count(*) from public.inventory_settings
+           where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
+          'Otto sees no other business''s switch');
 select pg_temp.sign_out();
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');   -- Olive, admin at Other Shop
-select lives_ok($$insert into public.inventory_settings (techs_see_prices) values (false)$$, 'Olive sets her own (off)');
+-- The seed gives Other Shop its row (Parts is off there, so the setup function refuses);
+-- her admin rights let her change that row directly.
+select lives_ok($$update public.inventory_settings set techs_see_prices = false$$, 'Olive sets her own (off)');
 select is((select array_agg(techs_see_prices) from public.inventory_settings), array[false],
           'she sees only her own row');
 

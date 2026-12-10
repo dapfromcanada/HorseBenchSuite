@@ -148,3 +148,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-09: slice (l): Import parts (`inventory_import`, migration 20261209600100; import.sql; screen `/m/inventory/import`)
 - 2026-12-09: search kept as is by Derek's decision (each word in number, name or barcode; not category); test 67879fe
 - 2026-12-10: part prices and techs (Derek): `inventory_settings` and the admin switch, column rights on items and moves, the views run as owner and hide numbers by role, `inventory_move_v1` (Part page History), the moves rule reads only unit and number (migration 20261210500000; prices.sql; import.sql reads prices through the view); screens hide the price column when none comes
+- 2026-12-10: prices.sql follows the seed's inventory_settings rows: Otto's check counts only other businesses' rows, Olive updates her seeded row (the rule is unchanged)
