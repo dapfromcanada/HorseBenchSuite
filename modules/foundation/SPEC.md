@@ -406,6 +406,23 @@ shown). The one data switch is inventory's "Techs can see part prices".
 | Menu per person | `modules/foundation/db/tests/person_menu.sql` | Defaults per role; a choice changes only that person's `in_menu`; reset clears it; off or unbuilt modules never shown; the four refusals; Other Shop can't read or set Grand River's |
 | Menu on screen | `apps/web/tests/` (shell) | Admin hides Scheduling for Tom: Tom's menu has no Scheduling, his schedule data still loads where linked; back to defaults: it returns. Reports in no one's menu |
 
+## One "is this person office?" check (added 2026-12-10, Derek, outside audit B7)
+
+Six modules each wrote their own `role in ('owner', 'office')`. A new role added to one and not
+the others would make one module say a wrong OK. So:
+
+- `foundation_caller_is_office()` returns true when the signed-in person is an active admin
+  (`owner`) or office person in their business, false otherwise (techs, anonymous, inactive,
+  the service key). `foundation_caller_is_admin()` the same for admins only, if a module needs it.
+- Every module's row rules and functions use these instead of their own role list. Foundation
+  builds them first; each module then switches over in its own commit, with its tests unchanged
+  and passing.
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Office check | `modules/foundation/db/tests/roles.sql` | Dana (admin) and Priya (office) true; Tom (tech), anonymous, an inactive person and the service key false |
+| No private copies | `tools/` check (overseer) | No migration after the switch contains `role in ('owner'` outside foundation |
+
 ## Done when
 
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
@@ -491,3 +508,4 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-09: the shop-facing name of `inventory` is "Parts" (Derek, docs/DECISIONS.md 2026-12-09), so the required-module message reads "Turn on Parts first." The module code stays `inventory`.
 - 2026-12-10: "Menu per person" drafted (overseer) from Derek's decision: admin sets each person's menu, starting from role defaults. Waiting for Derek's OK.
 - 2026-12-10: "Menu per person" approved by Derek.
+- 2026-12-10: one shared office check, `foundation_caller_is_office()` (Derek, outside audit B7).
