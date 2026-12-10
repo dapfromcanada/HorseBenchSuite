@@ -356,7 +356,7 @@ doesn't build.
 | **(d)** | `modules`, `client_modules`, `setup_steps` and their functions; "Business details" screen (foundation); Menu and Setup list (shell) | foundation session, then shell session | `modules.sql` and `setup.sql` pass; the menu comes from `foundation_my_modules()` |
 | **(e)** | The known-answer runner (`tests/known_answer/`) with steps 1, 2, 9 real and the rest stubs | shell session | It exits 1 with only the expected stub warnings; the checks in its SPEC pass |
 
-## Menu per person (DRAFT 2026-12-10, waiting for Derek's OK)
+## Menu per person (approved by Derek 2026-12-10)
 
 Derek, 2026-12-10: an admin chooses what each person sees in the menu, starting from their
 role's defaults. Example: someone building machines on the shop floor doesn't need service
@@ -490,3 +490,4 @@ list (foundation, customers, people, jobs, scheduling, money).
   menu item goes
 - 2026-12-09: the shop-facing name of `inventory` is "Parts" (Derek, docs/DECISIONS.md 2026-12-09), so the required-module message reads "Turn on Parts first." The module code stays `inventory`.
 - 2026-12-10: "Menu per person" drafted (overseer) from Derek's decision: admin sets each person's menu, starting from role defaults. Waiting for Derek's OK.
+- 2026-12-10: "Menu per person" approved by Derek.
