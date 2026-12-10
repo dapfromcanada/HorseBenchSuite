@@ -85,7 +85,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | Function | Owner | What it does | Called by |
 | --- | --- | --- | --- |
 | `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
-| `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)`, `foundation_person_menu(user_id)` | foundation | An admin's menu choices for one person in their business; the list gives each module's default, choice, shown, can_change, reason | people (Person page, Menu section) |
+| `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)`, `foundation_person_menu(user_id)` | foundation | An admin's menu choices for one person in their business; the list gives each module's default, choice, shown, changeable, reason (`module_code`, `name`, `role_default`, `choice`, `shown`, `changeable`, `reason`) | people (Person page, Menu section) |
 | `foundation_mark_module_built(code)` | foundation | Migrations only: the module's screens work, so it may appear in menus | every module, in the slice that makes it usable (reports when built) |
 | `foundation_current_role()` | foundation | The signed-in person's role code (`owner`, `office`, `tech`), or null (none, disabled, business not active) | `audit_log`'s read rule |
 | `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |

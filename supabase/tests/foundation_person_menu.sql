@@ -190,8 +190,8 @@ select is(pg_temp.choices(pg_temp.id('priya')), array['money=false'],
 
 select pg_temp.sign_in(pg_temp.id('dana'));
 select results_eq(
-  $$select code, role_default, choice, shown, can_change, reason
-    from public.foundation_person_menu((select id from who where name = 'priya')) order by code$$,
+  $$select module_code, role_default, choice, shown, changeable, reason
+    from public.foundation_person_menu((select id from who where name = 'priya')) order by module_code$$,
   $$values ('customers', true, null::boolean, true, true, null::text),
            ('inventory', true, null, true, true, null),
            ('jobs',      true, null, true, true, null),
@@ -200,15 +200,15 @@ select results_eq(
            ('scheduling', true, null, true, true, null)$$,
   'foundation_person_menu(Priya): each module that is on and built, its default and her choice');
 select results_eq(
-  $$select code, role_default, shown, can_change, reason
-    from public.foundation_person_menu((select id from who where name = 'tom')) where code = 'money'$$,
+  $$select module_code, role_default, shown, changeable, reason
+    from public.foundation_person_menu((select id from who where name = 'tom')) where module_code = 'money'$$,
   $$values ('money', false, false, false, 'Money is only for the office.')$$,
   'foundation_person_menu(Tom): Money is listed but not changeable, with the reason');
-select ok((select bool_and(not can_change and shown and reason = 'An admin always sees everything.')
+select ok((select bool_and(not changeable and shown and reason = 'An admin always sees everything.')
            from public.foundation_person_menu((select id from who where name = 'dana'))),
           'foundation_person_menu(an admin): every row shown, none changeable, with the reason');
 select ok(not exists (select 1 from public.foundation_person_menu((select id from who where name = 'tom'))
-                      where code in ('foundation', 'reports')),
+                      where module_code in ('foundation', 'reports')),
           'foundation_person_menu lists no Foundation and no module that isn''t built');
 select pg_temp.sign_out();
 

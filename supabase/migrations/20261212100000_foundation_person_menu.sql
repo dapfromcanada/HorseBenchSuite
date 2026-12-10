@@ -214,10 +214,10 @@ $$;
 
 -- For the admin screen: each module that is on and built for the business (no Foundation), with
 -- the person's role default, their stored choice (null: none), what they see, and whether it can
--- be changed (and why not).
+-- be changed (and why not). Columns as people's Person page asked (overseer, 2026-12-10).
 create function public.foundation_person_menu(user_id uuid)
-returns table (code text, name text, role_default boolean, choice boolean, shown boolean,
-               can_change boolean, reason text)
+returns table (module_code text, name text, role_default boolean, choice boolean, shown boolean,
+               changeable boolean, reason text)
 language plpgsql
 stable
 security definer

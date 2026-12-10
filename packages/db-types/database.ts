@@ -2046,7 +2046,7 @@ isOneToOne: false
                            },
 "foundation_person_menu":
 { Args: { "user_id": string }; Returns: {
-              "can_change": boolean,"choice": boolean,"code": string,"name": string,"reason": string,"role_default": boolean,"shown": boolean
+              "changeable": boolean,"choice": boolean,"module_code": string,"name": string,"reason": string,"role_default": boolean,"shown": boolean
             }[]
                            },
 "foundation_protect_table":
