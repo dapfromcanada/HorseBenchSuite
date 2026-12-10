@@ -1,13 +1,13 @@
 import { Navigate, useParams } from "react-router";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
-import { menuModules, type MyModule } from "@/components/app/menu";
+import { pageModules, type MyModule } from "@/components/app/menu";
 
 export const NOT_BUILT = "This part of HorseBenchSuite isn't built yet.";
 
 /**
- * A module's own page, opened from its menu item (/m/<code>). Only modules that are on for this
- * business (foundation_my_modules()) and have a menu item (so not foundation) have one; any other
- * code goes back to Home. Until a module
+ * A module's own page, opened from its menu item or a link (/m/<code>). Every module that's on for
+ * this business (foundation_my_modules()) has one, except foundation, even if it isn't in this
+ * person's menu (the menu is tidiness, not a lock); any other code goes back to Home. Until a module
  * has screens, its page says so.
  */
 export function ModulePage({
@@ -19,7 +19,7 @@ export function ModulePage({
   homes?: Readonly<Record<string, string>>;
 }) {
   const { code } = useParams();
-  const mod = menuModules(modules).find((m) => m.code === code);
+  const mod = pageModules(modules).find((m) => m.code === code);
   if (!mod) return <Navigate to="/" replace />;
   const home = homes[mod.code];
   if (home) return <Navigate to={home} replace />;
