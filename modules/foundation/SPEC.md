@@ -356,6 +356,56 @@ doesn't build.
 | **(d)** | `modules`, `client_modules`, `setup_steps` and their functions; "Business details" screen (foundation); Menu and Setup list (shell) | foundation session, then shell session | `modules.sql` and `setup.sql` pass; the menu comes from `foundation_my_modules()` |
 | **(e)** | The known-answer runner (`tests/known_answer/`) with steps 1, 2, 9 real and the rest stubs | shell session | It exits 1 with only the expected stub warnings; the checks in its SPEC pass |
 
+## Menu per person (DRAFT 2026-12-10, waiting for Derek's OK)
+
+Derek, 2026-12-10: an admin chooses what each person sees in the menu, starting from their
+role's defaults. Example: someone building machines on the shop floor doesn't need service
+reports.
+
+**The menu is tidiness, not a lock.** Hiding an item never gives or takes away data; the
+database rules still decide what a person can see (a tech gets no invoices even if Money were
+shown). The one data switch is inventory's "Techs can see part prices".
+
+**Role defaults** (fixed; the same in every business for now):
+
+| Module | Admin | Office | Tech |
+| --- | --- | --- | --- |
+| Customers, Jobs, People, Scheduling, Parts | shown, always | shown | shown |
+| Money | shown, always | shown | not offered (the database shows a tech no invoices) |
+| A module not built yet (Reports today) | hidden for everyone until built | | |
+
+- **An admin's own menu can't be changed**: always everything that's on and built, so no admin
+  can lock themselves out.
+- **Per person**: the admin turns items on or off for one office person or tech; "Back to role
+  defaults" clears their choices. A module that's off for the business never shows, whatever
+  the choice.
+- **Table** `person_menu` (foundation's): `client_id`, `user_id`, `module_code`, `shown` bool,
+  `unique (client_id, user_id, module_code)`; only differences from the role default are
+  stored; client data, `foundation_protect_table`, audited.
+- **Functions**: `foundation_my_modules()` gains `in_menu` bool for the signed-in person (role
+  default, then their choice, then "not built" and "off" hide it). New
+  `foundation_set_person_menu(user_id, module_code, shown)` and
+  `foundation_reset_person_menu(user_id)`, admin only, same business only.
+  `foundation_person_menu(user_id)` lists each module with its default and choice, for the admin
+  screen.
+- **Where the admin sets it**: a "Menu" section on people's Person page (people's screen,
+  foundation's functions): one checkbox per module, the role default marked, "Back to role
+  defaults". Admins' and Money-for-tech rows shown but not changeable, with the reason.
+- **The menu** (shell): built only from `in_menu`; shell's named Money-for-tech exception is
+  replaced by the role default.
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| Only an admin sets someone's menu | Office or tech calls the set or reset function | "Only an admin can change this." |
+| An admin's menu stays whole | Setting a choice for an admin | "An admin always sees everything." |
+| Money isn't offered to a tech | Showing Money for a tech | "Money is only for the office." |
+| Same business only | A person or module from another business | "That person isn't in this business." |
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Menu per person | `modules/foundation/db/tests/person_menu.sql` | Defaults per role; a choice changes only that person's `in_menu`; reset clears it; off or unbuilt modules never shown; the four refusals; Other Shop can't read or set Grand River's |
+| Menu on screen | `apps/web/tests/` (shell) | Admin hides Scheduling for Tom: Tom's menu has no Scheduling, his schedule data still loads where linked; back to defaults: it returns. Reports in no one's menu |
+
 ## Done when
 
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
@@ -439,3 +489,4 @@ list (foundation, customers, people, jobs, scheduling, money).
   phone it took one of the four bottom spots. Foundation stays on for every business; only its
   menu item goes
 - 2026-12-09: the shop-facing name of `inventory` is "Parts" (Derek, docs/DECISIONS.md 2026-12-09), so the required-module message reads "Turn on Parts first." The module code stays `inventory`.
+- 2026-12-10: "Menu per person" drafted (overseer) from Derek's decision: admin sets each person's menu, starting from role defaults. Waiting for Derek's OK.
