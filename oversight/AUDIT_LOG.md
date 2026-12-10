@@ -643,3 +643,28 @@ changed, byte-identical to what Derek approved), from a fresh reset. Merged `4d7
 - Docs difference noted by shell, not a bug: the seed README's "below reorder level" (5 parts)
   differs from inventory's `low` flag (on hand <= level, 9 parts); check_seed checks both as
   written. Settle the wording when the Parts screens are approved in slice (l).
+
+## Slice (l): Parts and Invoices screens (inventory, money, jobs, foundation, shell), checked 2026-12-10
+
+Checked `shell/phase3` at `4695702` (before images) and at `a8d479b` (only the 176 approved
+images changed, each byte-identical to what Derek approved), from a fresh reset. Merged `25269d4`.
+Phase 3 done.
+
+- **[measured]** On `a8d479b`: pgTAP 2637 passed; check_seed 227; Playwright 296 passed, 10
+  skipped, 0 failed; types match; build ok; foundation 30, backoffice 22, node 67, tools OK;
+  probes 38, 44, 49, 7, 63, 22, 55 all pass; known answer 14 checks, 0 failed, all real.
+- **[measured by shell]** Offline: with the network cut, SK-220 x 1 and oil x 4 L marked used on
+  the tablet survive a reload and land on the job exactly once when back online.
+
+62. **[confirmed]** A tech's tablet bottom menu shows "Money" (already in the approved slice (j)
+    tablet images). The database shows a tech no invoices, so nothing leaks, but the tech
+    reaches an empty list. **Open:** Derek asked whether to hide Money from techs.
+63. **[measured]** Shell found module-only CSS classes were never generated (the `@source`
+    folder form scanned nothing) since modules got screens; fixed in slice (l) by naming the
+    .tsx files. Two approved images moved to the spacing the modules wrote (Derek approved).
+    **Fixed** in `25269d4`.
+64. **[measured]** `modes.spec.ts` "each mode alone builds" (5 vite builds) failed once under a
+    20-minute full run on `4695702` and passed alone (1.9 min) and in the next full run.
+    **Open:** watch; if it fails again, shell to give it more time or run it alone.
+65. **[confirmed]** Docker Desktop stopped mid-slice (shell's run failed "failed to connect to
+    the docker API"); the overseer restarted it 2026-12-10. Nothing lost. **Note only.**

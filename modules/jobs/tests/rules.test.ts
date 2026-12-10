@@ -9,6 +9,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   bannerWords,
+  checkPartQty,
+  onJobWords,
+  PART_WORDS,
+  partRows,
+  qtyWords,
+  usedWords,
+  wholeUnitsWords,
   checkAddNote,
   checkAddTime,
   checkFinish,
@@ -201,4 +208,41 @@ test("the tablet: banner line, Add time, Add note and Finish job checks", () => 
   assert.equal(checkFinish("", "2026-12-09"), MESSAGES.doneDate);
   assert.equal(checkFinish("2026-12-10", "2026-12-09"), MESSAGES.futureDone);
   assert.equal(checkFinish("2026-12-09", "2026-12-09"), null);
+});
+test("the tablet's Parts tab: rows, the Used box and the words (Phase 3)", () => {
+  const parts = {
+    allocated: [
+      { item_id: "oil", part_number: "HYD-OIL-46", name: "Hydraulic oil 46", unit: "L" as const, qty: 4 },
+      { item_id: "sk", part_number: "SK-220", name: "Seal kit", unit: "each" as const, qty: 1 },
+    ],
+    list: [
+      { item_id: "brg", part_number: "BRG-6204", name: "Bearing", unit: "each" as const, category: null, barcode: null },
+      { item_id: "oil", part_number: "HYD-OIL-46", name: "Hydraulic oil 46", unit: "L" as const, category: null, barcode: null },
+      { item_id: "sk", part_number: "SK-220", name: "Seal kit", unit: "each" as const, category: null, barcode: null },
+    ],
+  };
+  // The parts on the job first (by number), then parts added from the list.
+  assert.deepEqual(
+    partRows(parts, [{ id: "l1", item_id: "brg", qty: 2 }, { id: "l2", item_id: "sk", qty: 1 }]).map((r) => [r.part_number, r.onJob, r.used]),
+    [["HYD-OIL-46", 4, null], ["SK-220", 1, 1], ["BRG-6204", null, 2]],
+  );
+  // A used line for a part not in the list is still shown, by its id: nothing typed is hidden.
+  assert.deepEqual(partRows({ allocated: [], list: [] }, [{ id: "l1", item_id: "x9", qty: 1 }]).map((r) => r.part_number), ["x9"]);
+  // The Used box: blank removes; more than 0; whole units for "each" (inventory's sentences).
+  assert.deepEqual(checkPartQty("", "each", "SK-220"), { qty: null, problem: null });
+  assert.deepEqual(checkPartQty("1", "each", "SK-220"), { qty: 1, problem: null });
+  assert.deepEqual(checkPartQty("4,5", "L", "HYD-OIL-46"), { qty: 4.5, problem: null });
+  assert.deepEqual(checkPartQty("0", "L", "HYD-OIL-46"), { qty: null, problem: PART_WORDS.moreThan0 });
+  assert.deepEqual(checkPartQty("-1", "each", "SK-220"), { qty: null, problem: PART_WORDS.moreThan0 });
+  assert.deepEqual(checkPartQty("abc", "each", "SK-220"), { qty: null, problem: PART_WORDS.moreThan0 });
+  assert.deepEqual(checkPartQty("1.5", "each", "SK-220"), { qty: null, problem: "SK-220 is counted in whole units." });
+  assert.equal(wholeUnitsWords("SK-220"), "SK-220 is counted in whole units.");
+  assert.equal(qtyWords(1, "each"), "1");
+  assert.equal(qtyWords(4, "L"), "4 L");
+  assert.equal(onJobWords(4, "L"), "4 L on this job");
+  assert.equal(usedWords(1, "each"), "Used: 1");
+  // inventory's sentences are shown as they come; they are inventory's database words.
+  for (const m of [PART_WORDS.moreThan0, PART_WORDS.notThisBusiness, "SK-220 is counted in whole units."]) assert.ok(isDatabaseMessage(m), m);
+  const inventory = readFileSync(new URL("../../inventory/db/migrations/20261209500000_inventory_phase3.sql", import.meta.url), "utf8");
+  for (const m of [PART_WORDS.moreThan0, "is counted in whole units.", "That part isn''t in this business."]) assert.ok(inventory.includes(m), m);
 });

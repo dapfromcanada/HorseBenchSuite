@@ -1,15 +1,18 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { api, resetDatabase, testPassword } from "./local";
+import { api, GRAND_RIVER_ID, PEOPLE, resetDatabase, testPassword, tokenFor } from "./local";
 
 /**
  * The offline app (modules/jobs/SPEC.md Phase 2, "Tests": Offline). On a tablet, as Tom:
  *   online: sign in, take job 1354 out (jobs_check_out needs the server);
- *   network cut: add 3.5 h, a note and a photo, finish; reload with no network: the app opens,
- *     signed in, and everything is still there; sign-out is refused while it isn't synced;
+ *   before that, Priya puts SK-220 x 1 on the job (inventory_allocate), so the packet has it;
+ *   network cut: add 3.5 h, mark SK-220 x 1 used (its row) and HYD-OIL-46 x 4 L (Add part), a
+ *     note and a photo, finish; reload with no network: the app opens, signed in, and everything
+ *     is still there; sign-out is refused while it isn't synced;
  *   network back: the first check-in reaches the server but its answer is lost on the way back,
  *     so the work must STILL be on the tablet; the next sync sends it again and gets the same
  *     answer; only then are the local copies gone. On the server: the job is done, 3.5 h, one
- *     photo (in storage too) and the note, each exactly once.
+ *     photo (in storage too), the note, and the two parts used, each exactly once (slice (l):
+ *     jobs SPEC Phase 3, Tests row "Offline with parts").
  *
  * Drives jobs' field screens (their test hooks, mailed 2026-12-07) and reads the tablet's own
  * IndexedDB ("hbs-offline") to see what the device holds. Changes the database: resets before
@@ -28,7 +31,15 @@ const PHOTO = Buffer.from(
 test.beforeAll(() => resetDatabase());
 test.afterAll(() => resetDatabase());
 
-type Held = { checkoutId: string; state: string; finished: unknown; timeEntries: unknown[]; notes: unknown[]; photos: unknown[] };
+type Held = {
+  checkoutId: string;
+  state: string;
+  finished: unknown;
+  timeEntries: unknown[];
+  partsUsed?: { id: string; item_id: string; qty: number }[];
+  notes: unknown[];
+  photos: unknown[];
+};
 
 /** What the tablet holds in IndexedDB right now: its jobs and how many photo files. */
 async function onDevice(page: Page): Promise<{ jobs: Held[]; photoFiles: number; answers: number }> {
@@ -74,9 +85,33 @@ async function serverRows(path: string): Promise<Record<string, unknown>[]> {
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
+/** A Grand River part's id by its number (seed). */
+async function partId(number: string): Promise<string> {
+  const rows = await serverRows(
+    `inventory_items?select=id&client_id=eq.${GRAND_RIVER_ID}&part_number=eq.${encodeURIComponent(number)}`,
+  );
+  expect(rows).toHaveLength(1);
+  return String(rows[0]?.id);
+}
+
+/** jobs' tablet Parts tab: one part's row (hooks mailed 2026-12-09). */
+const partRow = (page: Page, part: string) => page.locator(`[data-testid="tablet-part-row"][data-part="${part}"]`);
+
 test("offline: take out, work with no signal, reload, sign-out refused, sync exactly once", async ({ browser }) => {
   const ctx: BrowserContext = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
+
+  // The office puts SK-220 x 1 on the job first (as Priya), so the tablet has it on the job.
+  const [jobBefore] = await serverRows(`jobs?select=id&number=eq.${JOB}&client_id=eq.${GRAND_RIVER_ID}`);
+  const sk220 = await partId("SK-220");
+  const oil = await partId("HYD-OIL-46");
+  const priya = await tokenFor(PEOPLE.priya.email, testPassword());
+  const allocated = await api("/rest/v1/rpc/inventory_allocate", {
+    method: "POST",
+    bearer: priya,
+    body: { job_id: jobBefore?.id, item_id: sk220, qty: 1, location_id: null },
+  });
+  expect(allocated.status, JSON.stringify(allocated.body)).toBeLessThan(300);
 
   // Online: sign in (saves the person for offline), take the job out.
   await page.goto("/sign-in");
@@ -105,6 +140,16 @@ test("offline: take out, work with no signal, reload, sign-out refused, sync exa
   await page.getByLabel("Minutes").fill("30");
   await page.getByRole("button", { name: "Add time" }).click();
   await expect(page.getByTestId("tablet-time-total")).toHaveText("Total: 3 h 30 min");
+  // Parts: SK-220 from its row (it's on the job), HYD-OIL-46 x 4 L through Add part.
+  await tab(page, "Parts").click();
+  await partRow(page, "SK-220").getByLabel("Used", { exact: true }).fill("1");
+  await partRow(page, "SK-220").getByRole("button", { name: "Save" }).click();
+  await expect(partRow(page, "SK-220").getByTestId("tablet-part-used")).toHaveText("Used: 1");
+  const add = page.getByTestId("tablet-part-add");
+  await add.getByLabel("Part").selectOption(oil);
+  await add.getByLabel("Used", { exact: true }).fill("4");
+  await add.getByRole("button", { name: "Add part" }).click();
+  await expect(partRow(page, "HYD-OIL-46").getByTestId("tablet-part-used")).toHaveText("Used: 4 L");
   await tab(page, "Notes").click();
   await page.getByLabel("Note", { exact: true }).fill(NOTE);
   await page.getByRole("button", { name: "Add note" }).click();
@@ -123,13 +168,23 @@ test("offline: take out, work with no signal, reload, sign-out refused, sync exa
   await expect(page.getByTestId("tablet-finished")).toContainText("Finished on ");
   await tab(page, "Time").click();
   await expect(page.getByTestId("tablet-time-total")).toHaveText("Total: 3 h 30 min");
+  // Finished: the rows are read-only, each saying what was used (jobs' hooks: no fields, no buttons).
+  await tab(page, "Parts").click();
+  await expect(partRow(page, "SK-220")).toContainText("Used: 1");
+  await expect(partRow(page, "HYD-OIL-46")).toContainText("Used: 4 L");
+  await expect(page.getByTestId("tablet-parts").getByRole("button")).toHaveCount(0);
   await tab(page, "Notes").click();
   await expect(page.getByTestId("tablet-note")).toHaveText(NOTE);
   await tab(page, "Photos").click();
   await expect(page.getByTestId("tablet-photo")).toHaveCount(1);
   let held = await onDevice(page);
+  const partLines = held.jobs[0]?.partsUsed ?? [];
   expect(held.jobs).toHaveLength(1);
   expect(held.jobs[0]?.state).toBe("waiting");
+  expect(partLines.map((l) => [l.item_id, l.qty])).toEqual([
+    [sk220, 1],
+    [oil, 4],
+  ]);
   expect(held.photoFiles).toBe(1);
   // Nothing reached the server.
   expect(await serverRows(`job_checkins?select=id&checkout_id=eq.${held.jobs[0]?.checkoutId}`)).toHaveLength(0);
@@ -185,6 +240,13 @@ test("offline: take out, work with no signal, reload, sign-out refused, sync exa
   // ...and its file is in storage, where jobs_check_in looked for it.
   const file = await api(`/storage/v1/object/info/job-photos/${String(photos[0]?.storage_path)}`, { key: "service" });
   expect(file.status, JSON.stringify(file.body)).toBe(200);
+  // ...and the parts: each used once, under the tablet's own line ids; nothing went back (all of
+  // SK-220's allocation was used; the oil was allocated at check-in and used).
+  const moves = await serverRows(`inventory_moves?select=id,kind,item_id,qty&job_id=eq.${jobId}`);
+  const uses = moves.filter((m) => m.kind === "use");
+  expect(uses.map((m) => `${String(m.item_id)} ${Number(m.qty)}`).sort()).toEqual([`${sk220} 1`, `${oil} 4`].sort());
+  expect(uses.map((m) => String(m.id)).sort()).toEqual(partLines.map((l) => l.id).sort());
+  expect(moves.filter((m) => m.kind === "return")).toEqual([]);
 
   // Synced: sign-out works now.
   await page.goto("/");

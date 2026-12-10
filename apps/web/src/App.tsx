@@ -1,6 +1,8 @@
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
+import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes } from "@modules/jobs/ui";
+import { MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
 import { useMemo, type ReactNode } from "react";
@@ -8,7 +10,6 @@ import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { buildMenu, type MyModule } from "@/components/app/menu";
-import { InventoryRoutes, MoneyRoutes } from "@/lib/module-routes";
 import { setupUnfinished, useSession } from "@/lib/session";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
@@ -32,7 +33,6 @@ import { SignIn } from "@/pages/SignIn";
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
  *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations)
  *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
- * inventory and money are mounted once their ui/index.tsx exports the routes (src/lib/module-routes.ts).
  */
 
 /**
@@ -119,26 +119,22 @@ export function App() {
             </WhenOn>
           }
         />
-        {InventoryRoutes ? (
-          <Route
-            path="/m/inventory/*"
-            element={
-              <WhenOn modules={modules} code="inventory">
-                <InventoryRoutes />
-              </WhenOn>
-            }
-          />
-        ) : null}
-        {MoneyRoutes ? (
-          <Route
-            path="/m/money/*"
-            element={
-              <WhenOn modules={modules} code="money">
-                <MoneyRoutes />
-              </WhenOn>
-            }
-          />
-        ) : null}
+        <Route
+          path="/m/inventory/*"
+          element={
+            <WhenOn modules={modules} code="inventory">
+              <InventoryRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/money/*"
+          element={
+            <WhenOn modules={modules} code="money">
+              <MoneyRoutes />
+            </WhenOn>
+          }
+        />
         {customersRoutes.map((r) => (
           <Route
             key={r.path}

@@ -63,7 +63,7 @@ async function myModules(email: string): Promise<string[]> {
 
 test("Dana's menu is Home, Setup, then exactly her business's modules from the database", async ({ page }) => {
   const modules = await myModules(PEOPLE.dana.email);
-  expect(modules).toContain("Inventory");
+  expect(modules).toContain("Parts"); // inventory's shop-facing name (DECISIONS 2026-12-09)
   expect(modules).toContain("Reports");
   expect(modules).toHaveLength(7); // six core + inventory + reports (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
@@ -72,10 +72,13 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   // Set up already (the seed): no "Finish setting up".
   await expect(page.getByTestId("home-setup")).toHaveCount(0);
 
-  // A module item opens that module's page; a module that is off has no page.
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Inventory" }).click();
+  // A module item opens that module's page: Parts is inventory's list (slice (l)); a module with
+  // no screens yet (Reports) says so; a module that is off has no page.
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Parts" }).click();
+  await expect(page.getByTestId("screen-parts")).toBeVisible();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Reports" }).click();
   await expect(page.getByTestId("screen-module")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
   await expect(page.getByText("This part of HorseBenchSuite isn't built yet.")).toBeVisible();
   await page.goto("/m/manufacturing");
   await expect(page.getByTestId("screen-home")).toBeVisible();
@@ -85,7 +88,7 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
 test("Olive's menu has the core modules only; Priya (not an admin) has no Setup item", async ({ page }) => {
   const olive = await myModules(PEOPLE.olive.email);
   expect(olive).toHaveLength(5); // the six core, less foundation
-  expect(olive).not.toContain("Inventory");
+  expect(olive).not.toContain("Parts");
   await signIn(page, PEOPLE.olive.email);
   await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...olive]);

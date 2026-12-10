@@ -145,7 +145,7 @@ export function JobsList() {
       title={SCREEN}
       testId="screen-jobs"
       actions={actions}
-      intro={
+      search={
         state.data.rows.length > 0 ? (
           <SearchRow value={search} onChange={setSearch} label="Search by job number, customer or machine">
             <SelectField

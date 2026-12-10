@@ -119,6 +119,31 @@ active location.
 | Known answer | steps 5p, 6p, 7p | 5p: SK-220 × 1 and HYD-OIL-46 × 4 allocated, Shop on hand down by those; 6p: both marked used on the tablet, not synced; 7p: both on the job exactly once at 6450 and 925 |
 | Screens | Playwright | Parts, Part, Part form, Job page Parts tab, tablet Parts tab; light and dark, desktop, tablet, phone |
 
+## Part prices and techs (added 2026-12-10, Derek)
+
+- **A switch per business: "Techs can see part prices".** Stored in a new `inventory_settings`
+  table (one row per business: `client_id` unique, `techs_see_prices` bool, **off** by default,
+  timestamps; client data, `foundation_protect_table`, audited). Only an admin changes it, on the
+  Parts setup screen. Office and admin always see prices.
+- **Off: a tech gets no sale price and no cost anywhere.** Not just hidden on screen: every
+  table, view and function a tech can read (`inventory_items`, `inventory_item_v1`,
+  `inventory_job_parts_v1`, `inventory_packet_parts`, and any other) gives a tech no
+  `price_cents` and no `cost_cents` (null, or no column). The Parts list, Part page, Job page
+  Parts tab and tablet Parts tab show no price column for a tech.
+- **On: a tech sees sale prices** where the office does. **Cost is never shown to a tech**,
+  whether the switch is on or off.
+- Saving parts used from the tablet still records the day's price (from the database, not the
+  tablet), so invoices are unchanged either way.
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| Only an admin changes the switch | Office or tech turns it on or off | "Only an admin can change this." |
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Prices hidden from techs | `modules/inventory/db/tests/prices.sql` | Switch off: Tom gets no price or cost from every table, view and function; Priya gets both. Switch on: Tom gets price, never cost. Office can't change the switch; admin can. Other Shop's switch is its own |
+| Prices on screen | `apps/web/tests/` (shell) | As Tom, switch off: no price column on Parts, Part, tablet Parts tab; switch on: prices shown |
+
 ## Done when
 
 - [ ] Tables, functions and views above, with row rules, audit and isolation
@@ -147,3 +172,4 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
   5p to 7p and `parts.json`.
 - 2026-12-09: approved by Derek, with the recommended answers to Q2 and Q3 (unused parts go
   back on the shelf at check-in; a part really used is recorded even past zero stock and flagged).
+- 2026-12-10: part prices and techs (Derek): a per-business admin switch "Techs can see part prices", off by default; when off a tech gets no price or cost from the database at all; cost is never shown to a tech. Section "Part prices and techs".
