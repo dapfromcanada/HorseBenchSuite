@@ -52,3 +52,4 @@ with a new line that says what changed.
 - 2026-12-09: Parts search (Derek): each search word may match in any of part number, name or barcode, so "seal kit" also finds the O-ring kit (number SEAL-ORK). The screen test expects 4 parts.
 - 2026-12-10: Slice (l) approved (Derek): the Parts, Invoices, Money settings, Print and tablet Parts screens (116 new images), 60 changed images (menu word Parts, jobs' Parts tab and Invoice fact, module styling fix), and every new sentence in mail\overseer\slice-l-images\README.md, including Low = at or below the reorder level.
 - 2026-12-10: Techs don't see Money in the menu (Derek, finding 62). Admin and office keep it. The database already shows a tech no invoices.
+- 2026-12-10: The 14 tech-menu images without Money approved (Derek).
