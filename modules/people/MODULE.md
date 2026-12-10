@@ -51,7 +51,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 
 | Rule | Where | Test |
 | --- | --- | --- |
-| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160000_people_office_check.sql`) | `rules.sql` |
+| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160200_people_office_check.sql`) | `rules.sql` |
 | People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
 | Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
 | Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
@@ -126,3 +126,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
   foundation's `foundation_person_menu` / `_set_` / `_reset_`; rules `canSetMenu`, `menuNote`,
   `hasMenuChoices`, `MENU_MESSAGES` (word for word foundation's migration) with tests
 - 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
+- 2026-12-10: office-check migration renamed to `20261212160200_people_office_check.sql` (its first timestamp clashed with jobs' and inventory's; timestamps are unique across modules)
