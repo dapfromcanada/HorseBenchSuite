@@ -1968,6 +1968,9 @@ isOneToOne: false
 "foundation_current_client_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"foundation_current_role":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "foundation_details_missing":
 { Args: { "c": Omit<Database["public"]['Tables']["clients"]['Row'], Database["public"]['Tables']["clients"]['ComputedFields']> }; Returns: (string)[]
                            },
