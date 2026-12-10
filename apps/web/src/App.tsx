@@ -1,4 +1,4 @@
-﻿import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
+import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes } from "@modules/jobs/ui";
@@ -58,7 +58,7 @@ export function App() {
     return (
       <SignedOutFrame>
         <FormPage title="Loading">
-          <FormMessage>Loadingâ€¦</FormMessage>
+          <FormMessage>Loading…</FormMessage>
         </FormPage>
       </SignedOutFrame>
     );
