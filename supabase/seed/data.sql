@@ -14318,3 +14318,18 @@ begin
   end loop;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- inventory settings
+-- Part prices and techs (Derek 2026-12-10): one row per business, techs_see_prices off. No row
+-- means off too; the rows are here for foundation's isolation test (inventory's note, 2026-12-10).
+insert into public.inventory_settings (client_id, techs_see_prices)
+values ('d1000000-0000-4000-8000-000000000000', false),   -- Grand River
+       ('d2000000-0000-4000-8000-000000000000', false);   -- Other Shop (add-on off; the row is still allowed)
+
+-- ---------------------------------------------------------------------------- menu per person
+-- Menu per person (Derek 2026-12-10): one choice per fake shop, for the isolation test, on people
+-- no test depends on (foundation's note, 2026-12-10). Tom, Dana, Priya and Marcus keep their role
+-- defaults: the shell's screen test starts Tom from them.
+insert into public.person_menu (client_id, user_id, module_code, shown) values
+  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000008', 'customers', false), -- Jordan (apprentice) hides Customers
+  ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'customers', false); -- Otto hides Customers
