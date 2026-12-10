@@ -35,8 +35,15 @@ const SENTENCES = [
 ];
 
 /** A message the database may send back here. Anything else is never shown as is. */
+/** The price switch's sentence (migration 20261210500000_inventory_prices.sql), word for word. */
+export const PRICE_MESSAGES = { adminOnly: "Only an admin can change this." } as const;
+
 export function isDatabaseMessage(m: string): boolean {
-  return (Object.values(MESSAGES) as string[]).includes(m) || SENTENCES.some((s) => s.test(m));
+  return (
+    (Object.values(MESSAGES) as string[]).includes(m) ||
+    (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
+    SENTENCES.some((s) => s.test(m))
+  );
 }
 
 /** New sentences of the screens (listed in the slice (l) report for Derek's OK). */
@@ -58,6 +65,7 @@ export const SCREEN_WORDS = {
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
   importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
+  pricesHow: "Off: techs see no prices on Parts, Part pages, jobs or the tablet. Techs never see what a part costs.",
 } as const;
 
 export type Unit = "each" | "L" | "m" | "kg";
@@ -197,8 +205,10 @@ export type StockRow = {
   name: string;
   category: string | null;
   unit: string;
-  cost_cents: number;
-  price_cents: number;
+  /** null: the database doesn't give this person the number (a tech: never cost; price only when
+   *  the admin's switch "Techs can see part prices" is on). */
+  cost_cents: number | null;
+  price_cents: number | null;
   currency: string;
   barcode: string | null;
   reorder_level: number;
@@ -437,6 +447,11 @@ export const IMPORT_TEMPLATE = {
 };
 
 export const IMPORT_MAX_ROWS = 2000;
+
+/** Show a price column only when the database gave at least one price (a tech with the switch off gets none). */
+export function showsPrices(parts: ReadonlyArray<{ price_cents: number | null }>): boolean {
+  return parts.some((p) => p.price_cents !== null);
+}
 
 export type ImportRead = { ok: true; rows: Record<string, string | number>[] } | { ok: false; problem: string };
 

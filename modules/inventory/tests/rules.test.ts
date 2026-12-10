@@ -25,9 +25,11 @@ import {
   moveQtyWords,
   parseMoney,
   partsFromRows,
+  PRICE_MESSAGES,
   qtyWords,
   readPartsFile,
   SCREEN_WORDS,
+  showsPrices,
   stockState,
   type JobMove,
   type StockRow,
@@ -312,4 +314,13 @@ test("the import file: any column order and case; refuses a file that isn't the 
   assert.equal(problem("Part number,Name\r\n"), "The file has no rows under its first line. Add one row per line.");
   assert.equal(problem("Part number,Name\r\nA,B,C\r\n"), "Line 2 has more values than the first line has columns. Check for an extra comma.");
   assert.equal(problem("Part number,Name\r\n" + "A,B\r\n".repeat(2001)), "A file can have at most 2000 rows. Split it into smaller files.");
+});
+
+test("the price switch: its sentence is the database's; no price column when the database gives none", () => {
+  const prices = readFileSync(new URL("../db/migrations/20261210500000_inventory_prices.sql", import.meta.url), "utf8");
+  for (const m of Object.values(PRICE_MESSAGES)) assert.ok(prices.includes(m), m);
+  assert.ok(isDatabaseMessage(PRICE_MESSAGES.adminOnly));
+  assert.equal(showsPrices([{ price_cents: null }, { price_cents: null }]), false);
+  assert.equal(showsPrices([{ price_cents: null }, { price_cents: 0 }]), true);
+  assert.equal(showsPrices([]), false);
 });

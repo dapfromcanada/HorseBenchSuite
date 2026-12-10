@@ -393,6 +393,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"inventory_settings": {
+                  Row: {
+                    "client_id": string,"created_at": string,"id": string,"techs_see_prices": boolean,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"id"?: string,"techs_see_prices"?: boolean,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"id"?: string,"techs_see_prices"?: boolean,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"job_checkins": {
                   Row: {
                     "checkout_id": string,"client_id": string,"done_on": string | null,"id": string,"outcome": string,"parts_used": NonNullable<Json>,"problems": (string)[],"received_at": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null
@@ -1432,7 +1458,7 @@ isOneToOne: false
                   ]
                 },"inventory_item_v1": {
                   Row: {
-                    "allocated": number | null,"archived": boolean,"barcode": string | null,"category": string | null,"cost_cents": number,"currency": string,"id": string,"location_id": string | null,"location_name": string | null,"low": boolean | null,"name": string,"on_hand": number | null,"part_number": string,"price_cents": number,"reorder_level": number,"unit": string,"warning": string | null
+                    "allocated": number | null,"archived": boolean,"barcode": string | null,"category": string | null,"cost_cents": number | null,"currency": string,"id": string,"location_id": string | null,"location_name": string | null,"low": boolean | null,"name": string,"on_hand": number | null,"part_number": string,"price_cents": number | null,"reorder_level": number,"unit": string,"warning": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1455,6 +1481,56 @@ isOneToOne: false
       columns: ["checkin_id"]
 isOneToOne: false
       referencedRelation: "job_checkins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_item_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "inventory_locations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"inventory_move_v1": {
+                  Row: {
+                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_moves_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "inventory_moves_item_id_fkey"
@@ -2033,7 +2109,16 @@ isOneToOne: false
 "inventory_apply_checkin":
 { Args: { "checkin_id": string,"job_id": string,"lines": Json,"outcome": string }; Returns: undefined
                            },
+"inventory_caller_is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "inventory_caller_is_office":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"inventory_caller_sees_cost":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"inventory_caller_sees_prices":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "inventory_check_on_hand":
@@ -2105,10 +2190,16 @@ isOneToOne: false
 "inventory_return":
 { Args: { "item_id": string,"job_id": string,"qty": number }; Returns: undefined
                            },
+"inventory_set_techs_see_prices":
+{ Args: { "see": boolean }; Returns: boolean
+                           },
 "inventory_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"inventory_techs_see_prices":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "inventory_use":
 { Args: { "job_id": string,"lines": Json }; Returns: undefined

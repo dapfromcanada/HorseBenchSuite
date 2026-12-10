@@ -20,11 +20,11 @@ export function db() {
 }
 
 /** The signed-in person: may they change parts and stock (Admin or office)? */
-export function useMe(): { userId: string | null; canChange: boolean; business: string | null } {
+export function useMe(): { userId: string | null; canChange: boolean; isAdmin: boolean; business: string | null } {
   const { state } = useSession();
-  if (state.status !== "signed-in") return { userId: null, canChange: false, business: null };
+  if (state.status !== "signed-in") return { userId: null, canChange: false, isAdmin: false, business: null };
   const role = state.me.role;
-  return { userId: state.me.userId, canChange: role === "owner" || role === "office", business: state.me.businessName };
+  return { userId: state.me.userId, canChange: role === "owner" || role === "office", isAdmin: role === "owner", business: state.me.businessName };
 }
 
 /**
@@ -119,7 +119,7 @@ export async function loadJobMoves(by: { jobId?: string; itemId?: string }): Pro
   return ((must(await q) ?? []) as JobMove[]).map((m) => ({ ...m, qty: Number(m.qty) }));
 }
 
-/** One part's whole history, newest first (own table; the row rules keep it to this business). */
+/** One part's whole history, newest first (inventory_move_v1: own business; price only for who may see it). */
 export type Move = {
   id: string;
   kind: string;
@@ -135,7 +135,7 @@ export type Move = {
 
 export async function loadMoves(itemId: string): Promise<Move[]> {
   const r = await db()
-    .from("inventory_moves")
+    .from("inventory_move_v1")
     .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at")
     .eq("item_id", itemId)
     .order("at", { ascending: false })
