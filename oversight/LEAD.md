@@ -31,6 +31,10 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
 7. **Logs findings** in `AUDIT_LOG.md`: dated, each with a confidence mark.
 8. **Reports to Derek in plain words.** Lead with the answer. About three lines: what changed,
    what it was tested on, the results. One question at a time when it's his decision.
+9. **Asks for an outside audit** when a phase is done and before the first real client. Derek
+   starts it himself in a new session on Fable 5.2 ("Read `oversight/AUDIT_CHECKLIST.md` and do
+   the audit"); the overseer doesn't start it (Derek, 2026-12-10). When its note arrives, check
+   each finding, log it in `AUDIT_LOG.md`, and bring Derek the decisions.
 
 ## What the overseer may change itself
 
