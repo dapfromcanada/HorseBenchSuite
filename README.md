@@ -4,7 +4,10 @@ An all-in-one operations platform for small businesses: customers, scheduling, a
 matrix, jobs, inventory, money, reports and AI help, with manufacturing and field-service
 add-ons. One web app for office, tablet and phone, on Supabase.
 
-**Status (2026-12-01):** folder structure and rules only. No code yet. Next: Phase 0.
+**Status (2026-12-10):** Phases 0 to 3 are built and tested on the fake test shop: accounts and
+the client wall, customers, people and certifications, jobs, scheduling, the offline tablet,
+parts and invoices. Where everything stands: `oversight/STATUS.md`. Run every test:
+`.\tools\run_all.ps1`.
 
 ## Start here
 
@@ -26,7 +29,8 @@ add-ons. One web app for office, tablet and phone, on Supabase.
 | `supabase/` | Generated copies of the modules' `db/` files (`tools/sync_modules.py`), plus `seed/` (the fake test shop) |
 | `packages/db-types/` | TypeScript types generated from the database |
 | `tests/known_answer/` | The end-to-end test on the fake test shop |
-| `tools/` | Commit checks, type drift check, session launchers |
+| `tests/overseer/` | The overseer's break-it probes, rerun by `tools/run_all.ps1` |
+| `tools/` | Commit checks, type drift check, session launchers, `run_all.ps1` (the whole suite) |
 | `templates/` | Templates for new modules, specs and mail notes |
 | `mail/` | The shared mailbox, one folder per session (gitignored, made by setup) |
 
