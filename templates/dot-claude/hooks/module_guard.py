@@ -1,15 +1,21 @@
 """Claude Code hook: a module session can only edit its own module's files.
 
-Runs before every Edit or Write (see .claude/settings.json).
+Runs before every Edit, Write, MultiEdit or NotebookEdit (see .claude/settings.json).
 
-Which module is this session? In order:
+Which session is this? In order:
   1. A marker file called `.hbs-module` at the root of the folder the session was opened in,
-     holding one word: the module name (e.g. `jobs`). This works from the Claude Code desktop
-     app (Code tab), where no launcher script sets anything. The file is gitignored, so each
-     folder keeps its own: each agent works in its own copy of the repo (a git worktree) inside
-     the main folder, e.g. E:\\HorseBenchSuite\\.agent-copies\\foundation.
+     holding one word: a module name (e.g. `jobs`), `shell` (the app shell agent) or `overseer`.
+     This works from the Claude Code desktop app (Code tab), where no launcher script sets
+     anything. The file is gitignored, so each folder keeps its own: each agent works in its own
+     copy of the repo (a git worktree) inside the main folder, e.g.
+     E:\\HorseBenchSuite\\.agent-copies\\foundation.
   2. Otherwise the OPS_MODULE environment variable (set by tools/session.sh or session.ps1).
-  3. Neither: the session is the overseer (oversight/LEAD.md) and has no limit.
+  3. Neither: in the main folder (the one holding the real .git folder) the session is the
+     overseer (oversight/LEAD.md) and has no limit. In an agent copy it is blocked: a copy that
+     lost its marker must not get the overseer's freedom (outside audit B4, 2026-12-10).
+
+A module session may not edit its own SPEC.md: the plan changes only when Derek decides, and
+the overseer writes it (outside audit B4).
 
 Every session may also write in the shared mailbox, `mail\` in the main folder (the folder that
 holds the real .git), wherever the session itself was opened. That is how sessions pass notes.
@@ -34,6 +40,20 @@ from pathlib import Path
 
 MARKER = ".hbs-module"
 MODULE_NAME = re.compile(r"^[a-z0-9_]+$")
+SHELL = "shell"
+OVERSEER = "overseer"
+
+# What the shell agent may edit: the app shell, the fake test shop, the known-answer test, the
+# generated types, the dependency list and the seed tools with their tests.
+SHELL_PATTERNS = [
+    re.compile(r"^apps/web/"),
+    re.compile(r"^supabase/seed/"),
+    re.compile(r"^tests/known_answer/"),
+    re.compile(r"^packages/db-types/database\.ts$"),
+    re.compile(r"^docs/DEPENDENCIES\.md$"),
+    re.compile(r"^tools/(check_seed|make_seed_data_sql|seed_photo_files|set_test_passwords|set_local_directory)\.py$"),
+    re.compile(r"^tests/tools/test_(seed_tools|make_seed_data_sql|local_directory|known_answer)\.py$"),
+]
 
 
 class GuardError(Exception):
@@ -42,6 +62,8 @@ class GuardError(Exception):
 
 def allowed_patterns(module: str) -> list[re.Pattern[str]]:
     """Paths a session for this module may edit, relative to the repo root."""
+    if module == SHELL:
+        return SHELL_PATTERNS
     m = re.escape(module)
     return [
         re.compile(rf"^modules/{m}/"),  # everything the module owns lives here
@@ -110,14 +132,30 @@ def read_marker(root: Path) -> str | None:
     return text
 
 
+def blocked_for_module(rel: str, module: str) -> bool:
+    """Files a module session may not edit even inside its own folder: its SPEC.md."""
+    return module != SHELL and rel == f"modules/{module}/SPEC.md"
+
+
 def session_module(root: Path) -> str:
-    """The module this session is limited to; empty for the overseer."""
+    """The module (or `shell`) this session is limited to; empty for the overseer."""
     marked = read_marker(root)
     env = os.environ.get("OPS_MODULE", "").strip()
     if marked and env and marked != env:
         raise GuardError(f"{MARKER} says '{marked}' but OPS_MODULE says '{env}'; fix one of them")
     module = marked or env
-    if module and not (root / "modules" / module / "MODULE.md").is_file():
+    if module == OVERSEER:
+        return ""
+    if not module:
+        if (root / ".git").is_dir():
+            return ""  # the main folder: the overseer
+        raise GuardError(
+            f"this agent copy has no {MARKER}; write the module name (or 'shell') into "
+            f"{root / MARKER}, or ask the overseer"
+        )
+    if module == SHELL:
+        return SHELL
+    if not (root / "modules" / module / "MODULE.md").is_file():
         raise GuardError(f"there is no module called '{module}' (modules/{module}/MODULE.md is missing)")
     return module
 
@@ -153,10 +191,18 @@ def main() -> int:
         print("module_guard: could not read the hook input", file=sys.stderr)
         return 2  # fail closed: a guard that can't read its input blocks
 
-    file_path = (event.get("tool_input") or {}).get("file_path", "")
+    tool_input = event.get("tool_input") or {}
+    file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if file_path and in_mailbox(file_path, root):
         return 0  # the shared mailbox: every session may leave notes there
     rel = relative_path(file_path, root) if file_path else None
+    if rel is not None and blocked_for_module(rel, module):
+        print(
+            f"Blocked: {rel} is the plan for '{module}'. It changes only when Derek decides, and "
+            f"the overseer writes it. Mail the overseer (mail\\overseer\\) with what should change.",
+            file=sys.stderr,
+        )
+        return 2
     if rel is not None and any(p.match(rel) for p in allowed_patterns(module)):
         return 0
     shown = rel or file_path or "(no path)"

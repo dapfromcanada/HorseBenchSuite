@@ -80,11 +80,14 @@ the code and logs any difference.
   its own copy of the repo (a git worktree) **inside the main folder**, in `.agent-copies\<name>\`
   (gitignored), with its marker; you open that folder in the Code tab. Nothing lives outside
   `E:\HorseBenchSuite`. The overseer merges each copy's finished work back into `main`. Without a marker, the `OPS_MODULE` variable set by `tools/session.sh <module>`
-  (Windows: `.\tools\session.ps1 <module>`) counts instead. Neither one: the session is the
-  overseer.
+  (Windows: `.\tools\session.ps1 <module>`) counts instead. The shell agent's copy holds
+  `shell`. Neither one: in the main folder the session is the overseer; in an agent copy every
+  edit is blocked (a copy that lost its marker must not get the overseer's freedom).
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
-  blocks edits elsewhere. Need another module changed? Send it a request by mail. A marker the guard can't
+  blocks edits elsewhere (Edit, Write, MultiEdit, NotebookEdit). Need another module changed? Send it a request by mail. A marker the guard can't
   read, a name that isn't a module, or a marker and `OPS_MODULE` that disagree block every edit.
+  A module session can't edit its own `SPEC.md` either: the plan changes only when Derek
+  decides, and the overseer writes it. Mail the overseer what should change.
 - **The overseer.** A session with no module marker is the overseer. **Read
   `oversight/LEAD.md` first.** It works from the repo root, never builds features, runs the
   full test suite, checks each module against its docs, keeps `oversight/STATUS.md` current,
@@ -172,6 +175,8 @@ hearing "it's fine, I didn't touch that side" right before it wasn't.)
 4. Run `tools/check_types.sh`. It fails if the generated types don't match the database.
 5. A bug report becomes a failing test first, then the fix.
 6. **Never change or delete a test to make it pass** unless Derek agrees the expected answer was wrong.
+   A commit that changes, renames or deletes an existing test file (approved screenshots included)
+   must say why with `[test-change: reason]` in its message; the commit check blocks it otherwise.
 7. After three honest tries, stop and explain the problem in plain words.
 
 ## Safety
