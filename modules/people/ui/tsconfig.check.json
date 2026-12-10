@@ -1,1 +1,1 @@
-﻿{ "extends": "../../../apps/web/tsconfig.app.json", "compilerOptions": { "tsBuildInfoFile": null, "noEmit": true, "typeRoots": ["../../../apps/web/node_modules", "../../../apps/web/node_modules/@types"] }, "include": ["../../../apps/web/src", "./*.ts", "./*.tsx"] }
+{ "extends": "../../../apps/web/tsconfig.app.json", "compilerOptions": { "tsBuildInfoFile": null, "noEmit": true, "typeRoots": ["../../../apps/web/node_modules", "../../../apps/web/node_modules/@types"] }, "include": ["../../../apps/web/src", "./*.ts", "./*.tsx"] }
