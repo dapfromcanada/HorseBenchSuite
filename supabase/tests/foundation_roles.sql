@@ -1,6 +1,7 @@
 -- Owner-only rules, the last-owner rule, and the fixed lists (roles, plans, module_versions).
 --
--- Makes its own business inside the test (no seed needed); everything is rolled back.
+-- Makes its own business inside the test; the office check also uses the seed's Dana, Priya and Tom.
+-- Everything is rolled back.
 --   D = "Roles Test D": d1 owner (active), d2 office, d3 tech, d4 owner (invited), d5 tech (disabled)
 
 begin;
@@ -58,8 +59,8 @@ select results_eq('select code from public.roles order by code',
 select results_eq('select code, price_cents, currency from public.plans order by price_cents',
                   $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
                   'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
-select is((select version from public.module_versions where module = 'foundation'), '0.4.0',
-          'module_versions: foundation is 0.4.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person)');
+select is((select version from public.module_versions where module = 'foundation'), '0.5.0',
+          'module_versions: foundation is 0.4.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check)');
 
 -- ---------------------------------------------------------------- foundation_current_client_id
 
@@ -83,6 +84,58 @@ select is(public.foundation_current_client_id(), 'd0000000-0000-4000-8000-000000
           'invited user (signed in from the invite): their business');
 select pg_temp.sign_out();
 
+-- ---------------------------------------------------------------- the one office check (SPEC, Derek 2026-12-10)
+
+create function pg_temp.office_admin(who text) returns text language sql as $$
+  select format('%s: office %s, admin %s', who,
+                public.foundation_caller_is_office()::text, public.foundation_caller_is_admin()::text);
+$$;
+
+select is(pg_temp.office_admin('nobody'), 'nobody: office false, admin false', 'nobody signed in: not office, not admin');
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+select is(pg_temp.office_admin('Dana'), 'Dana: office true, admin true', 'Dana (Grand River admin): office and admin');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
+select is(pg_temp.office_admin('Priya'), 'Priya: office true, admin false', 'Priya (Grand River office): office, not admin');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
+select is(pg_temp.office_admin('Tom'), 'Tom: office false, admin false', 'Tom (Grand River tech): neither');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select is(pg_temp.office_admin('D admin'), 'D admin: office true, admin true', 'an active admin: office and admin');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d2');
+select is(pg_temp.office_admin('D office'), 'D office: office true, admin false', 'an active office person: office only');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d3');
+select is(pg_temp.office_admin('D tech'), 'D tech: office false, admin false', 'an active tech: neither');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d4');
+select is(pg_temp.office_admin('D invited admin'), 'D invited admin: office false, admin false',
+          'an invited admin (not active yet): neither');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d5');
+select is(pg_temp.office_admin('D disabled'), 'D disabled: office false, admin false', 'a disabled person: neither');
+select pg_temp.sign_out();
+select pg_temp.sign_in('c0000000-0000-4000-8000-0000000000c2');
+select is(pg_temp.office_admin('no users row'), 'no users row: office false, admin false',
+          'signed in with no users row: neither');
+select pg_temp.sign_out();
+
+update public.clients set status = 'suspended' where id = 'd0000000-0000-4000-8000-00000000000d';
+select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
+select is(pg_temp.office_admin('D admin, suspended'), 'D admin, suspended: office false, admin false',
+          'an admin of a business that isn''t active: neither');
+select pg_temp.sign_out();
+update public.clients set status = 'active' where id = 'd0000000-0000-4000-8000-00000000000d';
+
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(pg_temp.office_admin('service key'), 'service key: office false, admin false',
+          'the service key (our side): neither (it is not a person in a business)');
+select pg_temp.sign_out();
 -- ---------------------------------------------------------------- the fixed lists are read-only
 
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');

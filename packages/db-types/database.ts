@@ -2066,6 +2066,12 @@ isOneToOne: false
               "email": string,"has_signed_in": boolean
             }[]
                            },
+"foundation_caller_is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_caller_is_office":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "foundation_caller_is_owner":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
