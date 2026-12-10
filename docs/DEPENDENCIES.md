@@ -34,6 +34,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | module_versions | foundation | backoffice |
 | audit_log | foundation | admins and office of each business (own rows only; techs read none, 2026-12-10); written only by `foundation_audit()` |
 | modules, client_modules | foundation | all modules (each updates its row with `foundation_register_module`; checks `foundation_module_is_on`); the app shell (`foundation_my_modules()`); backoffice (turns add-ons on and off with `foundation_turn_module_on/_off`); the seed (fake shops' modules, through `foundation_turn_module_on`); `tools/check_seed.py` (reads `modules`, `client_modules` with the local service key) |
+| person_menu | foundation | the business's admin through `foundation_set_person_menu` / `_reset_` / `foundation_person_menu` (people's Person page, Menu section); `foundation_my_modules()` (each person's own row); the seed (one choice per fake shop, for the isolation test). App users never write it directly |
 | setup_steps | foundation | all modules add their row through `foundation_register_setup_step`; the app shell reads it through `foundation_setup_overview()` |
 | directory.clients, directory.logins, directory.default_address | backoffice | nobody directly (no app role, not even service_role); written only by `backoffice_directory_write`; the app reads only through `directory_lookup`. Hosted only: a self-hosted copy has the empty schema and never calls it |
 | directory.hash_key | backoffice | nobody: read only inside the directory's own functions |
@@ -84,6 +85,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | Function | Owner | What it does | Called by |
 | --- | --- | --- | --- |
 | `foundation_current_client_id()` | foundation | The signed-in user's client (empty if none or disabled) | every row rule |
+| `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)`, `foundation_person_menu(user_id)` | foundation | An admin's menu choices for one person in their business; the list gives each module's default, choice, shown, changeable, reason (`module_code`, `name`, `role_default`, `choice`, `shown`, `changeable`, `reason`) | people (Person page, Menu section) |
+| `foundation_mark_module_built(code)` | foundation | Migrations only: the module's screens work, so it may appear in menus | every module, in the slice that makes it usable (reports when built) |
 | `foundation_current_role()` | foundation | The signed-in person's role code (`owner`, `office`, `tech`), or null (none, disabled, business not active) | `audit_log`'s read rule |
 | `foundation_protect_table(table)` | foundation | Row rules on and forced, fill-in trigger, no TRUNCATE for app roles | every module's migration, once per client-data table |
 | `foundation_audit()` | foundation | Trigger: one `audit_log` row per change | any module that wants a table audited |
@@ -94,7 +97,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` | foundation | Our side only: add an invited person | foundation `invite-user` Edge Function |
 | `foundation_undo_invited_user(auth_id)` | foundation | Our side only: undo a just-added invite | foundation `invite-user` Edge Function |
 | `foundation_my_status()` | foundation | The signed-in person: `active`, `disabled`, `client_not_active` (or null) | the app shell (`apps/web/src/lib/session.tsx`), after every sign-in and reload, both modes: `disabled` and `client_not_active` sign out with their messages |
-| `foundation_my_modules()` | foundation | Modules on for the signed-in person's business (core always): `code`, `name`, `core` | the app shell (`apps/web/src/lib/session.tsx`, after sign-in): the menu (`src/components/app/menu.ts`: one item per row, its `name` and order; no fixed list) and each module's page `/m/<code>` |
+| `foundation_my_modules()` | foundation | Modules on for the signed-in person's business (core always): `code`, `name`, `core`, `in_menu` (2026-12-10: role default, the admin's choice, never Foundation, unbuilt modules or Money for a tech) | the app shell (`apps/web/src/lib/session.tsx`, after sign-in): the menu (`src/components/app/menu.ts`: one item per row, its `name` and order; no fixed list) and each module's page `/m/<code>` |
 | `foundation_module_is_on(module)` | foundation | true/false for the signed-in person's business | every module's database functions, before new work |
 | `foundation_turn_module_on(client_id, module)` / `foundation_turn_module_off(client_id, module)` | foundation | Our side only: turn an add-on on (checks `requires`) or off (data kept; core refused) | backoffice (later); the seed; tests |
 | `foundation_register_module(code, name, core, requires)` | foundation | Migrations only: add or update a module's row | every module's first migration |
