@@ -145,6 +145,10 @@ select pg_temp.sign_in('60000000-0000-4000-8000-000000000002');
 select is(public.foundation_my_status(), 'active', 'my_status: an active person in an active business');
 select pg_temp.record('L tech', 'active');
 select pg_temp.sign_out();
+-- The admin too: only admins and office read the audit log (2026-12-10), so the audit checks below use L's admin.
+select pg_temp.sign_in('60000000-0000-4000-8000-000000000001');
+select pg_temp.record('L admin', 'active');
+select pg_temp.sign_out();
 select pg_temp.sign_in('60000000-0000-4000-8000-000000000003');
 select is(public.foundation_my_status(), 'disabled', 'my_status: a disabled person');
 select pg_temp.sign_out();
@@ -162,9 +166,14 @@ insert into seen select 'our side', 'active', tbl, n from pg_temp.business_count
 select ok((select count(*) from seen where who = 'our side' and n > 0
              and tbl in ('users', 'client_modules', 'lockout_probe', 'public.clients')) = 4
           and not exists (select 1 from seen o where o.who = 'our side' and o.n > 0
+                          and o.tbl <> 'audit_log'  -- techs read no audit rows (2026-12-10); checked below
                           and not exists (select 1 from seen s where s.who = 'L tech' and s.phase = 'active'
                                                                  and s.tbl = o.tbl and s.n > 0)),
-          'before: L''s tech sees rows in every client table where L has rows, and their business');
+          'before: L''s tech sees rows in every client table where L has rows (but audit_log), and their business');
+select ok((select n from seen where who = 'our side' and tbl = 'audit_log') > 0
+          and coalesce((select n from seen where who = 'L tech' and phase = 'active' and tbl = 'audit_log'), 0) = 0
+          and (select n from seen where who = 'L admin' and phase = 'active' and tbl = 'audit_log') > 0,
+          'before: L has audit rows; L''s admin reads them, L''s tech reads none');
 
 -- ---------------------------------------------------------------- suspended, then closed
 
@@ -215,6 +224,9 @@ begin
   return next is(public.foundation_my_status(), 'active',
                  format('active again after %s: my_status says active', new_status));
   perform pg_temp.sign_out();
+  perform pg_temp.sign_in('60000000-0000-4000-8000-000000000001');
+  perform pg_temp.record('L admin', 'back after ' || new_status);
+  perform pg_temp.sign_out();
 end $$;
 
 select pg_temp.lockout_round('suspended');
@@ -238,12 +250,12 @@ select results_eq($$select tbl, n from seen where who = 'L tech' and phase = 'ba
                   $$select tbl, n from seen where who = 'L tech' and phase = 'active'
                     and tbl <> 'audit_log' order by tbl$$,
                   'active again after closed: every row is back');
-select is((select n from seen where who = 'L tech' and phase = 'back after suspended' and tbl = 'audit_log'),
-          (select n + 2 from seen where who = 'L tech' and phase = 'active' and tbl = 'audit_log'),
-          'active again after suspended: the audit log is back, plus the 2 status changes');
-select is((select n from seen where who = 'L tech' and phase = 'back after closed' and tbl = 'audit_log'),
-          (select n + 4 from seen where who = 'L tech' and phase = 'active' and tbl = 'audit_log'),
-          'active again after closed: the audit log is back, plus the 4 status changes');
+select is((select n from seen where who = 'L admin' and phase = 'back after suspended' and tbl = 'audit_log'),
+          (select n + 2 from seen where who = 'L admin' and phase = 'active' and tbl = 'audit_log'),
+          'active again after suspended: the audit log is back for L''s admin, plus the 2 status changes');
+select is((select n from seen where who = 'L admin' and phase = 'back after closed' and tbl = 'audit_log'),
+          (select n + 4 from seen where who = 'L admin' and phase = 'active' and tbl = 'audit_log'),
+          'active again after closed: the audit log is back for L''s admin, plus the 4 status changes');
 select results_eq($$select tbl, n from seen where who = 'M admin' and phase = 'suspended' order by tbl$$,
                   $$select tbl, n from seen where who = 'M admin' and phase = 'active' order by tbl$$,
                   'suspended: the other business sees exactly what it saw before');

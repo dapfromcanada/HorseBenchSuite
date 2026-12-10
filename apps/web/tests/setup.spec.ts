@@ -22,6 +22,16 @@ test.describe.configure({ mode: "serial" });
 const ADMIN_ONLY = "Only an admin can change business details. Ask your admin.";
 const SETUP_ADMIN_ONLY = "Only an admin can see the setup list. Ask your admin.";
 const STILL_SETTING_UP = "Your admin is still setting up the business.";
+// A tech (Derek, DECISIONS 2026-12-10, finding 62: no Money item for a tech).
+const TOM = "tom.kowalczyk@grandriver.test";
+const OFFICE_ONLY = "Only the office can see invoices.";
+
+/** A tech's menu: everything foundation_my_modules() gives, less foundation and Money. */
+async function techModules(email: string): Promise<string[]> {
+  const rows = await myModuleRows(email);
+  expect(rows.map((m) => m.code)).toContain("money"); // on for the business: the menu leaves it out
+  return rows.filter((m) => m.code !== "foundation" && m.code !== "money").map((m) => m.name);
+}
 
 async function signIn(page: Page, email: string) {
   await page.goto("/sign-in");
@@ -96,6 +106,27 @@ test("Olive's menu has the core modules only; Priya (not an admin) has no Setup 
 
   await signIn(page, PEOPLE.priya.email);
   expect(await menuWords(page)).toEqual(["Home", ...(await myModules(PEOPLE.priya.email))]);
+  await signOut(page);
+});
+
+test("A tech's menu has no Money; the office keeps it; a money address tells a tech it's the office's", async ({ page }) => {
+  const tom = await techModules(TOM);
+  expect(tom).not.toContain("Money");
+  await signIn(page, TOM);
+  expect(await menuWords(page)).toEqual(["Home", ...tom]);
+  // Opened directly: money's own page says who it's for, not an empty list.
+  await page.goto("/m/money");
+  await expect(page.getByTestId("screen-invoices")).toBeVisible();
+  await expect(page.getByText(OFFICE_ONLY)).toBeVisible();
+  await page.goto("/m/money/settings");
+  await expect(page.getByText(OFFICE_ONLY)).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, PEOPLE.priya.email);
+  expect(await menuWords(page)).toContain("Money");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Money" }).click();
+  await expect(page.getByTestId("screen-invoices")).toBeVisible();
+  await expect(page.getByText(OFFICE_ONLY)).toHaveCount(0);
   await signOut(page);
 });
 
@@ -186,6 +217,17 @@ test.describe("touch", () => {
     await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
     await expect(page.getByTestId("menu-more")).toHaveCount(0);
   });
+
+  test("a tech's bottom bar and More have no Money", async ({ page }) => {
+    const all = ["Home", ...(await techModules(TOM))];
+    await signIn(page, TOM);
+    const bar = page.getByRole("navigation", { name: "Menu" });
+    const onBar = (await bar.getByRole("link").allInnerTexts()).map((t) => t.trim());
+    await bar.getByRole("button", { name: "More" }).click();
+    const inMore = (await page.getByTestId("menu-more").getByRole("link").allInnerTexts()).map((t) => t.trim());
+    expect([...onBar, ...inMore]).toEqual(all);
+    expect([...onBar, ...inMore]).not.toContain("Money");
+  });
 });
 
 test.describe("phone", () => {
@@ -202,5 +244,15 @@ test.describe("phone", () => {
     expect([...onBar, ...inMore]).not.toContain("Foundation");
     expect(onBar).toEqual(all.slice(0, 4));
     expect(inMore).toEqual(all.slice(4));
+  });
+
+  test("a tech's phone menu has no Money", async ({ page }) => {
+    const all = ["Home", ...(await techModules(TOM))];
+    await signIn(page, TOM);
+    const bar = page.getByRole("navigation", { name: "Menu" });
+    const onBar = (await bar.getByRole("link").allInnerTexts()).map((t) => t.trim());
+    await bar.getByRole("button", { name: "More" }).click();
+    const inMore = (await page.getByTestId("menu-more").getByRole("link").allInnerTexts()).map((t) => t.trim());
+    expect([...onBar, ...inMore]).toEqual(all);
   });
 });

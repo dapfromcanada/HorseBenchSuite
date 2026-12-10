@@ -5,8 +5,11 @@ this commit, works out which modules they belong to, and blocks the commit if an
 modules' MODULE.md files is not also staged. Why: the old pipeline's docs drifted because
 updating them depended on memory. This makes it automatic.
 
-Escape hatch: put "[no-doc: <reason>]" in the commit message when the change really doesn't
-affect what MODULE.md says (a typo fix, a test-only change). The reason stays in Git history.
+Not counted as code: a module's tests, its SPEC.md and its CLAUDE.md (see NOT_CODE). Files
+outside modules/ never count. So test-only and oversight-only commits need nothing.
+
+Escape hatch: put "[no-doc: <reason>]" in the commit message when a code change really doesn't
+affect what MODULE.md says (a typo fix). The reason stays in Git history.
 
 Exit codes follow CONTRACTS.md: 0 pass, 2 fail (commit blocked), 3 could not run.
 """
@@ -25,6 +28,10 @@ MODULE_PATTERNS = [
     re.compile(r"^modules/([^/]+)/"),
 ]
 NO_DOC = re.compile(r"\[no-doc:\s*[^\]]+\]", re.IGNORECASE)
+# Not the module's code (Derek, 2026-12-10, outside audit B5): its tests (db/tests/, tests/, any
+# tests/ folder below), its SPEC.md (the plan, changed only on Derek's decision) and its
+# CLAUDE.md. A commit touching only these needs no MODULE.md change and no [no-doc] tag.
+NOT_CODE = re.compile(r"^modules/[^/]+/(?:SPEC\.md$|CLAUDE\.md$|(?:.*/)?tests/)")
 
 
 def staged_files() -> list[str]:
@@ -40,7 +47,7 @@ def modules_touched(files: list[str]) -> set[str]:
     """Modules whose code changed. A change to MODULE.md alone doesn't count as code."""
     found: set[str] = set()
     for path in files:
-        if path.endswith("/MODULE.md"):
+        if path.endswith("/MODULE.md") or NOT_CODE.match(path):
             continue
         for pattern in MODULE_PATTERNS:
             match = pattern.match(path)

@@ -9,13 +9,13 @@ import { Button } from "@/components/ui/button";
 import { loadStock, useLoad, useMe } from "./data";
 import { Note, PartBadges } from "./parts";
 import { paths } from "./paths";
-import { categoryWords, filterParts, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, type Part } from "./rules";
+import { categoryWords, filterParts, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, showsPrices, type Part } from "./rules";
 
 /**
  * Parts (SPEC "Screens": List page). Search by number, name or barcode (a scanner types into the
  * box and presses Enter: one exact match opens that part); category filter; "Show archived";
  * "Low" and "Out" badges (rules.ts stockState); on hand and allocated, added up over the
- * locations; price. Import parts and Add part (Admin and office). On touch: one card per part.
+ * locations; price (only when the database gives it: not to a tech with the switch off). Import parts and Add part (Admin and office). On touch: one card per part.
  */
 export function PartsList() {
   const me = useMe();
@@ -107,7 +107,9 @@ export function PartsList() {
     <Note testId="parts-empty">{SCREEN_WORDS.noMatch}</Note>
   ) : undefined;
 
-  const head = ["Part number", "Status", "Name", "Category", "On hand", "Allocated", "Price ($)"];
+  // No price column when the database gave none (a tech, with "Techs can see part prices" off).
+  const prices = showsPrices(view.rows);
+  const head = ["Part number", "Status", "Name", "Category", "On hand", "Allocated", ...(prices ? ["Price ($)"] : [])];
   const right = new Set([4, 5, 6]);
 
   return (
@@ -143,7 +145,7 @@ export function PartsList() {
                 <ListCell>{categoryWords(p.category ?? "")}</ListCell>
                 <ListCell className="text-right">{qtyWords(p.onHand, p.unit)}</ListCell>
                 <ListCell className="text-right">{p.allocated ? qtyWords(p.allocated, p.unit) : ""}</ListCell>
-                <ListCell className="text-right">{moneyWords(p.price_cents)}</ListCell>
+                {prices ? <ListCell className="text-right">{moneyWords(p.price_cents)}</ListCell> : null}
               </tr>
             ))}
           </tbody>
@@ -160,7 +162,7 @@ export function PartsList() {
               facts={
                 <>
                   <div className="text-text">{p.name}</div>
-                  {[`On hand ${qtyWords(p.onHand, p.unit)}`, p.allocated ? `allocated ${qtyWords(p.allocated, p.unit)}` : "", `$${moneyWords(p.price_cents)}`]
+                  {[`On hand ${qtyWords(p.onHand, p.unit)}`, p.allocated ? `allocated ${qtyWords(p.allocated, p.unit)}` : "", p.price_cents === null ? "" : `$${moneyWords(p.price_cents)}`]
                     .filter(Boolean)
                     .join(" · ")}
                 </>

@@ -226,8 +226,10 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           { label: "Unit", value: unit },
           { label: "On hand", value: <span data-testid="part-on-hand">{qtyWords(part.onHand, part.unit)}</span> },
           { label: "Reorder level", value: qtyWords(part.reorder_level, part.unit) },
-          { label: "Cost", value: `$${moneyWords(part.cost_cents)}` },
-          { label: "Price", value: `$${moneyWords(part.price_cents)}` },
+          // Only what the database gives this person: a tech never gets cost, and price only
+          // when the admin's switch "Techs can see part prices" is on.
+          ...(part.cost_cents === null ? [] : [{ label: "Cost", value: `$${moneyWords(part.cost_cents)}` }]),
+          ...(part.price_cents === null ? [] : [{ label: "Price", value: `$${moneyWords(part.price_cents)}` }]),
           { label: "Barcode", value: dash(part.barcode) },
         ]}
         tabs={[

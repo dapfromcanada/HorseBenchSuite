@@ -72,7 +72,7 @@ select is((select count(*) from public.inventory_import((select rows from good),
           0::bigint, 'the good file saves with no problems');
 select results_eq(
   $$select part_number, name, category, unit, cost_cents, price_cents, barcode, reorder_level::numeric
-    from public.inventory_items where part_number like 'IMP-%' order by part_number$$,
+    from public.inventory_item_v1 where part_number like 'IMP-%' order by part_number$$,   -- the office reads prices through the view (no app user selects them from the table)
   $$values ('IMP-1', 'Imported bearing', 'bearings', 'each', 650, 1295, 'IMP-BAR-1', 4::numeric),
            ('IMP-2', 'Imported oil', null, 'L', 120450, 925, null, 0::numeric),
            ('IMP-3', 'Imported belt', 'belts', 'each', 0, 0, null, 2::numeric)$$,

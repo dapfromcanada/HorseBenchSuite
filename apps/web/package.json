@@ -8,7 +8,7 @@
     "build": "npm run lint && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "lint": "eslint . --max-warnings 0 && node scripts/check-css.mjs",
+    "lint": "eslint . --max-warnings 0 && node scripts/check-css.mjs && node scripts/check-encoding.mjs",
     "test:lint-rule": "node --test \"eslint-rules/*.test.js\"",
     "env:local": "node scripts/write-env-local.mjs",
     "storybook": "storybook dev -p 6006 --no-open",

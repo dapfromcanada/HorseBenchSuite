@@ -28,7 +28,6 @@ MODULES = ["foundation", "jobs", "jobs_extra", "people"]
 # A "jobs" session may edit these.
 ALLOWED = [
     "modules/jobs/MODULE.md",
-    "modules/jobs/SPEC.md",
     "modules/jobs/db/migrations/20261201120000_jobs.sql",
     "modules/jobs/db/tests/jobs.sql",
     "modules/jobs/ui/JobList.tsx",
@@ -54,6 +53,44 @@ BLOCKED = [
     "tools/sync_modules.py",
     ".hbs-module",  # its own marker
     ".claude/hooks/module_guard.py",  # the guard itself
+    "modules/jobs/SPEC.md",  # its own plan: changes only on Derek's decision (outside audit B4)
+]
+
+# The shell session (marker "shell") may edit these (outside audit B4, 2026-12-10).
+SHELL_ALLOWED = [
+    "apps/web/src/App.tsx",
+    "apps/web/tests/screens.spec.ts",
+    "apps/web/README.md",
+    "supabase/seed/data/jobs.json",
+    "tests/known_answer/run.py",
+    "packages/db-types/database.ts",
+    "docs/DEPENDENCIES.md",
+    "tools/check_seed.py",
+    "tools/make_seed_data_sql.py",
+    "tools/seed_photo_files.py",
+    "tools/set_test_passwords.py",
+    "tools/set_local_directory.py",
+    "tests/tools/test_seed_tools.py",
+    "tests/tools/test_known_answer.py",
+]
+
+# ... and must be blocked from these.
+SHELL_BLOCKED = [
+    "modules/jobs/MODULE.md",
+    "modules/jobs/ui/JobList.tsx",
+    "supabase/migrations/20261201120000_jobs_jobs.sql",
+    "supabase/tests/jobs_jobs.sql",
+    "docs/CONTRACTS.md",
+    "docs/DECISIONS.md",
+    "oversight/STATUS.md",
+    "CLAUDE.md",
+    "tools/sync_modules.py",
+    "tools/check_commit_message.py",
+    "tests/tools/test_module_guard.py",
+    "tests/overseer/probe_slice_k.sql",
+    ".claude/hooks/module_guard.py",
+    ".hbs-module",
+    "apps/web/../../docs/CONTRACTS.md",
 ]
 
 
@@ -273,11 +310,60 @@ class GuardCases:
     # --- the overseer ---
 
     def test_overseer_not_limited(self) -> None:
-        """No marker and no OPS_MODULE: the overseer, who may edit anything."""
+        """The main folder with no marker and no OPS_MODULE: the overseer, who may edit anything."""
         repo = self.repo()
         for path in ("modules/people/MODULE.md", "docs/CONTRACTS.md", "oversight/STATUS.md"):
             with self.subTest(path=path):
                 self.assertEqual(run_guard(self.SCRIPT, repo, path), 0)
+
+    def test_overseer_marker_not_limited(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "check", marker="overseer")
+        for path in ("modules/people/MODULE.md", "docs/CONTRACTS.md"):
+            with self.subTest(path=path):
+                self.assertEqual(run_guard(self.SCRIPT, copy, path), 0)
+
+    # --- outside audit B4 (2026-12-10): a missing marker in a copy fails closed ---
+
+    def test_agent_copy_without_marker_blocks_all(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "lost", marker=None)
+        self.assert_all_blocked(copy)
+        self.assertEqual(self.mail_case(copy, main / "mail" / "overseer" / "x.md"), 2)
+
+    def test_worktree_without_marker_blocks_all(self) -> None:
+        self.assert_all_blocked(self.repo(git_file=True))
+
+    # --- the shell session ---
+
+    def assert_shell_session(self, repo: Path, **kwargs) -> None:
+        for path in SHELL_ALLOWED:
+            with self.subTest(path=path, allowed=True):
+                self.assertEqual(run_guard(self.SCRIPT, repo, path, **kwargs), 0)
+        for path in SHELL_BLOCKED:
+            with self.subTest(path=path, allowed=False):
+                self.assertEqual(run_guard(self.SCRIPT, repo, path, **kwargs), 2)
+
+    def test_shell_marker_limits_edits(self) -> None:
+        main = self.repo()
+        self.assert_shell_session(make_copy(main, "shell", marker="shell"))
+
+    def test_shell_env_limits_edits(self) -> None:
+        self.assert_shell_session(self.repo(), env_module="shell")
+
+    def test_shell_can_write_mail(self) -> None:
+        main = self.repo()
+        copy = make_copy(main, "shell", marker="shell")
+        self.assertEqual(self.mail_case(copy, main / "mail" / "overseer" / "x.md"), 0)
+
+    # --- other edit tools ---
+
+    def test_notebook_path_is_checked(self) -> None:
+        repo = self.repo(marker="jobs")
+        for path, want in (("modules/people/x.ipynb", 2), ("modules/jobs/x.ipynb", 0)):
+            with self.subTest(path=path):
+                raw = json.dumps({"tool_name": "NotebookEdit", "tool_input": {"notebook_path": str(repo / path)}})
+                self.assertEqual(run_guard(self.SCRIPT, repo, None, raw_input=raw), want)
 
 
 class LiveGuardTest(GuardCases, unittest.TestCase):
@@ -286,6 +372,16 @@ class LiveGuardTest(GuardCases, unittest.TestCase):
 
 class TemplateGuardTest(GuardCases, unittest.TestCase):
     SCRIPT = TEMPLATE
+
+
+class HookSettingsTest(unittest.TestCase):
+    def test_every_edit_tool_is_guarded(self) -> None:
+        """Outside audit B4: the hook ran for Edit and Write only."""
+        for path in (ROOT / ".claude" / "settings.json", ROOT / "templates" / "dot-claude" / "settings.json"):
+            with self.subTest(path=str(path)):
+                matcher = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["matcher"]
+                for tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+                    self.assertIn(tool, matcher.split("|"))
 
 
 class CopiesMatchTest(unittest.TestCase):

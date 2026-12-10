@@ -58,7 +58,7 @@ try {
   if (-not (Test-Path .env.local)) { npm run env:local 2>&1 | Select-Object -Last 1 }
   "== lint"; npm run lint 2>&1 | Select-Object -Last 2; "exit $LASTEXITCODE"
   "== build"; npm run build 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
-  "== playwright"; npx playwright test --reporter=line 2>&1 | Select-String '^\s+\d+ (passed|failed|skipped|flaky|did not run)|›.*─'; "exit $LASTEXITCODE"
+  "== playwright"; npx playwright test --reporter=line 2>&1 | Select-String '^\s+\d+ (passed|failed|skipped|flaky|did not run)|^\s+\[[\w-]+\] '; "exit $LASTEXITCODE"
   Set-Location $Folder
   foreach ($d in Get-ChildItem modules\*\tests -Directory -ErrorAction SilentlyContinue) {
     if (Get-ChildItem $d.FullName -Filter "test_*.py" -ErrorAction SilentlyContinue) {
@@ -71,7 +71,7 @@ try {
   "== reset for probes"; npx supabase db reset 2>&1 | Select-Object -Last 1
   python tools/set_test_passwords.py 2>&1 | Out-Null; python tools/set_local_directory.py 2>&1 | Out-Null
   Invoke-Probe "probe_slice_f" "FAIL|TOTAL"
-  foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k") {
+  foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu") {
     Invoke-Probe $p "FAIL|PROBES|ERROR|WRONG|NAMED"
   }
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
