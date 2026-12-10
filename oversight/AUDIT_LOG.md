@@ -668,3 +668,53 @@ Phase 3 done.
     **Open:** watch; if it fails again, shell to give it more time or run it alone.
 65. **[confirmed]** Docker Desktop stopped mid-slice (shell's run failed "failed to connect to
     the docker API"); the overseer restarted it 2026-12-10. Nothing lost. **Note only.**
+
+## Outside audit 2026-12-10 (B1 to B8), checked by the overseer 2026-12-10
+
+Derek asked an outside session to audit `main` at `84ecdf1`; its report is
+`Audit\2026-12-10-audit.md` (not in Git). The overseer's own check of each:
+
+- **B1. Empty Why:/Tested: passed; hook not runnable.** [measured] `problems("Fix\n\nWhy:\nTested:...")`
+  returned `[]`; `.githooks/commit-msg` was `100644`. **Fixed** `0968ad8`: same-line text
+  required, mode `100755`, 7 new tool tests (failed first).
+- **B2. Nothing forces the tests to run.** [confirmed] No CI workflow; no one-command run.
+  **Fixed in part** `4d23502`: `tools/run_all.ps1` runs everything. **Derek to decide:** a
+  GitHub Actions run on every push (needs Docker on GitHub's machines; costs minutes).
+- **B3. The overseer's probes weren't in Git.** [confirmed] They lived in the overseer's
+  scratchpad. **Fixed** `4d23502`: `tests/overseer/` (7 probes and a README), run by `run_all.ps1`.
+- **B4. Module guard gaps** (a module can edit its own SPEC.md and tests; no marker = no
+  limits; Edit/Write only; test edits unflagged). [confirmed] **Derek to decide:** an explicit
+  `overseer` marker so a missing marker blocks; the guard refuses `SPEC.md`; a commit check
+  wanting `[test-change: reason]` when an existing test is changed or deleted.
+- **B5. `[no-doc:]` on 100 of 176 commits.** [measured by the audit] **Derek to decide:**
+  exempt test-only and oversight-only commits in `tools/check_module_docs.py` so the tag means
+  something again. Recommended.
+- **B6. Migrations not safe for a real database yet** (edited after merge 3 times; timestamps
+  with hour 30 or 70 or a future day; no upgrade test). [confirmed] Harmless while every
+  database is rebuilt from zero. **Derek to decide:** before the first hosted client, tag a
+  release, freeze its migrations with a commit check, add an upgrade test; and a go-live phase
+  in `PLAN.md` (hosting, backups and a restore test, monitoring).
+- **B7. "Is this person office?" written in six modules.** [measured] One
+  `role in ('owner','office')` each in customers, inventory, jobs, money, people, scheduling.
+  **Derek to decide:** one `foundation_caller_is_office()` used by all six (foundation builds,
+  each module switches over), so a new role can't make one module say a wrong OK.
+- **B8. Housekeeping.** [confirmed]
+  - README "No code yet": **fixed** (this commit).
+  - STATUS stale rows (known-answer test, agent copies): **fixed** (this commit).
+  - Stale db-lock rule: **added** to `LEAD.md` (this commit).
+  - Mail every turn: **added** to `LEAD.md` (this commit), Derek's OK via the audit note.
+  - Stray root file `scheduling` (a marker path written by mistake): **Derek to decide** (delete).
+  - No single list of open findings: **open**, the overseer will add one at the top of this log.
+  - Agent copies behind `main`: by design; each is updated when it gets a task.
+  - `Audit\` not in Git: **Derek to decide**.
+
+Also found while checking (overseer, 2026-12-10):
+
+66. **[measured]** `audit_log` rows are readable by every role in a business, so a tech could
+    read part costs and prices, and money's invoice totals and payments, from the audit trail.
+    Reported by inventory. **Open:** foundation is making `audit_log` admin and office only,
+    test first, ahead of the menu work.
+67. **[measured]** Text-encoding damage (a byte-order mark and "Loadingâ€¦") reached
+    `apps/web/src/App.tsx` in shell's 6b44bb6, and `index.css` already on main from slice (l).
+    **Fixed** in shell's 418fdd6 with a check that fails lint and build on BOMs and garbled text;
+    inventory's and people's JSON files being fixed.

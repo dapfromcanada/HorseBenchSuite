@@ -17,6 +17,8 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
    - from Phase 0 on: `npx supabase db reset`, `npx supabase test db` (pgTAP, including the
      client isolation test), `tools/check_types.sh`, the screenshot tests and the
      end-to-end known-answer test
+   One command runs all of it, the overseer's probes included: `.\tools\run_all.ps1`
+   (`-Folder .agent-copies\<name>` for a copy). Probes live in `tests/overseer/`.
    Report the result as "N passed, N failed", with anything that could not run named.
 4. **Checks each module three ways:** its `MODULE.md` against its `SPEC.md` (is what was asked
    for built?) and against its code (does the doc say what the code really does?). A
@@ -41,6 +43,10 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
 Anything else in `modules/<name>/` goes through a request by mail.
 
 ## Giving out work and getting it back
+
+**Check `mail\overseer\` at the start of every turn and before every report to Derek**, not only
+at the start of a session or when an agent you started finishes. A note can land from anywhere
+(another session, an outside audit) while you're working (Derek's OK, 2026-12-10, outside audit).
 
 **Derek never carries messages.** The loop:
 
@@ -70,6 +76,10 @@ marker; the shell agent's copy has none. Nothing goes outside `E:\HorseBenchSuit
   database tests at a time. Since 2026-12-05 (two module sessions at once) that is a lock file,
   `mail\db-lock`: create it before any reset or database test, delete it after; never delete
   another session's lock. The overseer takes it too.
+- **A stale lock:** the lock file holds who took it and when. If it is over 2 hours old and that
+  session isn't running (the app's session list says idle or gone, and no `docker`, `npx` or
+  `playwright` process is running), the overseer may delete it and says so in `AUDIT_LOG.md`.
+  Module sessions never delete a lock that isn't theirs; they mail the overseer.
 
 ## A check-up, step by step
 
