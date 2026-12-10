@@ -1,4 +1,4 @@
-import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
+﻿import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes } from "@modules/jobs/ui";
@@ -51,13 +51,14 @@ export function App() {
   const signedIn = state.status === "signed-in" ? state : null;
   const isAdmin = signedIn?.me.role === "owner";
   // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
-  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES), [signedIn?.modules, isAdmin]);
+  const role = signedIn?.me.role ?? null;
+  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES, role), [signedIn?.modules, isAdmin, role]);
 
   if (state.status === "loading") {
     return (
       <SignedOutFrame>
         <FormPage title="Loading">
-          <FormMessage>Loading…</FormMessage>
+          <FormMessage>Loadingâ€¦</FormMessage>
         </FormPage>
       </SignedOutFrame>
     );
