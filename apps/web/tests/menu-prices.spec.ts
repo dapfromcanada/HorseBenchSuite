@@ -1,7 +1,8 @@
 /**
  * The shell's screen tests for two of Derek's 2026-12-10 decisions:
  * - "Menu on screen" (modules/foundation/SPEC.md, Menu per person): the menu comes only from
- *   foundation_my_modules()'s in_menu. An admin hides Scheduling for Tom, so his menu has no
+ *   foundation_my_modules()'s in_menu. Dana, an admin, unticks Scheduling on Tom's Person page
+ *   (people's Menu tab), so his menu has no
  *   Scheduling, but his schedule still opens from a link (the menu is tidiness, not a lock). Back
  *   to role defaults, it returns. Reports, not built yet, is in no one's menu.
  * - "Prices on screen" (modules/inventory/SPEC.md, Part prices and techs): as Tom with "Techs can
@@ -60,13 +61,28 @@ async function inMenu(email: string): Promise<{ code: string; name: string; in_m
 
 // ------------------------------------------------------------------------------- Menu on screen
 
+/** As an admin: Tom's Person page, Menu tab (people's screen, foundation's functions). */
+async function openTomsMenu(page: Page) {
+  await page.goto(`/m/people/person/${TOM_ID}`);
+  await page.getByRole("tab", { name: "Menu" }).click();
+  await expect(page.getByTestId("person-menu").getByTestId("menu-row").first()).toBeVisible();
+}
+
 test("Menu on screen: an admin hides Scheduling for Tom; his schedule still opens; back to defaults brings it back", async ({ page }) => {
   const before = await inMenu(TOM);
   expect(before.find((m) => m.code === "scheduling")?.in_menu).toBe(true);
   try {
-    await rpcAs(PEOPLE.dana.email, "foundation_set_person_menu", { user_id: TOM_ID, module_code: "scheduling", shown: false });
+    // Dana, on Tom's Person page, Menu tab (people's screen): untick Scheduling. Saved at once.
+    await signIn(page, PEOPLE.dana.email);
+    await openTomsMenu(page);
+    const box = page.getByTestId("person-menu").getByRole("checkbox", { name: "Scheduling" });
+    await expect(box).toBeChecked();
+    await box.uncheck();
+    await expect(box).not.toBeChecked();
+    await expect(box).toBeEnabled(); // the save and reload are done
+    await expect.poll(async () => (await inMenu(TOM)).find((m) => m.code === "scheduling")?.in_menu).toBe(false);
+    await signOut(page);
     const hidden = await inMenu(TOM);
-    expect(hidden.find((m) => m.code === "scheduling")?.in_menu).toBe(false);
 
     await signIn(page, TOM);
     const words = await allMenuWords(page);
@@ -78,11 +94,19 @@ test("Menu on screen: an admin hides Scheduling for Tom; his schedule still open
     await expect(page.getByText("Job 1354")).toBeVisible();
     await signOut(page);
 
-    await rpcAs(PEOPLE.dana.email, "foundation_reset_person_menu", { user_id: TOM_ID });
+    // Dana: "Back to role defaults" on the same tab.
+    await signIn(page, PEOPLE.dana.email);
+    await openTomsMenu(page);
+    await page.getByTestId("person-menu").getByRole("button", { name: "Back to role defaults" }).click();
+    await expect(page.getByTestId("person-menu").getByRole("checkbox", { name: "Scheduling" })).toBeChecked();
+    await expect.poll(async () => (await inMenu(TOM)).find((m) => m.code === "scheduling")?.in_menu).toBe(true);
+    await signOut(page);
+
     await signIn(page, TOM);
     expect(await allMenuWords(page)).toContain("Scheduling");
     await signOut(page);
   } finally {
+    // Clean-up only, through the same function the button calls.
     await rpcAs(PEOPLE.dana.email, "foundation_reset_person_menu", { user_id: TOM_ID });
   }
   expect(await inMenu(TOM)).toEqual(before);
