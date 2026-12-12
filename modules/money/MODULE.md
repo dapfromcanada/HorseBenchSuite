@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.1.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase3, slice (l) commit (see "Changes")
+**Last verified against code:** money/phase3, audit B7 office-check commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -16,8 +16,8 @@ give it the next number, and payments are recorded against it.
 ## Tables it owns
 
 All client data: `foundation_protect_table`, audited, and **office only** (a restrictive row
-rule: an active owner or office person; a tech sees no rows). Migration
-`db/migrations/20261209700000_money_phase3.sql`.
+rule: `foundation_caller_is_office()`, an active owner or office person; a tech sees no rows).
+Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_money_office_check.sql`.
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
@@ -116,3 +116,6 @@ new images; not run on this branch (routes not wired here).
   totals (26), rules (79), no_inventory (8), setup (24)
 - 2026-12-09: slice (l): screens (Invoices, Invoice, line and payment forms, Print, Money
   settings) and the Job page piece; screenshot-test block sent to shell
+- 2026-12-12: audit B7: `money_caller_is_office()` now asks `foundation_caller_is_office()`; the
+  office-only row rules call foundation directly (migration `20261212180000_money_office_check.sql`).
+  The screens' `useIsOffice()` still reads the role in the browser (display only; the database decides)
