@@ -27,6 +27,14 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
 | 58-61 | Phase 2 leftovers | see slice (j) | open |
 | jobs | A tech sees every job, not only their own | Derek | not yet raised; fits C3 |
+| E1 | Office (and maybe admin) can certify themselves | Derek, then people | Derek to decide |
+| E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | request mailed |
+| E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
+| E4-E5 | Server unreachable but device "online": reload sends the tech to Sign in (wrong code); offline menu can't reach My jobs | shell | request mailed |
+| E7-E8 | Huge part price gives a raw error; two clicks at once allocate twice | inventory | request mailed |
+| E9-E15 | Wording and layout (print draft "not found", long names, tablet tabs, sign-out words, "Add a name" twice, sign-in goes Home) | money, customers, jobs, shell | requests mailed; words to Derek |
+| E16 | No way in the app to add or invite a person | Derek / people, foundation | question |
+| E17 | Jobs list loads all jobs; Due blank on seeded jobs | jobs | request mailed |
 
 ---
 
@@ -770,3 +778,29 @@ go-live row `8fe8a0c`; **B7** finished in all six modules (`4683586`, `cfaf148`,
 - **C8** backoffice copy: update before its next task (overseer).
 - **C9**, **C10**: open, low; folded into each module's next task.
 - 2026-12-12: **C1 fixed** in inventory `8fa9f0d`: the test failed 6 of 7 before, passes after; overseer run green (pgTAP 2854, Playwright 303, known answer 14/14 real).
+
+## Exploratory pass 2026-12-12 (end of Phase 3), checked by the overseer 2026-12-12
+
+Report: `mail\overseer\2026-12-12-explore-phase3-full.md` (main `61fa5ec`, fake shop, desktop,
+tablet and phone, as Dana, Priya, Tom, Jordan, Olive). Olive never reached Grand River's data,
+even with forced ids [measured by the pass]. 17 findings; the overseer's triage:
+
+- **E1** [confirmed: people SPEC line 24 gives "must not certify themselves" as the reason, but the
+  rule only stops techs]. **Derek to decide** (a solo shop's admin is the only person there).
+- **E2** money: the line text must follow the quantity (or carry no quantity). Bug; test first.
+- **E3** jobs: refuse more than 24 h of time per person per day on the tablet and in the office;
+  let the tech remove their own time entry before check-in. Words to Derek.
+- **E4, E5** shell: a reload with the server unreachable must open the offline app like "offline"
+  does, with a network error code; the offline menu must reach My jobs. Work was never lost.
+- **E6** as designed: Derek's 2026-12-09 answer Q3 (a part really used on the tablet is applied
+  past zero stock and flagged "Count this part"). No change; the pass confirmed the flag shows.
+- **E7, E8** inventory: price above the column's limit gets a plain message; Add part can't
+  allocate twice from one dialog.
+- **E9 to E15** wording and layout: money (print a draft), customers (name length, phone check,
+  "Add a name" twice), jobs (tablet tabs, long notes, "isn't on this tablet" after check-in),
+  shell (sign-out words, sign-in returns to the page asked for, empty sign-in), money settings
+  "Saved." when the number didn't change, inventory (tech sees an enabled form). New words go to
+  Derek with screenshots.
+- **E16** question: adding and inviting people exists only on our side (foundation's
+  `invite-user`, backoffice); no screen yet.
+- **E17** jobs: page the jobs list; seed or show Due.
