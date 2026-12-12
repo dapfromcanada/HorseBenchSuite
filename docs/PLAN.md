@@ -68,7 +68,7 @@ Specs: `modules/inventory/SPEC.md`, `modules/money/SPEC.md`, and the "Phase 3" p
 Phase 3 is done when a finished job's parts and hours become an approved invoice whose numbers
 match the known answer to the cent, and every step of the known-answer test is real.
 
-## Phase 4 build order (draft, 2026-12-12; waits for Derek's approval with `modules/ai/SPEC.md`)
+## Phase 4 build order (approved by Derek 2026-12-12, with `modules/ai/SPEC.md`)
 
 First AI feature: "Ask about your shop" (Derek, 2026-12-12). The agents that propose changes come
 in later Phase 4 slices, each with its own spec.

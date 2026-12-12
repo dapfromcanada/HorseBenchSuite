@@ -1,6 +1,6 @@
 # SPEC: ai, Phase 4
 
-**Status:** draft · **Phase:** 4 · **Depends on:** foundation (businesses, people, roles, the
+**Status:** approved by Derek 2026-12-12 · **Phase:** 4 · **Depends on:** foundation (businesses, people, roles, the
 office check, `foundation_client_today`), and read-only, through their own `*_v1` views: customers,
 people, jobs, scheduling, inventory, money · **Add-on:** yes
 
@@ -118,11 +118,12 @@ is turned on. `ai_setup_status()` says "done" when AI is on and the business has
 - [ ] Derek has approved the Ask page words and screenshots
 - [ ] One by-hand question with the real key works, and its cost lands in `agent_log`
 
-## Open questions for Derek
+## Answered questions
 
-1. The fake shop's allowance: $10.00 a month to start? (The real price of the add-on comes later.)
-2. The menu word: "Ask"?
+1. The fake shop's allowance: $10.00 a month (Derek, 2026-12-12). The real price comes later.
+2. The menu word: "Ask" (Derek, 2026-12-12).
 
 ## Changes
 
 - 2026-12-12: first draft (Derek chose "Ask about your shop" first, everyone can ask, stop at the allowance)
+- 2026-12-12: approved by Derek, with a $10.00 fake-shop allowance and the menu word "Ask"
