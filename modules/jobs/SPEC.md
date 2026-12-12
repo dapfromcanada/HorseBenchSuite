@@ -352,3 +352,4 @@ holds the parts rules). Phase 1 and Phase 2 above stay as they are.
 
 - 2026-12-09: Phase 3 part drafted (overseer).
 - 2026-12-09: approved by Derek, with the inventory and money specs.
+- 2026-12-12: a tech reads only their own tablet packets (the packet of a job checked out to them) in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
