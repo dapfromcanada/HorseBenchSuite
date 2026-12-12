@@ -68,4 +68,19 @@ Specs: `modules/inventory/SPEC.md`, `modules/money/SPEC.md`, and the "Phase 3" p
 Phase 3 is done when a finished job's parts and hours become an approved invoice whose numbers
 match the known answer to the cent, and every step of the known-answer test is real.
 
+## Phase 4 build order (draft, 2026-12-12; waits for Derek's approval with `modules/ai/SPEC.md`)
+
+First AI feature: "Ask about your shop" (Derek, 2026-12-12). The agents that propose changes come
+in later Phase 4 slices, each with its own spec.
+
+| Slice | What | Who | Done when |
+| --- | --- | --- | --- |
+| (m) | ai database: `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog`, `ai_check_ask`, `ai_log_question`, `ai_my_usage`, `ai_usage_by_person`, `ai_question_v1`; foundation adds the new tables to the isolation test | a new ai session; foundation | `ai.sql` and the isolation test pass |
+| (n) | ai service (Python): sign-in check, allowance, the model call (fake model in tests), the query guard, running the query as the person, the answer, cost and log | ai session | `test_guard.py` and `test_ask.py` pass on the fake shop |
+| (o) | The Ask page and the admin's Usage view; route, menu ("Ask", marked built), seed (allowances, a planted note, ai on for Grand River, off for Other Shop), the known-answer step "Ask" | ai session (screens), shell | screenshots approved by Derek; known answer all real |
+
+Phase 4's first part is done when a tech, an office person and an admin each ask a question on
+the fake shop and get answers that match their own screens, and one by-hand question with the
+real key works and is logged with its cost.
+
 Go-live row added 2026-12-10 (Derek, outside audit B6): migrations are only safe while every database is rebuilt from zero; before the first hosted client they need a release, a freeze and an upgrade test.
