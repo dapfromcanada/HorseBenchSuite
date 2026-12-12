@@ -370,3 +370,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   `can_change`)
 - 2026-12-10: `foundation_caller_is_office()` and `foundation_caller_is_admin()`, the one role list (Derek, outside
   audit B7); `audit_log`'s rule and the menu's admin check use them; version 0.5.0
+- 2026-12-12: `isolation.sql` covers ai (slice m): `ai_settings` and `agent_log` named as client tables;
+  `ai_model_prices` and `ai_catalog` on the not-client-data list, with no app rights at all, reading included
