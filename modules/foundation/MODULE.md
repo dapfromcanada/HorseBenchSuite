@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.5.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase3, 2026-12-10 commit (the office check)
+**Version:** 0.6.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase3, 2026-12-10 commit (the office check)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps`, `person_menu` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -23,7 +23,7 @@ From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261
 | `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
-| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.3.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`, 0.3.0 by `20261212050000_audit_log_office_only.sql`, 0.4.0 by `20261212100000_person_menu.sql`, 0.5.0 by `20261212150000_caller_is_office.sql`) |
+| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.6.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`, 0.3.0 by `20261212050000_audit_log_office_only.sql`, 0.4.0 by `20261212100000_person_menu.sql`, 0.5.0 by `20261212150000_caller_is_office.sql`, 0.6.0 by `20261213100000_caller_is_person.sql`) |
 | `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]; `built` (default false: off until its owner calls `foundation_mark_module_built`; true for foundation, customers, people, jobs, scheduling, money, inventory; Reports, AI, Manuals, Stations, Manufacturing false). Not client data: read by all, written only by migrations through `foundation_register_module` (never changes `built`) and `foundation_mark_module_built` |
 | `person_menu` | One person's menu choice that differs from their role default | key (`client_id` → `clients`, `user_id` → `users`, both **on delete cascade** like `client_modules`; `module_code` → `modules`); `shown`. Client data (`foundation_protect_table`), audited. App users write it only through the functions (trigger `foundation_person_menu_rules`) |
 | `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
@@ -51,6 +51,7 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
 | `foundation_current_client_id()` | none → uuid | Every row rule. Empty when nobody is signed in, the user has no `users` row, the user is `disabled`, or **the business isn't `active`** (suspended or closed: locked out at the wall, sessions already open included; nothing deleted). `invited` users get their client. Two primary-key lookups (`users`, `clients`) |
+| `foundation_caller_is_person()` | none → boolean | **A person approves** (Derek 2026-12-12, outside audit C2): true only for a signed-in person: `authenticated` in the token, a user id, and no agent mark (`hbs_agent: true` at the top level or in `app_metadata`). False for agents, anonymous callers and our side (service key, postgres with no token). Same test as money's `money_caller_is_person()`. Every change to money, customers, schedules and certifications requires it (each module switches over in its own commit). Not security definer; callable by anon, authenticated, service_role |
 | `foundation_caller_is_office()` / `foundation_caller_is_admin()` | none → boolean | **The one role list** (Derek 2026-12-10, outside audit B7): every module's row rules and functions use these instead of their own `role in ('owner', 'office')`. True only for an **active** admin (`owner`) or office person (admin only, for `_admin`) of an active business; false for techs, nobody signed in, no `users` row, invited or disabled people, a business that isn't active, and the service key. Security definer. Foundation's `audit_log` read rule and the menu's admin check use them |
 | `foundation_current_role()` | none → text | The signed-in person's role code (`owner`, `office`, `tech`), or null: nobody signed in, no `users` row, disabled, or a business that isn't active. Security definer (reads `users` past its row rules). The `audit_log` read rule; any module's rule that depends on the role |
 | `foundation_my_modules()` | none → `code`, `name`, `core`, `in_menu` | The app shell's menu. Every module on for the business (core first, then by name), as before; `in_menu`: false for Foundation and modules not built; admin true for the rest; office true unless hidden for them; tech true unless hidden, never Money. Nobody signed in: no rows |
@@ -195,7 +196,9 @@ or `postgres` (migrations, seed).
   folder; file counts unchanged. Anonymous, no-`users`-row and disabled users see and add no files.
   `job-photos`: reads own files, adds in its own folder, deletes nothing, admins included. Deletes
   set `storage.allow_delete_query` as the Storage API does (anyone can set it, so it isn't a wall).
-- `roles.sql`: fixed lists, `foundation_current_client_id()` cases, `foundation_caller_is_office()` and `_admin()`
+- `roles.sql`: fixed lists, `foundation_current_client_id()` cases, `foundation_caller_is_person()` (a person; the
+  agent mark at the top level and in `app_metadata`; the mark set to false; anonymous; no user id; the service key;
+  postgres), `foundation_caller_is_office()` and `_admin()`
   (Dana, Priya, Tom from the seed; D's active admin, office, tech, invited admin, disabled tech; no `users` row;
   a suspended business; nobody; the service key), owner-only and last-owner rules.
 - `audit.sql`: what gets written, add-only for app users and our side.
@@ -370,3 +373,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   `can_change`)
 - 2026-12-10: `foundation_caller_is_office()` and `foundation_caller_is_admin()`, the one role list (Derek, outside
   audit B7); `audit_log`'s rule and the menu's admin check use them; version 0.5.0
+- 2026-12-12: `foundation_caller_is_person()`, the one "is this a person?" check (Derek, outside audit C2);
+  version 0.6.0

@@ -59,8 +59,8 @@ select results_eq('select code from public.roles order by code',
 select results_eq('select code, price_cents, currency from public.plans order by price_cents',
                   $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
                   'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
-select is((select version from public.module_versions where module = 'foundation'), '0.5.0',
-          'module_versions: foundation is 0.4.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check)');
+select is((select version from public.module_versions where module = 'foundation'), '0.6.0',
+          'module_versions: foundation is 0.6.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check, 0.6.0 the person check)');
 
 -- ---------------------------------------------------------------- foundation_current_client_id
 
@@ -136,6 +136,43 @@ set local role service_role;
 select is(pg_temp.office_admin('service key'), 'service key: office false, admin false',
           'the service key (our side): neither (it is not a person in a business)');
 select pg_temp.sign_out();
+-- ---------------------------------------------------------------- the one person check (SPEC "A person approves", Derek 2026-12-12)
+
+create function pg_temp.as_caller(role text, claims jsonb) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', claims::text, true);
+  execute format('set local role %I', role);
+end $$;
+
+select pg_temp.as_caller('authenticated', '{"sub": "d1000000-0000-4000-8000-000000000002", "role": "authenticated"}');
+select is(public.foundation_caller_is_person(), true, 'Priya signed in (no agent mark): a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('authenticated', '{"sub": "d1000000-0000-4000-8000-000000000002", "role": "authenticated", "hbs_agent": true}');
+select is(public.foundation_caller_is_person(), false, 'Priya''s token with the agent mark at the top level: not a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('authenticated', '{"sub": "d1000000-0000-4000-8000-000000000002", "role": "authenticated", "app_metadata": {"hbs_agent": true}}');
+select is(public.foundation_caller_is_person(), false, 'Priya''s token with the agent mark in app_metadata: not a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('authenticated', '{"sub": "d1000000-0000-4000-8000-000000000002", "role": "authenticated", "hbs_agent": false, "app_metadata": {"hbs_agent": false}}');
+select is(public.foundation_caller_is_person(), true, 'the agent mark set to false: still a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('anon', '{"role": "anon"}');
+select is(public.foundation_caller_is_person(), false, 'anonymous: not a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('authenticated', '{"role": "authenticated"}');
+select is(public.foundation_caller_is_person(), false, 'authenticated with no user id: not a person');
+select pg_temp.sign_out();
+
+select pg_temp.as_caller('service_role', '{"role": "service_role"}');
+select is(public.foundation_caller_is_person(), false, 'the service key (our side): not a person');
+select pg_temp.sign_out();
+
+select is(public.foundation_caller_is_person(), false, 'postgres with no token (migrations, our side): not a person');
 -- ---------------------------------------------------------------- the fixed lists are read-only
 
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d1');
