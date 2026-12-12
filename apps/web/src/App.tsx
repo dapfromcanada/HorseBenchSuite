@@ -1,15 +1,16 @@
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
-import { JobsRoutes } from "@modules/jobs/ui";
+import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
 import { MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
-import { useMemo, type ReactNode } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { buildMenu, type MyModule } from "@/components/app/menu";
+import { getSnapshot, subscribe } from "@/lib/offline/store";
 import { setupUnfinished, useSession } from "@/lib/session";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
@@ -41,6 +42,24 @@ import { SignIn } from "@/pages/SignIn";
  */
 const MODULE_HOMES: Readonly<Record<string, string>> = { customers: CUSTOMERS_ROUTE };
 
+/**
+ * With no signal (or the app opened offline), Jobs opens My jobs: the office list needs the
+ * server, and My jobs works from the tablet (exploratory pass 2026-12-12, E5).
+ */
+const OFFLINE_HOMES: Readonly<Record<string, string>> = { ...MODULE_HOMES, jobs: jobsPaths.tablet };
+
+/**
+ * Signed out, any address goes to Sign in and remembers where it was going; after sign-in the app
+ * opens that address (E15). Only an address inside the app ("/..." but not "//..."); anything else,
+ * Sign in itself, or none: Home.
+ */
+type CameFrom = { from?: unknown } | null;
+function afterSignIn(state: unknown): string {
+  const from = (state as CameFrom)?.from;
+  if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//") || from.startsWith("/sign-in")) return "/";
+  return from;
+}
+
 /** A module's screens, only while it is on for this business. */
 function WhenOn({ modules, code, children }: { modules: readonly MyModule[]; code: string; children: ReactNode }) {
   return modules.some((m) => m.code === code) ? children : <Navigate to="/" replace />;
@@ -50,8 +69,14 @@ export function App() {
   const navigate = useNavigate();
   const signedIn = state.status === "signed-in" ? state : null;
   const isAdmin = signedIn?.me.role === "owner";
+  const location = useLocation();
+  const deviceOnline = useSyncExternalStore(subscribe, () => getSnapshot().online);
+  const offline = Boolean(signedIn?.offline) || !deviceOnline;
   // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
-  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES), [signedIn?.modules, isAdmin]);
+  const menu = useMemo(
+    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES),
+    [signedIn?.modules, isAdmin, offline],
+  );
 
   if (state.status === "loading") {
     return (
@@ -72,7 +97,7 @@ export function App() {
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/set-password" element={<SetPassword />} />
-          <Route path="*" element={<Navigate to="/sign-in" replace />} />
+          <Route path="*" element={<Navigate to="/sign-in" replace state={{ from: `${location.pathname}${location.search}` }} />} />
         </Routes>
       </SignedOutFrame>
     );
@@ -83,6 +108,7 @@ export function App() {
     <AppFrame user={me} menu={menu}>
       <Routes>
         <Route path="/" element={<Home me={me} unfinished={setupUnfinished(setup)} onSignOut={signOut} />} />
+        <Route path="/sign-in" element={<Navigate to={afterSignIn(location.state)} replace />} />
         <Route path="/setup" element={<SetupList steps={setup} isAdmin={isAdmin} />} />
         {/* Foundation's screen; it refuses non-admins itself, and the database is the real lock. */}
         <Route
