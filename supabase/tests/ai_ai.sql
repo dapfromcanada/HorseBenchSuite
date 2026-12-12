@@ -70,8 +70,12 @@ select ok((select not core and not built and name = 'Ask' from public.modules wh
           'ai is an add-on named "Ask" (the menu word), not marked built yet (slice o)');
 select is((select version from public.module_versions where module = 'ai'), '0.1.0', 'module_versions: ai 0.1.0');
 select results_eq($$select title, required, after, screen, add_on from public.setup_steps where module = 'ai'$$,
-                  $$values ('Ask'::text, false, '{}'::text[], '/m/ai'::text, true)$$,
-                  'setup step: not required, after nothing, an add-on');
+                  $$values ('Ask'::text, false, array['foundation', 'inventory', 'jobs', 'money']::text[], '/m/ai'::text, true)$$,
+                  'setup step: not required, after every required step, an add-on');
+select is((select module from public.setup_steps st
+           where st.required and not (st.module = any (array['foundation', 'inventory', 'jobs', 'money']))
+           limit 1), null,
+          'every required step is in Ask''s after list (a new required step must be added there)');
 
 -- ---------------------------------------------------------------- tables and rights
 
@@ -322,6 +326,8 @@ select results_eq($$select done, missing from public.ai_setup_status()$$, $$valu
                   'Grand River: AI on with an allowance: done');
 select results_eq($$select done, required from public.foundation_setup_overview() where module = 'ai'$$,
                   $$values (true, false)$$, 'Grand River''s setup list shows Ask done, not required');
+select is((select module from public.foundation_setup_overview() order by step_no desc limit 1), 'ai',
+          'Ask is the last step in Grand River''s setup list');
 select pg_temp.sign_out();
 
 -- A brand-new business with the add-on and no allowance row: not done, and asking is refused
