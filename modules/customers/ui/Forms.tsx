@@ -32,8 +32,8 @@ import {
   EMPTY_SITE,
   equipmentRow,
   MESSAGES,
-  problemList,
   PROVINCES,
+  saveProblems,
   siteRow,
   type CustomerFields,
   type EquipmentFields,
@@ -74,10 +74,13 @@ function useFields<T extends Record<string, string>>(initial: T, check: (v: T) =
       onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
       onBlur: () => setTouched((t) => ({ ...t, [k]: true })),
     }),
-    /** On Save: show every field's problem; the list of them, for the error box. */
-    checkAll: () => {
+    /**
+     * On Save: show every field's problem; the list of them, for the error box. `label` says which
+     * record each problem is about when a form has two (Add customer: "Customer: Add a name.").
+     */
+    checkAll: (label: string | null = null) => {
       setTouched(Object.fromEntries(Object.keys(form).map((k) => [k, true])) as Partial<Record<keyof T, boolean>>);
-      return problemList(problems);
+      return saveProblems([[label, problems]]);
     },
   };
 }
@@ -194,7 +197,8 @@ export function CustomerForm() {
   }
 
   const submit = async () => {
-    const problems = [...customer.checkAll(), ...(editing ? [] : site.checkAll())];
+    // Adding: the customer and its first site are both on the form, so each problem says which.
+    const problems = editing ? customer.checkAll() : [...customer.checkAll("Customer"), ...site.checkAll("Site")];
     let newId = customerId ?? "";
     const ok = await save.run(problems, "customer", async () => {
       const c = customerRow(customer.form);
