@@ -103,7 +103,7 @@ export function PersonMenu({ person, business }: { person: Person; business: str
                 <div className="flex flex-col gap-1">
                   <Label htmlFor={id}>{r.name}</Label>
                   <p id={`${id}-note`} className="m-0 text-note text-text-muted">
-                    {menuNote(r)}
+                    {menuNote(r, first)}
                   </p>
                 </div>
               </li>

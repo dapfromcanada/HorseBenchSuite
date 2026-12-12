@@ -217,13 +217,14 @@ const row = (over: Partial<MenuRow>): MenuRow => ({
 });
 
 test("each menu row names its role default, or why it can't change", () => {
-  assert.equal(menuNote(row({})), "Role default: shown.");
-  assert.equal(menuNote(row({ choice: false, shown: false })), "Changed from the role default (shown).");
+  assert.equal(menuNote(row({}), "Tom"), "Role default: shown.");
+  assert.equal(menuNote(row({ choice: false, shown: false }), "Tom"), "Hidden for Tom. Role default: shown.");
+  assert.equal(menuNote(row({ roleDefault: false, choice: true, shown: true }), "Tom"), "Shown for Tom. Role default: hidden.");
   assert.equal(
-    menuNote(row({ moduleCode: "money", roleDefault: false, shown: false, changeable: false, reason: "Money is only for the office." })),
+    menuNote(row({ moduleCode: "money", roleDefault: false, shown: false, changeable: false, reason: "Money is only for the office." }), "Tom"),
     "Money is only for the office.",
   );
-  assert.equal(menuNote(row({ changeable: false, reason: "An admin always sees everything." })), "An admin always sees everything.");
+  assert.equal(menuNote(row({ changeable: false, reason: "An admin always sees everything." }), "Dana"), "An admin always sees everything.");
 });
 
 test("Back to role defaults has work only when a choice is stored", () => {

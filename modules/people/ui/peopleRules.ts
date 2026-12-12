@@ -92,11 +92,15 @@ export type MenuRow = {
   reason: string | null;
 };
 
-/** The line under each tick box: why it can't change, or what the role default is. */
-export function menuNote(row: MenuRow): string {
+/**
+ * The line under each tick box: why it can't change, the role default, or the person's choice and
+ * the default ("Hidden for Tom. Role default: shown."; Derek, 2026-12-12). `first` is the
+ * person's first name, as in the tab's intro.
+ */
+export function menuNote(row: MenuRow, first: string): string {
   if (!row.changeable) return row.reason ?? "";
   const dflt = row.roleDefault ? "shown" : "hidden";
-  return row.choice === null ? `Role default: ${dflt}.` : `Changed from the role default (${dflt}).`;
+  return row.choice === null ? `Role default: ${dflt}.` : `${row.choice ? "Shown" : "Hidden"} for ${first}. Role default: ${dflt}.`;
 }
 
 /** "Back to role defaults" has something to clear only when a choice is stored. */
