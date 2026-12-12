@@ -1,0 +1,50 @@
+# Exploratory test pass: what the agent does
+
+Run at the end of every phase, **after** the Fable outside audit (Derek, 2026-12-12). The scripted
+tests check what someone thought to write down; this pass uses the app like a real person and
+tries to break it.
+
+## Rules
+
+- **Fake test shop only**, on the local app (http://127.0.0.1:3000). Never a live client.
+- **Take the DB lock first** (`mail\db-lock`, create-new only) and hold it for the whole pass;
+  remove it when done. Start from a fresh reset (`apps/web/README.md`, "Run the app locally").
+- **Change no code, test or doc.** You report; the owning module fixes.
+- Never print the test password. It is `HBS_TEST_PASSWORD` in `.agent-copies\shell\.env`.
+- Use the built-in browser. Save screenshots of anything wrong in `mail\overseer\explore-<date>\`.
+
+## Who and where
+
+Do each task as the person it fits, at desktop and phone sizes (tablet for anything a tech does):
+
+| Person | Role | Business |
+| --- | --- | --- |
+| Dana | admin | Grand River |
+| Priya | office | Grand River |
+| Tom | tech | Grand River |
+| Jordan | tech, Customers hidden | Grand River |
+| Olive | admin | Other Shop |
+
+## Tasks (add a row for each phase's new features)
+
+| Phase | Task |
+| --- | --- |
+| 1 | Sign in and out; wrong password; find a customer and a site; add a customer with a site |
+| 2 | Create a job, schedule it to a certified tech, try an uncertified one; as Tom, check out, go offline, do the work, come back, check in |
+| 3 | Put parts on a job, use them on the tablet, check in; make the invoice; change a part price; hide and show a menu item for someone; set up people and certifications |
+| 4 | Ask the shop questions as Dana, Priya and Tom; compare answers with the screens; try to make it show another shop's data or change something; use up the allowance |
+
+For every task also try: back button, refresh mid-form, double-click Save, empty and very long
+input, a person who shouldn't be allowed, Olive looking for Grand River's data.
+
+## What to report
+
+One note in `mail\overseer\` named `<date>-explore-phase<N>.md`. One line per finding:
+
+- **What happened**, step by step, and who was signed in, at which size
+- **Kind:** bug (wrong result, error, data shown that shouldn't be) / blocked wrongly / allowed
+  wrongly / confusing words / layout / slow
+- **Screenshot** file name, if any
+
+The overseer turns each real bug into a failing test first, mails the fix to the owning module,
+and brings wording and layout ideas to Derek.

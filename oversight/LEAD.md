@@ -37,6 +37,10 @@ the folder the session was opened in, and no `OPS_MODULE` set. Read this file fi
    audit" with the scope and known open items (Derek, 2026-12-12; this replaces 2026-12-10's
    "Derek starts it"). When its note arrives, check each finding, log it in `AUDIT_LOG.md`, and
    bring Derek the decisions.
+   After the audit, run an **exploratory test pass**: a session that uses the app in a browser
+   on the fake shop as admin, office and tech and tries to break it, following
+   `oversight/EXPLORE_CHECKLIST.md` (Derek, 2026-12-12). Add the phase's new tasks to that list
+   first. Each real bug becomes a failing test, then a fix by its module.
 
 ## What the overseer may change itself
 
