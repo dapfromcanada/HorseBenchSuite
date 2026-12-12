@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use · **Last verified against code:** people/phase1, 2026-12-05 commit (tests count from the shop's date)
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (foundation's office check)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -30,7 +30,9 @@ Also: `foundation_register_module('people', 'People', true, '{}')`, `module_vers
 | --- | --- | --- |
 | `users` (inside its own triggers and the check, through the row rules) | foundation | same business, person's name in messages, who may edit, active or not |
 | `foundation_user_v1`, `foundation_client_v1` | foundation | screens: the people list; the business's time zone for "today" |
+| `foundation_caller_is_office()` | foundation | who may change the matrix (`people_caller_can_edit()`; foundation's one list, no role list of people's own) |
 | `foundation_current_client_id()`, `foundation_module_is_on('people')`, `foundation_protect_table`, `foundation_audit`, `foundation_register_module`, `foundation_register_setup_step` | foundation | the wall, "off means off", audit, registration |
+| `foundation_person_menu(user_id)`, `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)` | foundation | the Person page's Menu tab (admin only; foundation checks admin and same business) |
 
 ## What it offers other modules
 
@@ -49,7 +51,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 
 | Rule | Where | Test |
 | --- | --- | --- |
-| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger | `rules.sql` |
+| Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160200_people_office_check.sql`) | `rules.sql` |
 | People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
 | Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
 | Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
@@ -90,6 +92,7 @@ StatusBadge: Valid / In use / Active green (`done`); Expires soon / Invited / Tu
 | Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today; Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
 | Add certification type `/m/people/certifications/add` | Form | `Certifications.tsx` |
 | Training matrix `/m/people/matrix`: person × kind cells; cards on touch; "Show only expired or expiring" | List | `PeopleScreens.tsx` |
+| Person page tab "Menu" (admins only; office and techs don't get the tab): "Choose what Tom sees in the menu. This only tidies the menu: it doesn't give or take away access to anything." (for an admin: "Dana is an admin, so their menu always shows everything that's turned on."); one tick box per module on and built (from `foundation_person_menu`), shown at once and saved (put back from the database if refused); under each "Role default: shown.", or after a change "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek, 2026-12-12), or the reason it can't change ("An admin always sees everything.", "Money is only for the office."); "Back to role defaults" (off when no choice is stored; not shown for an admin); refusals in foundation's words (codes `MENU-LOAD`, `MENU-SET`, `MENU-RESET`, `-REFUSED`) | Detail tab | `PersonMenu.tsx` |
 
 A tech sees only their own row and page, read-only. Shell wires the route and owns the
 Playwright tests (`modules.spec.ts`) and screenshots.
@@ -112,11 +115,16 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-05: Phase 1 slice (f): tables, rules, `people_missing_certifications`, views, setup
   step, version 0.1.0, screens in `ui/`; `check.sql`, `rules.sql`, `setup.sql`,
   `people_rules.test.ts` (pgTAP 667 run, 664 passed: the 3 failures are foundation's tests above)
-- 2026-12-05: shared parts: Expired red (danger), Archived plain (
-eutral), Delete a person's
+- 2026-12-05: shared parts: Expired red (danger), Archived plain (neutral), Delete a person's
   certification with the shared ConfirmDialog; the UNTIL THE SEED HAS THEM test rows taken out
 - 2026-12-05: Person page moved to the shared DetailPage (side panel: role, certification count;
   one tab, Certifications)
 - 2026-12-05: `rules.sql`'s people_settings tests pass with or without the seed's settings rows
 - 2026-12-05: `check.sql` and `rules.sql` count from the shop's date (`pg_temp.shop_day()`), not UTC's
 - 2026-12-10: `ui/tsconfig.check.json` saved as UTF-8 without a byte-order mark (shell's encoding check)
+- 2026-12-10: Menu per person: Person page tab "Menu" for admins (`PersonMenu.tsx`), on
+  foundation's `foundation_person_menu` / `_set_` / `_reset_`; rules `canSetMenu`, `menuNote`,
+  `hasMenuChoices`, `MENU_MESSAGES` (word for word foundation's migration) with tests
+- 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
+- 2026-12-10: office-check migration renamed to `20261212160200_people_office_check.sql` (its first timestamp clashed with jobs' and inventory's; timestamps are unique across modules)
+- 2026-12-12: Menu tab: a changed row reads "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek's approval, with this wording)
