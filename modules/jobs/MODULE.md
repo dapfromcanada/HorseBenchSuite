@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, office-check commit (2026-12-10)
+**Version:** 0.4.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/own-only`, own-packets commit (2026-12-12)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -81,6 +81,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 
 | Rule | Where | Test |
 | --- | --- | --- |
+| A tech reads only their own check-outs and packets; office and admin read everyone's in their business (outside audit C3) | restrictive row rule `jobs_own_packets` on `job_checkouts` (also through `jobs_checkout_v1`) | `own_packets.sql` |
 | Only an active admin or office person changes jobs, job types, their certifications, the next number (`jobs_caller_can_change` asks foundation's `foundation_caller_is_office()`; migration `20261212160000_jobs_office_check.sql`) | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
 | A job needs customer, site, job type, description ("Choose a customer." ...) | `jobs_rules` | `rules.sql` |
 | The place fits (customers' words), checked on insert and when the place changes | `customers_check_place`; our side also checks the customer's business | `rules.sql` |
@@ -196,3 +197,4 @@ each message is word for word in the migration).
 - 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
 - 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
+- 2026-12-12: outside audit C3 (Derek: own only): restrictive read rule `jobs_own_packets` on `job_checkouts`: an app user reads a check-out (and its packet) only if it's theirs or `foundation_caller_is_office()`; covers `jobs_checkout_v1` too; test `own_packets.sql`; version 0.4.1 (`setup.sql`'s version line follows)
