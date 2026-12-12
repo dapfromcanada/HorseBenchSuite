@@ -2075,6 +2075,9 @@ isOneToOne: false
 "foundation_caller_is_owner":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"foundation_caller_is_person":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "foundation_check_new_person":
 { Args: { "auth_id": string,"email": string }; Returns: undefined
                            },

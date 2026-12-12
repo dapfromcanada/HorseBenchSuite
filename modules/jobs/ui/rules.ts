@@ -279,6 +279,29 @@ export function checkFinish(doneOn: string, today: string): string | null {
   if (doneOn > today) return MESSAGES.futureDone;
   return null;
 }
+
+// ---------------------------------------------------------------- Photos on the tablet (audit C4)
+
+/** Derek, 2026-12-12 (outside audit C4): job photos are pictures only, at most 10 MB each. */
+export const PHOTO_WORDS = {
+  notAllowed: "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB.",
+} as const;
+/** The job-photos bucket's own limit (migration 20261212171200): 10 x 1024 x 1024 bytes. */
+export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic", "image/webp"];
+const PHOTO_ENDINGS = /\.(jpe?g|png|heic|webp)$/i;
+
+/**
+ * Checked before a photo is saved on the tablet: a picture the bucket takes (JPEG, PNG, HEIC or
+ * WebP) and at most 10 MB. Some devices give a HEIC photo no type, so with no type the file's
+ * ending counts; a type that isn't one of the four is refused whatever the ending says.
+ */
+export function checkPhoto(file: { type: string; size: number; name?: string }): string | null {
+  const type = file.type.toLowerCase();
+  const picture = type ? PHOTO_TYPES.includes(type) : PHOTO_ENDINGS.test(file.name ?? "");
+  if (!picture || file.size <= 0 || file.size > PHOTO_MAX_BYTES) return PHOTO_WORDS.notAllowed;
+  return null;
+}
 // ---------------------------------------------------------------- Parts on the tablet (Phase 3)
 
 /**

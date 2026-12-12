@@ -139,3 +139,4 @@ None right now. Answered (Derek, 2026-12-05): equipment at sites is core, for ev
 - 2026-12-05: rule added, "Sites stay with their customer" (Derek): the customers session found
   that moving a site would carry its machines to another customer, which "Machines stay with
   their customer" forbids. Already built and tested in `9545994`
+- 2026-12-12: customer, site and equipment names are at most 100 characters (form, database, import): "Keep the name to 100 characters or fewer." A phone, when given, has 10 to 15 digits and may use + ( ) . - spaces and an extension: "Phone looks like 519-555-0123." Add customer's error box names which part: "Customer: Add a name. Site: Add a name."; import rows say Customer:, Site: or Equipment:. Long names wrap. (Derek, exploratory pass E10/E14, words approved 2026-12-12.)
