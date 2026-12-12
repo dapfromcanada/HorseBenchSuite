@@ -16,9 +16,9 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | Finding | What | Owner | State |
 | --- | --- | --- | --- |
 | C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
-| C2 | Only invoice approval checks "a person approves" | Derek, then modules | Derek to decide (before Phase 4 agents write) |
-| C3 | A tech reads others' certifications, emails, packets from the tables | Derek, then people, jobs, foundation | Derek to decide |
-| C4 | Photo folder takes any file type and size | Derek, then jobs | Derek to decide (limit) |
+| C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation building |
+| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); tasks mailed |
+| C4 | Photo folder takes any file type and size | jobs | decided 2026-12-12 (pictures, 10 MB); task mailed |
 | C5 | No check stops a private role list coming back | overseer | open |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | open |
 | C8 | Backoffice copy 245 commits behind, old guard | overseer | update before its next task |
