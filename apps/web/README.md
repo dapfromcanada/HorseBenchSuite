@@ -33,10 +33,14 @@ active. Contact HorseBenchSuite."
 ## Menu, Setup and module screens
 
 - **The menu** is built after sign-in from `foundation_my_modules()` (`src/components/app/menu.ts`):
-  Home, Setup (admins), then one item per module that is on, with the database's name and order.
-  There is no fixed module list in the app. One named exception: foundation (always on) gets no
-  item and no `/m/` page (Derek, 2026-12-05); Business details is reached from Setup. Each module item opens `/m/<code>`; until a module has
-  screens, that page says it isn't built yet. A module whose list lives elsewhere is named in
+  Home, Setup (admins), then one item per row the database marks `in_menu`, with its name and
+  order (Menu per person, Derek 2026-12-10). The database decides `in_menu`: role defaults (Money
+  isn't offered to a tech), the admin's choices for that person, modules that are off or not built
+  yet (Reports), and foundation, which never gets an item. There is no fixed module list and no
+  role rule in the app. The menu is tidiness, not a lock: every module that's on, except
+  foundation, still has its `/m/<code>` page and routes (`pageModules`, `WhenOn`), so a hidden
+  module opens from a link. Business details is reached from Setup. Until a module has screens,
+  its page says it isn't built yet. A module whose list lives elsewhere is named in
   `MODULE_HOMES` in `App.tsx` (customers: `/customers`): it changes only where the item goes,
   never which items show. On touch the bottom bar shows 4 items and "More".
 - **Where you are:** an item stays marked on every page under its address (`/m/people/person/x`
@@ -107,8 +111,8 @@ Emails (reset links) arrive in the local mail catcher: http://127.0.0.1:54324.
 | Command | What |
 | --- | --- |
 | `npm run build` | Lint (including the raw-colour rule), type check, production build |
-| `npm run lint` | ESLint + `hbs/no-raw-styles` (`eslint-rules/`) + `scripts/check-css.mjs` |
-| `npm run test:lint-rule` | Tests for the raw-colour rule |
+| `npm run lint` | ESLint + `hbs/no-raw-styles` (`eslint-rules/`) + `scripts/check-css.mjs` + `scripts/check-encoding.mjs` (no BOM or garbled text in `src/` or `modules/*/ui/`) |
+| `npm run test:lint-rule` | Tests for the raw-colour rule and the encoding check |
 | `npm run typecheck` | TypeScript only |
 | `npm run storybook` / `npm run build-storybook` | Component catalog: every story in light and dark |
 | `npm run test:screens` | Screenshot tests: 4 screens × desktop, tablet, phone × light, dark |
@@ -118,6 +122,18 @@ Emails (reset links) arrive in the local mail catcher: http://127.0.0.1:54324.
 
 Approved screenshots live in `tests/screens.spec.ts-snapshots/`. Update them only on purpose
 (`npx playwright test --project=screens-desktop --update-snapshots`) and say so in the report.
+New or changed images need Derek's OK first (through the overseer); install exactly the approved
+files, byte for byte.
+
+**A test stops at its first failed image.** Some tests take two (Part, then its History tab;
+Import parts, then the preview). When a change hits both, the second never gets compared until
+the first matches, so it shows up a round later (2026-12-12: 74 images, then 4 more). Before
+sending a set of changed images, put the new ones into a scratch copy of the snapshots, rerun
+the screen tests, and add anything that still fails.
+
+**Write files with Python, Node or the editor, not Windows PowerShell 5.1.** Its `Get-Content`
+reads UTF-8 as Windows-1252 and `Set-Content -Encoding utf8` adds a BOM, which garbled
+"Loading…" in 2026-12-10; `npm run lint` now catches it.
 
 ## Where things are
 

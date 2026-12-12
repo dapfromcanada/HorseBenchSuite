@@ -51,8 +51,7 @@ export function App() {
   const signedIn = state.status === "signed-in" ? state : null;
   const isAdmin = signedIn?.me.role === "owner";
   // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
-  const role = signedIn?.me.role ?? null;
-  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES, role), [signedIn?.modules, isAdmin, role]);
+  const menu = useMemo(() => buildMenu(signedIn?.modules ?? [], isAdmin, MODULE_HOMES), [signedIn?.modules, isAdmin]);
 
   if (state.status === "loading") {
     return (

@@ -3,28 +3,30 @@ import { Blocks, House, ListChecks, type LucideIcon } from "lucide-react";
 /**
  * The menu: the same items, order and words on every device (GUI_Standards.md §6).
  *
- * Built after sign-in (modules/foundation/SPEC.md, "Screens"): Home, then Setup for an admin,
- * then ONE ITEM PER MODULE THAT IS ON, straight from foundation_my_modules() (its `name` and its
- * order: core first, then by name). Never a fixed list of modules in the app: a module that is
- * off has no item, and a new module appears without an app change.
+ * Built after sign-in (modules/foundation/SPEC.md, "Screens" and "Menu per person", Derek
+ * 2026-12-10): Home, then Setup for an admin, then ONE ITEM PER MODULE WHOSE `in_menu` IS TRUE,
+ * straight from foundation_my_modules() (its `name` and its order: core first, then by name).
+ * Never a fixed list of modules in the app, and no rule about roles here: the database decides
+ * `in_menu` from the role defaults (Money not offered to a tech), the admin's choices for that
+ * person, modules not built yet (Reports) and modules that are off. Foundation's own row is never
+ * in the menu either.
  *
- * One named exception (SPEC.md, Menu row, 2026-12-05): foundation is always on but gets no menu
- * item. It is the behind-the-scenes part; its Business details screen is reached from the Setup
- * list. This is a rule about one module, not a list of what to show.
+ * The menu is tidiness, not a lock: a module that's on but hidden from someone's menu still opens
+ * from a link (its page and routes check "on for the business", not `in_menu`), and the database
+ * still decides what data they see.
  *
- * A second named exception (Derek, DECISIONS 2026-12-10, finding 62): Money has no item for a tech.
- * The database shows a tech no invoices, so the item only opened an empty page. A tech who opens
- * a money address anyway gets money's own "Only the office can see invoices.". Also a rule about
- * one module and one role, not a list of what to show; the database has no "roles" per module.
- *
- * Each module item opens `/m/<code>`, the module's own page. Until a module has screens that
- * page says it isn't built yet. Every module item has the same icon: the database names no icon,
- * and a list of icons by module code would be a fixed list.
+ * Each module item opens `/m/<code>`, the module's own page, or its home in `homes`. Every module
+ * item has the same icon: the database names no icon, and a list of icons by module code would be
+ * a fixed list.
  */
 export type MenuItem = { label: string; to: string; icon: LucideIcon };
 
-/** One row of foundation_my_modules(). */
-export type MyModule = { code: string; name: string; core: boolean };
+/**
+ * One row of foundation_my_modules(). `in_menu` can be missing only in a signed-in person saved
+ * on this device before Menu per person; that row is treated as shown (except foundation) until
+ * the next online sign-in replaces it.
+ */
+export type MyModule = { code: string; name: string; core: boolean; in_menu?: boolean };
 
 export const HOME_ITEM: MenuItem = { label: "Home", to: "/", icon: House };
 export const SETUP_ITEM: MenuItem = { label: "Setup", to: "/setup", icon: ListChecks };
@@ -32,18 +34,17 @@ export const SETUP_ITEM: MenuItem = { label: "Setup", to: "/setup", icon: ListCh
 /** The module that is always on but has no menu item and no page of its own. */
 export const BEHIND_THE_SCENES_MODULE = "foundation";
 
-/** Money: only the office (Admin and office) has its menu item; a tech's has none. */
-export const OFFICE_ONLY_MODULE = "money";
-export const TECH_ROLE = "tech";
+/** The modules that get a menu item: those foundation_my_modules() marks `in_menu`, in its order. */
+export function menuModules(modules: readonly MyModule[]): MyModule[] {
+  return modules.filter((m) => m.in_menu ?? m.code !== BEHIND_THE_SCENES_MODULE);
+}
 
 /**
- * The modules that get a menu item: every one that's on, in its order, except foundation, and
- * except money for a tech. `role` is the person's role code (owner, office, tech).
+ * The modules that have a page at /m/<code>: every one that's on for the business, except
+ * foundation, whether or not it's in this person's menu.
  */
-export function menuModules(modules: readonly MyModule[], role: string | null = null): MyModule[] {
-  return modules.filter(
-    (m) => m.code !== BEHIND_THE_SCENES_MODULE && !(m.code === OFFICE_ONLY_MODULE && role === TECH_ROLE),
-  );
+export function pageModules(modules: readonly MyModule[]): MyModule[] {
+  return modules.filter((m) => m.code !== BEHIND_THE_SCENES_MODULE);
 }
 
 export function modulePath(code: string): string {
@@ -59,12 +60,11 @@ export function buildMenu(
   modules: readonly MyModule[],
   isAdmin: boolean,
   homes: Readonly<Record<string, string>> = {},
-  role: string | null = null,
 ): MenuItem[] {
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
-    ...menuModules(modules, role).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
+    ...menuModules(modules).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
   ];
 }
 

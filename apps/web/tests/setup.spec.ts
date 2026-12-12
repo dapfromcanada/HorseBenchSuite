@@ -22,15 +22,17 @@ test.describe.configure({ mode: "serial" });
 const ADMIN_ONLY = "Only an admin can change business details. Ask your admin.";
 const SETUP_ADMIN_ONLY = "Only an admin can see the setup list. Ask your admin.";
 const STILL_SETTING_UP = "Your admin is still setting up the business.";
-// A tech (Derek, DECISIONS 2026-12-10, finding 62: no Money item for a tech).
+// A tech (Derek, DECISIONS 2026-12-10, finding 62: no Money item for a tech). Since Menu per person
+// (foundation SPEC, 2026-12-10) the database says so: Money's in_menu is false for a tech.
 const TOM = "tom.kowalczyk@grandriver.test";
 const OFFICE_ONLY = "Only the office can see invoices.";
 
-/** A tech's menu: everything foundation_my_modules() gives, less foundation and Money. */
+/** A tech's menu: what foundation_my_modules() marks in_menu, which leaves out Money. */
 async function techModules(email: string): Promise<string[]> {
   const rows = await myModuleRows(email);
-  expect(rows.map((m) => m.code)).toContain("money"); // on for the business: the menu leaves it out
-  return rows.filter((m) => m.code !== "foundation" && m.code !== "money").map((m) => m.name);
+  expect(rows.map((m) => m.code)).toContain("money"); // on for the business: in_menu leaves it out
+  expect(rows.find((m) => m.code === "money")?.in_menu).toBe(false);
+  return rows.filter((m) => m.in_menu).map((m) => m.name);
 }
 
 async function signIn(page: Page, email: string) {
@@ -53,29 +55,30 @@ async function menuWords(page: Page): Promise<string[]> {
 }
 
 /** What foundation_my_modules() gives this person, in its order. */
-async function myModuleRows(email: string): Promise<{ code: string; name: string }[]> {
+async function myModuleRows(email: string): Promise<{ code: string; name: string; in_menu: boolean }[]> {
   const token = await tokenFor(email, testPassword());
   const r = await api("/rest/v1/rpc/foundation_my_modules", { method: "POST", bearer: token, body: {} });
   expect(r.status).toBe(200);
-  return r.body as { code: string; name: string }[];
+  return r.body as { code: string; name: string; in_menu: boolean }[];
 }
 
 /**
- * The module items this person's menu should show: foundation_my_modules() in its order, except
- * foundation itself (SPEC.md, Menu row, 2026-12-05: it gets no menu item). Checks that foundation
- * IS on, so the menu leaving it out is the rule and not a missing row.
+ * The module items this person's menu should show: the rows foundation_my_modules() marks in_menu,
+ * in its order (Menu per person, foundation SPEC 2026-12-10). Checks that foundation IS on and not
+ * in_menu (SPEC.md, Menu row, 2026-12-05: it gets no menu item), so the menu leaving it out is the
+ * rule and not a missing row.
  */
 async function myModules(email: string): Promise<string[]> {
   const rows = await myModuleRows(email);
-  expect(rows.map((m) => m.code)).toContain("foundation");
-  return rows.filter((m) => m.code !== "foundation").map((m) => m.name);
+  expect(rows.find((m) => m.code === "foundation")?.in_menu).toBe(false);
+  return rows.filter((m) => m.in_menu).map((m) => m.name);
 }
 
 test("Dana's menu is Home, Setup, then exactly her business's modules from the database", async ({ page }) => {
   const modules = await myModules(PEOPLE.dana.email);
   expect(modules).toContain("Parts"); // inventory's shop-facing name (DECISIONS 2026-12-09)
-  expect(modules).toContain("Reports");
-  expect(modules).toHaveLength(7); // six core + inventory + reports (the seed), less foundation
+  expect(modules).not.toContain("Reports"); // on, but not built yet: in no one's menu (2026-12-10)
+  expect(modules).toHaveLength(6); // six core + inventory (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...modules]);
@@ -83,10 +86,10 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   await expect(page.getByTestId("home-setup")).toHaveCount(0);
 
   // A module item opens that module's page: Parts is inventory's list (slice (l)); a module with
-  // no screens yet (Reports) says so; a module that is off has no page.
+  // no screens yet (Reports, opened by its address) says so; a module that is off has no page.
   await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Parts" }).click();
   await expect(page.getByTestId("screen-parts")).toBeVisible();
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Reports" }).click();
+  await page.goto("/m/reports");
   await expect(page.getByTestId("screen-module")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
   await expect(page.getByText("This part of HorseBenchSuite isn't built yet.")).toBeVisible();
@@ -137,7 +140,7 @@ test("Foundation has no menu item; the other items still come from foundation_my
   await signIn(page, PEOPLE.dana.email);
   const words = await menuWords(page);
   expect(words).not.toContain("Foundation");
-  expect(words).toEqual(["Home", "Setup", ...rows.filter((m) => m.code !== "foundation").map((m) => m.name)]);
+  expect(words).toEqual(["Home", "Setup", ...rows.filter((m) => m.in_menu).map((m) => m.name)]);
   // No page of its own either; Business details is reached from the Setup list.
   await page.goto("/m/foundation");
   await expect(page.getByTestId("screen-home")).toBeVisible();
@@ -213,8 +216,8 @@ test.describe("touch", () => {
     await bar.getByRole("button", { name: "More" }).click();
     await expect(page.getByTestId("menu-more")).toBeVisible();
     expect((await page.getByTestId("menu-more").getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(all.slice(4));
-    await page.getByTestId("menu-more").getByRole("link", { name: "Reports" }).click();
-    await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
+    await page.getByTestId("menu-more").getByRole("link", { name: "Parts" }).click();
+    await expect(page.getByTestId("screen-parts")).toBeVisible();
     await expect(page.getByTestId("menu-more")).toHaveCount(0);
   });
 
