@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/own-only`, own-packets commit (2026-12-12)
+**Version:** 0.4.2 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/own-only`, photo-limits commit (2026-12-12)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -82,6 +82,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 | Rule | Where | Test |
 | --- | --- | --- |
 | A tech reads only their own check-outs and packets; office and admin read everyone's in their business (outside audit C3) | restrictive row rule `jobs_own_packets` on `job_checkouts` (also through `jobs_checkout_v1`) | `own_packets.sql` |
+| Job photos are pictures only (JPEG, PNG, HEIC, WebP), at most 10 MB each (outside audit C4); the tablet refuses others before saving with "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB." | bucket `job-photos` `allowed_mime_types` and `file_size_limit` (10485760), migration `20261212171200_jobs_photo_limits.sql`; `checkPhoto` in `rules.ts`, used by the tablet's Take photo | `photo_limits.sql`, `tests/test_photo_limits.py` (uploads as Tom through the API), `rules.test.ts` |
 | Only an active admin or office person changes jobs, job types, their certifications, the next number (`jobs_caller_can_change` asks foundation's `foundation_caller_is_office()`; migration `20261212160000_jobs_office_check.sql`) | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
 | A job needs customer, site, job type, description ("Choose a customer." ...) | `jobs_rules` | `rules.sql` |
 | The place fits (customers' words), checked on insert and when the place changes | `customers_check_place`; our side also checks the customer's business | `rules.sql` |
@@ -198,3 +199,4 @@ each message is word for word in the migration).
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
 - 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
 - 2026-12-12: outside audit C3 (Derek: own only): restrictive read rule `jobs_own_packets` on `job_checkouts`: an app user reads a check-out (and its packet) only if it's theirs or `foundation_caller_is_office()`; covers `jobs_checkout_v1` too; test `own_packets.sql`; version 0.4.1 (`setup.sql`'s version line follows)
+- 2026-12-12: outside audit C4 (Derek: pictures only, up to 10 MB): the `job-photos` bucket gets `allowed_mime_types` (JPEG, PNG, HEIC, WebP) and `file_size_limit` 10 MB; the tablet's Take photo checks the same first (`checkPhoto`) and shows Derek's sentence; its picker offers only those types; tests `photo_limits.sql`, `test_photo_limits.py`, `rules.test.ts`; version 0.4.2
