@@ -5,7 +5,7 @@ Phase 2 database part built (slice i, merged): recall, and the schedule frozen w
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page (placed by jobs; its Playwright tests asked of shell). Version
 stays 0.2.0 (the SPEC's Phase 2 number; no database change in slice j) ·
-**Last verified against code:** scheduling/phase2, 2026-12-07 (see the commit)
+**Last verified against code:** scheduling/phase2, 2026-12-12 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -107,3 +107,6 @@ migration's).
 - 2026-12-07: Phase 2 screens (slice j): Schedule list and form read `scheduling_assignment_v2`;
   "Out" badge; Move refused while out; `RecallDialog` exported for jobs' Job page; Node tests for
   the recall words (and the word-for-word check now reads both migrations)
+- 2026-12-12: outside audit B7: `scheduling_caller_can_change()` now asks foundation's
+  `foundation_caller_is_office()` instead of its own role list (migration
+  `20261212160300_scheduling_office_check.sql`); same people, same answers
