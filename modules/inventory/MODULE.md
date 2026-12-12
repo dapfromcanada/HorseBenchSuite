@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.1.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
+**Version:** 0.2.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -51,9 +51,9 @@ allocation: anything used beyond it is first allocated automatically.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `inventory_item_v1` (runs as its owner; own business; `cost_cents` office only, `price_cents` by the switch, else null) | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
-| `inventory_job_parts_v1` (runs as its owner; own business; `price_cents` by the switch) | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
-| `inventory_move_v1` (runs as its owner; own business; `price_cents` by the switch) | `id`, `item_id`, `kind`, `qty`, `location_id`, `job_id`, `price_cents`, `reason`, `needs_review`, `by_user_id`, `at` | Part page History |
+| `inventory_item_v1` (runs as its owner, security barrier; own business; `cost_cents` office only, `price_cents` by the switch, else null) | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
+| `inventory_job_parts_v1` (runs as its owner, security barrier; own business; `price_cents` by the switch) | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
+| `inventory_move_v1` (runs as its owner, security barrier; own business; `price_cents` by the switch) | `id`, `item_id`, `kind`, `qty`, `location_id`, `job_id`, `price_cents`, `reason`, `needs_review`, `by_user_id`, `at` | Part page History |
 | `inventory_techs_see_prices()` → boolean | the business's switch; anyone in it | Parts setup screen |
 | `inventory_caller_sees_prices()` / `inventory_caller_sees_cost()` → boolean | for the signed-in person | the views; screens may ask |
 | `inventory_set_techs_see_prices(see boolean)` → boolean | admin only; add-on on | Parts setup screen (the switch) |
@@ -64,6 +64,8 @@ allocation: anything used beyond it is first allocated automatically.
 | `inventory_apply_checkin(checkin_id, job_id, lines [{id, item_id, qty}], outcome)` → void | checks every line before saving any; raises 42501 (another business's part/job/line id, or lines with the add-on off: jobs makes the check-in needs review) or 22023/23514 (the whole check-in refused); app roles can't execute it | `jobs_check_in` only, in a savepoint, after saving the check-in row |
 | `inventory_import(rows jsonb, save boolean)` → (`line`, `part_number`, `name`, `problems`) | office, add-on; preview (save false) or all-or-nothing save; opening stock as `receive` moves | Import parts screen |
 | `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
+
+The three views are security barriers (migration 20261212194000; `view_barrier.sql`): a caller's own filter function never sees another business's rows. **Any function that runs as the database (security definer) and reads these views sees every business's rows** (the views show everything to our side): it must check the business first, as `money_draft_from_job` does.
 
 ## Rules it enforces
 
@@ -150,3 +152,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-10: part prices and techs (Derek): `inventory_settings` and the admin switch, column rights on items and moves, the views run as owner and hide numbers by role, `inventory_move_v1` (Part page History), the moves rule reads only unit and number (migration 20261210500000; prices.sql; import.sql reads prices through the view); screens hide the price column when none comes
 - 2026-12-10: prices.sql follows the seed's inventory_settings rows: Otto's check counts only other businesses' rows, Olive updates her seeded row (the rule is unchanged)
 - 2026-12-10: one office check (Derek, audit B7): `inventory_caller_is_office()` and `inventory_caller_is_admin()` now ask foundation's `foundation_caller_is_office/admin()`; cost and price in the views too. The switch's own tech check stays (migration 20261212160100)
+- 2026-12-12: audit C1: the three owner-run views are security barriers (migration 20261212194000; new test `view_barrier.sql`, failed 6 of 7 before); audit C9: module_versions inventory 0.2.0 (setup.sql expects it)
