@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, slice (l) commit (2026-12-09)
+**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, office-check commit (2026-12-10)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -81,7 +81,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 
 | Rule | Where | Test |
 | --- | --- | --- |
-| Only an active admin or office person changes jobs, job types, their certifications, the next number | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
+| Only an active admin or office person changes jobs, job types, their certifications, the next number (`jobs_caller_can_change` asks foundation's `foundation_caller_is_office()`; migration `20261212160000_jobs_office_check.sql`) | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
 | A job needs customer, site, job type, description ("Choose a customer." ...) | `jobs_rules` | `rules.sql` |
 | The place fits (customers' words), checked on insert and when the place changes | `customers_check_place`; our side also checks the customer's business | `rules.sql` |
 | Job type: this business's, not archived ("X is archived. Bring it back first."), on insert or type change | `jobs_rules` | `rules.sql` |
@@ -195,3 +195,4 @@ each message is word for word in the migration).
 - 2026-12-09: slice (l): tablet Parts tab (`TabletParts.tsx`, rules `partRows`, `checkPartQty`, words); Job page places inventory's `JobPartsTab` (inventory/phase3 0d5a791 merged) when inventory is on; merged shell/phase3 524fc2f (store parts API); money's `JobInvoice` placed as the "Invoice" fact (money 5e7a888 merged); finding 61: the Jobs list's search row (and Job types' number row) moved out of the intro's `<p>` into ListPage's `search` slot
 - 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
+- 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
