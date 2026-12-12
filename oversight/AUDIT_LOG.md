@@ -26,7 +26,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | C10 | Housekeeping (encoding check scope, BOM in a probe, three admin checks, old tablet menu) | overseer, foundation, shell | open, low |
 | 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
 | 58-61 | Phase 2 leftovers | see slice (j) | open |
-| jobs | A tech sees every job, not only their own | Derek | not yet raised; fits C3 |
+| jobs | A tech sees every job, not only their own | jobs | decided 2026-12-12: jobs, notes, photos yes; time own only; task mailed |
 | E1 | Office (and maybe admin) can certify themselves | people | decided 2026-12-12 (only a solo shop's Admin); task mailed |
 | E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | request mailed |
 | E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
