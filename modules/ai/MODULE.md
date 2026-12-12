@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.1.0 · **Status:** slice (m) built: database only (no service, no screens yet) ·
-**Last verified against code:** the slice (m) commit on `ai/phase4` (2026-12-12)
+**Last verified against code:** the "Ask goes last in Setup" commit on `ai/phase4` (2026-12-12)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -65,15 +65,18 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail `shell/2026-12-12-ai-seed-slice-m.md` | ai → shell | seed: AI on for Grand River, `ai_settings` 1000 / 0, past questions both shops, the planted note | open |
-| mail `foundation/2026-12-12-ai-isolation-slice-m.md` | ai → foundation | `ai_model_prices`, `ai_catalog` on isolation.sql's "not client data" list | open |
+| mail `shell/2026-12-12-ai-seed-slice-m.md` | ai → shell | seed: AI on for Grand River, `ai_settings` 1000 / 0, past questions both shops, the planted note | done: shell/phase3 `e8a9ba4`, not merged yet |
+| mail `foundation/2026-12-12-ai-isolation-slice-m.md` | ai → foundation | `ai_model_prices`, `ai_catalog` on isolation.sql's "not client data" list | done: foundation/phase4 `5ee78c9`, not merged yet |
 
 ## Known limits
 
-- Words not in the SPEC, waiting for Derek's OK (via the overseer): setup step title "Ask" and
-  its route `/m/ai`; the setup-list line "Your shop has no AI allowance yet."; reusing
+- Words not in the SPEC, approved by Derek 2026-12-12 (docs/DECISIONS.md): setup step title "Ask"
+  and its route `/m/ai`; the setup-list line "Your shop has no AI allowance yet."; reusing
   foundation's "Add-ons are turned on by HorseBenchSuite. Ask us to add it." for app writes to
   `ai_settings`.
+- The "Ask" setup step is optional and comes after every required step (foundation, inventory,
+  jobs, money), so it is last in Setup and can start only once those are done. A new required
+  step must be added to its `after` list; `ai.sql` fails until it is.
 - `ai_usage_by_person` lists only people with questions this month.
 - The allowance can't be changed from the app (SPEC: our side only for now).
 
@@ -81,3 +84,4 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
+- 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
