@@ -15,7 +15,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 
 | Finding | What | Owner | State |
 | --- | --- | --- | --- |
-| C1 | Three Parts views run as owner without `security_barrier` | inventory | request mailed |
+| C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
 | C2 | Only invoice approval checks "a person approves" | Derek, then modules | Derek to decide (before Phase 4 agents write) |
 | C3 | A tech reads others' certifications, emails, packets from the tables | Derek, then people, jobs, foundation | Derek to decide |
 | C4 | Photo folder takes any file type and size | Derek, then jobs | Derek to decide (limit) |
@@ -769,3 +769,4 @@ go-live row `8fe8a0c`; **B7** finished in all six modules (`4683586`, `cfaf148`,
   `supabase/seed/` and `apps/web/eslint-rules/` tests.
 - **C8** backoffice copy: update before its next task (overseer).
 - **C9**, **C10**: open, low; folded into each module's next task.
+- 2026-12-12: **C1 fixed** in inventory `8fa9f0d`: the test failed 6 of 7 before, passes after; overseer run green (pgTAP 2854, Playwright 303, known answer 14/14 real).
