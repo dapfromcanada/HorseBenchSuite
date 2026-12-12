@@ -27,7 +27,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
 | 58-61 | Phase 2 leftovers | see slice (j) | open |
 | jobs | A tech sees every job, not only their own | Derek | not yet raised; fits C3 |
-| E1 | Office (and maybe admin) can certify themselves | Derek, then people | Derek to decide |
+| E1 | Office (and maybe admin) can certify themselves | people | decided 2026-12-12 (only a solo shop's Admin); task mailed |
 | E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | request mailed |
 | E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
 | E4-E5 | Server unreachable but device "online": reload sends the tech to Sign in (wrong code); offline menu can't reach My jobs | shell | request mailed |
