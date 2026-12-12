@@ -62,3 +62,6 @@ with a new line that says what changed.
 - 2026-12-12: Menu from in_menu (shell d1e2d97): Derek approved the 74 desktop images where the unbuilt Reports item leaves the side menu (mail\overseer\menu-in-menu-images\now\; overseer checked every change is only that item).
 - 2026-12-12: 4 more desktop images where Reports leaves the side menu (Part History tab and Import parts preview, light and dark; mail\overseer\menu-in-menu-images-more\now\): Derek approved. Overseer checked the only change is that item.
 - 2026-12-12: Phase 4 starts with "Ask about your shop" (Derek): everyone can ask, answers only from what that person can see; a shop that uses its monthly AI allowance is stopped until next month; fake-shop allowance $10.00; menu word "Ask". Spec `modules/ai/SPEC.md` and the Phase 4 build order approved.
+
+- 2026-12-12: ai words approved (Derek): setup step titled "Ask", linking to /m/ai; setup message "Your shop has no AI allowance yet." when AI is on with no allowance; an app user changing the allowance gets foundation's existing "Add-ons are turned on by HorseBenchSuite. Ask us to add it."
+- 2026-12-12: Grand River has 9 modules once AI is on (Derek: "Yes, update to 9"). Foundation's three tests that expect 8 modules for Grand River now expect 9; the expected answer changed because the fake shop gained the AI add-on, not because it was wrong.

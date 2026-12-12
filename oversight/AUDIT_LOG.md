@@ -9,6 +9,27 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
 
 ---
 
+## Open findings (kept current; details in the dated sections below)
+
+Updated 2026-12-12. Everything not listed here is fixed or decided.
+
+| Finding | What | Owner | State |
+| --- | --- | --- | --- |
+| C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
+| C2 | Only invoice approval checks "a person approves" | Derek, then modules | Derek to decide (before Phase 4 agents write) |
+| C3 | A tech reads others' certifications, emails, packets from the tables | Derek, then people, jobs, foundation | Derek to decide |
+| C4 | Photo folder takes any file type and size | Derek, then jobs | Derek to decide (limit) |
+| C5 | No check stops a private role list coming back | overseer | open |
+| C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | open |
+| C8 | Backoffice copy 245 commits behind, old guard | overseer | update before its next task |
+| C9 | Module versions not bumped by migrations | each module | open, low |
+| C10 | Housekeeping (encoding check scope, BOM in a probe, three admin checks, old tablet menu) | overseer, foundation, shell | open, low |
+| 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
+| 58-61 | Phase 2 leftovers | see slice (j) | open |
+| jobs | A tech sees every job, not only their own | Derek | not yet raised; fits C3 |
+
+---
+
 ## 2026-12-01: first look at the repo
 
 1. **[measured]** The live module guard (`.claude/hooks/module_guard.py`) was an older copy than
@@ -718,3 +739,34 @@ Also found while checking (overseer, 2026-12-10):
     `apps/web/src/App.tsx` in shell's 6b44bb6, and `index.css` already on main from slice (l).
     **Fixed** in shell's 418fdd6 with a check that fails lint and build on BOMs and garbled text;
     inventory's and people's JSON files being fixed.
+
+## Outside audit 2026-12-12 (end of Phase 3, Fable 5.2), checked by the overseer 2026-12-12
+
+Report: `Audit/2026-12-12-audit.md` (local, not in Git), checking main `4b80ddd`. Its full run
+matched the overseer's [measured]: pgTAP 2847, Playwright 303, check_seed 227, probes all pass,
+known answer 14/14 real. No leak between businesses through the app, no wrong OK.
+
+Catch-up the audit asked for (C6): **B4** fixed `05516c0`; **B5** fixed `d50a754`; **B6** decided,
+go-live row `8fe8a0c`; **B7** finished in all six modules (`4683586`, `cfaf148`, `9888511`,
+`08c8007`, `bfe4ce8`, `7731797`). **62** fixed `6b44bb6`; **66** fixed `829533a`.
+
+- **C1** [confirmed by the overseer: `inventory_item_v1` and `inventory_job_parts_v1` run as
+  owner with no `security_barrier`, migration `20261210500000`]. With direct SQL only, a caller's
+  own function can see another business's part numbers and names before the filter, and a
+  function running as the database reads every business's prices. **Request** to inventory:
+  `security_barrier` on the three views, test first.
+- **C2** [confirmed: `money_caller_is_person()` is used only by money]. Voiding, customer changes
+  and schedule changes accept an agent token. **Derek to decide** which actions need a person,
+  before any Phase 4 agent can write.
+- **C3** [measured by the audit]. A tech reads other people's certifications, emails, a menu row
+  and other techs' packets from the tables. **Derek to decide** (with the older jobs finding: a
+  tech sees every job).
+- **C4** [confirmed: bucket `job-photos` created with no size or type limit, `20261209300000`].
+  **Derek to decide** the limit; jobs then builds it.
+- **C5** open (overseer): a `tools/` check for private role lists, as foundation's SPEC asks.
+- **C6** fixed in this commit (catch-up above, open list at the top).
+- **C7** open (overseer): close the "Merge "/"Revert " subject bypass, refuse empty tags, cover
+  `supabase/seed/` and `apps/web/eslint-rules/` tests.
+- **C8** backoffice copy: update before its next task (overseer).
+- **C9**, **C10**: open, low; folded into each module's next task.
+- 2026-12-12: **C1 fixed** in inventory `8fa9f0d`: the test failed 6 of 7 before, passes after; overseer run green (pgTAP 2854, Playwright 303, known answer 14/14 real).
