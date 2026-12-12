@@ -84,4 +84,4 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
-- 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180000_ai_setup_last.sql`; `ai.sql` 237 tests
+- 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
