@@ -7,6 +7,8 @@
 
 export const MESSAGES = {
   changers: "Only an admin or office staff can change jobs.",
+  /** Outside audit C2: an agent's token (the hbs_agent mark) can't change anything here. */
+  person: "A person has to do this.",
   customer: "Choose a customer.",
   site: "Choose a site.",
   jobType: "Choose a job type.",

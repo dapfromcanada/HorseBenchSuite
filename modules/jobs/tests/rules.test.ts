@@ -49,7 +49,8 @@ const MIGRATION =
   readFileSync(new URL("../db/migrations/20261207300000_jobs_phase1.sql", import.meta.url), "utf8") +
   readFileSync(new URL("../db/migrations/20261207300200_jobs_slice_h.sql", import.meta.url), "utf8") +
   readFileSync(new URL("../db/migrations/20261209300000_jobs_phase2.sql", import.meta.url), "utf8") +
-  readFileSync(new URL("../db/migrations/20261209300100_jobs_recall_reason.sql", import.meta.url), "utf8");
+  readFileSync(new URL("../db/migrations/20261209300100_jobs_recall_reason.sql", import.meta.url), "utf8") +
+  readFileSync(new URL("../db/migrations/20261213114500_jobs_person_check.sql", import.meta.url), "utf8");
 const CUSTOMERS = readFileSync(new URL("../../customers/db/migrations/20261207200000_customers_sites_equipment.sql", import.meta.url), "utf8");
 
 /** A message as it is written inside a SQL string ('' for '). */
@@ -277,4 +278,11 @@ test("a photo on the tablet: pictures only (JPEG, PNG, HEIC, WebP), up to 10 MB 
   // The SPEC's words.
   const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
   assert.ok(spec.includes(PHOTO_WORDS.notAllowed), "the SPEC has the same sentence");
+});
+test("C2: an agent's change is refused with the database's sentence, shown as it is", () => {
+  assert.equal(MESSAGES.person, "A person has to do this.");
+  assert.ok(isDatabaseMessage(MESSAGES.person));
+  const sql = readFileSync(new URL("../db/migrations/20261213114500_jobs_person_check.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes("raise exception 'A person has to do this.' using errcode = '42501'"));
+  assert.ok(sql.includes("public.foundation_caller_is_person()"), "asks foundation's one person check");
 });
