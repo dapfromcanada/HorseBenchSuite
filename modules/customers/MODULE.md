@@ -1,6 +1,6 @@
 # MODULE: customers
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/phase2`
+**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/explore-fixes`
 **Owner of:** `customers`, `customer_sites`, `customer_equipment` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -55,6 +55,9 @@ functions); the screens check the same with the same words first.
 | "Add at least one site: where the work happens." | `customers_needs_site` (deferred: checked at the end of the save), `customers_delete('site')` | rules.sql |
 | Province / postal code (foundation's words), tidied like foundation | `customers_sites_rules` | rules.sql, `tests/rules.test.ts` |
 | "Email looks like name@example.com." | `customers_customers_rules` | rules.sql |
+| "Keep the name to 100 characters or fewer." (customer, site, equipment; trimmed first) | `customers_rules_limits` triggers, import previews | `db/tests/limits.sql`, `tests/limits.test.ts` |
+| "Phone looks like 519-555-0123." (empty, or 10 to 15 digits, + ( ) - . spaces, optional "ext 22" / "x22") | `customers_rules_limits` on customers, import preview | limits.sql, limits.test.ts |
+| Add customer's error box says which record: "Customer: Add a name. Site: Add a name." (one-record forms: no label) | `Forms.tsx` via `saveProblems` | limits.test.ts |
 | Place fits; archived takes no new work; "Choose a customer." / "Choose a site." | `customers_check_place` | `db/tests/place.sql` |
 | "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (a stand-in table, and a no-jobs customer the test makes, since every seeded one has jobs) |
 | "Only an admin or office staff can change customers." | every trigger and function | rules.sql, import.sql |
@@ -83,6 +86,7 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 | --- | --- | --- | --- |
 | mail `foundation/2026-12-05-customers-tests-assume-no-modules.md` | customers → foundation | `lockout.sql` 5 and `setup.sql` 43, 49 fail once any module adds a client table or setup step | done (bcd0fb0) |
 | mail `shell/2026-12-05-customers-screens-and-seed.md` | customers → shell | routes, seed rows, shared components, screenshot and import Playwright tests | done (00fc11c) |
+| mail `shell/2026-12-12-customers-long-names-wrap.md` | customers → shell | DetailPage title, ListCard title and fact values wrap long words; a Playwright overflow test for a 100-character name | open |
 
 ## Known limits
 
@@ -103,3 +107,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-07: a checked-out job ("Out") counts as open; "Out" badge in the Jobs tabs (jobs' Phase 2 mail)
 - 2026-12-07: open_jobs.sql counts Cambridge's out jobs before taking one more out (the field-work seed already has 1351 out)
 - 2026-12-12: `customers_caller_can_change()` now calls `foundation_caller_is_office()` instead of its own role list (audit B7)
+- 2026-12-12: names at most 100 characters and a phone check (screens, tables, import preview); Add customer's error box says Customer: / Site:; long names wrap in the list, cards and links (exploratory pass E10, E14)

@@ -2042,6 +2042,12 @@ isOneToOne: false
               "customer": string,"equipment": string,"line": number,"problems": (string)[],"site": string
             }[]
                            },
+"customers_name_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
+"customers_phone_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
 "customers_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
