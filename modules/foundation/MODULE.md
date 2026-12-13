@@ -1,6 +1,6 @@
 # MODULE: foundation
 
-**Version:** 0.6.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase3, 2026-12-10 commit (the office check)
+**Version:** 0.7.0 · **Status:** Phase 0 finished: slices (a), (c) and (d), then `foundation_client_today`, plus "Admin" words, the email side door closed, the lock-out of inactive businesses and the `invite-user` Edge Function · **Last verified against code:** foundation/phase3, 2026-12-10 commit (the office check)
 **Owner of:** `clients`, `users`, `roles`, `plans`, `module_versions`, `audit_log`, `modules`, `client_modules`, `setup_steps`, `person_menu` · **Depends on:** Supabase Auth (`auth.users`, `auth.uid()`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -20,12 +20,12 @@ From `db/migrations/20261201120000_client_wall.sql` (role name changed in `20261
 | Table | What one row is | Key columns |
 | --- | --- | --- |
 | `clients` | One business | `id` uuid; `name`; `time_zone` (a real zone, default `America/Toronto`); `currency` (3 capitals, default `CAD`); `plan_code` → `plans`; `status` `active`/`suspended`/`closed`; `created_at`. **Business details** (empty until setup): `legal_name`, `street`, `city`, `province` (one of the 13 codes), `postal_code` (`A1A 1A1`), `country` (always `CA`), `phone`, `tax_number` (`123456789RT0001`), `tax_registered` (null = not chosen yet), `setup_done_at` (set by the database) |
-| `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at` |
+| `users` | One person who can sign in | `id` = `auth.users.id`; `client_id` → `clients`; `full_name`; `email` (unique, any case); `role` → `roles`; `status` `active`/`invited`/`disabled` (default `invited`); `created_at`. **Read:** a person reads their own row; office and admin read everyone in their business (restrictive `foundation_users_own_or_office`, 2026-12-12, C3) |
 | `roles` | One role | `code` key: `owner`, `office`, `tech`; `name` (`owner` is shown as **Admin**; the code stays `owner`); `description` |
 | `plans` | One price plan | `code` key: `solo` 2500, `team_5` 5000, `team_10` 7500 cents CAD; `max_people` 1, 5, 10 |
-| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.6.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`, 0.3.0 by `20261212050000_audit_log_office_only.sql`, 0.4.0 by `20261212100000_person_menu.sql`, 0.5.0 by `20261212150000_caller_is_office.sql`, 0.6.0 by `20261213100000_caller_is_person.sql`) |
+| `module_versions` | One module's version here | `module` key; `version`; `updated_at`. Holds `foundation` `0.7.0` (0.1.0 by `20261206100000_version_0_1_0.sql`, 0.2.0 by `20261208100000_client_today.sql`, 0.3.0 by `20261212050000_audit_log_office_only.sql`, 0.4.0 by `20261212100000_person_menu.sql`, 0.5.0 by `20261212150000_caller_is_office.sql`, 0.6.0 by `20261213100000_caller_is_person.sql`, 0.7.0 by `20261213110000_own_only.sql`) |
 | `modules` | One module that exists | `code` key; `name`; `core`; `requires` text[]; `built` (default false: off until its owner calls `foundation_mark_module_built`; true for foundation, customers, people, jobs, scheduling, money, inventory; Reports, AI, Manuals, Stations, Manufacturing false). Not client data: read by all, written only by migrations through `foundation_register_module` (never changes `built`) and `foundation_mark_module_built` |
-| `person_menu` | One person's menu choice that differs from their role default | key (`client_id` → `clients`, `user_id` → `users`, both **on delete cascade** like `client_modules`; `module_code` → `modules`); `shown`. Client data (`foundation_protect_table`), audited. App users write it only through the functions (trigger `foundation_person_menu_rules`) |
+| `person_menu` | One person's menu choice that differs from their role default | key (`client_id` → `clients`, `user_id` → `users`, both **on delete cascade** like `client_modules`; `module_code` → `modules`); `shown`. Client data (`foundation_protect_table`), audited. App users write it only through the functions (trigger `foundation_person_menu_rules`). **Read:** own rows; office and admin read all (`foundation_person_menu_own_or_office`, C3) |
 | `client_modules` | One module on (or off) for one business | key (`client_id` → `clients`, **on delete cascade**: our side deleting a business takes its switches with it; `module` → `modules`); `is_on`; `turned_on_at`; `turned_off_at`. Client data (`foundation_protect_table`); written by our side only |
 | `setup_steps` | One module's setup step | `module` key → `modules`; `title`; `required`; `after` text[]; `screen` (route); `add_on`. Not client data: read by all, migrations only |
 | `audit_log` | One change to a watched row | `id` bigint; `client_id` (no foreign key: history outlives the row); `at`; `actor_user_id`; `table_name`; `row_id`; `action`; `changes` jsonb `{old, new}` |
@@ -207,6 +207,9 @@ or `postgres` (migrations, seed).
   a choice changes only that person; a choice equal to the default stores nothing; reset; the admin list;
   the four refusals and "There is no such module."; direct writes refused for app users; the table's rules
   hold for our side; Other Shop can't read, set or reset Grand River's.
+- `own_only.sql` (needs the seed): Tom, Marcus, Jordan and Otto (techs) read only their own `users` row (email),
+  `foundation_user_v1` row and `person_menu` rows; Tom's own choice still shapes his menu; Priya, Dana and Olive read
+  everyone in their own business and nothing of the other; both rules are restrictive and use `foundation_caller_is_office()`.
 - `audit_readers.sql` (needs the seed): the seed left part, invoice and payment audit rows; Tom, Marcus and
   Otto (techs) read 0 audit rows; Priya (office) and Dana and Olive (admins) read their own business's and
   none of the other's; `foundation_current_role()` cases.
@@ -375,3 +378,6 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   audit B7); `audit_log`'s rule and the menu's admin check use them; version 0.5.0
 - 2026-12-12: `foundation_caller_is_person()`, the one "is this a person?" check (Derek, outside audit C2);
   version 0.6.0
+- 2026-12-12: own only for techs (Derek, outside audit C3): restrictive read rules `foundation_users_own_or_office`
+  and `foundation_person_menu_own_or_office`: a person reads their own `users` row and `person_menu` rows; office and
+  admin (`foundation_caller_is_office()`) read everyone in their business. Test `own_only.sql`. Version 0.7.0

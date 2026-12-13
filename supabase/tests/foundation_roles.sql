@@ -23,6 +23,15 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
+-- Runs one statement as the current role and says how many rows it changed.
+create function pg_temp.rows_changed(stmt text) returns integer language plpgsql as $$
+declare n integer;
+begin
+  execute stmt;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 create function pg_temp.make_auth_user(uid uuid, mail text) returns void language sql as $$
   insert into auth.users (id, instance_id, aud, role, email)
   values (uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', mail);
@@ -59,8 +68,8 @@ select results_eq('select code from public.roles order by code',
 select results_eq('select code, price_cents, currency from public.plans order by price_cents',
                   $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
                   'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
-select is((select version from public.module_versions where module = 'foundation'), '0.6.0',
-          'module_versions: foundation is 0.6.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check, 0.6.0 the person check)');
+select is((select version from public.module_versions where module = 'foundation'), '0.7.0',
+          'module_versions: foundation is 0.7.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check, 0.6.0 the person check, 0.7.0 own only for techs)');
 
 -- ---------------------------------------------------------------- foundation_current_client_id
 
@@ -201,19 +210,29 @@ select throws_ok($$delete from public.users where id = 'd0000000-0000-4000-8000-
                  '42501', 'Only an admin can change this.', 'office can''t remove a user');
 select pg_temp.sign_out();
 
+-- Before the tech tries: keep a copy of the other two people's rows, read as postgres.
+create temp table others_before as
+  select * from public.users
+  where id in ('d0000000-0000-4000-8000-0000000000d2', 'd0000000-0000-4000-8000-0000000000d5');
+
 select pg_temp.sign_in('d0000000-0000-4000-8000-0000000000d3');  -- tech
 select throws_ok($$update public.users set role = 'owner' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
                  '42501', 'Only an admin can change this.', 'tech can''t make themself owner');
-select throws_ok($$update public.users set full_name = 'Someone Else' where id = 'd0000000-0000-4000-8000-0000000000d2'$$,
-                 '42501', 'Only an admin can change this.', 'tech can''t change another person''s name');
-select throws_ok($$update public.users set status = 'active' where id = 'd0000000-0000-4000-8000-0000000000d5'$$,
-                 '42501', 'Only an admin can change this.', 'tech can''t turn a user back on');
+select is(pg_temp.rows_changed($$update public.users set full_name = 'Someone Else' where id = 'd0000000-0000-4000-8000-0000000000d2'$$),
+          0, 'tech can''t change another person''s name: the row is hidden, 0 rows changed (own only, C3)');
+select is(pg_temp.rows_changed($$update public.users set status = 'active' where id = 'd0000000-0000-4000-8000-0000000000d5'$$),
+          0, 'tech can''t turn a user back on: the row is hidden, 0 rows changed (own only, C3)');
 select throws_ok($$update public.clients set currency = 'USD'$$,
                  '42501', 'Only an admin can change this.', 'tech can''t change business settings');
 select lives_ok($$update public.users set full_name = 'Daniel Tech' where id = 'd0000000-0000-4000-8000-0000000000d3'$$,
                 'tech can fix their own name');
 select pg_temp.sign_out();
 
+select results_eq(
+  $$select * from public.users
+    where id in ('d0000000-0000-4000-8000-0000000000d2', 'd0000000-0000-4000-8000-0000000000d5') order by id$$,
+  $$select * from pg_temp.others_before order by id$$,
+  'after the tech''s tries, the other people''s rows are unchanged in every field (read as postgres)');
 select is((select full_name from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'), 'Daniel Tech',
           'the tech''s own name change was saved');
 select is((select role from public.users where id = 'd0000000-0000-4000-8000-0000000000d3'), 'tech',

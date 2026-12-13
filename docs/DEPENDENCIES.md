@@ -28,7 +28,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | Table | Owner | Read by (through which view) |
 | --- | --- | --- |
 | clients | foundation | all (`foundation_client_v1`); business details: `money`, `reports` (`foundation_business_v1`); the app shell reads its own row directly (name, status); foundation's Business details screen writes the details; `tests/known_answer/run.py` (steps 1, 2 and 9, signed in, through the row rules; step 1 saves details the screen's way) |
-| users | foundation | all (`foundation_user_v1`); row rules call `foundation_current_client_id()` |
+| users | foundation | all (`foundation_user_v1`); row rules call `foundation_current_client_id()`. A tech reads only their own row, table and view (C3, 2026-12-12); office and admin read everyone; definer functions see all. A screen that shows other people's names to a tech must get them from a definer function or its owner's view, not from `users` |
 | roles | foundation | all (read-only, same for everyone) |
 | plans | foundation | backoffice (create-client script checks the plan code; billing, later); read-only to the app |
 | module_versions | foundation | backoffice |
