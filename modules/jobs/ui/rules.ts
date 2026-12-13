@@ -79,6 +79,7 @@ export function isDatabaseMessage(m: string): boolean {
     /^This job is out on .+'s tablet\. Recall it first\.$/.test(m) ||
     /^This job is already out on .+'s tablet\.$/.test(m) ||
     /^.+ can't do this job on .+$/.test(m) ||
+    /^.+ would have more than 24 hours on .+\.$/.test(m) ||
     // Parts (Phase 3): inventory's own sentences, also the offline store's for the tablet's Parts tab.
     m === PART_WORDS.moreThan0 ||
     m === PART_WORDS.notThisBusiness ||
@@ -266,6 +267,48 @@ export function checkAddTime(hours: string, minutes: string): { minutes: number 
   if (t.problem) return t;
   if (t.minutes === null || t.minutes <= 0) return { minutes: null, problem: MESSAGES.minutesOver0 };
   return t;
+}
+
+/** The Jobs list's paging (E17): 50 rows a page. */
+export const PAGE_SIZE = 50;
+export type PageShown = { page: number; pages: number; from: number; to: number };
+
+/** Which rows a page shows; a page past the end (the list got shorter) shows the last one. */
+export function pageOf(total: number, page: number, size = PAGE_SIZE): PageShown {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const p = Math.min(Math.max(0, Math.trunc(page)), pages - 1);
+  return { page: p, pages, from: p * size, to: Math.min(total, (p + 1) * size) };
+}
+
+/** "Jobs 1–50 of 362". */
+export function pageWords(s: PageShown, total: number): string {
+  return `Jobs ${total === 0 ? 0 : s.from + 1}–${s.to} of ${total}`;
+}
+
+/** At most 24 hours per person per day (E3; jobs_day_minutes in the database). */
+export const DAY_MINUTES = 24 * 60;
+
+/** The database's sentence: "Tom Kowalczyk would have more than 24 hours on Dec 12, 2026." */
+export function dayLimitWords(personName: string, dayWords: string): string {
+  return `${personName} would have more than 24 hours on ${dayWords}.`;
+}
+
+/**
+ * Add time on the tablet: would the person's time on `day` go over 24 hours? `entries` is every
+ * time entry on this device for this person (all their jobs here); entries with no day don't
+ * count. The database checks again at check-in, with what already landed.
+ */
+export function overDay(entries: { work_on: string | null; minutes: number }[], day: string, adding: number): boolean {
+  const already = entries.filter((e) => e.work_on === day).reduce((n, e) => n + e.minutes, 0);
+  return already + adding > DAY_MINUTES;
+}
+
+/**
+ * E14: the tablet's job page after its check-in landed (the job has left the tablet; the server's
+ * answer is kept for the screen).
+ */
+export function checkedInWords(jobNumber: number, outcome: "applied" | "needs_review"): string {
+  return outcome === "applied" ? `Job ${jobNumber} was checked in.` : `Job ${jobNumber} was checked in. The office will review it.`;
 }
 
 /** Add note on the tablet: not empty (jobs_check_in's rule). */

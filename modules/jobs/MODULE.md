@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, office-check commit (2026-12-10)
+**Version:** 0.4.3 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, office-check commit (2026-12-10)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -72,7 +72,7 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
-Module row `jobs` (core); `module_versions` jobs `0.4.0` (slice k, migration `20261211050100_jobs_version_0_4_0.sql`); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.4.3` (exploratory pass fixes, migration `20261212201600_jobs_version_0_4_3.sql`; 0.4.1 and 0.4.2 are on `jobs/own-only`); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -106,6 +106,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 | Parts (Phase 3): the packet has `parts` only with the inventory add-on on; parts used land once with the check-in (inventory's exactly-once line ids); an applied check-in with no lines still lets inventory return the job's unused parts; a line inventory refuses (another business's part, or the add-on off) makes the check-in needs review, "A part on this check-in isn't in this business.", the job not done, the lines kept on `parts_used`; a line the app never sends (qty 0, part of an "each") refuses the whole check-in | `jobs_check_out`, `jobs_check_in` (migration `20261211050000_jobs_parts.sql`) | `checkin.sql` |
 | Review: admin or office; needs-review only ("This check-in doesn't need review."), once ("This check-in is already reviewed."); never changes the job | `jobs_review_field_work` | `checkin.sql` |
 | Mark done: scheduled first ("Schedule this job before marking it done."); a done date ("Choose the done date."), not after the shop's today ("The done date can't be in the future."); time worked ≥ 0 ("Add the time worked."); the person assigned, an admin or office ("Only the person assigned, ..."); the assigned person certified on the done date, every problem named ("Tom Kowalczyk's Lockout/tagout expired on Dec 12, 2026. This job can't be marked done for that day.") | `jobs_mark_done` | `marks.sql` |
+| At most 24 hours per person per day (E3). A day counts time from applied check-ins (by its work day, or the done day when blank) and the time worked of jobs marked done for that person that day with no applied check-in time (`jobs_day_minutes`). Mark done over 24 h is refused ("Tom Kowalczyk would have more than 24 hours on Dec 12, 2026.", `jobs_day_words`); a check-in that would go over is kept as needs review with that sentence for each day; exactly 24 h is fine (migration `20261212201500_jobs_day_limit.sql`) | `jobs_mark_done`, `jobs_check_in` | `day_limit.sql` |
 
 **Approved by Derek 2026-12-05** (SPEC rules added in 09bc0a7, merged here), with the pgTAP test that checks each:
 
@@ -123,7 +124,7 @@ page says "We couldn't load the schedule." (never a blank that reads as "nobody"
 
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
-| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); "My jobs" button for everyone (to `/m/jobs/tablet`: the menu has one item per module, so this is how a tech reaches the field screen); Add job | List | `JobsList.tsx` |
+| Jobs (`/m/jobs`): number, status, customer, site, job type, due, assigned (person, day); 50 a page ("Jobs 1–50 of 360", Previous, Next; only when there is more than one page; a search or filter starts again at the first page); search number/customer/machine; status filter (with "Out", and "Needs review": jobs with a check-in not yet reviewed); "My jobs" button for everyone (to `/m/jobs/tablet`: the menu has one item per module, so this is how a tech reaches the field screen); Add job | List | `JobsList.tsx` |
 | Job (`/m/jobs/job/:jobId`): "Job 1361", badge, side panel (customer, site, machine, job type, certifications needed, due), Details tab; scheduled: "Assigned" (person, day, red "Problem" badge). Open: Cancel job, Edit job, Schedule. Scheduled: Cancel job (via `scheduling_cancel_job`), Take off schedule (asks), Edit job, Move, Mark done. Cancel asks ("Cancel job" / "Keep job"). **Out** (`checked_out`): badge "Out", side panel "Out: Out on Tom Kowalczyk's tablet since Dec 9, 2026" (`jobs_checkout_v1`, the shop's date) and Assigned; the only button is Recall (admin/office), which opens scheduling's `RecallDialog` (`@modules/scheduling/ui`; its words, its Reason box, `scheduling_recall`). A red "Needs review" badge beside the status while any check-in needs review | Detail | `JobPage.tsx` |
 | Job page, **Field work** tab: applied time (h/min on day), notes (with the shop's date), photos (signed links from `job-photos`); each needs-review check-in apart with its red badge, its reasons and its items, and Reviewed (asks, optional note, `jobs_review_field_work`); a reviewed one shows "Reviewed on ..." and its note | Detail tab | `FieldWork.tsx` |
 | Job page, **Parts** tab (Phase 3): inventory's `JobPartsTab` (its component, placed here), only when `foundation_module_is_on('inventory')`; and the side-panel fact **Invoice**: money's `JobInvoice` ("Make invoice" on a done job, or the invoice's number, badge and balance), only for Admin/office and when money is on. Both agreed by mail 2026-12-09 | Detail tab, side-panel fact | `JobPage.tsx` (`loadModuleOn` in `data.ts`) |
@@ -140,7 +141,7 @@ shell's offline store `@/lib/offline`, so they work with no signal; each shows t
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
 | My jobs (`/m/jobs/tablet`): the jobs on this tablet (badge Out / Finished / Recalled with "Recalled by the office: <reason>" / Not synced with the server's sentence), then, online, the jobs scheduled for me with Take out (`scheduling_assignment_v1`). On a phone: no Take out, and the SPEC's "Use a tablet to take a job out. On a phone, mark it done online." | List | `Tablet.tsx` |
-| The job on the tablet (`/m/jobs/tablet/:checkoutId`): side panel from the packet (customer, contact, site, machine, job type, certifications needed, day, due); tabs Details, Time (hours, minutes, Add time; total), Notes (Add note), Photos (Take photo: camera or file); Finish job asks for the done day (the shop's today by default; time zone saved while online). After Finish, nothing more can be added; the store syncs | Detail | `Tablet.tsx` |
+| The job on the tablet (`/m/jobs/tablet/:checkoutId`): side panel from the packet (customer, contact, site, machine, job type, certifications needed, day, due); tabs Details, Time (hours, minutes, Add time; total), Notes (Add note), Photos (Take photo: camera or file); Finish job asks for the done day (the shop's today by default; time zone saved while online). After Finish, nothing more can be added; the store syncs. Add time refuses more than 24 hours on the shop's today for this person across the jobs on this tablet (the database's sentence, nothing added). Once checked in and gone from the tablet, the page says "Job 1354 was checked in." (or "... The office will review it."), from the store's answers. Long descriptions and notes wrap | Detail | `Tablet.tsx` |
 | The job on the tablet, **Parts** tab (Phase 3), only when the packet has `parts`: the parts on the job ("4 L on this job"), each with a "Used" box and Save (blank clears); then "Add part" (a "Part" select from the packet's list, a "Used" box). Checks as inventory: "Enter more than 0.", "SK-220 is counted in whole units.". Saved through shell's store (`setPartUsed`, `clearPartUsed`, `partsUsedOn`); after Finish read-only ("Used: 4 L") | Detail tab | `TabletParts.tsx`, rules in `rules.ts` |
 
 Checks and words shared with the Node tests: `ui/rules.ts` (`tests/rules.test.ts` also checks
@@ -165,6 +166,8 @@ each message is word for word in the migration).
 | mail | jobs ↔ inventory | Slice (l): `JobPartsTab` on the Job page | agreed 2026-12-09 |
 | mail | jobs ↔ money | Slice (l): `JobInvoice` as the Job page's "Invoice" fact | agreed 2026-12-09 (money's shape); done: money 5e7a888 merged, placed |
 | mail | jobs → overseer | Derek's OK for slice (j)'s new words and screenshots | to send with the slice (j) report |
+| mail | jobs → shell | Exploratory pass: `removeTime` in the store (then jobs adds Remove), a shared text area for Note, DetailPage tabs at 768 (E12), shared paging, `due_on` in the seed, place `tests/e2e/jobs-explore.spec.ts` | sent 2026-12-12 |
+| mail | jobs → overseer | Derek's OK for the exploratory pass words (24 h, checked in, pager) | sent 2026-12-12 |
 
 ## Known limits
 
@@ -196,3 +199,4 @@ each message is word for word in the migration).
 - 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
 - 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
+- 2026-12-12: exploratory pass fixes (E3, E11, E14, E17): at most 24 h per person per day (Mark done refused, check-in needs review, tablet Add time refused); tablet job page says "Job N was checked in." after check-in; long text wraps; Jobs list 50 a page; Playwright spec for shell in `tests/e2e/`; version 0.4.3

@@ -10,6 +10,12 @@ import { test } from "node:test";
 import {
   bannerWords,
   checkPartQty,
+  checkedInWords,
+  DAY_MINUTES,
+  dayLimitWords,
+  overDay,
+  pageOf,
+  pageWords,
   onJobWords,
   PART_WORDS,
   partRows,
@@ -245,4 +251,44 @@ test("the tablet's Parts tab: rows, the Used box and the words (Phase 3)", () =>
   for (const m of [PART_WORDS.moreThan0, PART_WORDS.notThisBusiness, "SK-220 is counted in whole units."]) assert.ok(isDatabaseMessage(m), m);
   const inventory = readFileSync(new URL("../../inventory/db/migrations/20261209500000_inventory_phase3.sql", import.meta.url), "utf8");
   for (const m of [PART_WORDS.moreThan0, "is counted in whole units.", "That part isn''t in this business."]) assert.ok(inventory.includes(m), m);
+});
+
+test("E3: at most 24 hours per person per day, on the tablet and in the database's words", () => {
+  assert.equal(DAY_MINUTES, 1440);
+  const day = "2026-12-12";
+  const entries = [
+    { work_on: day, minutes: 600 },
+    { work_on: day, minutes: 240 },
+    { work_on: "2026-12-11", minutes: 1400 },
+    { work_on: null, minutes: 900 },
+  ];
+  assert.equal(overDay(entries, day, 600), false, "exactly 24 h is fine");
+  assert.equal(overDay(entries, day, 601), true, "24 h 1 min is over");
+  assert.equal(overDay([], day, 99 * 60), true, "99 h in one go is over");
+  assert.equal(overDay([], day, 1440), false);
+  assert.equal(overDay(entries, "2026-12-11", 40), false, "another day counts on its own");
+  assert.equal(overDay(entries, "2026-12-11", 41), true);
+  const words = dayLimitWords("Tom Kowalczyk", "Dec 12, 2026");
+  assert.equal(words, "Tom Kowalczyk would have more than 24 hours on Dec 12, 2026.");
+  assert.ok(isDatabaseMessage(words), "the database's sentence is shown as it is");
+  const sql = readFileSync(new URL("../db/migrations/20261212201500_jobs_day_limit.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes("'%s would have more than 24 hours on %s.'"), "the database says the same words");
+  assert.ok(sql.includes("> 1440"), "the database's limit is the same");
+});
+
+test("E14: after check-in the tablet says the job was checked in", () => {
+  assert.equal(checkedInWords(1354, "applied"), "Job 1354 was checked in.");
+  assert.equal(checkedInWords(1354, "needs_review"), "Job 1354 was checked in. The office will review it.");
+});
+
+test("E17: the Jobs list shows 50 a page", () => {
+  assert.deepEqual(pageOf(362, 0), { page: 0, pages: 8, from: 0, to: 50 });
+  assert.deepEqual(pageOf(362, 7), { page: 7, pages: 8, from: 350, to: 362 });
+  assert.deepEqual(pageOf(362, 9), { page: 7, pages: 8, from: 350, to: 362 }, "past the end: the last page");
+  assert.deepEqual(pageOf(362, -1), { page: 0, pages: 8, from: 0, to: 50 });
+  assert.deepEqual(pageOf(50, 0), { page: 0, pages: 1, from: 0, to: 50 }, "50 fit on one page");
+  assert.deepEqual(pageOf(0, 0), { page: 0, pages: 1, from: 0, to: 0 });
+  assert.equal(pageWords(pageOf(362, 0), 362), "Jobs 1–50 of 362");
+  assert.equal(pageWords(pageOf(362, 7), 362), "Jobs 351–362 of 362");
+  assert.equal(pageWords(pageOf(0, 0), 0), "Jobs 0–0 of 0");
 });
