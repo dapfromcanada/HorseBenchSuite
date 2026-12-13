@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.2 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/own-only`, photo-limits commit (2026-12-12)
+**Version:** 0.5.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/time-own-only`, own-time commit (2026-12-13)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -72,7 +72,7 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
-Module row `jobs` (core); `module_versions` jobs `0.4.0` (slice k, migration `20261211050100_jobs_version_0_4_0.sql`); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.5.1` (time own only, migration `20261213115600_jobs_version_0_5_1.sql`; 0.4.3 and 0.5.0 are on `jobs/explore-fixes` and `jobs/person-check`); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -82,6 +82,7 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 | Rule | Where | Test |
 | --- | --- | --- |
 | A tech reads only their own check-outs and packets; office and admin read everyone's in their business (outside audit C3) | restrictive row rule `jobs_own_packets` on `job_checkouts` (also through `jobs_checkout_v1`) | `own_packets.sql` |
+| A tech reads only their own time entries; office and admin read everyone's in their business; jobs, notes and photos stay readable to the whole business (Derek 2026-12-12, "Jobs yes, time own only") | restrictive row rule `jobs_own_time` on `job_time_entries` (also through `jobs_field_work_v1`; migration `20261213115500_jobs_own_time.sql`). Jobs' own sums run as the owner and still see all | `time_own_only.sql` |
 | Job photos are pictures only (JPEG, PNG, HEIC, WebP), at most 10 MB each (outside audit C4); the tablet refuses others before saving with "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB." | bucket `job-photos` `allowed_mime_types` and `file_size_limit` (10485760), migration `20261212171200_jobs_photo_limits.sql`; `checkPhoto` in `rules.ts`, used by the tablet's Take photo | `photo_limits.sql`, `tests/test_photo_limits.py` (uploads as Tom through the API), `rules.test.ts` |
 | Only an active admin or office person changes jobs, job types, their certifications, the next number (`jobs_caller_can_change` asks foundation's `foundation_caller_is_office()`; migration `20261212160000_jobs_office_check.sql`) | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
 | A job needs customer, site, job type, description ("Choose a customer." ...) | `jobs_rules` | `rules.sql` |
@@ -200,3 +201,4 @@ each message is word for word in the migration).
 - 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
 - 2026-12-12: outside audit C3 (Derek: own only): restrictive read rule `jobs_own_packets` on `job_checkouts`: an app user reads a check-out (and its packet) only if it's theirs or `foundation_caller_is_office()`; covers `jobs_checkout_v1` too; test `own_packets.sql`; version 0.4.1 (`setup.sql`'s version line follows)
 - 2026-12-12: outside audit C4 (Derek: pictures only, up to 10 MB): the `job-photos` bucket gets `allowed_mime_types` (JPEG, PNG, HEIC, WebP) and `file_size_limit` 10 MB; the tablet's Take photo checks the same first (`checkPhoto`) and shows Derek's sentence; its picker offers only those types; tests `photo_limits.sql`, `test_photo_limits.py`, `rules.test.ts`; version 0.4.2
+- 2026-12-13: time own only (Derek 2026-12-12): restrictive read rule `jobs_own_time` on `job_time_entries`: an app user reads a time entry only if it's theirs or `foundation_caller_is_office()`; covers `jobs_field_work_v1`'s time rows; notes, photos and jobs unchanged; money unaffected (reads `jobs.labour_minutes`); test `time_own_only.sql`; version 0.5.1
