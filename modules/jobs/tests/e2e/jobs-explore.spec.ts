@@ -109,6 +109,19 @@ test.describe.serial("jobs: exploratory pass fixes", () => {
     expect(await page.getByTestId("job-row").first().textContent()).not.toBe(first);
     await expect(previous).toBeEnabled();
     await shot(page, "jobs-explore-pager");
+
+    // Scrolled, the column headings sit at the very top of the scrolling area: no row shows above
+    // them (overseer 2026-12-12: "Job 1273" showed above and under the headings).
+    await page.locator("main").evaluate((m) => m.scrollTo(0, 1500));
+    const top = await page.locator("main").evaluate((m) => m.getBoundingClientRect().top);
+    const heading = await page.getByRole("columnheader", { name: "Job", exact: true }).boundingBox();
+    expect(Math.round(heading?.y ?? -1)).toBe(Math.round(top));
+    const above = await page.evaluate((y) => {
+      const el = document.elementFromPoint(400, y + 2);
+      return el?.closest("[data-testid=job-row]") ? "a job row" : "nothing";
+    }, top);
+    expect(above).toBe("nothing");
+    await page.locator("main").evaluate((m) => m.scrollTo(0, 0));
     // A search starts again at the first page; one match shows no pager.
     await page.getByLabel("Search by job number, customer or machine").fill("1354");
     await expect(page.getByTestId("job-row")).toHaveCount(1);
