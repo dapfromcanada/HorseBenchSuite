@@ -30,7 +30,17 @@ import shutil
 import sys
 from pathlib import Path
 
-MAIN = Path(__file__).resolve().parent.parent
+def find_main(start: Path) -> Path:
+    """The main folder: the nearest folder at or above start that holds mail\\. An agent copy
+    (.agent-copies\\<name>\\) runs its own copy of this script, but every slot must live in the
+    main folder, in one fixed place (found 2026-12-12: a slot built inside a copy)."""
+    for folder in (start, *start.parents):
+        if (folder / "mail").is_dir():
+            return folder
+    return start
+
+
+MAIN = find_main(Path(__file__).resolve().parent.parent)
 SLOTS = (1, 2, 3)
 COPY_DIRS = ("migrations", "tests", "seed", "functions")
 

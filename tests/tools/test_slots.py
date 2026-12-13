@@ -116,6 +116,17 @@ class PrepareAndEnv(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SUPABASE_WORKDIR": ""}):
             self.assertEqual("HorseBenchSuite", local_stack.project_id())
 
+    def test_slots_live_in_the_main_folder_even_from_a_copy(self):
+        # 2026-12-12: run from .agent-copies\<name>\, the slot was built inside the copy.
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp) / "repo"
+            copy = main / ".agent-copies" / "jobs"
+            (main / "mail").mkdir(parents=True)
+            copy.mkdir(parents=True)
+            self.assertEqual(main, slots.find_main(copy))
+            self.assertEqual(main, slots.find_main(main))
+        self.assertEqual(slots.find_main(ROOT), slots.MAIN)  # same rule for this checkout
+
     def test_bad_slot_refused(self):
         self.assertEqual(2, slots.main(["slots.py", "env", "4"]))
         self.assertEqual(2, slots.main(["slots.py", "env", "0"]))
