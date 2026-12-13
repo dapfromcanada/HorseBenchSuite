@@ -260,7 +260,9 @@ select results_eq(
 select is((select count(*) from public.foundation_user_v1
            where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
           'foundation_user_v1: no one from another business');
-select ok((select count(*) from public.foundation_user_v1) >= 2, 'foundation_user_v1: the own business''s people');
+select results_eq($$select id from public.foundation_user_v1$$,
+                  $$values ('d2000000-0000-4000-8000-000000000002'::uuid)$$,
+                  'foundation_user_v1: Otto, a tech, sees exactly one person, himself (own only, C3)');
 select throws_ok($$update public.foundation_business_v1 set legal_name = 'x'$$, '42501', null,
                  'the views are read-only');
 select pg_temp.sign_out();
