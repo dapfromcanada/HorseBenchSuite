@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.2.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
+**Version:** 0.2.1 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/explore-fixes`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -74,6 +74,7 @@ The three views are security barriers (migration 20261212194000; `view_barrier.s
 | Only when turned on: "Parts isn't turned on for this business." | `inventory_require_on` in every function and row trigger | addon.sql |
 | Own business: "That part isn't in this business." | functions; moves trigger (item, location, job) | stock.sql, checkin.sql |
 | Office does stock: "Only the office can change stock." (also a direct allocate/use/return move) | functions; the three triggers | stock.sql |
+| Cost and price at most 999,999.99: "Enter an amount up to 999,999.99." (22003, everyone); the import lists it as "Cost: …" / "Price: …" on the line | trigger `inventory_rules_money` on items; `inventory_import` (amounts read by `inventory_import_cents`); the form checks first (`MAX_MONEY_CENTS`) | money_limit.sql; explore.test.ts |
 | "Enter more than 0." / "SK-220 is counted in whole units." | functions; moves trigger | stock.sql, checkin.sql |
 | "Only 2 of SK-220 are in Shop." (allocate; online use beyond the allocation) | `inventory_check_on_hand`, item row locked | stock.sql |
 | Out means frozen (allocate, return, use) | `inventory_office_job` | stock.sql |
@@ -101,7 +102,7 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | --- | --- | --- |
 | Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price (no Price column when the database gives none: a tech with the switch off); Add part (Admin, office) |
 | Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost and price when the database gives them, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
-| Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
+| Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database. Anyone who can't change stock (a tech) gets "Only the office can change stock." above the part's values, read only, with Cancel and no Save |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
 | Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
 | Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list; below it, for Admin and office, the switch "Techs can see part prices" (`techs-see-prices`, in `parts-price-switch`): the admin changes it, the office sees it greyed with "Only an admin can change this." |
@@ -153,3 +154,5 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-10: prices.sql follows the seed's inventory_settings rows: Otto's check counts only other businesses' rows, Olive updates her seeded row (the rule is unchanged)
 - 2026-12-10: one office check (Derek, audit B7): `inventory_caller_is_office()` and `inventory_caller_is_admin()` now ask foundation's `foundation_caller_is_office/admin()`; cost and price in the views too. The switch's own tech check stays (migration 20261212160100)
 - 2026-12-12: audit C1: the three owner-run views are security barriers (migration 20261212194000; new test `view_barrier.sql`, failed 6 of 7 before); audit C9: module_versions inventory 0.2.0 (setup.sql expects it)
+- 2026-12-12: click-through E7, E8, E14: cost and price limit 999,999.99 with a plain sentence on the form, in the database and in the import (migration 20261212200700, money_limit.sql); every save, Add part included, runs once even when clicked twice at once (`OneAtATime`); the part form is read only for a tech; module_versions inventory 0.2.1; tests explore.test.ts. Every save guard sits above any early return (React hook order).
+- 2026-12-12: the money limit migration renamed 20261212200000 -> 20261212200700 (it clashed with money's 20261212200000; content unchanged)

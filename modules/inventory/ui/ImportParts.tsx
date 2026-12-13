@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { parseCsv } from "@modules/customers/ui/csv";
 import { useFrame } from "@/components/app/AppFrame";
@@ -14,7 +14,7 @@ import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, useMe } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { IMPORT_TEMPLATE, MESSAGES, readPartsFile, SCREEN_WORDS } from "./rules";
+import { IMPORT_TEMPLATE, MESSAGES, readPartsFile, SCREEN_WORDS, OneAtATime } from "./rules";
 
 const SCREEN = "Import parts";
 
@@ -53,6 +53,9 @@ export function ImportParts() {
   const [stage, setStage] = useState<Stage>({ step: "choose" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  // Above the early return: a hook must run on every render.
+  const gate = useRef(new OneAtATime());
 
   if (!me.canChange) {
     return (
@@ -138,7 +141,7 @@ export function ImportParts() {
     <FormPage
       title={SCREEN}
       testId="screen-parts-import"
-      onSubmit={() => void save()}
+      onSubmit={() => void gate.current.run(save)}
       actions={
         <>
           <Button variant="neutral" onClick={() => void navigate(paths.parts)} disabled={busy}>
