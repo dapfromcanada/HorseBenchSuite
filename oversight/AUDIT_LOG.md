@@ -28,11 +28,11 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | 58-61 | Phase 2 leftovers | see slice (j) | open |
 | jobs | A tech sees every job, not only their own | jobs | decided 2026-12-12: jobs, notes, photos yes; time own only; task mailed |
 | E1 | Office (and maybe admin) can certify themselves | people | decided 2026-12-12 (only a solo shop's Admin); task mailed |
-| E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | request mailed |
+| E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | fixed: money c17531a, merged 52b2dfc |
 | E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
 | E4-E5 | Server unreachable but device "online": reload sends the tech to Sign in (wrong code); offline menu can't reach My jobs | shell | request mailed |
 | E7-E8 | Huge part price gives a raw error; two clicks at once allocate twice | inventory | request mailed |
-| E9-E15 | Wording and layout (print draft "not found", long names, tablet tabs, sign-out words, "Add a name" twice, sign-in goes Home) | money, customers, jobs, shell | requests mailed; words to Derek |
+| E9-E15 | Wording and layout (print draft "not found", long names, tablet tabs, sign-out words, "Add a name" twice, sign-in goes Home) | money, customers, jobs, shell | money E9/E14 merged 52b2dfc; customers E10/E14 merged 3858f38 (detail title: shell); words approved 2026-12-12; jobs, shell, inventory open |
 | E16 | No way in the app to add or invite a person | Derek / people, foundation | question |
 | E17 | Jobs list loads all jobs; Due blank on seeded jobs | jobs | request mailed |
 
