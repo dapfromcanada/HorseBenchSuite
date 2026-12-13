@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (foundation's office check)
+**Version:** 0.4.0 (0.2.0 own only and 0.3.0 no self-certify are on their own branches, not merged yet) · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a person makes every people change (C2) · **Last verified against code:** people/c2-person-check, 2026-12-12 commit (a person)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -22,7 +22,7 @@ all audited (`foundation_audit()`).
 | `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
 | `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
 
-Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.1.0`.
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.4.0` (migration `20261213120500_people_person_check.sql`).
 
 ## What it reads from other modules
 
@@ -52,6 +52,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 | Rule | Where | Test |
 | --- | --- | --- |
 | Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160200_people_office_check.sql`) | `rules.sql` |
+| A person, not an agent (token with `hbs_agent`), makes every change to certifications, kinds and the "we don't track" choice: "A person has to do this." (`42501`; checked after the admin/office check) | `people_check_app_writer()` → `foundation_caller_is_person()` (migration `20261213120500_people_person_check.sql`) | `person.sql` |
 | People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
 | Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
 | Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
@@ -67,7 +68,8 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 archived, empty list, duplicates, other business's kind, invited, refusals, the views),
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
-business not done → one kind / "we don't track" → done). The fake shops' certifications come from
+business not done → one kind / "we don't track" → done), `person.sql` (each change as Priya with
+the agent mark, top level and in `app_metadata`, refused; without it, allowed). The fake shops' certifications come from
 the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
@@ -128,3 +130,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
 - 2026-12-10: office-check migration renamed to `20261212160200_people_office_check.sql` (its first timestamp clashed with jobs' and inventory's; timestamps are unique across modules)
 - 2026-12-12: Menu tab: a changed row reads "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek's approval, with this wording)
+- 2026-12-12: version 0.4.0: a person makes every people change; an agent gets "A person has to do this." (outside audit C2, `foundation_caller_is_person()`); `person.sql`
