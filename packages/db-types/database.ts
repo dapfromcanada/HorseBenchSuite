@@ -2205,6 +2205,9 @@ isOneToOne: false
               "line": number,"name": string,"part_number": string,"problems": (string)[]
             }[]
                            },
+"inventory_import_cents":
+{ Args: { "t": string }; Returns: number
+                           },
 "inventory_import_money":
 { Args: { "t": string }; Returns: number
                            },

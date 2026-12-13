@@ -37,11 +37,14 @@ const SENTENCES = [
 /** A message the database may send back here. Anything else is never shown as is. */
 /** The price switch's sentence (migration 20261210500000_inventory_prices.sql), word for word. */
 export const PRICE_MESSAGES = { adminOnly: "Only an admin can change this." } as const;
+/** The cost and price limit (migration 20261212200000_inventory_money_limit.sql, click-through E7). */
+export const LIMIT_MESSAGES = { moneyTooBig: "Enter an amount up to 999,999.99." } as const;
 
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
+    (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
     SENTENCES.some((s) => s.test(m))
   );
 }
@@ -88,6 +91,9 @@ export function qtyWords(qty: number, unit: string): string {
 export function numberWords(n: number): string {
   return String(Math.round(n * 1000) / 1000);
 }
+
+/** The most a cost or price can be, in cents (999,999.99): the database refuses more, in the same words. */
+export const MAX_MONEY_CENTS = 99_999_999;
 
 /** 6450 -> "64.50" (cents to dollars, for a column headed "($)"). */
 export function moneyWords(cents: number | null | undefined): string {
@@ -176,7 +182,9 @@ export function checkPart(p: PartInput): { row: PartRow | null; problems: PartPr
   const cost = parseMoney(p.cost || "0");
   const price = parseMoney(p.price || "0");
   if (cost === null) problems.cost = SCREEN_WORDS.money;
+  else if (cost > MAX_MONEY_CENTS) problems.cost = LIMIT_MESSAGES.moneyTooBig;
   if (price === null) problems.price = SCREEN_WORDS.money;
+  else if (price > MAX_MONEY_CENTS) problems.price = LIMIT_MESSAGES.moneyTooBig;
   const level = parseQty(p.reorderLevel || "0");
   if (level === null || level < 0) problems.reorderLevel = SCREEN_WORDS.reorderLevel;
   const unit = (UNITS.find((u) => u.value === p.unit)?.value ?? "each") as Unit;
@@ -500,3 +508,29 @@ export const IMPORT_MESSAGES = {
   price: "Price: Enter an amount of 0 or more, like 64.50.",
   onHand: "On hand: Enter 0 or more.",
 } as const;
+
+// ---------------------------------------------------------------- one save at a time
+
+/**
+ * Lets one save run at a time (click-through E8: two clicks in the same instant allocated twice,
+ * because both saw "not busy" before React drew the busy button). Keep one per dialog or form
+ * (useRef); run() returns false, without running, while another save is still going.
+ */
+export class OneAtATime {
+  private running = false;
+  async run(save: () => Promise<void>): Promise<boolean> {
+    if (this.running) return false;
+    this.running = true;
+    try {
+      await save();
+      return true;
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
+/** The part form is read only (fields off, no Save) for anyone who can't change stock (E14). */
+export function partFormLocked(canChange: boolean): boolean {
+  return !canChange;
+}
