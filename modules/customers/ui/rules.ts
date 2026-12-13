@@ -42,6 +42,17 @@ export const MESSAGES = {
   otherBusiness: "This record belongs to another business.",
 } as const;
 
+/**
+ * Name length and phone shape (exploratory pass 2026-12-12, E10), from migration
+ * 20261212170000_customers_name_length_phone with the same words. Kept apart from MESSAGES, whose
+ * words are all in the first migration (rules.test.ts checks that file).
+ */
+export const NAME_MAX = 100;
+export const FIELD_MESSAGES = {
+  nameLong: "Keep the name to 100 characters or fewer.",
+  phone: "Phone looks like 519-555-0123.",
+} as const;
+
 /** "Cambridge Conveyor Co." ends a sentence with no second full stop (as the database does). */
 export function endSentence(name: string): string {
   return name.endsWith(".") ? name : `${name}.`;
@@ -58,6 +69,7 @@ export function duplicateCustomer(name: string): string {
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
+    (Object.values(FIELD_MESSAGES) as string[]).includes(m) ||
     /^There's already a customer called .+$/.test(m) ||
     /^There's already a site called .+ for this customer\.$/.test(m) ||
     /^There's already equipment called .+ at this site\.$/.test(m) ||
@@ -71,7 +83,24 @@ const POSTAL = /^[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z] [0-9][ABCEGHJ-NPRSTV-
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export function checkName(v: string): string | null {
-  return v.trim() ? null : MESSAGES.name;
+  const s = v.trim();
+  if (!s) return MESSAGES.name;
+  return s.length <= NAME_MAX ? null : FIELD_MESSAGES.nameLong;
+}
+
+// A phone: an optional extension at the end ("ext 22", "ext. 22", "x22"), and before it only digits
+// and the usual marks (a leading +, ( ) - . and spaces), 10 to 15 digits. The database
+// (customers_phone_ok) checks the same.
+const PHONE_EXTENSION = / *(?:ext\.?|x) *[0-9]{1,6}$/i;
+const PHONE_MAIN = /^\+?[0-9 ().-]+$/;
+
+/** Phone is optional, but must look like a phone number if given. */
+export function checkPhone(v: string): string | null {
+  const s = v.trim();
+  if (!s) return null;
+  const main = s.replace(PHONE_EXTENSION, "");
+  const digits = main.replace(/[^0-9]/g, "").length;
+  return PHONE_MAIN.test(main) && digits >= 10 && digits <= 15 ? null : FIELD_MESSAGES.phone;
 }
 
 export function checkEmail(v: string): string | null {
@@ -109,7 +138,7 @@ export const EMPTY_EQUIPMENT: EquipmentFields = { name: "", make: "", model: "",
 
 /** One problem per field (null = fine). Checked when leaving a field, and all again on Save. */
 export function checkCustomer(c: CustomerFields): Partial<Record<keyof CustomerFields, string | null>> {
-  return { name: checkName(c.name), email: checkEmail(c.email) };
+  return { name: checkName(c.name), phone: checkPhone(c.phone), email: checkEmail(c.email) };
 }
 
 export function checkSite(s: SiteFields): Partial<Record<keyof SiteFields, string | null>> {
@@ -123,6 +152,15 @@ export function checkEquipment(e: EquipmentFields): Partial<Record<keyof Equipme
 /** Every problem in a form, in field order, for the error box on Save. */
 export function problemList<T extends string>(problems: Partial<Record<T, string | null>>): string[] {
   return Object.values(problems).filter((p): p is string => typeof p === "string");
+}
+
+/**
+ * The error box's list for a form. With two records on one form (Add customer: the customer and
+ * its first site), each problem starts with which one, as the import preview does ("Customer: Add
+ * a name. Site: Add a name."); with one record (label null) the problems stand alone.
+ */
+export function saveProblems(parts: ReadonlyArray<readonly [string | null, Partial<Record<string, string | null>>]>): string[] {
+  return parts.flatMap(([label, problems]) => problemList(problems).map((p) => (label ? `${label}: ${p}` : p)));
 }
 
 /** Blank -> null, everything trimmed: what the database would store anyway. */

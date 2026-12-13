@@ -8,7 +8,7 @@ import { useSession } from "@/lib/session";
 import { db, must, networkError, saveError, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type SettingsRow } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { centsText, FORM_WORDS, MESSAGES, parseCents, parseRate, parseWhole } from "./rules";
+import { centsText, FORM_WORDS, MESSAGES, parseCents, parseRate, parseWhole, savedSettingsWords } from "./rules";
 
 const TITLE = "Money settings";
 
@@ -79,13 +79,13 @@ function SettingsForm({ data }: { data: Data }) {
   const [v, setV] = useState<Values>(start);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const dirty = JSON.stringify(v) !== JSON.stringify(start);
   useAskBeforeLeaving(dirty && !busy);
 
   const set = (k: keyof Values) => (e: { target: { value: string } }) => {
-    setDone(false);
+    setDone(null);
     setV((x) => ({ ...x, [k]: e.target.value }));
   };
   const leave = (k: keyof Values) => () => setErrors((x) => ({ ...x, [k]: check(v, registered)[k] }));
@@ -94,7 +94,7 @@ function SettingsForm({ data }: { data: Data }) {
     if (busy) return;
     const found = check(v, registered);
     setErrors(found);
-    setDone(false);
+    setDone(null);
     if (Object.keys(found).length > 0) {
       setError(null);
       return;
@@ -122,7 +122,8 @@ function SettingsForm({ data }: { data: Data }) {
       const fresh = startOf(now);
       setStart(fresh);
       setV(fresh);
-      setDone(true);
+      // The database moves a next number that's already used to the first free one (E14).
+      setDone(savedSettingsWords(row.next_invoice_number, now.next_invoice_number ?? null));
       await refreshSetup();
     } catch {
       setError(networkError("MONEY-SETTINGS", TITLE, business));
@@ -147,7 +148,7 @@ function SettingsForm({ data }: { data: Data }) {
         </>
       }
     >
-      {done ? <FormMessage>Saved.</FormMessage> : null}
+      {done ? <FormMessage>{done}</FormMessage> : null}
       {error ? <ErrorBox error={error} /> : null}
       <Field id="money-rate" label="Labour rate per hour ($)" required inputMode="decimal" value={v.rate} onChange={set("rate")} onBlur={leave("rate")} error={errors.rate} />
       <Field

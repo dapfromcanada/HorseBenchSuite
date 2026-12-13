@@ -20,6 +20,7 @@ import {
   checkAddTime,
   checkedInWords,
   checkFinish,
+  checkPhoto,
   dayLimitWords,
   overDay,
   FIELD_WORDS,
@@ -349,6 +350,12 @@ function TabletJobView({ job }: { job: OfflineJob }) {
   };
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
+    // Audit C4: pictures only, up to 10 MB, checked before the photo is saved on the tablet.
+    const problem = checkPhoto(file);
+    if (problem) {
+      setError(makeError(problem, "ADD-PHOTO-REFUSED", title, business));
+      return;
+    }
     await guard("ADD-PHOTO", () => addPhoto(job.checkoutId, file));
   };
   const onFinish = async () => {
@@ -442,7 +449,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
           Take photo
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/heic,image/webp,.heic"
             capture="environment"
             hidden
             data-testid="take-photo"

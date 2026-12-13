@@ -4,12 +4,18 @@
 #
 #   .\tools\run_all.ps1                      # the folder this script is in (the repo root)
 #   .\tools\run_all.ps1 -Folder .agent-copies\shell
+#   .\tools\run_all.ps1 -Folder .agent-copies\shell -Slot auto   # a private test database
 #
-# Takes mail\db-lock (create-new only; waits while another session holds it) and always removes
-# it. Needs Docker Desktop running. The Playwright test password comes from $env:HBS_TEST_PASSWORD
+# Without -Slot: the main folder's own database; takes mail\db-lock (create-new only; waits while
+# another session holds it) and always removes it.
+# With -Slot 1, 2, 3 or auto (Derek, 2026-12-12: three test slots): the run gets its own local
+# database (tools/slots.py: own name, own ports, own web ports) and takes mail\db-lock-slotN
+# instead, so up to three runs go at once. auto takes the first free slot and waits if all three
+# are busy. The folder's tools must follow the slot (HBS_* variables); a folder that doesn't is
+# refused, never run against the wrong database. Needs Docker Desktop running. The Playwright test password comes from $env:HBS_TEST_PASSWORD
 # or the folder's ignored .env (HBS_TEST_PASSWORD=...); it is never printed.
 # Prints "== step" headers and each step's result lines; read them for "failed" / "FAIL".
-param([string]$Folder = (Split-Path -Parent $PSScriptRoot))
+param([string]$Folder = (Split-Path -Parent $PSScriptRoot), [string]$Slot = "")
 
 $ErrorActionPreference = "Continue"
 $Folder = (Resolve-Path $Folder).Path
@@ -17,6 +23,13 @@ $main = $Folder
 while ($main -and -not (Test-Path (Join-Path $main "mail"))) { $main = Split-Path -Parent $main }
 if (-not $main) { "run_all: can't find the main folder's mail\ for the db lock"; exit 3 }
 $lock = Join-Path $main "mail\db-lock"
+$container = "supabase_db_HorseBenchSuite"
+if ($Slot -and $Slot -notin "1", "2", "3", "auto") { "run_all: -Slot must be 1, 2, 3 or auto"; exit 2 }
+if ($Slot) {
+  # A folder whose web tests still use fixed ports would hit another run's server: refuse.
+  $pw = Get-Content (Join-Path $Folder "apps\web\playwright.config.ts") -Raw -ErrorAction SilentlyContinue
+  if (-not ($pw -match "HBS_WEB_PORT")) { "run_all: this folder's tools don't follow test slots yet (apps/web/playwright.config.ts); run without -Slot"; exit 3 }
+}
 $docker = Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\resources\bin"
 if (Test-Path $docker) { $env:PATH = "$docker;$env:PATH" }
 if (-not $env:HBS_TEST_PASSWORD) {
@@ -28,22 +41,45 @@ if (-not $env:HBS_TEST_PASSWORD) {
 }
 
 function Get-Lock {
+  $choices = if ($Slot -eq "auto") { "1", "2", "3" } elseif ($Slot) { , $Slot } else { , "" }
   while ($true) {
-    try { New-Item -ItemType File $lock -ErrorAction Stop | Out-Null; Set-Content $lock "run_all $Folder $(Get-Date -Format s)"; return }
-    catch { "waiting for db-lock: $(Get-Content $lock -ErrorAction SilentlyContinue)"; Start-Sleep 60 }
+    foreach ($n in $choices) {
+      $path = if ($n) { Join-Path $main "mail\db-lock-slot$n" } else { Join-Path $main "mail\db-lock" }
+      try {
+        New-Item -ItemType File $path -ErrorAction Stop | Out-Null
+        Set-Content $path "run_all $Folder $(Get-Date -Format s)"
+        $script:lock = $path; $script:slotNo = $n; return
+      } catch { }
+    }
+    "waiting for $(if ($Slot) { "a test slot" } else { "db-lock: $(Get-Content $lock -ErrorAction SilentlyContinue)" })"; Start-Sleep 60
   }
+}
+
+function Use-Slot([string]$n) {
+  # Copy this folder's supabase/ into the slot, point every tool at it, start it if it's down.
+  $lines = python (Join-Path $Folder "tools\slots.py") prepare $n --from $Folder
+  if ($LASTEXITCODE -ne 0) { throw "slots.py prepare $n failed" }
+  foreach ($l in $lines) { $k, $v = $l -split "=", 2; Set-Item "Env:$k" $v }
+  $env:SUPABASE_WORKDIR = $env:HBS_SUPABASE_WORKDIR  # every `npx supabase` follows this
+  $script:container = $env:HBS_DB_CONTAINER
+  "== slot $n ($env:SUPABASE_WORKDIR, web $env:HBS_WEB_PORT)"
+  # Restart so the slot's settings (ports, redirect links) are the ones just written.
+  npx supabase stop 2>&1 | Out-Null
+  npx supabase start 2>&1 | Select-Object -Last 1
+  if ($LASTEXITCODE -ne 0) { throw "slot $n would not start" }
 }
 
 function Invoke-Probe([string]$name, [string]$pattern) {
   "== probe $name"
   Get-Content (Join-Path $Folder "tests\overseer\$name.sql") -Raw |
-    docker exec -i supabase_db_HorseBenchSuite psql -U postgres -d postgres -q 2>&1 |
+    docker exec -i $container psql -U postgres -d postgres -q 2>&1 |
     Select-String $pattern
 }
 
 Get-Lock
 try {
   Set-Location $Folder
+  if ($slotNo) { Use-Slot $slotNo }
   "== git"; git log --oneline -1; git status --short
   "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-Object -Last 2
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
@@ -55,7 +91,8 @@ try {
   "== check_types"; & "C:\Program Files\Git\bin\sh.exe" tools/check_types.sh 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   Set-Location apps\web
   if (-not (Test-Path node_modules)) { npm ci 2>&1 | Select-Object -Last 1 }
-  if (-not (Test-Path .env.local)) { npm run env:local 2>&1 | Select-Object -Last 1 }
+  # In a slot, the web app must point at the slot's database: write .env.local for this run.
+  if ($slotNo -or -not (Test-Path .env.local)) { npm run env:local 2>&1 | Select-Object -Last 1 }
   "== lint"; npm run lint 2>&1 | Select-Object -Last 2; "exit $LASTEXITCODE"
   "== build"; npm run build 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   "== playwright"; npx playwright test --reporter=line 2>&1 | Select-String '^\s+\d+ (passed|failed|skipped|flaky|did not run)|^\s+\[[\w-]+\] '; "exit $LASTEXITCODE"
@@ -77,6 +114,11 @@ try {
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   "== git status after"; git status --short
 } finally {
+  if ($slotNo) {
+    # Give the folder back its main-database settings for the agent's own use.
+    foreach ($k in "SUPABASE_WORKDIR", "HBS_SUPABASE_WORKDIR", "HBS_WEB_PORT", "HBS_WEB_PORT_SELFHOSTED", "HBS_MAILPIT_URL", "HBS_DB_CONTAINER") { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
+    Set-Location (Join-Path $Folder "apps\web"); npm run env:local 2>&1 | Out-Null
+  }
   Set-Location $Folder
   Remove-Item $lock -ErrorAction SilentlyContinue
 }
