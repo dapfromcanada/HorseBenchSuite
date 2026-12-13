@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (foundation's office check)
+**Version:** 0.3.0 (0.2.0, own only, is on branch people/own-only) · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); nobody certifies themselves except a solo shop's admin · **Last verified against code:** people/no-self-certify, 2026-12-12 commit (no self-certify)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -22,7 +22,7 @@ all audited (`foundation_audit()`).
 | `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
 | `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
 
-Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.1.0`.
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.3.0` (migration `20261213120300_people_no_self_certify.sql`).
 
 ## What it reads from other modules
 
@@ -59,6 +59,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 | Person and kind in the row's business: "This record belongs to another business." (after foundation's wall) | same | `rules.sql` |
 | Archived kind can't be given out (insert or move a row to it): "Lockout/tagout is archived. Bring it back first." | same | `rules.sql` |
 | Once per person per kind: "Sofia Duarte already has Welding. Change the dates on it instead." (`23505`) | same + unique | `rules.sql` |
+| Nobody adds, changes or removes their own certification (or moves a row onto themselves), except an Admin who is the only active person in the business: "You can't enter your own certification. Ask another Admin or office person." (`42501`; a tech gets "Only an admin..." first) | `people_self_certify` trigger → `people_no_self_certify()`, `people_caller_is_solo_admin()` (migration `20261213120300_people_no_self_certify.sql`) | `self_certify.sql` |
 | Names and notes saved trimmed; `updated_at`, `updated_by` set by the database | triggers | `rules.sql` |
 
 ## Tests
@@ -67,12 +68,13 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 archived, empty list, duplicates, other business's kind, invited, refusals, the views),
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
-business not done → one kind / "we don't track" → done). The fake shops' certifications come from
+business not done → one kind / "we don't track" → done), `self_certify.sql` (Priya and Dana
+refused for themselves, Dana for Priya allowed, a solo admin allowed; makes its own solo shop). The fake shops' certifications come from
 the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
 `tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
-rules, badges, counts, form checks, and that each message is word for word the migration's.
+rules, badges, counts, form checks, and that each message is word for word in the migrations.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
 `apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
 
@@ -128,3 +130,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
 - 2026-12-10: office-check migration renamed to `20261212160200_people_office_check.sql` (its first timestamp clashed with jobs' and inventory's; timestamps are unique across modules)
 - 2026-12-12: Menu tab: a changed row reads "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek's approval, with this wording)
+- 2026-12-12: version 0.3.0: nobody certifies themselves, except a solo shop's admin (exploratory pass E1); the screens show the database's sentence on a refused save or delete; `self_certify.sql`; `people_rules.test.ts` reads every migration

@@ -2450,6 +2450,9 @@ isOneToOne: false
 "people_caller_can_edit":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"people_caller_is_solo_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "people_check_app_writer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },

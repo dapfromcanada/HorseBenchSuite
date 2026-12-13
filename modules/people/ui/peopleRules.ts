@@ -1,7 +1,7 @@
 /**
  * People's screen rules, with no React and no database (modules/people/SPEC.md): what a
  * certification's status badge says, the counts on the People list, and the form's checks. The
- * messages are word for word the database's (migration 20261207100000_people_phase1.sql); the
+ * messages are word for word the database's (the migrations in db/migrations/); the
  * test (modules/people/tests/people_rules.test.ts) checks that.
  *
  * Dates are plain days, "YYYY-MM-DD", in the business's own time zone (SPEC: issue and expiry are
@@ -19,6 +19,8 @@ export const MESSAGES = {
   noDelete: "Certifications can't be deleted. Archive it instead.",
   otherBusiness: "This record belongs to another business.",
   turnedOff: "People isn't turned on for this business.",
+  /** Migration 20261213120300_people_no_self_certify.sql (Derek, E1: only a solo shop's admin). */
+  notOwn: "You can't enter your own certification. Ask another Admin or office person.",
   /** The screen's own: the kind list is a choice, and the database needs one. */
   needsKind: "Choose a certification.",
   /** The screen's own: a date field that isn't a real date. */
@@ -44,6 +46,7 @@ export const DATABASE_MESSAGES: readonly string[] = [
   MESSAGES.noDelete,
   MESSAGES.otherBusiness,
   MESSAGES.turnedOff,
+  MESSAGES.notOwn,
 ];
 
 /** The database's messages that name something; shown as is too. */

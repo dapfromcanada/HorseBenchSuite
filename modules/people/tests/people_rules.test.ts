@@ -5,7 +5,7 @@
 // migration's, so the screen and the database never say different things about the same value.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   alreadyHolds,
@@ -48,10 +48,19 @@ const plus = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-const migration = readFileSync(
-  new URL("../db/migrations/20261207100000_people_phase1.sql", import.meta.url),
-  "utf8",
-).replaceAll("''", "'");
+// Every people migration, in order: a later one can add a message (no self-certify, E1).
+const migrationsDir = new URL("../db/migrations/", import.meta.url);
+const migration = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(new URL(f, migrationsDir), "utf8"))
+  .join("\n")
+  .replaceAll("''", "'");
+
+test("you can't enter your own certification: the SPEC's sentence, shown as is", () => {
+  assert.equal(MESSAGES.notOwn, "You can't enter your own certification. Ask another Admin or office person.");
+  assert.ok(isDatabaseMessage(MESSAGES.notOwn));
+});
 
 test("every fixed database message is word for word in the migration", () => {
   for (const m of DATABASE_MESSAGES) assert.ok(migration.includes(`'${m}'`), m);
