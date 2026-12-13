@@ -2042,6 +2042,12 @@ isOneToOne: false
               "customer": string,"equipment": string,"line": number,"problems": (string)[],"site": string
             }[]
                            },
+"customers_name_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
+"customers_phone_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
 "customers_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -2073,6 +2079,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_caller_is_owner":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_caller_is_person":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_check_new_person":
@@ -2402,6 +2411,9 @@ isOneToOne: false
       } },
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
+                           },
+"money_labour_words":
+{ Args: { "hours": number }; Returns: string
                            },
 "money_line_amount":
 { Args: { "qty": number,"unit_price_cents": number }; Returns: number

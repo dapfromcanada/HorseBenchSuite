@@ -37,7 +37,7 @@ const SENTENCES = [
 /** A message the database may send back here. Anything else is never shown as is. */
 /** The price switch's sentence (migration 20261210500000_inventory_prices.sql), word for word. */
 export const PRICE_MESSAGES = { adminOnly: "Only an admin can change this." } as const;
-/** The cost and price limit (migration 20261212200000_inventory_money_limit.sql, click-through E7). */
+/** The cost and price limit (migration 20261212200700_inventory_money_limit.sql, click-through E7). */
 export const LIMIT_MESSAGES = { moneyTooBig: "Enter an amount up to 999,999.99." } as const;
 
 export function isDatabaseMessage(m: string): boolean {

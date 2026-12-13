@@ -129,6 +129,23 @@ export const METHODS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "other", label: "Other" },
 ];
 
+// ---------------------------------------------------------------- exploratory pass 2026-12-12 (new words, for Derek's OK)
+
+/** E9: why a draft has no Print page; null when the invoice can be printed. */
+export function printBlocked(status: string): string | null {
+  return status === "draft" ? "This invoice is a draft. Approve it before printing." : null;
+}
+
+/**
+ * E14: what Money settings says after a save. The database never stores a next invoice number
+ * that's already used (it moves to the first free one), so when the stored number isn't the one
+ * typed, say so.
+ */
+export function savedSettingsWords(typedNext: number | null, storedNext: number | null): string {
+  if (typedNext === null || storedNext === null || typedNext === storedNext) return "Saved.";
+  return `Saved. Invoice ${typedNext} is already used, so the next invoice will be ${storedNext}.`;
+}
+
 /** The list's search: number or customer name. */
 export function matchesSearch(r: { number: number | null; customer_name: string | null }, words: string): boolean {
   const w = words.trim().toLowerCase();

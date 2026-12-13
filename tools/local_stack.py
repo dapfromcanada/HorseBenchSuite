@@ -193,9 +193,16 @@ def write_local_directory(api: str, anon: str, service: str) -> dict[str, int]:
 
 
 def project_id() -> str:
-    """The local stack's project_id, from supabase/config.jsonc."""
+    """The local stack's project_id, from supabase/config.jsonc: the test slot's copy when
+    SUPABASE_WORKDIR is set (tools/run_all.ps1 -Slot), else this folder's. Every `npx supabase`
+    call follows SUPABASE_WORKDIR by itself; docker exec must follow it too, or a slot run's
+    setup lands in the main database (found 2026-12-12)."""
     import re
-    text = (ROOT / "supabase" / "config.jsonc").read_text(encoding="utf-8")
+    workdir = os.environ.get("SUPABASE_WORKDIR", "").strip()
+    config = (Path(workdir) if workdir else ROOT) / "supabase" / "config.jsonc"
+    if not config.is_file():
+        raise CannotRun(f"{config} not found (SUPABASE_WORKDIR={workdir!r})")
+    text = config.read_text(encoding="utf-8")
     m = re.search(r'"project_id"\s*:\s*"([^"]+)"', text)
     if not m:
         raise CannotRun("supabase/config.jsonc has no project_id")

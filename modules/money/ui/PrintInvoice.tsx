@@ -3,9 +3,10 @@ import { useNavigate, useParams } from "react-router";
 import { PageActions } from "@/components/app/PageActions";
 import { Button } from "@/components/ui/button";
 import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLines, useLoad, type Business, type InvoiceView, type LineRow, type Site } from "./data";
-import { InvoiceBadge, LinesTable, NotReady } from "./parts";
+import { FormPage } from "@/components/app/FormPage";
+import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { dollars, invoiceTitle } from "./rules";
+import { dollars, invoiceTitle, printBlocked } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; business: Business | null; site: Site | null };
 
@@ -13,20 +14,42 @@ type Data = { invoice: InvoiceView; lines: LineRow[]; business: Business | null;
  * Print (SPEC "Screens": page for printing). One page per invoice: the business's legal name,
  * address, phone and tax number; the invoice number, issued and due days; the customer and site;
  * the lines and totals; paid and balance. "Print" opens the browser's print (or save as PDF);
- * the buttons don't print. A draft can't be printed (it has no number yet): it goes back to the
- * invoice.
+ * the buttons don't print. A draft can't be printed (it has no number yet): the page says so
+ * (printBlocked, exploratory pass E9) with a way back to the invoice.
  */
 export function PrintInvoice() {
   const { invoiceId = "" } = useParams();
-  const load = useCallback(async (): Promise<Data | null> => {
+  const load = useCallback(async (): Promise<Data | Blocked | null> => {
     const invoice = await loadInvoice(invoiceId);
-    if (!invoice || invoice.status === "draft") return null;
+    if (!invoice) return null;
+    const why = printBlocked(invoice.status);
+    if (why) return { blocked: why, invoiceId: invoice.id };
     const [lines, business, site] = await Promise.all([loadLines(invoice.id), loadBusiness(), loadJobSite(invoice.job_id)]);
     return { invoice, lines, business, site };
   }, [invoiceId]);
   const { state, reload } = useLoad(load, "INVOICE-PRINT", "Print", "We couldn't find that invoice.");
   if (state.status !== "ready") return <NotReady title="Print" testId="screen-invoice-print" state={state} reload={() => void reload()} />;
+  if ("blocked" in state.data) return <PrintBlocked blocked={state.data} />;
   return <PrintView data={state.data} />;
+}
+
+type Blocked = { blocked: string; invoiceId: string };
+
+function PrintBlocked({ blocked }: { blocked: Blocked }) {
+  const navigate = useNavigate();
+  return (
+    <FormPage
+      title="Print"
+      testId="screen-invoice-print"
+      actions={
+        <Button variant="neutral" onClick={() => void navigate(paths.invoice(blocked.invoiceId))}>
+          Back to invoice
+        </Button>
+      }
+    >
+      <Note testId="print-draft">{blocked.blocked}</Note>
+    </FormPage>
+  );
 }
 
 function PrintView({ data }: { data: Data }) {

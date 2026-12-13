@@ -148,3 +148,4 @@ None right now. Answered (Derek, 2026-12-05): Admin and office enter certificati
   `tests/known_answer/SPEC.md`
 - 2026-12-05: approved by Derek, with the overseer's recommended answers to every open question (listed above). Changes from here on need his OK and a dated line here
 - 2026-12-12: a tech reads only their own certifications in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
+- 2026-12-12: nobody may add, change or remove their own certification, except an Admin who is the only active person in the business (a solo shop). Refused with "You can't enter your own certification. Ask another Admin or office person." Checked in the database; tests as Priya (refused), Dana with others in the business (refused), and a solo Admin (allowed). (Derek, exploratory pass E1: "Only a solo shop's admin").
