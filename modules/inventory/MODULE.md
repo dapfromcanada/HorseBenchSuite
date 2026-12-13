@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.2.1 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/explore-fixes`
+**Version:** 0.2.2 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/c2-person`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -89,6 +89,7 @@ The three views are security barriers (migration 20261212194000; `view_barrier.s
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
 | "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
 | Techs see no prices with the switch off, never the cost; "Only an admin can change this." / "Choose on or off." | column rights; the three views; settings trigger; `inventory_set_techs_see_prices` | prices.sql |
+| A person changes money: a token with the agent mark (`foundation_caller_is_person()` false) can't change a part's cost or price (add, edit, saved import) or the "techs see prices" switch: "A person has to do this." (42501). Other part fields, the import preview and our side are not affected; the office and admin checks come first | triggers `inventory_rules_person` on items and settings (migration 20261213200100) | person_check.sql |
 | Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
 
 ## Screens
@@ -156,3 +157,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-12: audit C1: the three owner-run views are security barriers (migration 20261212194000; new test `view_barrier.sql`, failed 6 of 7 before); audit C9: module_versions inventory 0.2.0 (setup.sql expects it)
 - 2026-12-12: click-through E7, E8, E14: cost and price limit 999,999.99 with a plain sentence on the form, in the database and in the import (migration 20261212200700, money_limit.sql); every save, Add part included, runs once even when clicked twice at once (`OneAtATime`); the part form is read only for a tech; module_versions inventory 0.2.1; tests explore.test.ts. Every save guard sits above any early return (React hook order).
 - 2026-12-12: the money limit migration renamed 20261212200000 -> 20261212200700 (it clashed with money's 20261212200000; content unchanged)
+- 2026-12-13: audit C2 (Derek 2026-12-12): a person changes part costs and prices and the "techs see prices" switch; an agent's token gets "A person has to do this." (migration 20261213200100, triggers `inventory_rules_person`; new test person_check.sql, failed 9 of 20 before); module_versions inventory 0.2.2 (0.2.1 is the E7 money limit)
