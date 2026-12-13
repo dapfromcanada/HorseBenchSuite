@@ -49,14 +49,18 @@ const MODULE_HOMES: Readonly<Record<string, string>> = { customers: CUSTOMERS_RO
 const OFFLINE_HOMES: Readonly<Record<string, string>> = { ...MODULE_HOMES, jobs: jobsPaths.tablet };
 
 /**
- * Signed out, any address goes to Sign in and remembers where it was going; after sign-in the app
- * opens that address (E15). Only an address inside the app ("/..." but not "//..."); anything else,
- * Sign in itself, or none: Home.
+ * Signed out, any address goes to Sign in and remembers where it was going in the address itself
+ * (/sign-in?from=/m/inventory); after sign-in the app opens it (E15). In the address, not in the
+ * browser's history: the browser keeps history across a second visit to the same address, so a plain
+ * /sign-in could still carry an old one. Only an address inside the app ("/..." but not "//..." or
+ * with a backslash); anything else, Sign in itself, or none: Home.
  */
-type CameFrom = { from?: unknown } | null;
-function afterSignIn(state: unknown): string {
-  const from = (state as CameFrom)?.from;
-  if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//") || from.startsWith("/sign-in")) return "/";
+function signInFrom(pathname: string, search: string): string {
+  return pathname === "/" ? "/sign-in" : `/sign-in?from=${encodeURIComponent(`${pathname}${search}`)}`;
+}
+function afterSignIn(search: string): string {
+  const from = new URLSearchParams(search).get("from");
+  if (from === null || !from.startsWith("/") || from.startsWith("//") || from.includes("\\") || from.startsWith("/sign-in")) return "/";
   return from;
 }
 
@@ -97,7 +101,7 @@ export function App() {
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/set-password" element={<SetPassword />} />
-          <Route path="*" element={<Navigate to="/sign-in" replace state={{ from: `${location.pathname}${location.search}` }} />} />
+          <Route path="*" element={<Navigate to={signInFrom(location.pathname, location.search)} replace />} />
         </Routes>
       </SignedOutFrame>
     );
@@ -108,7 +112,7 @@ export function App() {
     <AppFrame user={me} menu={menu}>
       <Routes>
         <Route path="/" element={<Home me={me} unfinished={setupUnfinished(setup)} onSignOut={signOut} />} />
-        <Route path="/sign-in" element={<Navigate to={afterSignIn(location.state)} replace />} />
+        <Route path="/sign-in" element={<Navigate to={afterSignIn(location.search)} replace />} />
         <Route path="/setup" element={<SetupList steps={setup} isAdmin={isAdmin} />} />
         {/* Foundation's screen; it refuses non-admins itself, and the database is the real lock. */}
         <Route
