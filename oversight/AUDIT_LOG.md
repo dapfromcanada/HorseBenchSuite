@@ -17,7 +17,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | --- | --- | --- | --- |
 | C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
 | C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation_caller_is_person() merged f19e5b7; six modules mailed to use it |
-| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation aa8296c waits on Derek (3 test answers); people running |
+| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation users/menu merged 57c4c43; people running; jobs time own only mailed |
 | C4 | Photo folder takes any file type and size | jobs | fixed: jobs 5c81f31, merged 53f1fe4 (type is the declared one, not the bytes) |
 | C5 | No check stops a private role list coming back | overseer | open |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | open |
