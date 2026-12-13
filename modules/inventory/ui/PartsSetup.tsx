@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
@@ -18,7 +18,7 @@ import { db, loadLocations, saveError, useLoad, useMe } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
 import { PriceSwitch } from "./PriceSwitch";
-import { SCREEN_WORDS } from "./rules";
+import { SCREEN_WORDS, OneAtATime } from "./rules";
 
 /**
  * The setup step's screen (SPEC "Setup step": at least one stock location; the screen offers
@@ -42,6 +42,9 @@ export function PartsSetup() {
   const [name, setName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  // Above the early return: a hook must run on every render.
+  const gate = useRef(new OneAtATime());
 
   if (state.status !== "ready") {
     return (
@@ -148,7 +151,7 @@ export function PartsSetup() {
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                void add();
+                void gate.current.run(add);
               }}
             >
               <div className="min-w-0 flex-1">
