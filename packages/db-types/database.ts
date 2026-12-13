@@ -2403,6 +2403,9 @@ isOneToOne: false
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
                            },
+"money_labour_words":
+{ Args: { "hours": number }; Returns: string
+                           },
 "money_line_amount":
 { Args: { "qty": number,"unit_price_cents": number }; Returns: number
                            },
