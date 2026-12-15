@@ -78,8 +78,11 @@ select throws_ok(
   '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t certify someone else');
 select throws_ok($$update public.person_certifications set expires_on = pg_temp.shop_day() + 5000 where id = (select marcus_mill from ids)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t extend his own certification');
-select throws_ok($$delete from public.person_certifications where id = (select tom_lot from ids)$$,
-                 '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a certification');
+select throws_ok($$delete from public.person_certifications where id = (select marcus_mill from ids)$$,
+                 '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a certification (his own)');
+-- Someone else's row is hidden from a tech (own only, C3): the delete matches nothing.
+select lives_ok($$delete from public.person_certifications where id = (select tom_lot from ids)$$,
+                'a tech deleting someone else''s certification matches no row (hidden from him)');
 select throws_ok($$insert into public.people_settings (tracks_certifications) values (false)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t choose "we don''t track certifications"');
 select pg_temp.sign_out();
