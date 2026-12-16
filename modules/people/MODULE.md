@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.4.0 (0.3.0, no self-certify, is on its own branch, waiting for Derek's OK on its screenshots) · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2) · **Last verified against code:** people/c2-person-check, 2026-12-13 commit (own only and a person, stacked)
+**Version:** 0.5.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1) · **Last verified against code:** people/no-self-certify, 2026-12-16 commit (no self-certify up to main)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -22,7 +22,7 @@ all audited (`foundation_audit()`).
 | `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
 | `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
 
-Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.4.0` (0.2.0 in `20261212201200_people_own_only.sql`, 0.4.0 in `20261213120500_people_person_check.sql`).
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.5.0` (0.2.0 in `20261212201200_people_own_only.sql`, 0.4.0 in `20261213120500_people_person_check.sql`, 0.5.0 in `20261216120300_people_no_self_certify.sql`).
 
 ## What it reads from other modules
 
@@ -62,6 +62,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 | Once per person per kind: "Sofia Duarte already has Welding. Change the dates on it instead." (`23505`) | same + unique | `rules.sql` |
 | A tech reads only their own `person_certifications` (and so `people_certification_v1`); admin and office read everyone's in the business; kinds and settings readable by all (Derek, C3) | restrictive read rule `people_own_only` (`foundation_caller_is_office()` or own row) | `own_only.sql` |
 | A tech changing or deleting someone else's certification matches no row (hidden from them, like another business's rows); their own row gets "Only an admin or office staff can change certifications." | `people_own_only` + row triggers | `rules.sql` |
+| Nobody adds, changes or removes their own certification (or moves a row onto themselves), except an Admin who is the only active person in the business: "You can't enter your own certification. Ask another Admin or office person." (`42501`; a tech gets "Only an admin..." first, an agent "A person has to do this.") | `people_self_certify` trigger → `people_no_self_certify()`, `people_caller_is_solo_admin()` (migration `20261216120300_people_no_self_certify.sql`) | `self_certify.sql` |
 | Names and notes saved trimmed; `updated_at`, `updated_by` set by the database | triggers | `rules.sql` |
 
 ## Tests
@@ -72,12 +73,13 @@ archived, empty list, duplicates, other business's kind, invited, refusals, the 
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
 business not done → one kind / "we don't track" → done), `person.sql` (each change as Priya with
-the agent mark, top level and in `app_metadata`, refused; without it, allowed). The fake shops' certifications come from
+the agent mark, top level and in `app_metadata`, refused; without it, allowed), `self_certify.sql` (Priya and Dana
+refused for themselves, Dana for Priya allowed, a solo admin allowed, a solo admin's agent refused; makes its own solo shop). The fake shops' certifications come from
 the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
 `tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
-rules, badges, counts, form checks, and that each message is word for word the migration's.
+rules, badges, counts, form checks, and that each message is word for word in the migrations.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
 `apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
 
@@ -137,3 +139,5 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-12: version 0.2.0: a tech reads only their own certifications in the database (outside audit C3, Derek: "Yes, own only"); `own_only.sql`; a tech's delete of someone else's row now matches nothing (no message), as the isolation test wants
 - 2026-12-12: version 0.4.0: a person makes every people change; an agent gets "A person has to do this." (outside audit C2, `foundation_caller_is_person()`); `person.sql`
 - 2026-12-13: own only (0.2.0) and a person (0.4.0) stacked on one branch; Known limits: a tech's change or delete of someone else's certification matches nothing, with no message
+- 2026-12-12: version 0.3.0 (now 0.5.0): nobody certifies themselves, except a solo shop's admin (exploratory pass E1); the screens show the database's sentence on a refused save or delete; `self_certify.sql`; `people_rules.test.ts` reads every migration
+- 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused
