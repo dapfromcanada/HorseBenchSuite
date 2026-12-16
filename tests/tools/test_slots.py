@@ -30,14 +30,23 @@ class PatchConfig(unittest.TestCase):
             self.assertIn(f'"project_id": "HBS_slot{n}"', out)
             self.assertNotIn('"project_id": "HorseBenchSuite"', out)
 
-    def test_every_live_port_moves_by_1000_per_slot(self):
+    def test_every_live_port_moves_per_slot(self):
         before = live_ports(CONFIG)
         self.assertIn(54321, before["port"])  # the api port is there to move
         for n in slots.SLOTS:
             after = live_ports(slots.patch_config(CONFIG, n))
             self.assertEqual(sorted(before), sorted(after))
             for key in before:
-                self.assertEqual([p + 1000 * n for p in before[key]], after[key], key)
+                self.assertEqual([slots.port_for(p, n) for p in before[key]], after[key], key)
+        self.assertEqual(44321, slots.port_for(54321, 1))
+        self.assertEqual(46321, slots.port_for(54321, 3))
+        self.assertEqual(9083, slots.port_for(8083, 1))
+
+    def test_no_slot_port_in_windows_dynamic_range(self):
+        # 2026-12-13: the Claude app held 56321 (an ordinary outgoing connection) and slot 2 failed.
+        for n in slots.SLOTS:
+            ports = sum(live_ports(slots.patch_config(CONFIG, n)).values(), [])
+            self.assertTrue(all(p < slots.DYNAMIC_FIRST for p in ports), (n, ports))
 
     def test_three_slots_and_main_share_no_port(self):
         seen = set(sum(live_ports(CONFIG).values(), []))
@@ -93,7 +102,7 @@ class PrepareAndEnv(unittest.TestCase):
         env = slots.env_lines(3, Path("E:/x"))
         self.assertEqual("3030", env["HBS_WEB_PORT"])
         self.assertEqual("3031", env["HBS_WEB_PORT_SELFHOSTED"])
-        self.assertEqual("http://127.0.0.1:57324", env["HBS_MAILPIT_URL"])
+        self.assertEqual("http://127.0.0.1:46324", env["HBS_MAILPIT_URL"])
         self.assertEqual("supabase_db_HBS_slot3", env["HBS_DB_CONTAINER"])
         self.assertTrue(env["HBS_SUPABASE_WORKDIR"].endswith("slot3"))
 

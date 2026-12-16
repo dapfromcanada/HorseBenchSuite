@@ -19,7 +19,7 @@ export const MESSAGES = {
   noDelete: "Certifications can't be deleted. Archive it instead.",
   otherBusiness: "This record belongs to another business.",
   turnedOff: "People isn't turned on for this business.",
-  /** Migration 20261213120300_people_no_self_certify.sql (Derek, E1: only a solo shop's admin). */
+  /** Migration 20261216120300_people_no_self_certify.sql (Derek, E1: only a solo shop's admin). */
   notOwn: "You can't enter your own certification. Ask another Admin or office person.",
   /** The screen's own: the kind list is a choice, and the database needs one. */
   needsKind: "Choose a certification.",

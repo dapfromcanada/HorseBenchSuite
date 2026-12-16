@@ -28,8 +28,13 @@ end $$;
 -- The shop's own date (Grand River, in its time zone), read once as postgres. The seed dates
 -- certifications from it (certifications.json day offsets), and the screens count from it too;
 -- current_date is UTC and a day ahead in the evening in Toronto.
+-- Other Shop's certifications are dated from Other Shop's own date (its time zone), which can be a
+-- day behind Grand River's for an hour or so after midnight in Toronto: other_day is that date.
 create temporary table shop as
-  select (now() at time zone time_zone)::date as day from public.clients
+  select (now() at time zone time_zone)::date as day,
+         (select (now() at time zone o.time_zone)::date from public.clients o
+           where o.id = 'd2000000-0000-4000-8000-000000000000') as other_day
+  from public.clients
   where id = 'd1000000-0000-4000-8000-000000000000';
 grant select on shop to authenticated, service_role;
 create function pg_temp.shop_day() returns date language sql stable as $$ select day from shop $$;
@@ -78,8 +83,11 @@ select throws_ok(
   '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t certify someone else');
 select throws_ok($$update public.person_certifications set expires_on = pg_temp.shop_day() + 5000 where id = (select marcus_mill from ids)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t extend his own certification');
-select throws_ok($$delete from public.person_certifications where id = (select tom_lot from ids)$$,
-                 '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a certification');
+select throws_ok($$delete from public.person_certifications where id = (select marcus_mill from ids)$$,
+                 '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t delete a certification (his own)');
+-- Someone else's row is hidden from a tech (own only, C3): the delete matches nothing.
+select lives_ok($$delete from public.person_certifications where id = (select tom_lot from ids)$$,
+                'a tech deleting someone else''s certification matches no row (hidden from him)');
 select throws_ok($$insert into public.people_settings (tracks_certifications) values (false)$$,
                  '42501', 'Only an admin or office staff can change certifications.', 'a tech can''t choose "we don''t track certifications"');
 select pg_temp.sign_out();
@@ -167,7 +175,7 @@ select throws_ok(
 update public.person_certifications set expires_on = pg_temp.shop_day() + 9999 where id = (select otto_weld from ids);
 select pg_temp.sign_out();
 select is((select expires_on from public.person_certifications where id = (select otto_weld from ids)),
-          pg_temp.shop_day() + 795, 'another business''s certification is not even seen, so not changed');
+          (select other_day from shop) + 795, 'another business''s certification is not even seen, so not changed');
 
 -- Archived kinds can't be given out.
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');

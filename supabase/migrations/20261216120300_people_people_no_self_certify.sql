@@ -55,4 +55,4 @@ create trigger people_self_certify
   before insert or update or delete on public.person_certifications
   for each row execute function public.people_no_self_certify();
 
-update public.module_versions set version = '0.3.0', updated_at = now() where module = 'people';
+update public.module_versions set version = '0.5.0', updated_at = now() where module = 'people';

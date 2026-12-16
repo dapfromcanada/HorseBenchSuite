@@ -16,8 +16,8 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | Finding | What | Owner | State |
 | --- | --- | --- | --- |
 | C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
-| C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation_caller_is_person() merged f19e5b7; six modules mailed to use it |
-| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation users/menu merged 57c4c43; people running; jobs time own only mailed |
+| C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation_caller_is_person() merged f19e5b7; inventory merged b640ca3, jobs 45053ee; people merged 2083730; money, customers, scheduling open |
+| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation users/menu merged 57c4c43; jobs time merged f57b212; people merged 2083730 (Derek OK'd its 3 changed tests 2026-12-15); **fixed** |
 | C4 | Photo folder takes any file type and size | jobs | fixed: jobs 5c81f31, merged 53f1fe4 (type is the declared one, not the bytes) |
 | C5 | No check stops a private role list coming back | overseer | open |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | open |
@@ -31,7 +31,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | fixed: money c17531a, merged 52b2dfc |
 | E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
 | E4-E5 | Server unreachable but device "online": reload sends the tech to Sign in (wrong code); offline menu can't reach My jobs | shell | request mailed |
-| E7-E8 | Huge part price gives a raw error; two clicks at once allocate twice | inventory | request mailed |
+| E7-E8 | Huge part price gives a raw error; two clicks at once allocate twice | inventory | fixed: inventory 95c695a, merged 8a4b447 |
 | E9-E15 | Wording and layout (print draft "not found", long names, tablet tabs, sign-out words, "Add a name" twice, sign-in goes Home) | money, customers, jobs, shell | money E9/E14 merged 52b2dfc; customers E10/E14 merged 3858f38 (detail title: shell); words approved 2026-12-12; jobs, shell, inventory open |
 | E16 | No way in the app to add or invite a person | Derek / people, foundation | question |
 | E17 | Jobs list loads all jobs; Due blank on seeded jobs | jobs | request mailed |

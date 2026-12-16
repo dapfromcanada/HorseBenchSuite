@@ -140,6 +140,18 @@ create temporary table solo as select
   (select id from public.certification_kinds where client_id = 'e1000000-0000-4000-8000-000000000000') as fork;
 grant select on solo to authenticated;
 
+-- The solo admin's token with the agent mark is still refused (a person makes every change, C2).
+select set_config('request.jwt.claims',
+                  json_build_object('sub', 'e1000000-0000-4000-8000-000000000001', 'role', 'authenticated',
+                                    'hbs_agent', true)::text, true);
+set local role authenticated;
+select throws_ok(
+  $$insert into public.person_certifications (user_id, kind_id, issued_on)
+    select 'e1000000-0000-4000-8000-000000000001', fork, (select day from ids) from solo$$,
+  '42501', 'A person has to do this.',
+  'an agent with the solo admin''s token can''t add their certification');
+select pg_temp.sign_out();
+
 select pg_temp.sign_in('e1000000-0000-4000-8000-000000000001');
 select lives_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
