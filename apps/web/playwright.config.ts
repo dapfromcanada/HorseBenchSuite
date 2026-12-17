@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { testPorts } from "./tests/ports";
 
 /**
  * Playwright, on the LOCAL stack only (tests/local.ts refuses anything else).
@@ -12,8 +13,12 @@ import { defineConfig } from "@playwright/test";
  * Before: the database is reset and seeded and test passwords set (tests/global-setup.ts).
  * After: reset again, so other tests start clean (tests/global-teardown.ts).
  * One test at a time: the end-to-end tests change people's passwords and status.
+ *
+ * Ports: 3000 (hosted) and 3001 (self-hosted), or a test slot's from HBS_WEB_PORT and
+ * HBS_WEB_PORT_SELFHOSTED (tests/ports.ts; tools/run_all.ps1 -Slot sets them).
  */
-const BASE = "http://127.0.0.1:3000";
+const PORTS = testPorts();
+const BASE = PORTS.hosted;
 
 export default defineConfig({
   testDir: "./tests",
@@ -28,20 +33,20 @@ export default defineConfig({
   use: { baseURL: BASE, trace: "retain-on-failure", browserName: "chromium" },
   // Two copies of the app, each with its own settings folder (HBS_ENV_DIR, gitignored .env.d/):
   // hosted on 3000 (sign-in through the directory; every suite but "modes" uses it) and
-  // self-hosted on 3001 (straight to the database). Never reuse a server already running: it
+  // self-hosted on 3001 (straight to the database); a test slot moves both. Never reuse a server already running: it
   // could be in the other mode.
   webServer: [
     {
-      command: "node scripts/write-env-local.mjs --dir .env.d/hosted && npm run dev",
+      command: `node scripts/write-env-local.mjs --dir .env.d/hosted && npm run dev -- --port ${PORTS.webPort}`,
       env: { HBS_ENV_DIR: ".env.d/hosted" },
       url: `${BASE}/sign-in`,
       reuseExistingServer: false,
       timeout: 120_000,
     },
     {
-      command: "node scripts/write-env-local.mjs --self-hosted --dir .env.d/self-hosted && npm run dev -- --port 3001",
+      command: `node scripts/write-env-local.mjs --self-hosted --dir .env.d/self-hosted && npm run dev -- --port ${PORTS.selfHostedPort}`,
       env: { HBS_ENV_DIR: ".env.d/self-hosted" },
-      url: "http://127.0.0.1:3001/sign-in",
+      url: `${PORTS.selfHosted}/sign-in`,
       reuseExistingServer: false,
       timeout: 120_000,
     },
@@ -64,7 +69,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

@@ -118,7 +118,7 @@ export function CustomersList() {
           {rows.map((r) => (
             <tr key={r.id} data-testid="customer-row">
               <ListCell>
-                <Link to={paths.customer(r.id)} className="text-text underline underline-offset-4">
+                <Link to={paths.customer(r.id)} className="text-text underline underline-offset-4 wrap-anywhere">
                   {r.name}
                 </Link>
               </ListCell>
@@ -138,7 +138,7 @@ export function CustomersList() {
               key={r.id}
               testId="customer-card"
               title={
-                <Link to={paths.customer(r.id)} className="text-text underline underline-offset-4">
+                <Link to={paths.customer(r.id)} className="text-text underline underline-offset-4 wrap-anywhere">
                   {r.name}
                 </Link>
               }

@@ -173,3 +173,4 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
 - 2026-12-09: approved by Derek, with the recommended answers to Q2 and Q3 (unused parts go
   back on the shelf at check-in; a part really used is recorded even past zero stock and flagged).
 - 2026-12-10: part prices and techs (Derek): a per-business admin switch "Techs can see part prices", off by default; when off a tech gets no price or cost from the database at all; cost is never shown to a tech. Section "Part prices and techs".
+- 2026-12-12: a part's cost and price are at most 999,999.99 (form, database, import): "Enter an amount up to 999,999.99." One Add part dialog makes one allocation, however many clicks. A tech sees Edit part read-only, with no Save. (Derek, exploratory pass E7/E8/E14, words approved 2026-12-12.)

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SelectField } from "@/components/app/ChoiceFields";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { ErrorBox } from "@/components/app/ErrorBox";
@@ -6,7 +6,7 @@ import { Field } from "@/components/app/FormPage";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, saveError, useMe, type Location } from "./data";
-import { checkCount, checkQty, MESSAGES, qtyWords, SCREEN_WORDS, type Part } from "./rules";
+import { checkCount, checkQty, MESSAGES, qtyWords, SCREEN_WORDS, type Part, OneAtATime } from "./rules";
 
 /**
  * Receive / Count (SPEC "Screens": Dialog). Qty and location; Count also needs a reason.
@@ -45,6 +45,8 @@ export function StockDialog({
   const onHandThere = part.places.find((p) => p.locationId === locationId)?.onHand ?? 0;
   const unitLabel = part.unit === "each" ? "" : ` (${part.unit})`;
 
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  const gate = useRef(new OneAtATime());
   const save = async () => {
     if (busy) return;
     setError(null);
@@ -120,7 +122,7 @@ export function StockDialog({
       confirmLabel={kind === "receive" ? "Receive" : "Save count"}
       busyLabel="Saving…"
       busy={busy}
-      onConfirm={() => void save()}
+      onConfirm={() => void gate.current.run(save)}
       onCancel={onClose}
     >
       {error ? <ErrorBox error={error} /> : null}

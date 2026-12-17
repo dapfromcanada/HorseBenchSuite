@@ -133,6 +133,13 @@ Approved screenshots live in `tests/screens.spec.ts-snapshots/`. Update them onl
 New or changed images need Derek's OK first (through the overseer); install exactly the approved
 files, byte for byte.
 
+**Test slots.** To run several full test runs at once, `tools/run_all.ps1 -Slot auto` (or `-Slot 1`
+to `3`) gives a run its own database copy and sets `SUPABASE_WORKDIR`, `HBS_WEB_PORT`,
+`HBS_WEB_PORT_SELFHOSTED` and `HBS_MAILPIT_URL`. The tests read them in `tests/ports.ts`: slot N
+puts the hosted copy on 3000 + 10×N, the self-hosted copy on 3001 + 10×N, and the mail catcher on
+54324 + 1000×N. `npx supabase` (keys, reset, `env:local`) follows `SUPABASE_WORKDIR` by itself.
+With none of them set, everything is as above. People running the app never need these.
+
 **A test stops at its first failed image.** Some tests take two (Part, then its History tab;
 Import parts, then the preview). When a change hits both, the second never gets compared until
 the first matches, so it shows up a round later (2026-12-12: 74 images, then 4 more). Before

@@ -22,5 +22,7 @@ Thumbs.db
 # The shared mailbox: notes between sessions. Coordination only; anything worth keeping goes in
 # commits and docs. See "Mail between sessions" in CLAUDE.md.
 /mail/
+# Test slots: private copies of supabase/ for parallel full runs (tools/slots.py)
+/.slots/
 # Each person's own Claude Code permissions; never in Git
 .claude/settings.local.json
