@@ -41,7 +41,7 @@ MSG_AI_OFF = "AI help isn't turned on for this business."
 MSG_REPHRASE = "I couldn't answer that one. Try asking it another way."
 MSG_NOTHING = "I couldn't find anything you can see about that."
 MSG_TOO_BIG = "That question is too big. Try narrowing it, for example to one month."
-# Not in the SPEC: waiting for Derek's OK (mailed to the overseer, slice n).
+# Not in the SPEC; approved by Derek 2026-12-17 (docs/DECISIONS.md).
 MSG_BROKEN = "AI help isn't working right now. Try again later."
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")

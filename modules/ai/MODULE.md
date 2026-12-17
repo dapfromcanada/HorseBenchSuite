@@ -87,21 +87,28 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 - Words not in the SPEC, approved by Derek 2026-12-12 (docs/DECISIONS.md): setup step title "Ask"
   and its route `/m/ai`; the setup-list line "Your shop has no AI allowance yet."; reusing
   foundation's "Add-ons are turned on by HorseBenchSuite. Ask us to add it." for app writes to
-  `ai_settings`.
+  `ai_settings`. Approved by Derek 2026-12-17 (docs/DECISIONS.md): "AI help isn't working right
+  now. Try again later." (the service: the model or the database can't be reached, or the log
+  can't be written).
+- Why the checked query is held, not sent: the service's guard checks the model's query, our side
+  holds it for that one person for a minute (`ai_hold_query`), and the person's own token runs it
+  by ticket (`ai_run_query`). No SQL ever comes from the browser, and an app user can't run SQL of
+  their own (overseer, 2026-12-17: keep it; tested in `ai_run_query.sql` and `test_ask.py`).
 - The "Ask" setup step is optional and comes after every required step (foundation, inventory,
   jobs, money), so it is last in Setup and can start only once those are done. A new required
   step must be added to its `after` list; `ai.sql` fails until it is.
 - `ai_usage_by_person` lists only people with questions this month.
 - The allowance can't be changed from the app (SPEC: our side only for now).
-- The service is standard-library Python (no FastAPI: nothing to install yet). It is not wired
-  into the app (slice o), and the real model has not been called (Derek's one by-hand question).
-- One message not in the SPEC, waiting for Derek's OK: "AI help isn't working right now. Try
-  again later." (the model or the database can't be reached, or the log can't be written).
-- `tools/run_all.ps1` doesn't run `modules/ai/service/tests` yet (requested from the overseer).
+- The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). It
+  is not wired into the app (slice o), and the real model has not been called (Derek's one
+  by-hand question).
+- `tools/run_all.ps1` doesn't run `modules/ai/service/tests` yet (the overseer adds it when slice
+  (n) is merged).
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
+- 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests

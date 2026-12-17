@@ -7,7 +7,7 @@ Request:  POST /ask, header `Authorization: Bearer <the person's own sign-in tok
 Response: 200 with {"status", "message", "sql", "rows", "log_id"}; the message is always words
           a person can read. 400 for a body that isn't JSON with a question.
 
-Standard library only (no FastAPI yet: nothing to install). Listens on 127.0.0.1 unless told
+Standard library only, not FastAPI (overseer, 2026-12-17: no new installs). Listens on 127.0.0.1 unless told
 otherwise. Only HBS_AI_APP_URL may call it from a browser (CORS). The key is never in a response.
 """
 
