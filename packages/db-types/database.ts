@@ -23,7 +23,99 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "assignments": {
+            "agent_log": {
+                  Row: {
+                    "answer": string | null,"client_id": string,"cost_cents": number,"created_at": string,"id": string,"input_tokens": number,"kind": string,"model": string | null,"month": string,"output_tokens": number,"question": string,"reason": string | null,"row_count": number | null,"sql": string | null,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer"?: string | null,"client_id": string,"cost_cents"?: number,"created_at"?: string,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string | null,"month": string,"output_tokens"?: number,"question": string,"reason"?: string | null,"row_count"?: number | null,"sql"?: string | null,"status": string,"user_id": string
+                  }
+                  Update: {
+                    "answer"?: string | null,"client_id"?: string,"cost_cents"?: number,"created_at"?: string,"id"?: string,"input_tokens"?: number,"kind"?: string,"model"?: string | null,"month"?: string,"output_tokens"?: number,"question"?: string,"reason"?: string | null,"row_count"?: number | null,"sql"?: string | null,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agent_log_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_log_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_catalog": {
+                  Row: {
+                    "columns": NonNullable<Json>,"description": string,"view_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "columns": NonNullable<Json>,"description": string,"view_name": string
+                  }
+                  Update: {
+                    "columns"?: NonNullable<Json>,"description"?: string,"view_name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_model_prices": {
+                  Row: {
+                    "input_cents_per_million": number,"model": string,"output_cents_per_million": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "input_cents_per_million": number,"model": string,"output_cents_per_million": number
+                  }
+                  Update: {
+                    "input_cents_per_million"?: number,"model"?: string,"output_cents_per_million"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_settings": {
+                  Row: {
+                    "client_id": string,"monthly_allowance_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"monthly_allowance_cents"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"monthly_allowance_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assignments": {
                   Row: {
                     "assigned_by": string | null,"client_id": string,"created_at": string,"expected_minutes": number | null,"id": string,"job_id": string,"start_time": string | null,"updated_at": string,"user_id": string,"work_on": string
                   }
@@ -1348,7 +1440,27 @@ isOneToOne: false
                 }
           }
           Views: {
-            "customers_customer_v1": {
+            "ai_question_v1": {
+                  Row: {
+                    "answer": string | null,"cost_cents": number,"created_at": string,"id": string,"month": string,"person_name": string | null,"question": string,"reason": string | null,"row_count": number | null,"sql": string | null,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customers_customer_v1": {
                   Row: {
                     "archived": boolean | null,"contact_name": string | null,"email": string | null,"id": string,"name": string,"phone": string | null
                   }
@@ -2005,7 +2117,54 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "backoffice_directory_write":
+            "ai_check_ask":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "client_id": string,"left_cents": number,"role": string,"user_id": string
+            }[]
+                           },
+"ai_date_words":
+{ Args: { "d": string }; Returns: string
+                           },
+"ai_log_question":
+{ Args: { "answer": string,"client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"question": string,"reason": string,"row_count": number,"sql": string,"status": string,"user_id": string }; Returns: string
+                           },
+"ai_my_usage":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "allowance_cents": number,"left_cents": number,"questions": number,"resets_on": string,"used_cents": number
+            }[]
+                           },
+"ai_require_person":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "client_id": string,
+"created_at": string,
+"email": string,
+"full_name": string,
+"id": string,
+"role": string,
+"status": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "users"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ai_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"ai_usage_by_person":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cost_cents": number,"full_name": string,"questions": number,"user_id": string
+            }[]
+                           },
+"ai_usage_facts":
+{ Args: { "client_id": string }; Returns: {
+              "allowance_cents": number,"month": string,"questions": number,"resets_on": string,"used_cents": number
+            }[]
+                           },
+"backoffice_directory_write":
 { Args: { "action": string,"args"?: Json }; Returns: Json
                            },
 "customers_add_customer":
