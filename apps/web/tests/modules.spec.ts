@@ -150,7 +150,9 @@ test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing"
   await menu(page).getByRole("link", { name: "Jobs" }).click();
   await expect(page).toHaveURL(/\/m\/jobs$/);
   await expect(page.getByTestId("screen-jobs")).toBeVisible();
-  await expect(page.getByTestId("job-row")).toHaveCount(360); // Grand River's year of jobs
+  // Grand River's year of jobs, 50 a page (jobs E17; Derek approved 2026-12-14).
+  await expect(page.getByTestId("job-row")).toHaveCount(50);
+  await expect(page.getByTestId("jobs-page").first()).toHaveText("Jobs 1–50 of 360");
   await expect(page.getByTestId("job-row").first()).toContainText("1360"); // newest first
   await expect(page.getByRole("button", { name: "Add job" })).toBeVisible();
   await page.goto("/m/jobs/types");
@@ -165,7 +167,8 @@ test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing"
     const tech = await other.newPage();
     await signIn(tech, PEOPLE.marcus.email);
     await tech.goto("/m/jobs");
-    await expect(tech.getByTestId("job-row")).toHaveCount(360);
+    await expect(tech.getByTestId("job-row")).toHaveCount(50);
+    await expect(tech.getByTestId("jobs-page").first()).toHaveText("Jobs 1–50 of 360");
     await expect(tech.getByRole("button", { name: "Add job" })).toHaveCount(0);
     await tech.goto("/m/jobs/new");
     await expect(tech.getByText("Only an admin or office staff can change jobs. Ask your admin.")).toBeVisible();
