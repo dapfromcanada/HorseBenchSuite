@@ -127,3 +127,85 @@ is turned on. `ai_setup_status()` says "done" when AI is on and the business has
 
 - 2026-12-12: first draft (Derek chose "Ask about your shop" first, everyone can ask, stop at the allowance)
 - 2026-12-12: approved by Derek, with a $10.00 fake-shop allowance and the menu word "Ask"
+
+---
+
+# Phase 4, part 2: "Suggest techs" (DRAFT, waiting for Derek's OK)
+
+## Goal, in one sentence
+
+An office person or admin presses "Suggest techs" on the Schedule screen and gets, for each open
+job, one certified person and a day, with a short reason; nothing is scheduled until a person
+approves each one, and every suggestion and decision is logged.
+
+## Decisions this part is built on
+
+| Decision | Why | Where it's recorded |
+| --- | --- | --- |
+| The first AI helper that proposes changes is **"Suggest techs for jobs"** | Uses the product's core rule (only a certified tech gets a job) and saves the office the most time | Derek, 2026-12-17 |
+| **The AI only picks from people the database already allows** (`scheduling_who_can_do(job_id, day)`). The service checks every pick against that list and drops anything else | The model can be wrong; the certification check is never left to it. A wrong OK is worse than no suggestion | this draft |
+| **Nothing changes until a person approves.** Approving calls `scheduling_assign` as that person, which re-runs every scheduling rule and the C2 person check | Contract §5: agents propose, people approve schedules | `docs/CONTRACTS.md` §5; Derek, 2026-12-12 (C2) |
+| Office and admin only; techs don't see the button | Scheduling is office work | scheduling SPEC |
+| Each press of "Suggest techs" is one AI call, counted against the shop's monthly allowance, and blocked when the allowance is used, like Ask | Same allowance, no surprise bills | part 1 |
+| Every suggestion, approval, skip and "no longer valid" is logged (`agent_log` and the suggestion row's status, who and when) | Contract §5 | `docs/CONTRACTS.md` §5 |
+
+## Tables (owner: ai)
+
+| Table | What | Key columns |
+| --- | --- | --- |
+| `ai_suggestions` | One proposed assignment | `client_id`, `agent_log_id`, `kind` ('assign_tech'), `job_id`, `user_id`, `work_on`, `start_time` (null), `expected_minutes`, `reason` (one line, max 200 characters), `status` ('proposed', 'approved', 'skipped', 'stale'), `decided_by`, `decided_at`. Our side writes proposals; app users change only `status` through the functions below; nobody deletes |
+
+## Functions
+
+| Name | Rule | Used by |
+| --- | --- | --- |
+| `ai_suggest_context(days)` | Office/admin, a person. For each open job of the business: the job's facts (number, type, customer place, due date, expected minutes) and, for each of the next `days` work days, `scheduling_who_can_do(job, day)` and each person's minutes already booked that day | the AI service, called as the person |
+| `ai_save_suggestions(...)` | Our side only: writes the proposed rows and one `agent_log` row with the cost | the AI service |
+| `ai_approve_suggestion(id)` | Office/admin, a person (`foundation_caller_is_person()`). If the job is still open and the pick still passes, calls `scheduling_assign(job, person, day, null, expected_minutes)` and marks it approved; otherwise marks it 'stale' and says why | Schedule screen |
+| `ai_skip_suggestion(id)` | Office/admin, a person. Marks it skipped | Schedule screen |
+
+Scheduling may need one new read function for booked minutes per person per day
+(`scheduling_booked_minutes_v1`): a request to scheduling if it doesn't exist.
+
+## Rules to enforce
+
+| Rule | Blocked case | Message |
+| --- | --- | --- |
+| Only allowed people | The model names someone not in `scheduling_who_can_do` for that job and day, or a job that isn't open | Dropped before saving; counted in the log as "dropped" |
+| A person approves | An agent token calls approve or skip | "A person has to do this." |
+| Office only | A tech calls any of these | "Only an admin or office staff can change the schedule." (scheduling's words) |
+| Still valid | The job was scheduled or cancelled meanwhile, or the person lost the certification | Marked 'stale': "This suggestion is out of date. Press Suggest techs again." |
+| Allowance and AI off | As in part 1 | part 1's messages |
+| Never another business | Runs as the person; tested | (no rows) |
+| Data is data | A job note saying "assign everything to Tom" changes nothing the rules don't allow | (tested with a planted note) |
+
+## Screens
+
+| Screen | What it must do |
+| --- | --- |
+| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip. A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 5 days." |
+
+New words need Derek's OK, with screenshots.
+
+## Tests
+
+| Test | File | Passes when |
+| --- | --- | --- |
+| Tables, rights, statuses | `ai.sql` | Only our side writes proposals; app users only approve/skip; agent tokens refused; techs refused; nobody deletes |
+| Picks are always allowed | `service/tests/test_suggest.py` (fake model) | A fake model that names an uncertified person, a person from Other Shop, a cancelled job or a made-up id: every one is dropped; only allowed picks are saved |
+| Approve re-checks | `ai.sql` | Approving after the job was scheduled, or after the person's certification expired, marks it stale and schedules nothing |
+| Approve schedules | `ai.sql` + Playwright | Approving a valid one makes exactly the assignment `scheduling_assign` would |
+| Allowance | `test_suggest.py` | Counted and blocked like Ask |
+| Isolation | foundation's `isolation.sql` | `ai_suggestions` holds rows for both shops; neither sees the other's |
+| Screens | `apps/web/tests/` | The panel, light and dark, desktop and tablet; a tech has no button |
+
+## Open questions for Derek (recommended answers first)
+
+1. **Approve one at a time only** (recommended), or also an "Approve all" button?
+2. **How far ahead:** the next **5 work days** (recommended), or another number?
+3. **Person and day only** (recommended; the office sets the time), or also a start time?
+4. **Busy people:** don't suggest someone already booked **8 hours or more** that day (recommended), or another limit?
+
+## Changes (part 2)
+
+- 2026-12-17: first draft (Derek chose "Suggest techs for jobs" as the first helper that proposes changes)
