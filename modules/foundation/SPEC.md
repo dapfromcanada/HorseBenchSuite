@@ -443,7 +443,7 @@ Each module requires it in every function and row rule that changes:
 | customers | add, change, archive, delete, import customers, sites and contacts |
 | scheduling | assign, unassign, cancel, recall |
 | jobs | create, change, cancel, mark scheduled, unscheduled or done |
-| people | add, change or remove certifications and certification kinds |
+| people | add, change or remove certifications and certification kinds, and the "We don't track certifications" choice |
 | inventory | changes to cost and sell prices and the "techs see prices" switch (money) |
 
 An agent that tries gets: "A person has to do this. The suggestion was saved for review." (until
@@ -542,3 +542,4 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-10: one shared office check, `foundation_caller_is_office()` (Derek, outside audit B7).
 - 2026-12-12: one "is this a person?" check, `foundation_caller_is_person()`, required for every money, customer, schedule and certification change (Derek, outside audit C2).
 - 2026-12-12: a tech reads only their own person record (email, phone) and their own menu choices (`foundation_person_menu` rows) in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
+- 2026-12-17: the people row of "A person approves" also covers the "We don't track certifications" choice (Derek).
