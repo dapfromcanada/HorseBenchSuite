@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.2.0 · **Status:** slices (m) and (n) built: database and the AI service (no screens yet) ·
-**Last verified against code:** the slice (n) commit on `ai/phase4-service` (2026-12-17)
+**Version:** 0.3.0 · **Status:** slices (m) and (n) built; Suggest techs slice (p), the database part, built (branch `ai/suggest-db`); slice (o) screens on `ai/phase4-service`, waiting for shell ·
+**Last verified against code:** the slice (p) commit on `ai/suggest-db` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -21,9 +21,10 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
 | `ai_settings` | One business's allowance (client data). Our side writes; app users read their own shop's row; no row = 0 | `client_id` (key), `monthly_allowance_cents` ≥ 0, `updated_at`; audited |
-| `agent_log` | One question and what happened (client data). Our side adds; nobody changes or deletes; a tech reads only their own rows, office and admin all of their shop | `id`, `client_id`, `user_id`, `kind` ('question'), `question` (1–500, trimmed), `status`, `sql`, `row_count`, `answer`, `reason`, `model`, `input_tokens`, `output_tokens`, `cost_cents`, `month` (first of the business's month), `created_at` |
+| `agent_log` | One question and what happened (client data). Our side adds; nobody changes or deletes; a tech reads only their own rows, office and admin all of their shop | `id`, `client_id`, `user_id`, `kind` ('question'; 'suggest': one press of Suggest techs, question 'Suggest techs', `row_count` = suggestions saved, `reason` = 'dropped N: why'), `question` (1–500, trimmed), `status`, `sql`, `row_count`, `answer`, `reason`, `model`, `input_tokens`, `output_tokens`, `cost_cents`, `month` (first of the business's month), `created_at` |
 | `ai_model_prices` | What one model costs us (not client data; service_role reads, adds, changes; app roles nothing) | `model` (key), `input_cents_per_million`, `output_cents_per_million`. Row: `claude-opus-5-5` 400 / 2000 |
 | `ai_private.query_tickets` | One checked query held for one person for one minute (schema `ai_private`: no API exposes it, no API role reads it) | `id`, `user_id`, `sql` (1-4000), `created_at`; rows over an hour old are deleted on the next hold |
+| `ai_suggestions` | One proposed assignment (client data; office and admin read, techs nothing; our side adds; app users decide once through the functions; nobody deletes) | `id`, `client_id`, `agent_log_id` → `agent_log`, `kind` ('assign_tech'), `job_id` → `jobs`, `user_id` → `users`, `work_on`, `start_time` (not null), `expected_minutes` (the job type's usual minutes), `reason` (1-200), `status` ('proposed', 'approved', 'skipped', 'stale'), `decided_by`, `decided_at` (both set exactly when decided), `created_at` |
 | `ai_catalog` | One view the AI may query (not client data; service_role reads; migrations write) | `view_name` (must end `_v1`), `description`, `columns` jsonb `[{name, meaning}]`. 16 views: business, people, certifications, customers, sites, equipment, open jobs, job types, jobs, check-outs, field work (notes), assignments, parts, parts on jobs, invoices |
 
 ## What it reads from other modules
@@ -34,6 +35,8 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 | `users` (inside ai's security definer functions and the log's insert check), `clients` (foreign key) | foundation | the person is active and in the business; names for usage |
 | the 16 `*_v1` views in `ai_catalog` | foundation, people, customers, jobs, scheduling, inventory, money | the service's query reads them as the person (`ai_run_query`) |
 | `auth.uid()` | Supabase | whose held query this is |
+| `jobs_job_v1`, `jobs_job_type_v1`, `customers_customer_v1`, `customers_site_v1`, `scheduling_assignment_v1`, `scheduling_who_can_do(job_id, day)` | jobs, customers, scheduling | `ai_suggest_context`, as the person: open jobs, usual minutes, place, booked times, who may do each job each day |
+| `jobs`, `job_types`, `assignments` (directly, filtered on the business, inside `ai_pick_problem` and the suggest functions only), `scheduling_assign` (as the approving person), `foundation_caller_is_person()` | jobs, scheduling, foundation | re-checks when saving and approving; approving schedules through scheduling's own function |
 
 ## What it offers other modules
 
@@ -47,6 +50,10 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 | `ai_my_usage()` | → `allowance_cents`, `used_cents`, `left_cents`, `resets_on`, `questions` (the shop's month) | the Ask page (slice o) |
 | `ai_usage_by_person()` | → `user_id`, `full_name`, `questions`, `cost_cents` (admin only; others get no rows) | the Usage view (slice o) |
 | `ai_setup_status()` | → `done`, `missing` | `foundation_setup_overview()` |
+| `ai_suggest_context(days)` | → JSON: `work_day` (08:00-17:00, Monday to Friday), `days` (the next 1-10 work days after the shop's today), `jobs` (each open job not on the schedule: `job_id`, `number`, `job_type`, `customer`, `place`, `due_on`, `expected_minutes`, `days` [{`day`, `people` [{`user_id`, `name`}]}] from `scheduling_who_can_do`), `booked` ({`user_id`, `name`, `day`, `start_time`, `minutes`}); a person, office or admin, AI on; security invoker | the AI service (slice q) |
+| `ai_save_suggestions(client_id, user_id, status, model, input_tokens, output_tokens, picks)` | → `agent_log_id`, `saved`, `dropped`; service_role only; `picks` [{`job_id`, `user_id`, `work_on`, `start_time`, `reason`}] | the AI service (slice q) |
+| `ai_approve_suggestion(id)` → `status`, `message`; `ai_skip_suggestion(id)`; `ai_approve_all(agent_log_id)` → `scheduled`, `stale` | a person, office or admin | the Schedule screen (slice q) |
+| `ai_suggestion_v1` | `id`, `agent_log_id`, `job_id`, `job_number`, `job_type_name`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `reason`, `status`, `decided_by`, `decided_by_name`, `decided_at`, `created_at` (security invoker; office and admin) | the Schedule screen (slice q) |
 | `ai_question_v1` | `id`, `user_id`, `person_name`, `question`, `status`, `answer`, `reason`, `sql`, `row_count`, `cost_cents`, `month`, `created_at` (security invoker: own rows; office and admin all of the shop) | the Ask page history (slice o) |
 
 ## Rules it enforces
@@ -67,7 +74,12 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 | Everything is logged: one `agent_log` row per question that passes the sign-in check (over the allowance too, cost 0); no log, no answer | the service (`ask.py`) | `test_ask.py` |
 | Data is data: the model has no tools, writes one query before it sees any data; its answer is shown, never run | the service | `test_ask.py` (the planted note) |
 | The key stays ours: from the service's environment only; scrubbed from every answer, query and reason before they are shown or logged | `settings.py`, `ask.py` | `test_ask.py` (a made-up key never leaks) |
-| The wall | `foundation_protect_table` on `ai_settings`, `agent_log` | foundation's `isolation.sql` (with foundation's list change and shell's seed rows, being put together on shell/phase4) |
+| Suggest techs, office only: "Only an admin or office staff can change the schedule." (scheduling's words); an agent's token: "A person has to do this." | `ai_require_scheduler` (context, approve, skip, approve all) | `ai_suggest.sql` |
+| Only allowed picks are saved: the job is open and not on the schedule, the person an active member, one of the next 10 work days (Mon-Fri, after today), 08:00-17:00 with the job type's usual minutes, no overlap with the person's timed jobs or another pick of the press, a reason, each job once; the rest dropped and counted in the log | `ai_save_suggestions`, `ai_pick_problem` (certifications: the service keeps only `scheduling_who_can_do` people; approval re-checks) | `ai_suggest.sql` (13 kinds of bad pick) |
+| A person approves; approving re-checks and schedules only through `scheduling_assign` (every scheduling rule); out of date (job scheduled or cancelled, a clashing timed job, a certification gone): marked stale, "This suggestion is out of date. Press Suggest techs again.", nothing scheduled | `ai_approve_suggestion`, `ai_approve_all` (each on its own), `ai_decide_one` | `ai_suggest.sql` |
+| Decided once, by a named person, never deleted: "This suggestion was already decided."; direct changes: "Use Suggest techs to change suggestions." | `ai_suggestions_rules` trigger, check `ai_suggestions_decided`; no write rights for app users | `ai_suggest.sql` |
+| A press costs like a question and counts against the allowance; usage's "questions" counts questions only | `ai_save_suggestions`, `ai_usage_by_person` | `ai_suggest.sql` |
+| The wall | `foundation_protect_table` on `ai_settings`, `agent_log`, `ai_suggestions` | foundation's `isolation.sql` (with foundation's list change and shell's seed rows, being put together on shell/phase4) |
 
 ## Screens
 
@@ -102,13 +114,13 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 - The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). It
   is not wired into the app (slice o), and the real model has not been called (Derek's one
   by-hand question).
-- `tools/run_all.ps1` doesn't run `modules/ai/service/tests` yet (the overseer adds it when slice
-  (n) is merged).
+- Suggest techs (slice p) words not in the SPEC, waiting for Derek's OK: "This suggestion was already decided." and "Use Suggest techs to change suggestions." Untimed assignments don't block a time (SPEC: "timed jobs"); a timed one with no expected minutes takes its job type's usual minutes, else the rest of the work day. The work day is fixed at 8:00-17:00 Monday to Friday until scheduling has working hours; "the next work days" start tomorrow. Foundation's `isolation.sql` and shell's seed rows for `ai_suggestions` are requested (mail 2026-12-17).
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
 - 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
+- 2026-12-17: slice (p), Suggest techs, the database part: `ai_suggestions`, `agent_log` kind 'suggest', `ai_suggest_context`, `ai_save_suggestions`, `ai_approve_suggestion`, `ai_skip_suggestion`, `ai_approve_all`, `ai_suggestion_v1`; usage counts questions only; version 0.3.0 (migration `20261217200100_ai_suggest_techs.sql`); `ai_suggest.sql` (84)
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests

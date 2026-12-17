@@ -68,7 +68,7 @@ select ok(not exists (select 1 from public.client_modules
 
 select ok((select not core and not built and name = 'Ask' from public.modules where code = 'ai'),
           'ai is an add-on named "Ask" (the menu word), not marked built yet (slice o)');
-select is((select version from public.module_versions where module = 'ai'), '0.2.0', 'module_versions: ai 0.2.0 (slice n)');
+select is((select version from public.module_versions where module = 'ai'), '0.3.0', 'module_versions: ai 0.3.0 (slice p)');
 select results_eq($$select title, required, after, screen, add_on from public.setup_steps where module = 'ai'$$,
                   $$values ('Ask'::text, false, array['foundation', 'inventory', 'jobs', 'money']::text[], '/m/ai'::text, true)$$,
                   'setup step: not required, after every required step, an add-on');
