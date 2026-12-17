@@ -19,7 +19,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation_caller_is_person() merged f19e5b7; inventory merged b640ca3, jobs 45053ee; people merged 2083730; money, customers, scheduling open |
 | C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation users/menu merged 57c4c43; jobs time merged f57b212; people merged 2083730 (Derek OK'd its 3 changed tests 2026-12-15); **fixed** |
 | C4 | Photo folder takes any file type and size | jobs | fixed: jobs 5c81f31, merged 53f1fe4 (type is the declared one, not the bytes) |
-| C5 | No check stops a private role list coming back | overseer | open |
+| C5 | No check stops a private role list coming back | overseer | **fixed** 2026-12-17: tools/check_role_lists.py in run_all (one allowed exception, inventory_caller_sees_prices, the tech-only prices switch) |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | **fixed** 2026-12-17 (see the commit "Commit checks: close audit C7"); `--no-verify` and GitHub stay with B2 |
 | C8 | Backoffice copy 245 commits behind, old guard | overseer | update before its next task |
 | C9 | Module versions not bumped by migrations | each module | open, low |

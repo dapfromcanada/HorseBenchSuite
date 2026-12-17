@@ -89,6 +89,7 @@ try {
   "== pgtap"; npx supabase test db 2>&1 | Select-String 'Files=|Result|not ok|Failed'
   "== check_seed"; python tools/check_seed.py 2>&1 | Select-Object -Last 1
   "== check_types"; & "C:\Program Files\Git\bin\sh.exe" tools/check_types.sh 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
+  "== check_role_lists"; python tools/check_role_lists.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   Set-Location apps\web
   if (-not (Test-Path node_modules)) { npm ci 2>&1 | Select-Object -Last 1 }
   # In a slot, the web app must point at the slot's database: write .env.local for this run.
