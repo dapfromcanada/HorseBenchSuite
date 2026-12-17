@@ -143,7 +143,7 @@ approves each one, and every suggestion and decision is logged.
 | Decision | Why | Where it's recorded |
 | --- | --- | --- |
 | The first AI helper that proposes changes is **"Suggest techs for jobs"** | Uses the product's core rule (only a certified tech gets a job) and saves the office the most time | Derek, 2026-12-17 |
-| **The AI only picks from people the database already allows** (`scheduling_who_can_do(job_id, day)`). The service checks every pick against that list and drops anything else | The model can be wrong; the certification check is never left to it. A wrong OK is worse than no suggestion | this draft |
+| **The AI only picks from people the database already allows** (`scheduling_who_can_do(job_id, day)`). The service checks every pick against that list and drops anything else | The model can be wrong; the certification check is never left to it. A wrong OK is worse than no suggestion | this spec (Derek, 2026-12-17) |
 | **Nothing changes until a person approves.** Approving calls `scheduling_assign` as that person, which re-runs every scheduling rule and the C2 person check | Contract §5: agents propose, people approve schedules | `docs/CONTRACTS.md` §5; Derek, 2026-12-12 (C2) |
 | Office and admin only; techs don't see the button | Scheduling is office work | scheduling SPEC |
 | Each press of "Suggest techs" is one AI call, counted against the shop's monthly allowance, and blocked when the allowance is used, like Ask | Same allowance, no surprise bills | part 1 |
