@@ -31,8 +31,8 @@ $$;
 
 select results_eq($$select name, core from public.modules where code = 'customers'$$,
                   $$values ('Customers'::text, true)$$, 'customers is a core module');
-select is((select version from public.module_versions where module = 'customers'), '0.1.0',
-          'module_versions shows customers at 0.1.0');
+select is((select version from public.module_versions where module = 'customers'), '0.2.0',
+          'module_versions shows customers at 0.2.0');
 select results_eq($$select title, required, after, screen, add_on from public.setup_steps where module = 'customers'$$,
                   $$values ('Customers'::text, false, array['foundation'], '/customers'::text, false)$$,
                   'the setup step: "Customers", optional, after foundation, not an add-on');
