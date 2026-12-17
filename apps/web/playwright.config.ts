@@ -69,7 +69,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|ports)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
@@ -77,7 +77,7 @@ export default defineConfig({
       // database, so each file resets it before and after itself; each makes its own tablet,
       // phone or desktop window.
       name: "field",
-      testMatch: /(offline|jobs-field)\.spec\.ts/,
+      testMatch: /(offline|jobs-field|offline-reload)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

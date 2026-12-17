@@ -34,7 +34,7 @@ select is((select array[title, screen] from public.setup_steps where module = 'm
 select ok((select required and not add_on and after = array['foundation'] from public.setup_steps where module = 'money'),
           'required, not an add-on, after foundation (business details)');
 select ok((select core from public.modules where code = 'money'), 'money is core');
-select is((select version from public.module_versions where module = 'money'), '0.1.0', 'module_versions: money 0.1.0');
+select is((select version from public.module_versions where module = 'money'), '0.2.0', 'module_versions: money 0.2.0');
 
 -- ---------------------------------------------------------------- the fake shops: done
 

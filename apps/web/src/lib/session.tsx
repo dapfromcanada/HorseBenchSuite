@@ -13,7 +13,7 @@ import {
   savedSessionUserId,
   startConnection,
 } from "./supabase";
-import { clearAnswers, setConnection, startOfflineStore, unsyncedCount } from "./offline/store";
+import { clearAnswers, setConnection, signOutHold, startOfflineStore } from "./offline/store";
 
 /**
  * Who is signed in, and to which business.
@@ -33,15 +33,18 @@ import { clearAnswers, setConnection, startOfflineStore, unsyncedCount } from ".
  *
  * No signal (slice (j), the offline app): a tablet must open with no signal. After every online
  * sign-in the person, business, role, modules and setup steps are saved in this browser
- * (hbs.offline-me). When the app starts and can't reach the server, and the session saved here is
- * that same person's, the app opens signed in with `offline: true`: the field screens work from
+ * (hbs.offline-me). When the app starts and can't reach the server (no signal, or a device that
+ * says "online" but whose network has no internet: exploratory pass 2026-12-12, E4), and the
+ * session saved here is that same person's, the app opens signed in with `offline: true`: the
+ * field screens work from
  * the offline store; anything that needs the database shows "We can't reach the server". Nothing
  * is decided from the saved copy: when the signal comes back the app connects again from scratch
- * (hosted: a fresh directory lookup) and loads everything from the database. A real refusal or a
- * sign-out forgets the saved copy.
+ * (hosted: a fresh directory lookup) and loads everything from the database; a device that said
+ * "online" all along is tried again every 20 s. A real refusal or a sign-out forgets the saved copy.
  *
- * Sign-out is refused while the offline store holds work the server hasn't answered:
- * "1 job isn't synced yet. Connect to the internet first."
+ * Sign-out is refused while the offline store holds a job (signOutRefusal): one still out says to
+ * finish it; finished work with no signal says to connect; finished work while online says to
+ * check My jobs (it is being sent, or the server refused it there).
  */
 
 export const SAVED_ME_KEY = "hbs.offline-me";
@@ -51,6 +54,23 @@ export function unsyncedSignOutMessage(count: number): string {
   return count === 1
     ? "1 job isn't synced yet. Connect to the internet first."
     : `${count} jobs aren't synced yet. Connect to the internet first.`;
+}
+
+/**
+ * Why sign-out is refused, or null (exploratory pass 2026-12-12, E13: "Connect to the internet"
+ * while online was wrong). New words, for Derek: the "still out" and "Open My jobs" sentences.
+ */
+export function signOutRefusal(hold: { out: number; unsent: number; online: boolean }): string | null {
+  if (hold.out > 0) {
+    return hold.out === 1
+      ? "1 job is still out on this tablet. Finish it in My jobs first."
+      : `${hold.out} jobs are still out on this tablet. Finish them in My jobs first.`;
+  }
+  if (hold.unsent === 0) return null;
+  if (!hold.online) return unsyncedSignOutMessage(hold.unsent);
+  return hold.unsent === 1
+    ? "1 job isn't synced yet. Open My jobs to check it."
+    : `${hold.unsent} jobs aren't synced yet. Open My jobs to check them.`;
 }
 
 export const DISABLED_MESSAGE = "This account is turned off. Ask your admin.";
@@ -214,14 +234,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
 
     /**
-     * No signal: open signed in from the saved copy. Only when the device itself has no
-     * connection (navigator.onLine false); a server that can't be reached while the device is
-     * online keeps the usual "We can't reach the server" on Sign in (e2e.spec.ts).
+     * No signal: open signed in from the saved copy, whether the device has no connection or says
+     * "online" but the server can't be reached (E4). Nobody saved here: Sign in says "We can't
+     * reach the server".
      */
     const openOffline = (): boolean => {
-      if (navigator.onLine) return false;
       const saved = savedMe();
       if (!saved) return false;
+      if (offlineNow) return true;
       offlineNow = true;
       setConnection(null, saved.userId);
       setState({ status: "signed-in", me: saved.me, session: null, modules: saved.modules, setup: saved.setup, offline: true });
@@ -318,18 +338,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (offlineNow) begin(restartConnection);
     };
     window.addEventListener("online", onOnline);
+    // Opened offline while the device says "online" (no "online" event will come): try again.
+    const retry = window.setInterval(() => {
+      if (offlineNow && navigator.onLine) begin(restartConnection);
+    }, 20_000);
 
     return () => {
       alive = false;
       stopWatching();
       unsubscribe?.();
       window.removeEventListener("online", onOnline);
+      window.clearInterval(retry);
     };
   }, []);
 
   const signOut = useCallback(async (): Promise<string | null> => {
-    const waiting = unsyncedCount();
-    if (waiting > 0) return unsyncedSignOutMessage(waiting);
+    const refused = signOutRefusal(signOutHold());
+    if (refused) return refused;
     await clearAnswers().catch(() => undefined);
     forgetMe();
     const client = currentClient();
