@@ -140,6 +140,13 @@ puts the hosted copy on 3000 + 10×N, the self-hosted copy on 3001 + 10×N, and 
 54324 + 1000×N. `npx supabase` (keys, reset, `env:local`) follows `SUPABASE_WORKDIR` by itself.
 With none of them set, everything is as above. People running the app never need these.
 
+**The AI service in tests (Ask, slice o).** Playwright also starts the AI service's test copy
+(`scripts/run-ai-service.mjs`: `python -m hbs_ai.server --fake`, fixed questions, no AI key, local
+database only) on 8787, or 8787 + 10×N on slot N (`HBS_AI_PORT` overrides it), and points both app
+copies at it with `VITE_HBS_AI_URL`. Only the hosted copy may call it. To ask questions by hand,
+run the real service (`modules/ai/service/README.md`); the app looks for it at `VITE_HBS_AI_URL`,
+default `http://127.0.0.1:8787`.
+
 **A test stops at its first failed image.** Some tests take two (Part, then its History tab;
 Import parts, then the preview). When a change hits both, the second never gets compared until
 the first matches, so it shows up a round later (2026-12-12: 74 images, then 4 more). Before

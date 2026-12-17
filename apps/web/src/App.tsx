@@ -1,3 +1,4 @@
+import { AiRoutes } from "@modules/ai/ui";
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
@@ -34,6 +35,8 @@ import { SignIn } from "@/pages/SignIn";
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
  *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations)
  *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
+ *   ai         everything under /m/ai (Ask, and the admin's Usage); Ask talks to the AI service at
+ *              VITE_HBS_AI_URL (default http://127.0.0.1:8787)
  */
 
 /**
@@ -162,6 +165,14 @@ export function App() {
           element={
             <WhenOn modules={modules} code="money">
               <MoneyRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/ai/*"
+          element={
+            <WhenOn modules={modules} code="ai">
+              <AiRoutes />
             </WhenOn>
           }
         />
