@@ -81,8 +81,8 @@ export function App() {
   const offline = Boolean(signedIn?.offline) || !deviceOnline;
   // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
   const menu = useMemo(
-    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES),
-    [signedIn?.modules, isAdmin, offline],
+    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES, signedIn?.me.role),
+    [signedIn?.modules, isAdmin, offline, signedIn?.me.role],
   );
 
   if (state.status === "loading") {

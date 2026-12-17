@@ -36,8 +36,11 @@ active. Contact HorseBenchSuite."
   Home, Setup (admins), then one item per row the database marks `in_menu`, with its name and
   order (Menu per person, Derek 2026-12-10). The database decides `in_menu`: role defaults (Money
   isn't offered to a tech), the admin's choices for that person, modules that are off or not built
-  yet (Reports), and foundation, which never gets an item. There is no fixed module list and no
-  role rule in the app. The menu is tidiness, not a lock: every module that's on, except
+  yet (Reports), and foundation, which never gets an item. There is no fixed module list in the
+  app and one role rule: a person saved on this device before Menu per person has no `in_menu`,
+  and opened offline a tech's menu still leaves out Money (audit C10, Derek 2026-12-17; that old
+  copy can't tell an unbuilt module, which shows there until the next connection re-reads the
+  list). The menu is tidiness, not a lock: every module that's on, except
   foundation, still has its `/m/<code>` page and routes (`pageModules`, `WhenOn`), so a hidden
   module opens from a link. Business details is reached from Setup. Until a module has screens,
   its page says it isn't built yet. A module whose list lives elsewhere is named in
