@@ -92,10 +92,18 @@ test.describe.serial("jobs: exploratory pass fixes", () => {
   test("E17: the Jobs list shows 50 a page, Previous and Next", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
+    // Finding 61: nothing on the Jobs list nests a block inside the intro's <p> (React warns
+    // "<div> cannot be a descendant of <p>").
+    const nesting: string[] = [];
+    page.on("console", (m) => {
+      if (/descendant of <p>|validateDOMNesting/.test(m.text())) nesting.push(m.text());
+    });
     await signIn(page, PRIYA);
     await page.goto("/m/jobs");
     await page.getByTestId("job-row").first().waitFor();
     await expect(page.getByTestId("job-row")).toHaveCount(50);
+    expect(await page.locator("p div, p input, p select").count(), "no block inside a <p>").toBe(0);
+    expect(nesting).toEqual([]);
     const words = page.getByTestId("jobs-page");
     await expect(words).toHaveText(/^Jobs 1–50 of \d+$/);
     const total = Number((await words.textContent())?.match(/of (\d+)$/)?.[1]);
