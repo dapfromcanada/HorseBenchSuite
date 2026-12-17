@@ -15,7 +15,7 @@
       "tax_number": "123456789RT0001",
       "tax_registered": true,
       "setup_done": true,
-      "add_ons": ["inventory", "reports"],
+      "add_ons": ["ai", "inventory", "reports"],
       "labour_rate_cents_per_h": 11000,
       "payment_terms_days": 30,
       "first_invoice_number": 2001,

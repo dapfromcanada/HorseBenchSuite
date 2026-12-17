@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.1.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/explore-fixes, exploratory pass commit (see "Changes")
+**Version:** 0.2.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
+**Last verified against code:** money/c2-person, C2 person-check commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -60,6 +60,7 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | "Job N isn't done yet." / "Job N already has invoice M." / "…a draft invoice." | `money_draft_from_job`; unique index on job_id (not void) | rules.sql |
 | Locked: "An approved invoice can't be changed. Void it and make a new one." | invoice and line rules (our side too) | rules.sql |
 | "A person has to approve this invoice." | `money_approve` (`money_caller_is_person`) | rules.sql |
+| "A person has to do this." (C2): every other change (settings, draft, lines, delete draft, void, payments) refuses an app caller with the agent mark (`hbs_agent`); the office check comes first | `money_require_person()` (asks `foundation_caller_is_person()`) inside `money_office_client()` and `money_require_office()` | person.sql |
 | "This invoice has nothing to bill." | `money_approve`; invoice rule | rules.sql |
 | "Enter more than 0." / "A price can't be below 0." / "Say what this line is for." | line rule | rules.sql |
 | "Say why you're voiding it." / "Drafts can be deleted instead." | `money_void`; invoice rule | rules.sql |
@@ -125,3 +126,7 @@ new images; not run on this branch (routes not wired here).
   `db/tests/explore_fixes.sql` and `tests/rules.test.ts`): a labour line's own text follows a changed
   qty; Print on a draft says it's a draft; a used next invoice number is stored as the first free one
   and Money settings says so. New words await Derek's OK
+- 2026-12-17: C2, a person makes every money change (migration `20261217100200_money_person_check.sql`,
+  test `db/tests/person.sql`): agent-marked tokens are refused for settings, draft, lines, delete
+  draft, void and payments; `money_caller_is_person()` now calls `foundation_caller_is_person()`.
+  Version 0.2.0
