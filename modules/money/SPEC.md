@@ -146,3 +146,4 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
   `docs/DECISIONS.md` (money core, tax rounding) and `clients.json`.
 - 2026-12-09: approved by Derek, with the recommended answers to Q1 and Q4 (our own invoices
   now, QuickBooks/Xero sync later; the number is given on approval and never reused).
+- 2026-12-12: a labour line's text follows its quantity ("Labour, 2.75 h"); text the office typed stays. Print on a draft says "This invoice is a draft. Approve it before printing." with Back to invoice. A next invoice number already used is not saved; the next free number is, and the screen says "Saved. Invoice 2300 is already used, so the next invoice will be 2326." (Derek, exploratory pass E2/E9/E14, words approved 2026-12-12.)

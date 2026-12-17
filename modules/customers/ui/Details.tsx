@@ -39,7 +39,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
 function LinkTo({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-text underline underline-offset-4">
+    <Link to={to} className="text-text underline underline-offset-4 wrap-anywhere">
       {children}
     </Link>
   );

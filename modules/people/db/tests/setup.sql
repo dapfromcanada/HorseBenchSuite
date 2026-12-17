@@ -34,7 +34,8 @@ select is((select array[title, screen] from public.setup_steps where module = 'p
 select ok((select not required and not add_on and after = array['foundation'] from public.setup_steps where module = 'people'),
           'not required, not an add-on, after foundation');
 select ok((select core from public.modules where code = 'people'), 'people is registered as core');
-select is((select version from public.module_versions where module = 'people'), '0.1.0', 'module_versions: people 0.1.0');
+select is((select version from public.module_versions where module = 'people'), '0.5.0',
+          'module_versions: people 0.5.0 (0.1.0 slice f; 0.2.0 own only, C3; 0.4.0 a person, C2; 0.5.0 no self-certify, E1)');
 
 -- ---------------------------------------------------------------- the fake shops: done
 

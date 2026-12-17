@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.1.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase3, audit B7 office-check commit (see "Changes")
+**Last verified against code:** money/explore-fixes, exploratory pass commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -66,6 +66,8 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | "Approve the invoice before recording a payment." / "That's more than the $54.75 still owing." / "Enter more than 0." | payment rule | rules.sql |
 | Numbers never reused: settings row locked during approval; skips any number already given; unique (client_id, number) | `money_approve`; constraint | rules.sql |
 | Totals never typed: line amount qty × price rounded half up; tax on the subtotal rounded half up | line and invoice rules | totals.sql |
+| A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
+| A next invoice number already used is never stored: it moves to the first free one; the settings screen says "Saved. Invoice 2300 is already used, so the next invoice will be 2328." | settings rule; `savedSettingsWords` | explore_fixes.sql, rules.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
@@ -80,7 +82,7 @@ invoices." and the database shows them nothing. Shared components only (GUI_Stan
 | Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason). Approve is offered only to the office; the database decides | `screen-invoice` |
 | Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line` | `screen-invoice-line` |
 | Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment` | `screen-invoice-payment` |
-| Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); drafts refused | `screen-invoice-print` |
+| Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); a draft shows "This invoice is a draft. Approve it before printing." and Back to invoice | `screen-invoice-print`, `print-draft` |
 | Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; insert or update `money_settings` | `screen-money-settings` |
 | Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing for a tech | `job-invoice`, `make-invoice` |
 
@@ -119,3 +121,7 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-12: audit B7: `money_caller_is_office()` now asks `foundation_caller_is_office()`; the
   office-only row rules call foundation directly (migration `20261212180000_money_office_check.sql`).
   The screens' `useIsOffice()` still reads the role in the browser (display only; the database decides)
+- 2026-12-12: exploratory pass E2, E9, E14 (migration `20261212200000_money_explore_fixes.sql`, tests
+  `db/tests/explore_fixes.sql` and `tests/rules.test.ts`): a labour line's own text follows a changed
+  qty; Print on a draft says it's a draft; a used next invoice number is stored as the first free one
+  and Money settings says so. New words await Derek's OK

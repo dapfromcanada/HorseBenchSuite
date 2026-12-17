@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.4.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase3`, office-check commit (2026-12-10)
+**Version:** 0.5.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/time-own-only`, own-time commit (2026-12-13)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -72,7 +72,7 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
 
-Module row `jobs` (core); `module_versions` jobs `0.4.0` (slice k, migration `20261211050100_jobs_version_0_4_0.sql`); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.5.1` (time own only, migration `20261213115600_jobs_version_0_5_1.sql`; after 0.5.0, outside audit C2; 0.4.3 is on `jobs/explore-fixes`); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -81,7 +81,11 @@ All in the trigger `jobs_rules` on each table (after foundation's wall), `jobs_c
 
 | Rule | Where | Test |
 | --- | --- | --- |
+| A tech reads only their own check-outs and packets; office and admin read everyone's in their business (outside audit C3) | restrictive row rule `jobs_own_packets` on `job_checkouts` (also through `jobs_checkout_v1`) | `own_packets.sql` |
+| A tech reads only their own time entries; office and admin read everyone's in their business; jobs, notes and photos stay readable to the whole business (Derek 2026-12-12, "Jobs yes, time own only") | restrictive row rule `jobs_own_time` on `job_time_entries` (also through `jobs_field_work_v1`; migration `20261213115500_jobs_own_time.sql`). Jobs' own sums run as the owner and still see all | `time_own_only.sql` |
+| Job photos are pictures only (JPEG, PNG, HEIC, WebP), at most 10 MB each (outside audit C4); the tablet refuses others before saving with "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB." | bucket `job-photos` `allowed_mime_types` and `file_size_limit` (10485760), migration `20261212171200_jobs_photo_limits.sql`; `checkPhoto` in `rules.ts`, used by the tablet's Take photo | `photo_limits.sql`, `tests/test_photo_limits.py` (uploads as Tom through the API), `rules.test.ts` |
 | Only an active admin or office person changes jobs, job types, their certifications, the next number (`jobs_caller_can_change` asks foundation's `foundation_caller_is_office()`; migration `20261212160000_jobs_office_check.sql`) | `jobs_require_changer` in each trigger, `jobs_cancel`, `jobs_save_job_type` | `rules.sql`, `numbers.sql` |
+| A person makes every change (outside audit C2): a signed-in token with the hbs_agent mark (top level or in app_metadata) is refused, "A person has to do this." (42501), before anything changes: adding or changing jobs, job types, their certifications, the next number; cancel; mark scheduled, unscheduled, done (the assigned tech's own too), recalled; Reviewed. `jobs_caller_can_change` asks foundation's `foundation_caller_is_person()` first (signed-in tokens only; migration `20261213114500_jobs_person_check.sql`). The tablet's check-out and check-in stay as they were | `jobs_caller_can_change` (every caller above) | `person_check.sql` |
 | A job needs customer, site, job type, description ("Choose a customer." ...) | `jobs_rules` | `rules.sql` |
 | The place fits (customers' words), checked on insert and when the place changes | `customers_check_place`; our side also checks the customer's business | `rules.sql` |
 | Job type: this business's, not archived ("X is archived. Bring it back first."), on insert or type change | `jobs_rules` | `rules.sql` |
@@ -196,3 +200,7 @@ each message is word for word in the migration).
 - 2026-12-09: Phase 3 slice (k), database only: the packet gains `parts` (inventory on only), the check-in gains `parts_used` passed to `inventory_apply_checkin` in its transaction (a refused line: needs review, named, kept on the new `job_checkins.parts_used`); version 0.4.0. Seam agreed with inventory by mail; the overseer OK'd the outcome argument and the new column. Merged inventory/phase3 50ace73. The checkin.sql parts cases wait on shell's parts seed (they stop at "the seed has SK-220 and HYD-OIL-46 in Shop")
 - 2026-12-07: Jobs page gets a "My jobs" button (overseer: nothing linked to `/m/jobs/tablet`); Playwright spec sent to shell
 - 2026-12-10: one office check (outside audit B7): `jobs_caller_can_change()` now calls foundation's `foundation_caller_is_office()` instead of its own role list; every jobs rule goes through it; merged main f9fd7e6; no test changed
+- 2026-12-12: outside audit C3 (Derek: own only): restrictive read rule `jobs_own_packets` on `job_checkouts`: an app user reads a check-out (and its packet) only if it's theirs or `foundation_caller_is_office()`; covers `jobs_checkout_v1` too; test `own_packets.sql`; version 0.4.1 (`setup.sql`'s version line follows)
+- 2026-12-12: outside audit C4 (Derek: pictures only, up to 10 MB): the `job-photos` bucket gets `allowed_mime_types` (JPEG, PNG, HEIC, WebP) and `file_size_limit` 10 MB; the tablet's Take photo checks the same first (`checkPhoto`) and shows Derek's sentence; its picker offers only those types; tests `photo_limits.sql`, `test_photo_limits.py`, `rules.test.ts`; version 0.4.2
+- 2026-12-13: outside audit C2 (Derek: a person approves): `jobs_caller_can_change()` refuses a signed-in token with the hbs_agent mark, "A person has to do this." (foundation's `foundation_caller_is_person()`), so every jobs change, cancel and mark needs a person; the tablet's check-out and check-in unchanged; screens show the sentence as is (`MESSAGES.person`); test `person_check.sql`; version 0.5.0
+- 2026-12-13: time own only (Derek 2026-12-12): restrictive read rule `jobs_own_time` on `job_time_entries`: an app user reads a time entry only if it's theirs or `foundation_caller_is_office()`; covers `jobs_field_work_v1`'s time rows; notes, photos and jobs unchanged; money unaffected (reads `jobs.labour_minutes`); test `time_own_only.sql`; version 0.5.1

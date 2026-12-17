@@ -15,9 +15,9 @@ Which session is this? In order:
      lost its marker must not get the overseer's freedom (outside audit B4, 2026-12-10).
 
 A module session may not edit its own SPEC.md: the plan changes only when Derek decides, and
-the overseer writes it (outside audit B4).
+the overseer writes it (outside audit B4). Nor its own CLAUDE.md, its rules (outside audit C8).
 
-Every session may also write in the shared mailbox, `mail\` in the main folder (the folder that
+Every session may also write in the shared mailbox, `mail/` in the main folder (the folder that
 holds the real .git), wherever the session itself was opened. That is how sessions pass notes.
 
 When in doubt it blocks: a marker it can't read, a marker that isn't one known module name, or
@@ -133,8 +133,13 @@ def read_marker(root: Path) -> str | None:
 
 
 def blocked_for_module(rel: str, module: str) -> bool:
-    """Files a module session may not edit even inside its own folder: its SPEC.md."""
-    return module != SHELL and rel == f"modules/{module}/SPEC.md"
+    """Files a module session may not edit even inside its own folder: its SPEC.md (the plan,
+    outside audit B4) and its CLAUDE.md (its own rules, outside audit C8). Compared without case:
+    Windows opens modules/jobs/claude.md as CLAUDE.md."""
+    if module == SHELL:
+        return False
+    own = {f"modules/{module}/spec.md", f"modules/{module}/claude.md"}
+    return rel.casefold() in own
 
 
 def session_module(root: Path) -> str:
@@ -198,7 +203,7 @@ def main() -> int:
     rel = relative_path(file_path, root) if file_path else None
     if rel is not None and blocked_for_module(rel, module):
         print(
-            f"Blocked: {rel} is the plan for '{module}'. It changes only when Derek decides, and "
+            f"Blocked: {rel} is the plan or the rules for '{module}'. It changes only when Derek decides, and "
             f"the overseer writes it. Mail the overseer (mail\\overseer\\) with what should change.",
             file=sys.stderr,
         )
