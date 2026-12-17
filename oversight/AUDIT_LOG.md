@@ -21,7 +21,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | C4 | Photo folder takes any file type and size | jobs | fixed: jobs 5c81f31, merged 53f1fe4 (type is the declared one, not the bytes) |
 | C5 | No check stops a private role list coming back | overseer | **fixed** 2026-12-17: tools/check_role_lists.py in run_all (one allowed exception, inventory_caller_sees_prices, the tech-only prices switch) |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | **fixed** 2026-12-17 (see the commit "Commit checks: close audit C7"); `--no-verify` and GitHub stay with B2 |
-| C8 | Backoffice copy 245 commits behind, old guard | overseer | update before its next task |
+| C8 | Backoffice copy 245 commits behind, old guard | overseer | stale copy **fixed** 2026-12-17 (fast-forwarded to main `41c4d0d`; guard matches main, hook 100755); the two soft spots (an `overseer` marker in a copy; a module editing its own CLAUDE.md) stay open, low |
 | C9 | Module versions not bumped by migrations | each module | open, low |
 | C10 | Housekeeping (encoding check scope, BOM in a probe, three admin checks, old tablet menu) | overseer, foundation, shell | open, low |
 | 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
