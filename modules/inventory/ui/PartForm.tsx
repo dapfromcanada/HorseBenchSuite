@@ -1,15 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { SelectField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
-import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage";
+import { Field, FORM_ID, FormMessage, FormPage, ReadOnlyField } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, loadStock, must, saveError, useAskBeforeLeaving, useLoad, useMe } from "./data";
 import { NotReady } from "./parts";
 import { paths } from "./paths";
-import { checkPart, moneyWords, numberWords, partsFromRows, UNITS, type PartInput, type PartProblems } from "./rules";
+import { checkPart, moneyWords, numberWords, partsFromRows, UNITS, type PartInput, type PartProblems, OneAtATime, partFormLocked } from "./rules";
 
 const BLANK: PartInput = { partNumber: "", name: "", category: "", unit: "each", cost: "", price: "", barcode: "", reorderLevel: "" };
 
@@ -18,7 +18,8 @@ const BLANK: PartInput = { partNumber: "", name: "", category: "", unit: "each",
  * (/m/inventory/part/:id/edit). Number, name, category, unit, cost, price, barcode, reorder
  * level. Checked here first (rules.ts checkPart), then by the database, whose words show in the
  * error box ("Part number SK-220 is already used.", "Barcode 0623... is already used.").
- * Admin and office only; anyone else sees the database's "Only the office can change stock.".
+ * Admin and office only; anyone else sees the database's "Only the office can change stock." above
+ * the part's values, read only, with Cancel and no Save (click-through E14).
  */
 export function PartForm() {
   const { partId } = useParams();
@@ -55,6 +56,8 @@ function PartFormView({ partId, start, title }: { partId: string | null; start: 
 
   const set = (k: keyof PartInput) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  const gate = useRef(new OneAtATime());
   const save = async () => {
     if (busy) return;
     setError(null);
@@ -85,11 +88,42 @@ function PartFormView({ partId, start, title }: { partId: string | null; start: 
 
   const cancel = () => void navigate(partId ? paths.part(partId) : paths.parts);
 
+  if (partFormLocked(me.canChange)) {
+    const unitLabel = UNITS.find((u) => u.value === v.unit)?.label ?? v.unit;
+    const facts = partId
+      ? [
+          { label: "Part number", value: v.partNumber },
+          { label: "Name", value: v.name },
+          { label: "Category", value: v.category },
+          { label: "Unit", value: unitLabel },
+          { label: "Price ($)", value: v.price },
+          { label: "Barcode", value: v.barcode },
+          { label: "Reorder level", value: v.reorderLevel },
+        ].filter((f) => f.value)
+      : [];
+    return (
+      <FormPage
+        title={title}
+        testId="screen-part-form"
+        actions={
+          <Button variant="neutral" onClick={cancel}>
+            Cancel
+          </Button>
+        }
+      >
+        <FormMessage>Only the office can change stock.</FormMessage>
+        {facts.map((f) => (
+          <ReadOnlyField key={f.label} label={f.label} value={f.value} />
+        ))}
+      </FormPage>
+    );
+  }
+
   return (
     <FormPage
       title={title}
       testId="screen-part-form"
-      onSubmit={() => void save()}
+      onSubmit={() => void gate.current.run(save)}
       actions={
         <>
           <Button variant="neutral" onClick={cancel} disabled={busy}>
@@ -101,7 +135,6 @@ function PartFormView({ partId, start, title }: { partId: string | null; start: 
         </>
       }
     >
-      {me.canChange ? null : <FormMessage>Only the office can change stock.</FormMessage>}
       <Field id="part-number" label="Part number" value={v.partNumber} onChange={set("partNumber")} error={problems.partNumber} autoComplete="off" />
       <Field id="part-name" label="Name" value={v.name} onChange={set("name")} error={problems.name} autoComplete="off" />
       <Field id="part-category" label="Category (optional)" value={v.category} onChange={set("category")} autoComplete="off" />

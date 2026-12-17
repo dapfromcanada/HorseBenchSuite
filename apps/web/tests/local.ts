@@ -7,13 +7,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { testPorts } from "./ports";
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-export const MAILPIT = "http://127.0.0.1:54324";
-
-/** The two test copies of the app (playwright.config.ts): hosted on 3000, self-hosted on 3001. */
-export const HOSTED = "http://127.0.0.1:3000";
-export const SELF_HOSTED = "http://127.0.0.1:3001";
+/**
+ * The mail catcher and the two test copies of the app (playwright.config.ts): hosted on 3000,
+ * self-hosted on 3001, mail on 54324; a test slot moves them (tests/ports.ts).
+ */
+const PORTS = testPorts();
+export const MAILPIT = PORTS.mailpit;
+export const HOSTED = PORTS.hosted;
+export const SELF_HOSTED = PORTS.selfHosted;
 
 export const PEOPLE = {
   dana: { email: "dana.whitfield@grandriver.test", name: "Dana Whitfield", role: "Admin" },
@@ -103,7 +107,7 @@ export async function recoveryLink(email: string): Promise<string> {
   const r = await api("/auth/v1/admin/generate_link", {
     method: "POST",
     key: "service",
-    body: { type: "recovery", email, redirect_to: "http://127.0.0.1:3000/set-password?kind=reset" },
+    body: { type: "recovery", email, redirect_to: `${HOSTED}/set-password?kind=reset` },
   });
   const link = (r.body as { action_link?: string } | null)?.action_link;
   if (r.status !== 200 || !link) throw new Error(`generate_link failed: HTTP ${r.status}`);

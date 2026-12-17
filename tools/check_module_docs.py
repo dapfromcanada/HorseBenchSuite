@@ -27,7 +27,8 @@ from pathlib import PurePosixPath
 MODULE_PATTERNS = [
     re.compile(r"^modules/([^/]+)/"),
 ]
-NO_DOC = re.compile(r"\[no-doc:\s*[^\]]+\]", re.IGNORECASE)
+# The reason needs a real word, 3 letters or more: "[no-doc: ]" doesn't count (outside audit C7).
+NO_DOC = re.compile(r"\[no-doc:[^\]]*[A-Za-z]{3}[^\]]*\]", re.IGNORECASE)
 # Not the module's code (Derek, 2026-12-10, outside audit B5): its tests (db/tests/, tests/, any
 # tests/ folder below), its SPEC.md (the plan, changed only on Derek's decision) and its
 # CLAUDE.md. A commit touching only these needs no MODULE.md change and no [no-doc] tag.

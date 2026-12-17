@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { DetailPage } from "@/components/app/DetailPage";
@@ -30,6 +30,7 @@ import {
   moneyWords,
   MOVE_WORDS,
   moveQtyWords,
+  OneAtATime,
   partsFromRows,
   qtyWords,
   SCREEN_WORDS,
@@ -100,6 +101,8 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
   const unit = UNITS.find((u) => u.value === part.unit)?.label ?? part.unit;
   const locationName = (id: string | null) => locations.find((l) => l.id === id)?.name ?? "";
 
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  const gate = useRef(new OneAtATime());
   const archive = async () => {
     if (busy) return;
     setBusy(true);
@@ -257,7 +260,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           cancelLabel="Keep it"
           busyLabel="Archiving…"
           busy={busy}
-          onConfirm={() => void archive()}
+          onConfirm={() => void gate.current.run(archive)}
           onCancel={() => setDialog(null)}
         >
           {error ? <ErrorBox error={error} /> : null}

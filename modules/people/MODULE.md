@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person) · **Last verified against code:** people/phase1, 2026-12-10 commit (foundation's office check)
+**Version:** 0.5.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1) · **Last verified against code:** people/no-self-certify, 2026-12-16 commit (no self-certify up to main)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -22,7 +22,7 @@ all audited (`foundation_audit()`).
 | `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
 | `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
 
-Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.1.0`.
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.5.0` (0.2.0 in `20261212201200_people_own_only.sql`, 0.4.0 in `20261213120500_people_person_check.sql`, 0.5.0 in `20261216120300_people_no_self_certify.sql`).
 
 ## What it reads from other modules
 
@@ -38,8 +38,8 @@ Also: `foundation_register_module('people', 'People', true, '{}')`, `module_vers
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `people_missing_certifications(user_id, kind_ids uuid[], on_day date)` | → rows (`kind_id`, `kind_name`, `problem`, `expires_on`), ordered by kind name. **No rows = certified that day.** `problem`: `missing` (not held, or the kind isn't one of the caller's business's: name empty), `archived` (kind archived), `not_yet_valid` (day before `issued_on`), `expired` (day after `expires_on`). Not an active member of the caller's business (disabled, invited, unknown, null, another business's): one row `not_active`, kind empty. Valid when `issued_on <= day <= expires_on` (null = never). Refused: nobody signed in / disabled / business not active, "Sign in to check certifications." (`42501`); null day "A day is needed to check certifications." (`22004`); null list or a null in it "The certifications to check are needed (an empty list means none)." (`22004`). Empty list: no rows if active. Security invoker (caller's row rules). `authenticated`, `service_role` | scheduling, jobs (planned) |
-| `people_certification_v1` (view) | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business) | jobs, scheduling, reports (planned) |
+| `people_missing_certifications(user_id, kind_ids uuid[], on_day date)` | → rows (`kind_id`, `kind_name`, `problem`, `expires_on`), ordered by kind name. **No rows = certified that day.** `problem`: `missing` (not held, or the kind isn't one of the caller's business's: name empty), `archived` (kind archived), `not_yet_valid` (day before `issued_on`), `expired` (day after `expires_on`). Not an active member of the caller's business (disabled, invited, unknown, null, another business's): one row `not_active`, kind empty. Valid when `issued_on <= day <= expires_on` (null = never). Refused: nobody signed in / disabled / business not active, "Sign in to check certifications." (`42501`); null day "A day is needed to check certifications." (`22004`); null list or a null in it "The certifications to check are needed (an empty list means none)." (`22004`). Empty list: no rows if active. Security invoker (caller's row rules): a tech asking about someone else sees none of their rows, so gets `missing`, never "certified" (C3). `authenticated`, `service_role` | scheduling, jobs (planned) |
+| `people_certification_v1` (view) | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business; a tech gets only their own rows) | jobs, scheduling, reports (planned) |
 | `people_certification_kind_v1` (view) | `id`, `name`, `archived` (own business) | jobs (planned) |
 | `people_setup_status()` | → one row (`done`, `missing`); no row when nobody is signed in. Done: a kind not archived, or "we don't track" chosen. Missing: "Add the certifications your people hold, or say you don't track them." | `foundation_setup_overview()` |
 
@@ -52,6 +52,7 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 | Rule | Where | Test |
 | --- | --- | --- |
 | Only an active admin or office person writes any people table: "Only an admin or office staff can change certifications." (`42501`) | `people_check_app_writer()` in each table's trigger, through `people_caller_can_edit()` = `foundation_caller_is_office()` (migration `20261212160200_people_office_check.sql`) | `rules.sql` |
+| A person, not an agent (token with `hbs_agent`), makes every change to certifications, kinds and the "we don't track" choice: "A person has to do this." (`42501`; checked after the admin/office check) | `people_check_app_writer()` → `foundation_caller_is_person()` (migration `20261213120500_people_person_check.sql`) | `person.sql` |
 | People off for the business (only through a bad switch): "People isn't turned on for this business." | same | `rules.sql` (fakes the switch, rolled back) |
 | Name needed: "Add a name."; unique any case: "There's already a certification called Lockout/tagout." (`23505`, existing name) | `people_kinds_rules` | `rules.sql` |
 | Kinds aren't deleted by app users: "Certifications can't be deleted. Archive it instead." | `people_kinds_rules` | `rules.sql` |
@@ -59,20 +60,26 @@ Setup step: "Certifications", not required, after `foundation`, screen `/m/peopl
 | Person and kind in the row's business: "This record belongs to another business." (after foundation's wall) | same | `rules.sql` |
 | Archived kind can't be given out (insert or move a row to it): "Lockout/tagout is archived. Bring it back first." | same | `rules.sql` |
 | Once per person per kind: "Sofia Duarte already has Welding. Change the dates on it instead." (`23505`) | same + unique | `rules.sql` |
+| A tech reads only their own `person_certifications` (and so `people_certification_v1`); admin and office read everyone's in the business; kinds and settings readable by all (Derek, C3) | restrictive read rule `people_own_only` (`foundation_caller_is_office()` or own row) | `own_only.sql` |
+| A tech changing or deleting someone else's certification matches no row (hidden from them, like another business's rows); their own row gets "Only an admin or office staff can change certifications." | `people_own_only` + row triggers | `rules.sql` |
+| Nobody adds, changes or removes their own certification (or moves a row onto themselves), except an Admin who is the only active person in the business: "You can't enter your own certification. Ask another Admin or office person." (`42501`; a tech gets "Only an admin..." first, an agent "A person has to do this.") | `people_self_certify` trigger → `people_no_self_certify()`, `people_caller_is_solo_admin()` (migration `20261216120300_people_no_self_certify.sql`) | `self_certify.sql` |
 | Names and notes saved trimmed; `updated_at`, `updated_by` set by the database | triggers | `rules.sql` |
 
 ## Tests
 
 `db/tests/` (pgTAP; rolled back): `check.sql` (every answer in the SPEC's "The check", plus
 archived, empty list, duplicates, other business's kind, invited, refusals, the views),
+`own_only.sql` (Tom and Marcus read only their own; Priya and Dana read everyone's; a tech asking about someone else's certification gets "missing"),
 `rules.sql` (each rule for a tech and admin/office, add/change/delete, renewal's old dates in
 `audit_log`, our side's value rules, off), `setup.sql` (registration, fake shops done, new
-business not done → one kind / "we don't track" → done). The fake shops' certifications come from
+business not done → one kind / "we don't track" → done), `person.sql` (each change as Priya with
+the agent mark, top level and in `app_metadata`, refused; without it, allowed), `self_certify.sql` (Priya and Dana
+refused for themselves, Dana for Priya allowed, a solo admin allowed, a solo admin's agent refused; makes its own solo shop). The fake shops' certifications come from
 the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
 `tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
-rules, badges, counts, form checks, and that each message is word for word the migration's.
+rules, badges, counts, form checks, and that each message is word for word in the migrations.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
 `apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
 
@@ -108,6 +115,7 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 ## Known limits
 
 - No certificate photos, expiry reminders or timesheets (SPEC: later).
+- A tech who deletes or changes someone else's certification gets no message: the row is hidden from them, so nothing matches and nothing changes (overseer, 2026-12-13: fine for now, since a tech can't see the row to pick it).
 
 ## Changes
 
@@ -128,3 +136,8 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-10: `people_caller_can_edit()` asks `foundation_caller_is_office()` instead of its own role list (outside audit B7); same people, same answers
 - 2026-12-10: office-check migration renamed to `20261212160200_people_office_check.sql` (its first timestamp clashed with jobs' and inventory's; timestamps are unique across modules)
 - 2026-12-12: Menu tab: a changed row reads "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek's approval, with this wording)
+- 2026-12-12: version 0.2.0: a tech reads only their own certifications in the database (outside audit C3, Derek: "Yes, own only"); `own_only.sql`; a tech's delete of someone else's row now matches nothing (no message), as the isolation test wants
+- 2026-12-12: version 0.4.0: a person makes every people change; an agent gets "A person has to do this." (outside audit C2, `foundation_caller_is_person()`); `person.sql`
+- 2026-12-13: own only (0.2.0) and a person (0.4.0) stacked on one branch; Known limits: a tech's change or delete of someone else's certification matches nothing, with no message
+- 2026-12-12: version 0.3.0 (now 0.5.0): nobody certifies themselves, except a solo shop's admin (exploratory pass E1); the screens show the database's sentence on a refused save or delete; `self_certify.sql`; `people_rules.test.ts` reads every migration
+- 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused

@@ -189,6 +189,12 @@ select ok(
       c.relrowsecurity and c.relforcerowsecurity
       and not has_table_privilege('anon', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
       and not has_table_privilege('authenticated', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
+    -- ai's own tables (what a model costs us, which views the AI may query): not client data,
+    -- and app users get no rights at all, reading included (ai SPEC, slice m, 2026-12-12).
+    when c.relname in ('ai_model_prices', 'ai_catalog') then
+      c.relrowsecurity and c.relforcerowsecurity
+      and not has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+      and not has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
     when c.relname = 'clients' then
       c.relrowsecurity and c.relforcerowsecurity
       and not has_table_privilege('authenticated', c.oid, 'TRUNCATE')
@@ -209,6 +215,14 @@ select ok(
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind in ('r', 'p')
 order by c.relname;
+
+-- ai's tables (slice m, 2026-12-12): its two client tables go through every check below; its two
+-- lists are ours, not client data. Named here so a lost client_id can't quietly drop one.
+select results_eq(
+  $$select t::text from pg_temp.client_tables() t
+    where t::text in ('ai_settings', 'agent_log', 'ai_model_prices', 'ai_catalog') order by 1$$,
+  $$values ('agent_log'), ('ai_settings')$$,
+  'ai_settings and agent_log are client tables; ai_model_prices and ai_catalog are not');
 
 -- ---------------------------------------------------------------- A against B, B against A
 

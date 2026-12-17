@@ -157,7 +157,8 @@ class DetailsAndModulesCheckTests(unittest.TestCase):
                    {"id": check_seed.OS, "legal_name": "Other Shop Inc.", "setup_done_at": "x"}]
         on = [{"client_id": cid, "module": m["code"]} for cid in (check_seed.GR, check_seed.OS)
               for m in self.CORE]
-        on += [{"client_id": check_seed.GR, "module": "inventory"},
+        on += [{"client_id": check_seed.GR, "module": "ai"},
+               {"client_id": check_seed.GR, "module": "inventory"},
                {"client_id": check_seed.GR, "module": "reports"}]
         return clients, on
 

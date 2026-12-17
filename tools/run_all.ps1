@@ -83,12 +83,15 @@ try {
   "== git"; git log --oneline -1; git status --short
   "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-Object -Last 2
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
+  "== check_encoding"; python tools/check_encoding.py 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
+  "== check_migration_names"; python tools/check_migration_names.py --tree 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
   "== db reset"; npx supabase db reset 2>&1 | Select-Object -Last 1
   "== set_test_passwords"; python tools/set_test_passwords.py 2>&1 | Select-Object -Last 1
   "== set_local_directory"; python tools/set_local_directory.py 2>&1 | Select-Object -Last 1
   "== pgtap"; npx supabase test db 2>&1 | Select-String 'Files=|Result|not ok|Failed'
   "== check_seed"; python tools/check_seed.py 2>&1 | Select-Object -Last 1
   "== check_types"; & "C:\Program Files\Git\bin\sh.exe" tools/check_types.sh 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
+  "== check_role_lists"; python tools/check_role_lists.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   Set-Location apps\web
   if (-not (Test-Path node_modules)) { npm ci 2>&1 | Select-Object -Last 1 }
   # In a slot, the web app must point at the slot's database: write .env.local for this run.

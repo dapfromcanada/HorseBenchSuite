@@ -65,8 +65,8 @@ select is((select count(*) from public.modules where code = 'backoffice'), 0::bi
 -- ---------------------------------------------------------------- the seed shops
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is(pg_temp.my_codes(),
-          array['customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
-          'Grand River''s foundation_my_modules(): the six core modules plus inventory and reports');
+          array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
+          'Grand River''s foundation_my_modules(): the six core modules plus inventory, reports and AI');
 select ok((select bool_and(name is not null and name <> '') from public.foundation_my_modules()),
           'foundation_my_modules() gives each module''s name');
 select ok(public.foundation_module_is_on('inventory'), 'Grand River: inventory is on');
@@ -77,7 +77,7 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
 select is(pg_temp.my_codes(),
-          array['customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
+          array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
           'a Grand River tech gets the same modules as the admin');
 select pg_temp.sign_out();
 

@@ -8,7 +8,11 @@ copy of the running folder's supabase/ (migrations, tests, seed, functions), wit
 changed so the slot's stack has its own name and ports:
 
     project_id        "HBS_slotN"
-    every port        + N*1000   (api 54321 -> 55321, 56321, 57321; db, shadow, studio, mail ...)
+    every port        moved by port_for(): the 54xxx ones to 44xxx, 45xxx, 46xxx (api 54321 ->
+                      44321, 45321, 46321; db, shadow, mail ...), others (the 8083 inspector) + N*1000.
+                      Why below 49152: Windows hands out 49152-65535 to ordinary outgoing
+                      connections, so any program can hold a port there (2026-12-13: the Claude app
+                      held 56321 and slot 2 would not start).
     web app ports     3000 -> 3000 + 10*N, 3001 -> 3001 + 10*N (site_url, redirect urls)
     studio, analytics turned off (a test slot doesn't need them; saves memory)
 
@@ -49,12 +53,22 @@ def slot_dir(n: int, main: Path = MAIN) -> Path:
     return main / ".slots" / f"slot{n}"
 
 
+DYNAMIC_FIRST = 49152  # Windows' first port for ordinary outgoing connections
+
+
+def port_for(port: int, n: int) -> int:
+    """Slot n's copy of a main-stack port. 54xxx -> 44xxx/45xxx/46xxx; other ports + n*1000."""
+    if 54000 <= port < 55000:
+        return port - 10000 + (n - 1) * 1000
+    return port + 1000 * n
+
+
 def env_lines(n: int, main: Path = MAIN) -> dict[str, str]:
     return {
         "HBS_SUPABASE_WORKDIR": str(slot_dir(n, main)),
         "HBS_WEB_PORT": str(3000 + 10 * n),
         "HBS_WEB_PORT_SELFHOSTED": str(3001 + 10 * n),
-        "HBS_MAILPIT_URL": f"http://127.0.0.1:{54324 + 1000 * n}",
+        "HBS_MAILPIT_URL": f"http://127.0.0.1:{port_for(54324, n)}",
         "HBS_DB_CONTAINER": f"supabase_db_HBS_slot{n}",
     }
 
@@ -66,7 +80,10 @@ def patch_config(text: str, n: int) -> str:
         raise ValueError("config.jsonc has no project_id")
 
     def bump(m: re.Match[str]) -> str:
-        return f"{m.group(1)}{int(m.group(2)) + 1000 * n}"
+        moved = port_for(int(m.group(2)), n)
+        if moved >= DYNAMIC_FIRST:
+            raise ValueError(f"slot {n} port {moved} is in Windows' dynamic range")
+        return f"{m.group(1)}{moved}"
 
     # Every live "...port": number (commented lines start with // and are left alone).
     out = re.sub(r'(?m)^(\s*"\w*port"\s*:\s*)(\d+)', bump, out)

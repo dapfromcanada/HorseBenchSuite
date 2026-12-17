@@ -1,6 +1,6 @@
 # MODULE: customers
 
-**Version:** 0.1.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/explore-fixes`
+**Version:** 0.2.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/c2-person`
 **Owner of:** `customers`, `customer_sites`, `customer_equipment` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -28,6 +28,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` (every change 
 | `foundation_provinces()` | foundation | the 13 province codes (site addresses) |
 | `foundation_register_module`, `foundation_register_setup_step` | foundation | module row (core), setup step "Customers" |
 | `users` (own row, through its row rules) | foundation | who may change: `foundation_caller_is_office()` (active Admin or office, active business) |
+| `foundation_caller_is_person()` | foundation | every change needs a person, not an agent (audit C2) |
 | Any table with a foreign key to our rows (found from the catalog) | jobs | "has jobs": refuse delete |
 | `jobs_job_v1` | jobs | open jobs per customer (`customers_open_jobs_v1`), the Jobs tabs on Customer, Site and Equipment |
 
@@ -60,6 +61,7 @@ functions); the screens check the same with the same words first.
 | Add customer's error box says which record: "Customer: Add a name. Site: Add a name." (one-record forms: no label) | `Forms.tsx` via `saveProblems` | limits.test.ts |
 | Place fits; archived takes no new work; "Choose a customer." / "Choose a site." | `customers_check_place` | `db/tests/place.sql` |
 | "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (a stand-in table, and a no-jobs customer the test makes, since every seeded one has jobs) |
+| "A person has to do this." (a token with the `hbs_agent` mark): every add, change, archive, delete and import (preview too) of customers, sites and equipment; reading stays allowed | `customers_require_changer()`, checked first | `db/tests/person_check.sql` |
 | "Only an admin or office staff can change customers." | every trigger and function | rules.sql, import.sql |
 | "Equipment can only move between this customer's sites." | `customers_equipment_rules` | rules.sql |
 | "A site can't move to another customer." (SPEC "Sites stay with their customer", kept by Derek 2026-12-05) | `customers_sites_rules` | rules.sql ("a site can't move to another customer") |
@@ -108,3 +110,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-07: open_jobs.sql counts Cambridge's out jobs before taking one more out (the field-work seed already has 1351 out)
 - 2026-12-12: `customers_caller_can_change()` now calls `foundation_caller_is_office()` instead of its own role list (audit B7)
 - 2026-12-12: names at most 100 characters and a phone check (screens, tables, import preview); Add customer's error box says Customer: / Site:; long names wrap in the list, cards and links (exploratory pass E10, E14)
+- 2026-12-17: a person must make every change (`foundation_caller_is_person()` in `customers_require_changer()`, audit C2); version 0.2.0

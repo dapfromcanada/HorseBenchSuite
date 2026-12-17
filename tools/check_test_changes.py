@@ -5,7 +5,10 @@ expected answer was wrong. Outside audit B4 (2026-12-10) found 69 of 251 commits
 deleted test files with nothing to flag them. Derek decided: such a commit must carry
 "[test-change: <reason>]" in its message, so every one is visible and can be checked.
 
-Adding a new test file needs nothing. Merge, revert, fixup! and squash! commits are skipped.
+Adding a new test file needs nothing. A merge or revert is skipped only while Git is making it,
+as in check_commit_message.py (outside audit C7). The reason needs a real word: "[test-change: .]"
+doesn't count. The fake shop's data in supabase/seed/ and test files anywhere under apps/web
+count as tests too (C7).
 Runs as a Git commit-msg hook (see .githooks/commit-msg).
 Exit codes follow CONTRACTS.md: 0 pass, 2 fail (commit blocked), 3 could not run.
 """
@@ -16,11 +19,17 @@ import re
 import subprocess
 import sys
 
-SKIP = re.compile(r"^(Merge |Revert |fixup! |squash! )")
-TAG = re.compile(r"\[test-change:\s*[^\]\s][^\]]*\]", re.IGNORECASE)
+from check_commit_message import git_ops as read_git_ops, skipped
+
+# A reason with at least one word of 3 letters or more.
+TAG = re.compile(r"\[test-change:[^\]]*[A-Za-z]{3}[^\]]*\]", re.IGNORECASE)
 # Test files: every module's tests, the app's tests and approved screenshots, and tests/.
 # supabase/tests/ is left out: it holds generated copies of the modules' own test files.
-TEST_PATH = re.compile(r"^(modules/[^/]+/(?:.*/)?tests/|apps/web/tests/|tests/)")
+TEST_PATH = re.compile(
+    r"^(modules/[^/]+/(?:.*/)?tests/|apps/web/tests/|tests/"
+    r"|apps/web/(?:.*/)?[^/]+\.(?:test|spec)\.[jt]sx?$"
+    r"|supabase/seed/(?!README\.md$|data/README\.md$))"
+)
 
 
 def staged_changes() -> list[tuple[str, str]]:
@@ -42,9 +51,9 @@ def changed_tests(changes: list[tuple[str, str]]) -> list[str]:
     return sorted(path for status, path in changes if status in "MDR" and TEST_PATH.match(path))
 
 
-def problems(message: str, changes: list[tuple[str, str]]) -> list[str]:
+def problems(message: str, changes: list[tuple[str, str]], git_ops: set[str] | None = None) -> list[str]:
     text = "\n".join(line for line in message.splitlines() if not line.startswith("#")).strip()
-    if SKIP.match(text) or TAG.search(text):
+    if skipped(text, git_ops) or TAG.search(text):
         return []
     return changed_tests(changes)
 
@@ -56,10 +65,11 @@ def main(argv: list[str]) -> int:
     try:
         message = open(argv[1], encoding="utf-8").read()
         changes = staged_changes()
+        ops = read_git_ops()
     except (OSError, subprocess.CalledProcessError) as err:
         print(f"check_test_changes: could not run: {err}", file=sys.stderr)
         return 3
-    found = problems(message, changes)
+    found = problems(message, changes, ops)
     if not found:
         return 0
     print("Commit blocked: it changes or deletes existing tests:", file=sys.stderr)

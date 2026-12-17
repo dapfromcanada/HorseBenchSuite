@@ -72,10 +72,15 @@ active. Contact HorseBenchSuite."
   `/` with no signal. `src/lib/offline/install.ts` registers it and hands it the files the first
   page already loaded, so one online visit is enough.
 - **Signed in with no signal.** `session.tsx` saves the person, business, role, modules and setup
-  steps after each online sign-in (`hbs.offline-me`). Starting with no signal (the device says it is offline), and the session
-  saved here is that same person's: the app opens signed in with `state.offline === true`. When
-  the signal comes back it connects again from scratch (hosted: a fresh directory lookup). A real
+  steps after each online sign-in (`hbs.offline-me`). Starting when the server can't be reached
+  (no signal, or a device that says "online" on Wi-Fi with no internet: exploratory pass E4), and
+  the session saved here is that same person's: the app opens signed in with
+  `state.offline === true`. Nobody saved here: Sign in, "We can't reach the server", code
+  SIGNIN-NETWORK. When the signal comes back it connects again from scratch (hosted: a fresh
+  directory lookup); a device that said "online" all along is tried again every 20 s. A real
   refusal or sign-out forgets the saved copy.
+- **The menu offline.** While the device is offline or the app opened offline, Jobs opens My jobs
+  (`/m/jobs/tablet`), since the office list needs the server (E5).
 - **The offline store** (`src/lib/offline/`, `@/lib/offline`; shape agreed with jobs by mail
   2026-12-07): `useOffline()` (online, jobs, unsynced, syncing, lastSync), `takeOut`, `addTime`,
   `addNote`, `addPhoto` (shrunk to 2000 px long side, JPEG), `photoUrl`, `finish`, `syncNow`,
@@ -85,8 +90,11 @@ active. Contact HorseBenchSuite."
   deleted in one IndexedDB write, never before. A refusal keeps everything. Recalls are read from
   jobs' `jobs_my_checkout_state_v1`. It syncs on app open, when the signal comes back, after
   Finish, and every 30 s while anything waits; one sync at a time across tabs (Web Locks).
-- **Sign-out is refused** while a job is still on the tablet or holds unanswered work: "1 job
-  isn't synced yet. Connect to the internet first." (the plural is new wording, for Derek).
+- **Sign-out is refused** while a job is still on the tablet or holds unanswered work
+  (`signOutRefusal`, E13): a job still out: "1 job is still out on this tablet. Finish it in My
+  jobs first."; finished work with no signal: "1 job isn't synced yet. Connect to the internet
+  first."; finished work while online: "1 job isn't synced yet. Open My jobs to check it." (plurals
+  and the E13 sentences are new wording, for Derek).
 - The field screens themselves are jobs' (`/m/jobs/tablet`, inside `JobsRoutes`).
 
 ## Run it (local stack only)
@@ -124,6 +132,13 @@ Approved screenshots live in `tests/screens.spec.ts-snapshots/`. Update them onl
 (`npx playwright test --project=screens-desktop --update-snapshots`) and say so in the report.
 New or changed images need Derek's OK first (through the overseer); install exactly the approved
 files, byte for byte.
+
+**Test slots.** To run several full test runs at once, `tools/run_all.ps1 -Slot auto` (or `-Slot 1`
+to `3`) gives a run its own database copy and sets `SUPABASE_WORKDIR`, `HBS_WEB_PORT`,
+`HBS_WEB_PORT_SELFHOSTED` and `HBS_MAILPIT_URL`. The tests read them in `tests/ports.ts`: slot N
+puts the hosted copy on 3000 + 10×N, the self-hosted copy on 3001 + 10×N, and the mail catcher on
+54324 + 1000×N. `npx supabase` (keys, reset, `env:local`) follows `SUPABASE_WORKDIR` by itself.
+With none of them set, everything is as above. People running the app never need these.
 
 **A test stops at its first failed image.** Some tests take two (Part, then its History tab;
 Import parts, then the preview). When a change hits both, the second never gets compared until

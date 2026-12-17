@@ -86,7 +86,7 @@ the code and logs any difference.
 - **A module session can only edit its own files.** A hook (`.claude/hooks/module_guard.py`)
   blocks edits elsewhere (Edit, Write, MultiEdit, NotebookEdit). Need another module changed? Send it a request by mail. A marker the guard can't
   read, a name that isn't a module, or a marker and `OPS_MODULE` that disagree block every edit.
-  A module session can't edit its own `SPEC.md` either: the plan changes only when Derek
+  A module session can't edit its own `SPEC.md` or its own `CLAUDE.md` either: the plan changes only when Derek
   decides, and the overseer writes it. Mail the overseer what should change.
 - **The overseer.** A session with no module marker is the overseer. **Read
   `oversight/LEAD.md` first.** It works from the repo root, never builds features, runs the

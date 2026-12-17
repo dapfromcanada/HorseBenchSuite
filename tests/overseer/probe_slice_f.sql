@@ -1,4 +1,4 @@
-﻿-- Overseer's own probes of slice (f): people's cert check and customers' rules. Everything rolls back.
+-- Overseer's own probes of slice (f): people's cert check and customers' rules. Everything rolls back.
 \set ON_ERROR_STOP off
 \pset tuples_only on
 begin;
