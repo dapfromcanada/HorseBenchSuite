@@ -208,6 +208,17 @@ export function unsyncedCount(): number {
   return snapshot.unsynced;
 }
 
+/**
+ * What holds sign-out back (exploratory pass 2026-12-12, E13): `out` jobs are still being worked
+ * (taken out, not finished, not recalled); `unsent` hold finished or recalled work the server
+ * hasn't answered yet. `online` is what the device says.
+ */
+export function signOutHold(): { out: number; unsent: number; online: boolean } {
+  const held = snapshot.jobs.filter(holdsWork);
+  const out = held.filter((j) => !j.recalled && j.finished === null).length;
+  return { out, unsent: held.length - out, online: snapshot.online };
+}
+
 const urls = new Map<string, string>();
 
 function keepUrl(id: string, blob: Blob): void {

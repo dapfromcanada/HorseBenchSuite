@@ -179,7 +179,11 @@ test("a dropped connection while loading keeps the person signed in for the next
   // The next load can't reach the database: every request after sign-in fails at the network.
   await page.route("**/rest/v1/rpc/foundation_my_status", (route) => route.abort("internetdisconnected"));
   await page.reload();
-  await expect(page.getByTestId("error-message").or(page.getByText("We can't reach the server. Check your connection and try again."))).toBeVisible();
+  // Exploratory pass 2026-12-12, E4: the device says "online" but the server can't be reached, so
+  // the app opens from the copy saved here, as with no signal (it used to go to Sign in).
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+  await expect(page.getByTestId("home-name")).toHaveText(PEOPLE.priya.name);
+  await expect(page.getByTestId("screen-sign-in")).toHaveCount(0);
   // Back online: a reload finds the saved session; no need to sign in again.
   await page.unroute("**/rest/v1/rpc/foundation_my_status");
   await page.reload();
