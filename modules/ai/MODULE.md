@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.2.0 · **Status:** slices (m) and (n) built: database and the AI service (no screens yet) ·
-**Last verified against code:** the slice (n) commit on `ai/phase4-service` (2026-12-17)
+**Version:** 0.2.0 · **Status:** slices (m) and (n) built; slice (o) screens written, not wired into the app yet ·
+**Last verified against code:** the slice (o) screens commit on `ai/phase4-service` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -73,7 +73,16 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| (none yet: slice o) | | |
+| Ask (`/m/ai`, everyone): question box, Ask; the answer; "How I got this" (the query and its rows as a table); "Ask another"; my past questions newest first (`ai_question_v1`, own rows); admin and office: "Used this month: $3.10 of $10.00" (`ai_my_usage`); admin: "See usage"; offline: "Asking needs a connection." and Ask disabled; "AI help isn't working..." in the error box with Copy details | form, with a list under it | `AskPage.tsx` |
+| Usage (`/m/ai/usage`, admin): this month per person, questions and cost (`ai_usage_by_person`), the allowance, used and reset day; anyone else: "Only an admin can see the usage." | list (read only) | `UsagePage.tsx` |
+
+`index.tsx` exports `AiRoutes` (the shell wires `/m/ai/*`); `paths.ts`; `data.ts` (views,
+functions, and `askService`, which posts the person's own token to the service at
+`VITE_HBS_AI_URL`, default `http://127.0.0.1:8787`); `rules.ts` (words and checks; any reply the
+service didn't word itself is shown as "AI help isn't working right now. Try again later.").
+Tests: `tests/rules.test.ts` (Node). The service's test mode: `python -m hbs_ai.server --fake`
+answers the fixed questions in `service/hbs_ai/fake_questions.py` (refused unless the database is
+on this computer), for the app's Playwright tests and the known-answer step "Ask".
 
 ## Open requests
 
@@ -102,6 +111,12 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 - The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). It
   is not wired into the app (slice o), and the real model has not been called (Derek's one
   by-hand question).
+- Slice (o) is not live yet: the shell wires `/m/ai/*`, the menu and `VITE_HBS_AI_URL`, and
+  starts the `--fake` service for Playwright (mail to shell, 2026-12-17). ai is not marked built
+  (`foundation_mark_module_built`) until then, so "Ask" doesn't appear in menus without a page.
+  New screen words (labels, buttons, column heads, "You haven't asked anything yet.", "Nobody has
+  asked anything this month.", "Only an admin can see the usage.") wait for Derek's OK with the
+  screenshots.
 - `tools/run_all.ps1` doesn't run `modules/ai/service/tests` yet (the overseer adds it when slice
   (n) is merged).
 
@@ -111,4 +126,5 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
 - 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
+- 2026-12-17: slice (o) screens: Ask and Usage (`ui/`), the service's `--fake` test mode (`fake_questions.py`, local only); `tests/rules.test.ts` (11), `test_fake_mode.py` (4)
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
