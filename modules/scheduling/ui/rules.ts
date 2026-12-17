@@ -23,6 +23,8 @@ export const MESSAGES = {
   // Phase 2, recall (migration 20261209400000_scheduling_recall).
   notOut: "This job isn't out on a tablet.",
   recallReason: "Say why you're recalling it.",
+  // Outside audit C2 (migration 20261217120000_scheduling_person_check): an agent's token.
+  agent: "A person has to do this.",
 } as const;
 
 // ---------------------------------------------------------------- recall (Phase 2)
