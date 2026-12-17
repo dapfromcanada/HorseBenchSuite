@@ -5,6 +5,7 @@
 #   3. the generated copies in supabase/ match the modules (tools/sync_modules.py)
 #   4. changing or deleting an existing test says why: [test-change: reason]
 #   5. a new module migration sets the module's version, or says why: [no-version: reason]
+#   6. migration names: no shared timestamps; a new one has a real time, newer than the rest
 # Turn on once per clone:  git config core.hooksPath .githooks
 if python3 --version >/dev/null 2>&1; then PY=python3; else PY=python; fi
 "$PY" tools/check_commit_message.py "$1"; msg=$?
@@ -12,5 +13,6 @@ if python3 --version >/dev/null 2>&1; then PY=python3; else PY=python; fi
 "$PY" tools/sync_modules.py --check >/dev/null; sync=$?
 "$PY" tools/check_test_changes.py "$1"; tests=$?
 "$PY" tools/check_module_versions.py "$1"; versions=$?
-[ $msg -eq 0 ] && [ $docs -eq 0 ] && [ $sync -eq 0 ] && [ $tests -eq 0 ] && [ $versions -eq 0 ] && exit 0
+"$PY" tools/check_migration_names.py "$1"; names=$?
+[ $msg -eq 0 ] && [ $docs -eq 0 ] && [ $sync -eq 0 ] && [ $tests -eq 0 ] && [ $versions -eq 0 ] && [ $names -eq 0 ] && exit 0
 exit 1

@@ -84,6 +84,7 @@ try {
   "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-Object -Last 2
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
   "== check_encoding"; python tools/check_encoding.py 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
+  "== check_migration_names"; python tools/check_migration_names.py --tree 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
   "== db reset"; npx supabase db reset 2>&1 | Select-Object -Last 1
   "== set_test_passwords"; python tools/set_test_passwords.py 2>&1 | Select-Object -Last 1
   "== set_local_directory"; python tools/set_local_directory.py 2>&1 | Select-Object -Last 1
