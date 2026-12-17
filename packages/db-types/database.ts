@@ -2125,6 +2125,9 @@ isOneToOne: false
 "ai_date_words":
 { Args: { "d": string }; Returns: string
                            },
+"ai_hold_query":
+{ Args: { "sql": string,"user_id": string }; Returns: string
+                           },
 "ai_log_question":
 { Args: { "answer": string,"client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"question": string,"reason": string,"row_count": number,"sql": string,"status": string,"user_id": string }; Returns: string
                            },
@@ -2149,6 +2152,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"ai_run_query":
+{ Args: { "ticket": string }; Returns: Json
+                           },
 "ai_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]

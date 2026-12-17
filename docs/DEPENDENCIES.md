@@ -56,6 +56,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | ai_settings | ai | `ai_check_ask`, `ai_my_usage`, `ai_setup_status` (the setup list); app users read their own shop's row (row rules), never write it; written by our side only (the seed: shell, both fake shops; backoffice later, when the add-on is turned on); audited; foundation's isolation test (both fake shops) |
 | agent_log | ai | the Ask page (slice o) through `ai_question_v1`, `ai_my_usage`, `ai_usage_by_person`; reports (later) through `ai_question_v1`; written only through `ai_log_question` (the AI service, service_role; the seed, shell); nobody changes or deletes a row; a tech reads only their own rows; its rows point at `clients` and `users` (foundation) by id; foundation's isolation test (both fake shops) |
 | ai_model_prices, ai_catalog | ai | not client data; the AI service (service_role) reads them; app roles have no rights; migrations write the catalog; foundation's isolation test lists them as not client data |
+| ai_private.query_tickets | ai | only `ai_hold_query` (writes) and `ai_private.ticket_sql` (the caller's own, under a minute old); schema `ai_private` is exposed by no API and no API role reads the table; not in `public`, so not in the isolation test |
 | _add tables as they are created_ | | |
 
 ## Views
@@ -151,6 +152,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `money_setup_status()` | money | (`done`, `missing`): labour rate, tax matching `clients.tax_registered`, payment terms, next invoice number | `foundation_setup_overview()` |
 | `ai_check_ask()` | ai | As the person: refuses (sign in, AI off 42501; allowance used 53400, with the reset date); else `client_id`, `user_id`, `role`, `left_cents` | the AI service (slice n), before any model call |
 | `ai_log_question(client_id, user_id, question, status, sql, row_count, answer, reason, model, input_tokens, output_tokens)` | ai | service_role only: one `agent_log` row, cost from `ai_model_prices` (rounded up); returns its id | the AI service (slice n); the seed (shell) |
+| `ai_hold_query(user_id, sql)` | ai | service_role only: holds one checked query for one person for a minute; returns a ticket | the AI service (slice n), after its guard |
+| `ai_run_query(ticket)` | ai | A signed-in person, their own ticket: runs it read-only (refused otherwise, 25006), 5 s, as the caller (their row rules, every `*_v1` view in `ai_catalog`), at most 201 rows as JSON | the AI service (slice n), with the person's token |
 | `ai_my_usage()`, `ai_usage_by_person()` | ai | This month's allowance, used, left, reset date, questions (the shop); per person (admin only, others no rows) | the Ask page and Usage view (slice o) |
 | `ai_setup_status()` | ai | (`done`, `missing`): AI on and an allowance above 0 | `foundation_setup_overview()` |
 | `customers_add_customer(...)`, `customers_delete(what, id)`, `customers_import(rows, save)`, `customers_import_equipment(rows, save)` | customers | A new customer with its first site; delete with no job history; the CSV imports (preview, all or nothing) | customers' own screens only |

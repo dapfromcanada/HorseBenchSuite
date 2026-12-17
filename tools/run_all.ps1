@@ -114,6 +114,10 @@ try {
   foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu") {
     Invoke-Probe $p "FAIL|PROBES|ERROR|WRONG|NAMED"
   }
+  # The ai service's tests sign in as the seeded people, so they run on the fresh seed too.
+  if (Test-Path modules/ai/service/tests) {
+    "== ai service python"; python -m unittest discover -s modules/ai/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED)'
+  }
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   "== git status after"; git status --short
 } finally {
