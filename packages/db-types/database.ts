@@ -2430,6 +2430,9 @@ isOneToOne: false
 "money_require_office":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"money_require_person":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "money_settings_can_draft":
 { Args: { "registered": boolean,"s": Omit<Database["public"]['Tables']["money_settings"]['Row'], Database["public"]['Tables']["money_settings"]['ComputedFields']> }; Returns: boolean
                            },
