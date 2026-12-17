@@ -184,7 +184,7 @@ Scheduling may need one new read function for booked minutes per person per day
 
 | Screen | What it must do |
 | --- | --- |
-| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip, and the list has "Approve all", which asks first ("Schedule all 12?") and then says what happened ("10 scheduled. 2 were out of date and were left for you to check."). A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 5 days." |
+| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip, and the list has "Approve all", which asks first ("Schedule all 12?") and then says what happened ("10 scheduled. 2 were out of date and were left for you to check."). A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 10 work days." |
 
 New words need Derek's OK, with screenshots.
 
@@ -204,7 +204,7 @@ New words need Derek's OK, with screenshots.
 ## Open questions for Derek (recommended answers first)
 
 1. ~~Approve one at a time only, or also "Approve all"?~~ **Answered: both** (Derek, 2026-12-17). "Approve all" re-checks each suggestion on its own and leaves the out-of-date ones.
-2. **How far ahead:** the next **5 work days** (recommended), or another number?
+2. ~~How far ahead?~~ **Answered: the next 10 work days** (Derek, 2026-12-17). The service calls `ai_suggest_context(10)`.
 3. **Person and day only** (recommended; the office sets the time), or also a start time?
 4. **Busy people:** don't suggest someone already booked **8 hours or more** that day (recommended), or another limit?
 
@@ -212,3 +212,4 @@ New words need Derek's OK, with screenshots.
 
 - 2026-12-17: first draft (Derek chose "Suggest techs for jobs" as the first helper that proposes changes)
 - 2026-12-17: Derek: add "Approve all" beside one-at-a-time approval
+- 2026-12-17: Derek: look 10 work days ahead
