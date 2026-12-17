@@ -85,3 +85,4 @@ with a new line that says what changed.
 - 2026-12-17: Derek approved jobs' new sentence on the Jobs list's "can't reach the server" page: "Jobs already on this tablet are in My jobs." with the My jobs button beside Try again (jobs 205ec8e, explore item E5).
 - 2026-12-17: Derek approved slice (m)'s 4 changed Setup screenshots (light and dark, desktop and tablet): a new last row "Ask (optional)", Done, Change, when AI is on. No new words.
 - 2026-12-17: Derek approved ai's new message for when the model, the database or the log can't be reached: "AI help isn't working right now. Try again later." (slice n, ai/phase4-service).
+- 2026-12-17: Derek approved foundation's test change in roles.sql: the version expectation moves to 0.8.0 because its C10 migration (one admin check, ef7ba8b) bumps the version (CONTRACTS section 2, audit C9).
