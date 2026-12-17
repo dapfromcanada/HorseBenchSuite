@@ -153,20 +153,21 @@ approves each one, and every suggestion and decision is logged.
 
 | Table | What | Key columns |
 | --- | --- | --- |
-| `ai_suggestions` | One proposed assignment | `client_id`, `agent_log_id`, `kind` ('assign_tech'), `job_id`, `user_id`, `work_on`, `start_time` (null), `expected_minutes`, `reason` (one line, max 200 characters), `status` ('proposed', 'approved', 'skipped', 'stale'), `decided_by`, `decided_at`. Our side writes proposals; app users change only `status` through the functions below; nobody deletes |
+| `ai_suggestions` | One proposed assignment | `client_id`, `agent_log_id`, `kind` ('assign_tech'), `job_id`, `user_id`, `work_on`, `start_time`, `expected_minutes`, `reason` (one line, max 200 characters), `status` ('proposed', 'approved', 'skipped', 'stale'), `decided_by`, `decided_at`. Our side writes proposals; app users change only `status` through the functions below; nobody deletes |
 
 ## Functions
 
 | Name | Rule | Used by |
 | --- | --- | --- |
-| `ai_suggest_context(days)` | Office/admin, a person. For each open job of the business: the job's facts (number, type, customer place, due date, expected minutes) and, for each of the next `days` work days, `scheduling_who_can_do(job, day)` and each person's minutes already booked that day | the AI service, called as the person |
+| `ai_suggest_context(days)` | Office/admin, a person. For each open job of the business: the job's facts (number, type, customer place, due date, expected minutes) and, for each of the next `days` work days, `scheduling_who_can_do(job, day)` and each person's booked times that day (start and minutes) | the AI service, called as the person |
 | `ai_save_suggestions(...)` | Our side only: writes the proposed rows and one `agent_log` row with the cost | the AI service |
-| `ai_approve_suggestion(id)` | Office/admin, a person (`foundation_caller_is_person()`). If the job is still open and the pick still passes, calls `scheduling_assign(job, person, day, null, expected_minutes)` and marks it approved; otherwise marks it 'stale' and says why | Schedule screen |
+| `ai_approve_suggestion(id)` | Office/admin, a person (`foundation_caller_is_person()`). If the job is still open and the pick still passes, calls `scheduling_assign(job, person, day, start_time, expected_minutes)` and marks it approved; otherwise marks it 'stale' and says why | Schedule screen |
 | `ai_skip_suggestion(id)` | Office/admin, a person. Marks it skipped | Schedule screen |
 | `ai_approve_all(agent_log_id)` | Office/admin, a person. Approves every still-proposed suggestion from that one press, one at a time, exactly as `ai_approve_suggestion` would: each is re-checked on its own; one that no longer passes is marked stale and the rest go on. Returns how many were scheduled and how many were out of date | Schedule screen ("Approve all") |
 
-Scheduling may need one new read function for booked minutes per person per day
-(`scheduling_booked_minutes_v1`): a request to scheduling if it doesn't exist.
+Scheduling may need one new read function for each person's booked times per day
+(`scheduling_booked_times_v1`): a request to scheduling if it doesn't exist. Scheduling has no
+working hours yet (its SPEC: "later"), so this part uses the work day in question 4 until it does.
 
 ## Rules to enforce
 
@@ -175,6 +176,7 @@ Scheduling may need one new read function for booked minutes per person per day
 | Only allowed people | The model names someone not in `scheduling_who_can_do` for that job and day, or a job that isn't open | Dropped before saving; counted in the log as "dropped" |
 | A person approves | An agent token calls approve or skip | "A person has to do this." |
 | Office only | A tech calls any of these | "Only an admin or office staff can change the schedule." (scheduling's words) |
+| A real time | The suggested start time overlaps that person's other timed jobs that day, or the job wouldn't finish inside the work day (question 4) | Dropped before saving, like a wrong person; at approval, re-checked and marked stale if it now overlaps |
 | Still valid | The job was scheduled or cancelled meanwhile, or the person lost the certification | Marked 'stale': "This suggestion is out of date. Press Suggest techs again." |
 | Allowance and AI off | As in part 1 | part 1's messages |
 | Never another business | Runs as the person; tested | (no rows) |
@@ -184,7 +186,7 @@ Scheduling may need one new read function for booked minutes per person per day
 
 | Screen | What it must do |
 | --- | --- |
-| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip, and the list has "Approve all", which asks first ("Schedule all 12?") and then says what happened ("10 scheduled. 2 were out of date and were left for you to check."). A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 10 work days." |
+| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, start time, reason; each row has Approve and Skip, and the list has "Approve all", which asks first ("Schedule all 12?") and then says what happened ("10 scheduled. 2 were out of date and were left for you to check."). A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 10 work days." |
 
 New words need Derek's OK, with screenshots.
 
@@ -194,6 +196,7 @@ New words need Derek's OK, with screenshots.
 | --- | --- | --- |
 | Tables, rights, statuses | `ai.sql` | Only our side writes proposals; app users only approve/skip; agent tokens refused; techs refused; nobody deletes |
 | Picks are always allowed | `service/tests/test_suggest.py` (fake model) | A fake model that names an uncertified person, a person from Other Shop, a cancelled job or a made-up id: every one is dropped; only allowed picks are saved |
+| Times | `test_suggest.py` + `ai.sql` | A fake model's time that overlaps another booking, starts before or ends after the work day, or is not a real time is dropped; a time booked by someone else after the suggestion makes it stale at approval |
 | Approve re-checks | `ai.sql` | Approving after the job was scheduled, or after the person's certification expired, marks it stale and schedules nothing |
 | Approve schedules | `ai.sql` + Playwright | Approving a valid one makes exactly the assignment `scheduling_assign` would |
 | Approve all | `ai.sql` + Playwright | With 3 valid and 1 made stale (job scheduled meanwhile): 3 scheduled, 1 stale, nothing else changed; only that press's suggestions are touched; an agent token or a tech is refused; each approval is logged with the person's name |
@@ -205,11 +208,12 @@ New words need Derek's OK, with screenshots.
 
 1. ~~Approve one at a time only, or also "Approve all"?~~ **Answered: both** (Derek, 2026-12-17). "Approve all" re-checks each suggestion on its own and leaves the out-of-date ones.
 2. ~~How far ahead?~~ **Answered: the next 10 work days** (Derek, 2026-12-17). The service calls `ai_suggest_context(10)`.
-3. **Person and day only** (recommended; the office sets the time), or also a start time?
-4. **Busy people:** don't suggest someone already booked **8 hours or more** that day (recommended), or another limit?
+3. ~~Person and day only, or a start time too?~~ **Answered: a start time too** (Derek, 2026-12-17). It must not overlap the person's other timed jobs and must fit inside the work day.
+4. **The work day** (until scheduling has working hours): **8:00 am to 5:00 pm, Monday to Friday** (recommended), or other hours? A person is "full" when no gap in that day fits the job.
 
 ## Changes (part 2)
 
 - 2026-12-17: first draft (Derek chose "Suggest techs for jobs" as the first helper that proposes changes)
 - 2026-12-17: Derek: add "Approve all" beside one-at-a-time approval
 - 2026-12-17: Derek: look 10 work days ahead
+- 2026-12-17: Derek: suggest a start time too; question 4 (busy limit) replaced by the work day, since a time must fit in one
