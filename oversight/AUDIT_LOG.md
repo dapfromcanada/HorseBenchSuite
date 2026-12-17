@@ -22,7 +22,7 @@ Updated 2026-12-12. Everything not listed here is fixed or decided.
 | C5 | No check stops a private role list coming back | overseer | **fixed** 2026-12-17: tools/check_role_lists.py in run_all (one allowed exception, inventory_caller_sees_prices, the tech-only prices switch) |
 | C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | **fixed** 2026-12-17 (see the commit "Commit checks: close audit C7"); `--no-verify` and GitHub stay with B2 |
 | C8 | Backoffice copy 245 commits behind, old guard | overseer | stale copy **fixed** 2026-12-17 (fast-forwarded to main `41c4d0d`; guard matches main, hook 100755); a module editing its own CLAUDE.md **fixed** 2026-12-17 (guard blocks it, like SPEC.md); an `overseer` marker in a copy stays allowed on purpose (the overseer's check copies use it; changing it would change test_overseer_marker_not_limited, Derek's call) |
-| C9 | Module versions not bumped by migrations | each module | open, low |
+| C9 | Module versions not bumped by migrations | each module | from 2026-12-17 a commit check (tools/check_module_versions.py) refuses a new module migration that doesn't set the version; the stale ones catch up with each module's next migration (customers 0.2.0 in its C2 work) |
 | C10 | Housekeeping (encoding check scope, BOM in a probe, three admin checks, old tablet menu) | overseer, foundation, shell | encoding check for the whole repo and the probe's BOM **fixed** 2026-12-17 (tools/check_encoding.py in run_all); foundation's three admin checks and shell's old tablet menu mailed, low |
 | 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
 | 58-61 | Phase 2 leftovers | see slice (j) | open |
