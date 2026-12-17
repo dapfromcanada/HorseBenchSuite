@@ -103,3 +103,5 @@ where c.id in ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-
   and m.core;
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'inventory');
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'reports');
+-- "Ask about your shop" (ai SPEC, Phase 4 slice (m), Derek 2026-12-12): on for Grand River only.
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'ai');
