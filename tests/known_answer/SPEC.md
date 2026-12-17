@@ -22,9 +22,11 @@ python tests/known_answer/run.py --json    # JSON summary, no prompts (CONTRACTS
 - It starts from a fresh database: `npx supabase db reset` (migrations plus the fake test shop).
 - Every real step signs in as a real fake-shop user the same way the app does: first
   `directory_lookup(email)`, then the Supabase API at the address it returns, so the directory
-  and the row rules both apply. Never with the service key, with one exception: step 1
-  creates the new business by running `backoffice`'s create-client script, which only our side
-  may run, using the **local** database's service key, exactly as on the real system.
+  and the row rules both apply. Never with the service key, with two exceptions, both using the
+  **local** database's service key exactly as on the real system: step 1 creates the new business
+  by running `backoffice`'s create-client script, which only our side may run; and step 10 hands
+  it to `ai`'s own service code, which holds it to read its view catalog and write its log, while
+  the question itself runs with Priya's own token (Derek's OK, 2026-12-17).
 - Test passwords come from `HBS_TEST_PASSWORD` in `.env` (gitignored).
 - Exit codes (CONTRACTS.md §6): **0** every step passed and every check was real; **1** every
   step passed but some checks were stubs (warnings); **2** a step failed; **3** could not run
@@ -61,6 +63,7 @@ Dates are relative to the day of the run ("today + 2 days"), matching the seed.
 | 7p | Check in: parts | inventory, 3 | The same sync | Both parts on the job exactly once |
 | 8 | Invoice | money, 3 | Invoice made from the finished job | Labour 3.5 h × $110.00 = **38500**; seal kit **6450**; oil 4 × 925 = **3700**; subtotal **48650**; HST 13% = 6324.5 rounded half up = **6325**; total **54975** cents CAD; invoice number next for Grand River |
 | 9 | Isolation spot-check | foundation, **0** (for tables that exist) | Olive Other (Other Shop) signs in | Sees none of: Known Answer Co., the new job, its schedule, the invoice. 0 rows changed when she tries to edit them |
+| 10 | Ask | ai, 4 | Priya asks "How many open jobs are there?" through ai's service with the test (fake) model and her own token | "The answer is 20.", the same as her Jobs list's open jobs; logged once in her past questions |
 
 In Phase 0, steps 1, 2 and 9 are real; 3 to 8 are stubs. Step 4b checks Tom's soon-to-expire
 cert from the seed ("expires in 7 days"); Mei Chen's already-expired cert is covered in the
