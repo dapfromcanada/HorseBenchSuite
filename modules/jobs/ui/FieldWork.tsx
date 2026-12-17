@@ -87,7 +87,7 @@ function Items({ items, day }: { items: FieldItem[]; day: (ts: string | null) =>
       {notes.length ? (
         <Section title="Notes">
           {notes.map((n) => (
-            <li key={n.item_id} data-testid="field-note" className="whitespace-pre-wrap">
+            <li key={n.item_id} data-testid="field-note" className="whitespace-pre-wrap wrap-anywhere">
               {n.body}
               {n.at ? <span className="text-text-muted"> ({day(n.at)})</span> : null}
             </li>

@@ -162,7 +162,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
 
   const details = (
     <div className="flex flex-col gap-4">
-      <p data-testid="job-description" className="m-0 whitespace-pre-wrap text-body text-text">
+      <p data-testid="job-description" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {job.description}
       </p>
       <Note>Created {dateWords(job.created_at.slice(0, 10))}.</Note>

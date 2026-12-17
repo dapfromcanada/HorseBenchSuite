@@ -2460,6 +2460,12 @@ isOneToOne: false
 "jobs_check_out":
 { Args: { "device_id": string,"job_id": string }; Returns: Json
                            },
+"jobs_day_minutes":
+{ Args: { "client": string,"day": string,"person": string,"skip": (string)[] }; Returns: number
+                           },
+"jobs_day_words":
+{ Args: { "day": string,"person_name": string }; Returns: string
+                           },
 "jobs_mark_done":
 { Args: { "done_on": string,"job_id": string,"labour_minutes": number,"note": string }; Returns: undefined
                            },

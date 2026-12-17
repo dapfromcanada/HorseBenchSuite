@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { dateWords, db, loadAssignments, loadNames, loadNeedsReview, must, useCanChange, useLoad, type AssignmentView } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { matchesSearch, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
+import { LIST_WORDS, matchesSearch, pageOf, pageWords, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
 
 const SCREEN = "Jobs";
 
@@ -45,6 +45,8 @@ export function JobsList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  // E17: 50 rows a page (about 360 jobs in the fake shop); back to the first page on a new search or filter.
+  const [page, setPage] = useState(0);
 
   const load = useCallback(async (): Promise<Data> => {
     const [jobs, names, assignments, needsReview] = await Promise.all([
@@ -114,10 +116,30 @@ export function JobsList() {
       <ListPage
         title={SCREEN}
         testId="screen-jobs"
-        actions={state.status === "failed" ? <Button onClick={() => void reload()}>Try again</Button> : actions}
+        actions={
+          state.status === "failed" ? (
+            <>
+              {myJobs}
+              <Button onClick={() => void reload()}>Try again</Button>
+            </>
+          ) : (
+            actions
+          )
+        }
         table={null}
         cards={null}
-        empty={state.status === "failed" ? <ErrorBox error={state.error} /> : <Note>Loading…</Note>}
+        empty={
+          state.status === "failed" ? (
+            // Shell's request (E5): the server can't be reached, but work already on this tablet is
+            // still in My jobs, which works from the tablet's own store.
+            <div className="flex flex-col gap-3">
+              <ErrorBox error={state.error} />
+              <Note testId="jobs-offline-note">{LIST_WORDS.myJobsOnError}</Note>
+            </div>
+          ) : (
+            <Note>Loading…</Note>
+          )
+        }
       />
     );
   }
@@ -132,6 +154,22 @@ export function JobsList() {
     </Link>
   );
   const withSchedule = state.data.scheduleLoaded;
+  const shown = pageOf(rows.length, page);
+  const pageRows = rows.slice(shown.from, shown.to);
+  const pager =
+    shown.pages > 1 ? (
+      <div data-testid="jobs-pager" className="flex flex-wrap items-center justify-between gap-3">
+        <Note testId="jobs-page">{pageWords(shown, rows.length)}</Note>
+        <div className="flex gap-3">
+          <Button variant="neutral" disabled={shown.page === 0} onClick={() => setPage(shown.page - 1)}>
+            Previous
+          </Button>
+          <Button variant="neutral" disabled={shown.page >= shown.pages - 1} onClick={() => setPage(shown.page + 1)}>
+            Next
+          </Button>
+        </div>
+      </div>
+    ) : null;
   const assignedWords = (r: Row) => (r.assigned ? `${r.assigned.person_name}, ${dateWords(r.assigned.work_on)}` : "");
   const nothing =
     state.data.rows.length === 0 ? (
@@ -147,7 +185,14 @@ export function JobsList() {
       actions={actions}
       search={
         state.data.rows.length > 0 ? (
-          <SearchRow value={search} onChange={setSearch} label="Search by job number, customer or machine">
+          <SearchRow
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPage(0);
+            }}
+            label="Search by job number, customer or machine"
+          >
             <SelectField
               id="job-status"
               label="Status"
@@ -157,15 +202,19 @@ export function JobsList() {
                 { value: NEEDS_REVIEW, label: "Needs review" },
               ]}
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(0);
+              }}
             />
           </SearchRow>
         ) : undefined
       }
       empty={nothing}
       table={
-        <ListTable head={["Job", "Status", "Customer", "Site", "Job type", "Due", ...(withSchedule ? ["Assigned"] : [])]}>
-          {rows.map((r) => (
+        <>
+          <ListTable head={["Job", "Status", "Customer", "Site", "Job type", "Due", ...(withSchedule ? ["Assigned"] : [])]}>
+          {pageRows.map((r) => (
             <tr key={r.id} data-testid="job-row">
               <ListCell>{link(r)}</ListCell>
               <ListCell>{badge(r)}</ListCell>
@@ -176,11 +225,14 @@ export function JobsList() {
               {withSchedule ? <ListCell>{assignedWords(r)}</ListCell> : null}
             </tr>
           ))}
-        </ListTable>
+          </ListTable>
+          {pager}
+        </>
       }
       cards={
-        <ListCards>
-          {rows.map((r) => (
+        <>
+          <ListCards>
+          {pageRows.map((r) => (
             <ListCard
               key={r.id}
               testId="job-card"
@@ -189,7 +241,9 @@ export function JobsList() {
               facts={[r.customer, r.jobType, r.due_on ? `Due ${dateWords(r.due_on)}` : "", withSchedule ? assignedWords(r) : ""].filter(Boolean).join(" · ")}
             />
           ))}
-        </ListCards>
+          </ListCards>
+          {pager}
+        </>
       }
     />
   );

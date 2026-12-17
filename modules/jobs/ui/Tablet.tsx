@@ -18,8 +18,11 @@ import {
   bannerWords,
   checkAddNote,
   checkAddTime,
+  checkedInWords,
   checkFinish,
   checkPhoto,
+  dayLimitWords,
+  overDay,
   FIELD_WORDS,
   isDatabaseMessage,
   minutesToWords,
@@ -268,11 +271,13 @@ export function TabletJob() {
   const navigate = useNavigate();
   const job = offline.jobs.find((j) => j.checkoutId === checkoutId);
   if (!job) {
+    // E14: after check-in the job has left the tablet; the server's answer is kept for the screen.
+    const answer = offline.answers.find((a) => a.checkoutId === checkoutId);
     return (
       <div className="flex flex-col gap-4">
         <OfflineBanner />
         <FormPage
-          title="Job"
+          title={answer ? `Job ${answer.jobNumber}` : "Job"}
           testId="screen-tablet-job"
           actions={
             <Button variant="neutral" onClick={() => void navigate(paths.tablet)}>
@@ -280,7 +285,7 @@ export function TabletJob() {
             </Button>
           }
         >
-          <FormMessage>This job isn't on this tablet.</FormMessage>
+          <FormMessage>{answer ? checkedInWords(answer.jobNumber, answer.outcome) : "This job isn't on this tablet."}</FormMessage>
         </FormPage>
       </div>
     );
@@ -290,6 +295,7 @@ export function TabletJob() {
 
 function TabletJobView({ job }: { job: OfflineJob }) {
   const p = job.packet;
+  const offline = useOffline();
   const business = useBusiness();
   const title = `Job ${p.job_number}`;
   const locked = !!job.finished;
@@ -325,7 +331,13 @@ function TabletJobView({ job }: { job: OfflineJob }) {
     setTimeProblem(t.problem);
     if (t.problem || t.minutes === null) return;
     const m = t.minutes;
-    if (await guard("ADD-TIME", () => addTime(job.checkoutId, m, shopToday()))) {
+    // E3: at most 24 hours a day for the person, over every job on this tablet.
+    const day = shopToday();
+    if (overDay(offline.jobs.filter((j) => j.userId === job.userId).flatMap((j) => j.timeEntries), day, m)) {
+      setTimeProblem(dayLimitWords(p.person_name, dateWords(day)));
+      return;
+    }
+    if (await guard("ADD-TIME", () => addTime(job.checkoutId, m, day))) {
       setHours("");
       setMinutes("");
     }
@@ -366,7 +378,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
 
   const details = (
     <div className="flex flex-col gap-4">
-      <p data-testid="tablet-description" className="m-0 whitespace-pre-wrap text-body text-text">
+      <p data-testid="tablet-description" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {p.description}
       </p>
     </div>
@@ -401,7 +413,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
       {job.notes.length ? (
         <ul className="m-0 flex flex-col gap-2 pl-6 text-body text-text">
           {job.notes.map((n) => (
-            <li key={n.id} data-testid="tablet-note" className="whitespace-pre-wrap">
+            <li key={n.id} data-testid="tablet-note" className="whitespace-pre-wrap wrap-anywhere">
               {n.body}
             </li>
           ))}
