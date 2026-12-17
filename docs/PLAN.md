@@ -83,7 +83,7 @@ Phase 4's first part is done when a tech, an office person and an admin each ask
 the fake shop and get answers that match their own screens, and one by-hand question with the
 real key works and is logged with its cost.
 
-Phase 4, part 2 (DRAFT, waiting for Derek's OK; spec: "Phase 4, part 2" at the end of `modules/ai/SPEC.md`): "Suggest techs for jobs" (Derek, 2026-12-17), after slice (o).
+Phase 4, part 2 (approved by Derek 2026-12-17; spec: "Phase 4, part 2" at the end of `modules/ai/SPEC.md`): "Suggest techs for jobs" (Derek, 2026-12-17), after slice (o).
 
 | Slice | What | Who | Done when |
 | --- | --- | --- | --- |

@@ -130,7 +130,7 @@ is turned on. `ai_setup_status()` says "done" when AI is on and the business has
 
 ---
 
-# Phase 4, part 2: "Suggest techs" (DRAFT, waiting for Derek's OK)
+# Phase 4, part 2: "Suggest techs" (approved by Derek, 2026-12-17)
 
 ## Goal, in one sentence
 
@@ -217,4 +217,5 @@ New words need Derek's OK, with screenshots.
 - 2026-12-17: Derek: add "Approve all" beside one-at-a-time approval
 - 2026-12-17: Derek: look 10 work days ahead
 - 2026-12-17: Derek: suggest a start time too; question 4 (busy limit) replaced by the work day, since a time must fit in one
-- 2026-12-17: Derek: work day 8:00 am to 5:00 pm, Monday to Friday. All four questions answered; the draft waits only for his OK
+- 2026-12-17: Derek: work day 8:00 am to 5:00 pm, Monday to Friday. All four questions answered
+- 2026-12-17: approved by Derek
