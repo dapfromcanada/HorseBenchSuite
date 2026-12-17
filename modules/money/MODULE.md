@@ -126,7 +126,7 @@ new images; not run on this branch (routes not wired here).
   `db/tests/explore_fixes.sql` and `tests/rules.test.ts`): a labour line's own text follows a changed
   qty; Print on a draft says it's a draft; a used next invoice number is stored as the first free one
   and Money settings says so. New words await Derek's OK
-- 2026-12-17: C2, a person makes every money change (migration `20261217100000_money_person_check.sql`,
+- 2026-12-17: C2, a person makes every money change (migration `20261217100200_money_person_check.sql`,
   test `db/tests/person.sql`): agent-marked tokens are refused for settings, draft, lines, delete
   draft, void and payments; `money_caller_is_person()` now calls `foundation_caller_is_person()`.
   Version 0.2.0
