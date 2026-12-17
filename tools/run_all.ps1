@@ -81,7 +81,8 @@ try {
   Set-Location $Folder
   if ($slotNo) { Use-Slot $slotNo }
   "== git"; git log --oneline -1; git status --short
-  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-Object -Last 2
+  # Print unittest's own summary (Ran / OK / FAILED): the last lines can be other output (shell, 2026-12-17).
+  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-String '^(Ran|OK|FAILED)'; "exit $LASTEXITCODE"
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
   "== check_encoding"; python tools/check_encoding.py 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
   "== check_migration_names"; python tools/check_migration_names.py --tree 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
