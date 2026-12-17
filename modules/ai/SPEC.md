@@ -163,6 +163,7 @@ approves each one, and every suggestion and decision is logged.
 | `ai_save_suggestions(...)` | Our side only: writes the proposed rows and one `agent_log` row with the cost | the AI service |
 | `ai_approve_suggestion(id)` | Office/admin, a person (`foundation_caller_is_person()`). If the job is still open and the pick still passes, calls `scheduling_assign(job, person, day, null, expected_minutes)` and marks it approved; otherwise marks it 'stale' and says why | Schedule screen |
 | `ai_skip_suggestion(id)` | Office/admin, a person. Marks it skipped | Schedule screen |
+| `ai_approve_all(agent_log_id)` | Office/admin, a person. Approves every still-proposed suggestion from that one press, one at a time, exactly as `ai_approve_suggestion` would: each is re-checked on its own; one that no longer passes is marked stale and the rest go on. Returns how many were scheduled and how many were out of date | Schedule screen ("Approve all") |
 
 Scheduling may need one new read function for booked minutes per person per day
 (`scheduling_booked_minutes_v1`): a request to scheduling if it doesn't exist.
@@ -183,7 +184,7 @@ Scheduling may need one new read function for booked minutes per person per day
 
 | Screen | What it must do |
 | --- | --- |
-| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip. A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 5 days." |
+| Schedule: "Suggest techs" button (office, admin; AI on) | Shows the suggestions as a list: job, person, day, reason; each row has Approve and Skip, and the list has "Approve all", which asks first ("Schedule all 12?") and then says what happened ("10 scheduled. 2 were out of date and were left for you to check."). A count: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 5 days." |
 
 New words need Derek's OK, with screenshots.
 
@@ -195,13 +196,14 @@ New words need Derek's OK, with screenshots.
 | Picks are always allowed | `service/tests/test_suggest.py` (fake model) | A fake model that names an uncertified person, a person from Other Shop, a cancelled job or a made-up id: every one is dropped; only allowed picks are saved |
 | Approve re-checks | `ai.sql` | Approving after the job was scheduled, or after the person's certification expired, marks it stale and schedules nothing |
 | Approve schedules | `ai.sql` + Playwright | Approving a valid one makes exactly the assignment `scheduling_assign` would |
+| Approve all | `ai.sql` + Playwright | With 3 valid and 1 made stale (job scheduled meanwhile): 3 scheduled, 1 stale, nothing else changed; only that press's suggestions are touched; an agent token or a tech is refused; each approval is logged with the person's name |
 | Allowance | `test_suggest.py` | Counted and blocked like Ask |
 | Isolation | foundation's `isolation.sql` | `ai_suggestions` holds rows for both shops; neither sees the other's |
 | Screens | `apps/web/tests/` | The panel, light and dark, desktop and tablet; a tech has no button |
 
 ## Open questions for Derek (recommended answers first)
 
-1. **Approve one at a time only** (recommended), or also an "Approve all" button?
+1. ~~Approve one at a time only, or also "Approve all"?~~ **Answered: both** (Derek, 2026-12-17). "Approve all" re-checks each suggestion on its own and leaves the out-of-date ones.
 2. **How far ahead:** the next **5 work days** (recommended), or another number?
 3. **Person and day only** (recommended; the office sets the time), or also a start time?
 4. **Busy people:** don't suggest someone already booked **8 hours or more** that day (recommended), or another limit?
@@ -209,3 +211,4 @@ New words need Derek's OK, with screenshots.
 ## Changes (part 2)
 
 - 2026-12-17: first draft (Derek chose "Suggest techs for jobs" as the first helper that proposes changes)
+- 2026-12-17: Derek: add "Approve all" beside one-at-a-time approval
