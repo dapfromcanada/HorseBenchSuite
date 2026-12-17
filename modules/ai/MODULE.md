@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.1.0 · **Status:** slice (m) built: database only (no service, no screens yet) ·
-**Last verified against code:** the "Ask goes last in Setup" commit on `ai/phase4` (2026-12-12)
+**Version:** 0.2.0 · **Status:** slices (m) and (n) built: database and the AI service (no screens yet) ·
+**Last verified against code:** the slice (n) commit on `ai/phase4-service` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -11,7 +11,10 @@ Plans go in GitHub issues. Update it on every commit that changes this module.
 
 Holds each shop's monthly AI allowance, the log of every question asked (with its cost), what
 each model costs, and the list of views the AI may query; checks a person may ask before any
-model call. Registered as an add-on named "Ask", not marked built (the menu doesn't show it yet).
+model call. The service (`service/hbs_ai/`, Python) answers one question: checks the person,
+asks the model for one query, checks it with the guard, runs it read-only as the person, words
+the answer, and logs it with its cost. Registered as an add-on named "Ask", not marked built
+(the menu doesn't show it yet).
 
 ## Tables it owns
 
@@ -20,6 +23,7 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 | `ai_settings` | One business's allowance (client data). Our side writes; app users read their own shop's row; no row = 0 | `client_id` (key), `monthly_allowance_cents` ≥ 0, `updated_at`; audited |
 | `agent_log` | One question and what happened (client data). Our side adds; nobody changes or deletes; a tech reads only their own rows, office and admin all of their shop | `id`, `client_id`, `user_id`, `kind` ('question'), `question` (1–500, trimmed), `status`, `sql`, `row_count`, `answer`, `reason`, `model`, `input_tokens`, `output_tokens`, `cost_cents`, `month` (first of the business's month), `created_at` |
 | `ai_model_prices` | What one model costs us (not client data; service_role reads, adds, changes; app roles nothing) | `model` (key), `input_cents_per_million`, `output_cents_per_million`. Row: `claude-opus-5-5` 400 / 2000 |
+| `ai_private.query_tickets` | One checked query held for one person for one minute (schema `ai_private`: no API exposes it, no API role reads it) | `id`, `user_id`, `sql` (1-4000), `created_at`; rows over an hour old are deleted on the next hold |
 | `ai_catalog` | One view the AI may query (not client data; service_role reads; migrations write) | `view_name` (must end `_v1`), `description`, `columns` jsonb `[{name, meaning}]`. 16 views: business, people, certifications, customers, sites, equipment, open jobs, job types, jobs, check-outs, field work (notes), assignments, parts, parts on jobs, invoices |
 
 ## What it reads from other modules
@@ -28,13 +32,17 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 | --- | --- | --- |
 | `foundation_current_client_id()`, `foundation_caller_is_office()`, `foundation_caller_is_admin()`, `foundation_module_is_on('ai')`, `foundation_client_today(client_id)`, `foundation_is_our_side()` | foundation | who is asking, the add-on, the business's month |
 | `users` (inside ai's security definer functions and the log's insert check), `clients` (foreign key) | foundation | the person is active and in the business; names for usage |
-| the 16 `*_v1` views in `ai_catalog` | foundation, people, customers, jobs, scheduling, inventory, money | only listed (names and columns); the service (slice n) queries them as the person |
+| the 16 `*_v1` views in `ai_catalog` | foundation, people, customers, jobs, scheduling, inventory, money | the service's query reads them as the person (`ai_run_query`) |
+| `auth.uid()` | Supabase | whose held query this is |
 
 ## What it offers other modules
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `ai_check_ask()` | → `client_id`, `user_id`, `role`, `left_cents`; as the person | the AI service (slice n), before any model call |
+| `ai_check_ask()` | → `client_id`, `user_id`, `role`, `left_cents`; as the person | the AI service, before any model call |
+| `ai_hold_query(user_id, sql)` | → a ticket (uuid); service_role only | the AI service, after the guard |
+| `ai_run_query(ticket)` | → the rows as JSON (at most 201); a signed-in person, their own ticket under a minute old, read-only only (25006 otherwise), 5 s, security invoker | the AI service, with the person's token, as a GET |
+| The service: `POST /ask` (`service/hbs_ai/server.py`) | header `Authorization: Bearer <the person's token>`, body `{"question"}` → `{status, message, sql, rows, log_id}` | the Ask page (slice o) |
 | `ai_log_question(client_id, user_id, question, status, sql, row_count, answer, reason, model, input_tokens, output_tokens)` | → the row's id; cost from `ai_model_prices`, rounded up; service_role only | the AI service; the seed |
 | `ai_my_usage()` | → `allowance_cents`, `used_cents`, `left_cents`, `resets_on`, `questions` (the shop's month) | the Ask page (slice o) |
 | `ai_usage_by_person()` | → `user_id`, `full_name`, `questions`, `cost_cents` (admin only; others get no rows) | the Usage view (slice o) |
@@ -53,7 +61,13 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
 | Allowance written only by our side: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." | `ai_settings_rules` trigger | `ai.sql` |
 | A tech reads only their own questions | restrictive policy `ai_log_own_or_office` | `ai.sql` |
 | No price, no cost: a model without a price is refused (22023) | `ai_log_question` | `ai.sql` |
-| The wall | `foundation_protect_table` on `ai_settings`, `agent_log` | foundation's `isolation.sql` (needs shell's seed rows and foundation's list change, requested 2026-12-12) |
+| Read-only, clean views only: one SELECT over the catalog's views; refused queries are logged 'refused' and the person sees "I couldn't answer that one. Try asking it another way." | the guard (`service/hbs_ai/guard.py`, an allow list) | `test_guard.py` (100+ cases), `test_ask.py` |
+| As the person: their token, read-only, their row rules; nothing they can see → "I couldn't find anything you can see about that." | `ai_run_query` (security invoker; GET = read-only; refuses read-write) | `ai_run_query.sql`, `test_ask.py` (Tom: no invoice or part figures; Dana: both; Other Shop: never Grand River) |
+| Time and size: over 5 s or over 200 rows → "That question is too big. Try narrowing it, for example to one month." | `ai_run_query` (`statement_timeout = 5s`, 201 rows max) and the service | `ai_run_query.sql`, `test_ask.py` |
+| Everything is logged: one `agent_log` row per question that passes the sign-in check (over the allowance too, cost 0); no log, no answer | the service (`ask.py`) | `test_ask.py` |
+| Data is data: the model has no tools, writes one query before it sees any data; its answer is shown, never run | the service | `test_ask.py` (the planted note) |
+| The key stays ours: from the service's environment only; scrubbed from every answer, query and reason before they are shown or logged | `settings.py`, `ask.py` | `test_ask.py` (a made-up key never leaks) |
+| The wall | `foundation_protect_table` on `ai_settings`, `agent_log` | foundation's `isolation.sql` (with foundation's list change and shell's seed rows, being put together on shell/phase4) |
 
 ## Screens
 
@@ -79,9 +93,15 @@ model call. Registered as an add-on named "Ask", not marked built (the menu does
   step must be added to its `after` list; `ai.sql` fails until it is.
 - `ai_usage_by_person` lists only people with questions this month.
 - The allowance can't be changed from the app (SPEC: our side only for now).
+- The service is standard-library Python (no FastAPI: nothing to install yet). It is not wired
+  into the app (slice o), and the real model has not been called (Derek's one by-hand question).
+- One message not in the SPEC, waiting for Derek's OK: "AI help isn't working right now. Try
+  again later." (the model or the database can't be reached, or the log can't be written).
+- `tools/run_all.ps1` doesn't run `modules/ai/service/tests` yet (requested from the overseer).
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
+- 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
