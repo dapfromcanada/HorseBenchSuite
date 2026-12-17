@@ -1,11 +1,11 @@
 # MODULE: scheduling
 
-**Version:** 0.2.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.3.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
-`RecallDialog` for jobs' Job page (placed by jobs; its Playwright tests asked of shell). Version
-stays 0.2.0 (the SPEC's Phase 2 number; no database change in slice j) ·
-**Last verified against code:** scheduling/phase2, 2026-12-12 (see the commit)
+`RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
+schedule change ·
+**Last verified against code:** scheduling/c2-person, 2026-12-17 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -32,6 +32,7 @@ unless that person is active and holds every certification the job type needs, v
 | `jobs_mark_recalled(job_id, reason)` | jobs | called by `scheduling_recall` (reason already trimmed) |
 | `jobs` table (row lock only, inside scheduling's own security definer functions) | jobs | lock the job so two saves queue; status read for done/cancelled |
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
+| `foundation_caller_is_office()`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: an active admin or office person (B7), and a person, not an agent (C2) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
 
 ## What it offers other modules
@@ -56,7 +57,8 @@ unless that person is active and holds every certification the job type needs, v
 | Active member of this business; another business's person never named | `scheduling_assign` | `certs.sql`, `rules.sql` |
 | Only open or scheduled jobs | `scheduling_assign` | `rules.sql` |
 | No past days, against `foundation_client_today()` (never `current_date`) | `scheduling_assign`; form `min` and check | `certs.sql` (time zone far from UTC), `rules.sql` |
-| Only admin / office change the schedule | the three writers (`auth.uid()`) | `rules.sql` |
+| Only admin / office change the schedule | the four writers (`auth.uid()`) | `rules.sql` |
+| A person, not an agent, changes the schedule: a token with the `hbs_agent` mark (top level or in `app_metadata`) gets "A person has to do this." (42501) on assign, move, unassign, cancel and recall, before any other check and before jobs is called. Reading stays allowed | `scheduling_caller_can_change()`, first thing in the four writers | `person_check.sql` |
 | Only through the functions: "Use Schedule to change the schedule." for any app user's insert / update / delete | trigger `scheduling_rules` | `rules.sql` |
 | Job and person in the row's business, our side included; one assignment per job | trigger; unique `job_id` | `rules.sql` |
 | All or nothing with jobs' mark functions | one transaction | `rules.sql` |
@@ -84,7 +86,7 @@ migration's).
 | mail | scheduling → foundation | `foundation_client_today()` | done: `80b66c3`, merged. Inside security definer functions use the `(client_id)` form |
 | mail | scheduling ↔ jobs | `jobs_mark_scheduled` / `_unscheduled` / `_done` | done: `dba3333`, and `1b62531` (mark done's `foundation_client_today(me)`), merged |
 | mail | scheduling → shell | seed assignments (both shops, done jobs too), routes, known answer 4a-4c | done in shell's `af9b1ef`; re-take the Schedule phone images after the search row change |
-| mail | scheduling ↔ jobs | Recall on the Job page: jobs' "Recall" button renders scheduling's `RecallDialog`; "Out" badge tone `todo` in both lists | agreed 2026-12-07; jobs' commit pending |
+| mail | scheduling ↔ jobs | Recall on the Job page: jobs' "Recall" button renders scheduling's `RecallDialog`; "Out" badge tone `todo` in both lists | done: jobs `30edefb` renders `RecallDialog` |
 | mail | scheduling → shell | Playwright for slice (j): Out badge, Move refused while out, Recall dialog (both buttons, blank reason); 18 new images | sent 2026-12-07 with the test code; open |
 
 ## Known limits
@@ -110,3 +112,8 @@ migration's).
 - 2026-12-12: outside audit B7: `scheduling_caller_can_change()` now asks foundation's
   `foundation_caller_is_office()` instead of its own role list (migration
   `20261212160300_scheduling_office_check.sql`); same people, same answers
+- 2026-12-17: outside audit C2, 0.3.0: `scheduling_caller_can_change()` first refuses a signed-in
+  token with the `hbs_agent` mark ("A person has to do this."), so assign, move, unassign, cancel
+  and recall need a person (migration `20261217120000_scheduling_person_check.sql`); test
+  `person_check.sql`. Until now an agent was stopped only by jobs' check, after scheduling's own
+  refusals
