@@ -83,3 +83,4 @@ with a new line that says what changed.
 - 2026-12-17: Derek approved money's test change modules/money/db/tests/setup.sql: the version expectation moves from 0.1.0 to 0.2.0 because its C2 migration bumps the version (CONTRACTS section 2, audit C9).
 - 2026-12-17: Derek approved scheduling's two test changes (version expectation 0.2.0 to 0.3.0 in its recall and rules tests) because its C2 migration bumps the version (CONTRACTS section 2, audit C9).
 - 2026-12-17: Derek approved jobs' new sentence on the Jobs list's "can't reach the server" page: "Jobs already on this tablet are in My jobs." with the My jobs button beside Try again (jobs 205ec8e, explore item E5).
+- 2026-12-17: Derek approved slice (m)'s 4 changed Setup screenshots (light and dark, desktop and tablet): a new last row "Ask (optional)", Done, Change, when AI is on. No new words.
