@@ -423,6 +423,37 @@ the others would make one module say a wrong OK. So:
 | Office check | `modules/foundation/db/tests/roles.sql` | Dana (admin) and Priya (office) true; Tom (tech), anonymous, an inactive person and the service key false |
 | No private copies | `tools/` check (overseer) | No migration after the switch contains `role in ('owner'` outside foundation |
 
+
+## A person approves: one "is this a person?" check (added 2026-12-12, Derek, outside audit C2)
+
+Contract §5: agents propose; people approve anything touching money, customers, schedules or
+certifications. Until now only approving an invoice checked for a person. Derek, 2026-12-12:
+**every** change to money, customers, schedules and certifications needs a real person, checked
+in the database.
+
+| Name | Returns | Rule |
+| --- | --- | --- |
+| `foundation_caller_is_person()` | boolean | True only for a signed-in person (`authenticated`, a user id) whose token does **not** carry the agent mark (`hbs_agent: true`, top level or in `app_metadata`). False for agents, anonymous callers and our side. Same test as money's `money_caller_is_person()`, which then calls this one |
+
+Each module requires it in every function and row rule that changes:
+
+| Module | Changes that need a person |
+| --- | --- |
+| money | every change: settings, draft, lines, approve, void, payments |
+| customers | add, change, archive, delete, import customers, sites and contacts |
+| scheduling | assign, unassign, cancel, recall |
+| jobs | create, change, cancel, mark scheduled, unscheduled or done |
+| people | add, change or remove certifications and certification kinds, and the "We don't track certifications" choice |
+| inventory | changes to cost and sell prices and the "techs see prices" switch (money) |
+
+An agent that tries gets: "A person has to do this. The suggestion was saved for review." (until
+Phase 4 has a suggestions list, the first sentence alone: "A person has to do this.").
+Reading stays allowed; agents never see what the person couldn't (Phase 4 rule).
+
+Tests: each module adds, for each change above, one test as Priya with the agent mark (refused,
+with the message) and one as Priya without it (allowed). Foundation tests the function itself:
+person, agent mark at top level, agent mark in `app_metadata`, anonymous, our side.
+
 ## Done when
 
 - [ ] All migrations run on a fresh local database (`npx supabase db reset`)
@@ -509,3 +540,6 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-10: "Menu per person" drafted (overseer) from Derek's decision: admin sets each person's menu, starting from role defaults. Waiting for Derek's OK.
 - 2026-12-10: "Menu per person" approved by Derek.
 - 2026-12-10: one shared office check, `foundation_caller_is_office()` (Derek, outside audit B7).
+- 2026-12-12: one "is this a person?" check, `foundation_caller_is_person()`, required for every money, customer, schedule and certification change (Derek, outside audit C2).
+- 2026-12-12: a tech reads only their own person record (email, phone) and their own menu choices (`foundation_person_menu` rows) in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
+- 2026-12-17: the people row of "A person approves" also covers the "We don't track certifications" choice (Derek).

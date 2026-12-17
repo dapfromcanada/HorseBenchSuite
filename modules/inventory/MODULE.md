@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.1.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase3`
+**Version:** 0.2.2 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/c2-person`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -51,9 +51,9 @@ allocation: anything used beyond it is first allocated automatically.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `inventory_item_v1` (runs as its owner; own business; `cost_cents` office only, `price_cents` by the switch, else null) | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
-| `inventory_job_parts_v1` (runs as its owner; own business; `price_cents` by the switch) | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
-| `inventory_move_v1` (runs as its owner; own business; `price_cents` by the switch) | `id`, `item_id`, `kind`, `qty`, `location_id`, `job_id`, `price_cents`, `reason`, `needs_review`, `by_user_id`, `at` | Part page History |
+| `inventory_item_v1` (runs as its owner, security barrier; own business; `cost_cents` office only, `price_cents` by the switch, else null) | `id`, `part_number`, `name`, `category`, `unit`, `cost_cents`, `price_cents`, `currency`, `barcode`, `reorder_level`, `archived`, `location_id`, `location_name`, `on_hand`, `allocated`, `low`, `warning` (one row per part per location with moves, or one with null location) | screens (slice l), shell's check_seed, money, reports |
+| `inventory_job_parts_v1` (runs as its owner, security barrier; own business; `price_cents` by the switch) | `job_id`, `move_id`, `kind`, `item_id`, `part_number`, `name`, `unit`, `qty`, `price_cents` (use only), `currency`, `location_id`, `location_name`, `checkin_id`, `needs_review`, `at` | money (part lines: `kind = 'use' and not needs_review`), the Job page, reports |
+| `inventory_move_v1` (runs as its owner, security barrier; own business; `price_cents` by the switch) | `id`, `item_id`, `kind`, `qty`, `location_id`, `job_id`, `price_cents`, `reason`, `needs_review`, `by_user_id`, `at` | Part page History |
 | `inventory_techs_see_prices()` → boolean | the business's switch; anyone in it | Parts setup screen |
 | `inventory_caller_sees_prices()` / `inventory_caller_sees_cost()` → boolean | for the signed-in person | the views; screens may ask |
 | `inventory_set_techs_see_prices(see boolean)` → boolean | admin only; add-on on | Parts setup screen (the switch) |
@@ -65,6 +65,8 @@ allocation: anything used beyond it is first allocated automatically.
 | `inventory_import(rows jsonb, save boolean)` → (`line`, `part_number`, `name`, `problems`) | office, add-on; preview (save false) or all-or-nothing save; opening stock as `receive` moves | Import parts screen |
 | `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
 
+The three views are security barriers (migration 20261212194000; `view_barrier.sql`): a caller's own filter function never sees another business's rows. **Any function that runs as the database (security definer) and reads these views sees every business's rows** (the views show everything to our side): it must check the business first, as `money_draft_from_job` does.
+
 ## Rules it enforces
 
 | Rule | Where | Test |
@@ -72,6 +74,7 @@ allocation: anything used beyond it is first allocated automatically.
 | Only when turned on: "Parts isn't turned on for this business." | `inventory_require_on` in every function and row trigger | addon.sql |
 | Own business: "That part isn't in this business." | functions; moves trigger (item, location, job) | stock.sql, checkin.sql |
 | Office does stock: "Only the office can change stock." (also a direct allocate/use/return move) | functions; the three triggers | stock.sql |
+| Cost and price at most 999,999.99: "Enter an amount up to 999,999.99." (22003, everyone); the import lists it as "Cost: …" / "Price: …" on the line | trigger `inventory_rules_money` on items; `inventory_import` (amounts read by `inventory_import_cents`); the form checks first (`MAX_MONEY_CENTS`) | money_limit.sql; explore.test.ts |
 | "Enter more than 0." / "SK-220 is counted in whole units." | functions; moves trigger | stock.sql, checkin.sql |
 | "Only 2 of SK-220 are in Shop." (allocate; online use beyond the allocation) | `inventory_check_on_hand`, item row locked | stock.sql |
 | Out means frozen (allocate, return, use) | `inventory_office_job` | stock.sql |
@@ -86,6 +89,7 @@ allocation: anything used beyond it is first allocated automatically.
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
 | "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
 | Techs see no prices with the switch off, never the cost; "Only an admin can change this." / "Choose on or off." | column rights; the three views; settings trigger; `inventory_set_techs_see_prices` | prices.sql |
+| A person changes money: a token with the agent mark (`foundation_caller_is_person()` false) can't change a part's cost or price (add, edit, saved import) or the "techs see prices" switch: "A person has to do this." (42501). Other part fields, the import preview and our side are not affected; the office and admin checks come first | triggers `inventory_rules_person` on items and settings (migration 20261213200100) | person_check.sql |
 | Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
 
 ## Screens
@@ -99,7 +103,7 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | --- | --- | --- |
 | Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price (no Price column when the database gives none: a tech with the switch off); Add part (Admin, office) |
 | Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost and price when the database gives them, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
-| Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database |
+| Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database. Anyone who can't change stock (a tech) gets "Only the office can change stock." above the part's values, read only, with Cancel and no Save |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
 | Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
 | Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list; below it, for Admin and office, the switch "Techs can see part prices" (`techs-see-prices`, in `parts-price-switch`): the admin changes it, the office sees it greyed with "Only an admin can change this." |
@@ -150,3 +154,7 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-10: part prices and techs (Derek): `inventory_settings` and the admin switch, column rights on items and moves, the views run as owner and hide numbers by role, `inventory_move_v1` (Part page History), the moves rule reads only unit and number (migration 20261210500000; prices.sql; import.sql reads prices through the view); screens hide the price column when none comes
 - 2026-12-10: prices.sql follows the seed's inventory_settings rows: Otto's check counts only other businesses' rows, Olive updates her seeded row (the rule is unchanged)
 - 2026-12-10: one office check (Derek, audit B7): `inventory_caller_is_office()` and `inventory_caller_is_admin()` now ask foundation's `foundation_caller_is_office/admin()`; cost and price in the views too. The switch's own tech check stays (migration 20261212160100)
+- 2026-12-12: audit C1: the three owner-run views are security barriers (migration 20261212194000; new test `view_barrier.sql`, failed 6 of 7 before); audit C9: module_versions inventory 0.2.0 (setup.sql expects it)
+- 2026-12-12: click-through E7, E8, E14: cost and price limit 999,999.99 with a plain sentence on the form, in the database and in the import (migration 20261212200700, money_limit.sql); every save, Add part included, runs once even when clicked twice at once (`OneAtATime`); the part form is read only for a tech; module_versions inventory 0.2.1; tests explore.test.ts. Every save guard sits above any early return (React hook order).
+- 2026-12-12: the money limit migration renamed 20261212200000 -> 20261212200700 (it clashed with money's 20261212200000; content unchanged)
+- 2026-12-13: audit C2 (Derek 2026-12-12): a person changes part costs and prices and the "techs see prices" switch; an agent's token gets "A person has to do this." (migration 20261213200100, triggers `inventory_rules_person`; new test person_check.sql, failed 9 of 20 before); module_versions inventory 0.2.2 (0.2.1 is the E7 money limit)

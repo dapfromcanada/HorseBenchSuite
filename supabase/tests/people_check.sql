@@ -184,7 +184,8 @@ select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the views
 
-select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+-- Office reads everyone's (a tech reads only their own since 2026-12-12, C3: own_only.sql).
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select results_eq(
   $$select kind_name, issued_on, expires_on, archived from public.people_certification_v1
     where user_id = 'd1000000-0000-4000-8000-000000000005' order by kind_name$$,
@@ -193,6 +194,11 @@ select results_eq(
   'people_certification_v1: Tom''s two certifications with dates');
 select is((select count(*) from public.people_certification_v1), 16::bigint,
           'people_certification_v1: Grand River''s rows only (the 15 seed rows and the test''s disabled person)');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+select is((select count(*) from public.people_certification_v1
+            where user_id <> 'd1000000-0000-4000-8000-000000000003'), 0::bigint,
+          'people_certification_v1: a tech (Marcus) reads only his own');
 select is((select count(*) from public.people_certification_kind_v1), 7::bigint,
           'people_certification_kind_v1: Grand River''s 7 kinds only');
 select throws_ok($$update public.people_certification_kind_v1 set name = 'x'$$, '42501', null, 'the views are read-only');

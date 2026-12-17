@@ -83,4 +83,12 @@ Phase 4's first part is done when a tech, an office person and an admin each ask
 the fake shop and get answers that match their own screens, and one by-hand question with the
 real key works and is logged with its cost.
 
+Phase 4, part 2 (approved by Derek 2026-12-17; spec: "Phase 4, part 2" at the end of `modules/ai/SPEC.md`): "Suggest techs for jobs" (Derek, 2026-12-17), after slice (o).
+
+| Slice | What | Who | Done when |
+| --- | --- | --- | --- |
+| (p) | ai database: `ai_suggestions`, `ai_suggest_context`, `ai_save_suggestions`, `ai_approve_suggestion`, `ai_skip_suggestion`; scheduling's booked-minutes view if needed; foundation adds the table to the isolation test | ai; scheduling; foundation | `ai.sql` and isolation pass |
+| (q) | ai service: the suggest call (fake model in tests), dropping every pick the database doesn't allow, cost and log | ai | `test_suggest.py` passes |
+| (r) | Schedule's "Suggest techs" panel with Approve and Skip; seed (a planted note); known-answer step | scheduling (screen), ai, shell | screenshots approved by Derek; known answer all real |
+
 Go-live row added 2026-12-10 (Derek, outside audit B6): migrations are only safe while every database is rebuilt from zero; before the first hosted client they need a release, a freeze and an upgrade test.

@@ -2207,6 +2207,12 @@ isOneToOne: false
               "customer": string,"equipment": string,"line": number,"problems": (string)[],"site": string
             }[]
                            },
+"customers_name_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
+"customers_phone_ok":
+{ Args: { "v": string }; Returns: boolean
+                           },
 "customers_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -2238,6 +2244,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_caller_is_owner":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_caller_is_person":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_check_new_person":
@@ -2369,6 +2378,9 @@ isOneToOne: false
 { Args: { "rows": Json,"save": boolean }; Returns: {
               "line": number,"name": string,"part_number": string,"problems": (string)[]
             }[]
+                           },
+"inventory_import_cents":
+{ Args: { "t": string }; Returns: number
                            },
 "inventory_import_money":
 { Args: { "t": string }; Returns: number
@@ -2565,6 +2577,9 @@ isOneToOne: false
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
                            },
+"money_labour_words":
+{ Args: { "hours": number }; Returns: string
+                           },
 "money_line_amount":
 { Args: { "qty": number,"unit_price_cents": number }; Returns: number
                            },
@@ -2601,6 +2616,9 @@ isOneToOne: false
 { Args: { "invoice_id": string,"reason": string }; Returns: undefined
                            },
 "people_caller_can_edit":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"people_caller_is_solo_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "people_check_app_writer":

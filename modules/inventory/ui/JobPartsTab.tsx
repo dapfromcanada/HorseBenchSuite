@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFrame } from "@/components/app/AppFrame";
 import { SelectField } from "@/components/app/ChoiceFields";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -11,7 +11,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, loadJobMoves, loadLocations, loadStock, saveError, useLoad, useMe, type Location } from "./data";
 import { Cell, Note, SmallTable } from "./parts";
-import { checkQty, jobParts, jobPartsButtons, MESSAGES, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, type JobPart, type Part } from "./rules";
+import { checkQty, jobParts, jobPartsButtons, MESSAGES, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, type JobPart, type Part, OneAtATime } from "./rules";
 
 type Data = { parts: JobPart[]; review: ReturnType<typeof jobParts>["review"]; stock: Part[]; locations: Location[] };
 type Asking = null | "add" | "return" | "use";
@@ -218,6 +218,8 @@ function JobPartDialog({
   const unit = chosen?.unit ?? onJob.find((p) => p.itemId === itemId)?.unit ?? "each";
   const partNumber = chosen?.part_number ?? onJob.find((p) => p.itemId === itemId)?.partNumber ?? "";
 
+  // One save at a time: a second click in the same instant does nothing (click-through E8).
+  const gate = useRef(new OneAtATime());
   const save = async () => {
     if (busy) return;
     setError(null);
@@ -276,7 +278,7 @@ function JobPartDialog({
       confirmLabel={kind === "add" ? "Add part" : kind === "return" ? "Return" : "Record used"}
       busyLabel="Saving…"
       busy={busy}
-      onConfirm={() => void save()}
+      onConfirm={() => void gate.current.run(save)}
       onCancel={onClose}
     >
       {error ? <ErrorBox error={error} /> : null}
