@@ -209,7 +209,7 @@ New words need Derek's OK, with screenshots.
 1. ~~Approve one at a time only, or also "Approve all"?~~ **Answered: both** (Derek, 2026-12-17). "Approve all" re-checks each suggestion on its own and leaves the out-of-date ones.
 2. ~~How far ahead?~~ **Answered: the next 10 work days** (Derek, 2026-12-17). The service calls `ai_suggest_context(10)`.
 3. ~~Person and day only, or a start time too?~~ **Answered: a start time too** (Derek, 2026-12-17). It must not overlap the person's other timed jobs and must fit inside the work day.
-4. **The work day** (until scheduling has working hours): **8:00 am to 5:00 pm, Monday to Friday** (recommended), or other hours? A person is "full" when no gap in that day fits the job.
+4. ~~The work day?~~ **Answered: 8:00 am to 5:00 pm, Monday to Friday**, in the business's own time zone (Derek, 2026-12-17), until scheduling has working hours. "Work days" in question 2 means these days. A person is "full" on a day when no gap fits the job.
 
 ## Changes (part 2)
 
@@ -217,3 +217,4 @@ New words need Derek's OK, with screenshots.
 - 2026-12-17: Derek: add "Approve all" beside one-at-a-time approval
 - 2026-12-17: Derek: look 10 work days ahead
 - 2026-12-17: Derek: suggest a start time too; question 4 (busy limit) replaced by the work day, since a time must fit in one
+- 2026-12-17: Derek: work day 8:00 am to 5:00 pm, Monday to Friday. All four questions answered; the draft waits only for his OK
