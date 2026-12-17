@@ -69,7 +69,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

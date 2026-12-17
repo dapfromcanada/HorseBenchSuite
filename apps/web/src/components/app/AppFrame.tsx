@@ -164,7 +164,11 @@ function Frame({
         {mode === "desktop" ? (
           <div className="flex min-h-0 flex-1">
             {menu ? <SideMenu items={menu} /> : null}
-            <main className="min-w-0 flex-1 overflow-auto p-8">{children}</main>
+            {/* The padding sits inside the scroller, so a list's sticky headings stop at its very
+                top edge and no row shows above them (jobs' note 2026-12-12). */}
+            <main className="min-w-0 flex-1 overflow-auto">
+              <div className="p-8">{children}</div>
+            </main>
           </div>
         ) : (
           <>
