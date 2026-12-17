@@ -29,7 +29,7 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 | inventory | 3 | done | approved (2026-12-09) | Slice (k) merged `4d77ef7`: parts, locations, stock moves (never edited), allocate/return/use, check-in parts, add-on off for Other Shop. Slice (l) merged `25269d4`: Parts list (search per word across number, name, barcode; Low at or below reorder level), Part, receive, count, form, stock locations, import with preview; module name "Parts". 2026-12-12 to 13: Parts views made security barriers (`5c287f2`), explore fixes (`8a4b447`), a person changes costs, prices and the techs-see-prices switch (`b640ca3`) |
 | money | 3 | done | approved (2026-12-09) | Core module. Slice (k) merged `4d77ef7`: settings, invoices, lines, payments; draft/approve/void/pay; only a person approves; number given on approval, never reused. Known-answer step 8 real. Slice (l) merged `25269d4`: Invoices, Invoice, approve, payments, void, Print, Money settings, Make invoice |
 | reports | 4 | not started | none | |
-| ai | 4 | in progress | approved (2026-12-12) | Slice (m) database built on `ai/phase4` (now `c58bcbb`, ai.sql 235 passed); foundation's isolation part merged; waiting on shell's seed (`e8a9ba4`) before merge |
+| ai | 4 | in progress | approved (2026-12-12) | Slice (m) database built on `ai/phase4` (now `c58bcbb`, ai.sql 235 passed); foundation's isolation and 9-module tests on `foundation/phase4` (`1c4f32e`), not on main; shell's seed `e8a9ba4`. 2026-12-17: shell puts them together on `shell/phase4` (Derek: "start slice m"); new setup images need Derek's OK |
 | manuals | 5 | not started | none | |
 | stations | 5 | not started | none | |
 | manufacturing | 5 | not started | none | |
