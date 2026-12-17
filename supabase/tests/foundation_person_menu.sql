@@ -115,8 +115,8 @@ select is((select in_menu from public.foundation_my_modules() where code = 'repo
           'Reports is on for Grand River but not built: in no one''s menu');
 select is((select in_menu from public.foundation_my_modules() where code = 'foundation'), false,
           'Foundation has no menu item');
-select is((select count(*) from public.foundation_my_modules()), 8::bigint,
-          'foundation_my_modules() still lists every module that is on (8 for Grand River)');
+select is((select count(*) from public.foundation_my_modules()), 9::bigint,
+          'foundation_my_modules() still lists every module that is on (9 for Grand River)');
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- one person's choice

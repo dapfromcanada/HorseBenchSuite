@@ -381,3 +381,7 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 - 2026-12-12: own only for techs (Derek, outside audit C3): restrictive read rules `foundation_users_own_or_office`
   and `foundation_person_menu_own_or_office`: a person reads their own `users` row and `person_menu` rows; office and
   admin (`foundation_caller_is_office()`) read everyone in their business. Test `own_only.sql`. Version 0.7.0
+- 2026-12-12: `isolation.sql` covers ai (slice m): `ai_settings` and `agent_log` named as client tables;
+  `ai_model_prices` and `ai_catalog` on the not-client-data list, with no app rights at all, reading included
+- 2026-12-12: `modules.sql` and `person_menu.sql` expect Grand River's 9 modules (AI on in the seed; Derek,
+  DECISIONS 2026-12-12)
