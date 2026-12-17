@@ -81,3 +81,4 @@ with a new line that says what changed.
 - 2026-12-17: the first AI helper that proposes changes is "Suggest techs for jobs" (Derek). Spec drafted as "Phase 4, part 2" in modules/ai/SPEC.md; waits for his OK.
 - 2026-12-17: Derek approved "Suggest techs" (modules/ai/SPEC.md, Phase 4 part 2): Approve one at a time and Approve all, 10 work days ahead, a start time too, work day 8:00 am to 5:00 pm Monday to Friday until scheduling has working hours. Built as slices (p), (q), (r) after slice (o).
 - 2026-12-17: Derek approved money's test change modules/money/db/tests/setup.sql: the version expectation moves from 0.1.0 to 0.2.0 because its C2 migration bumps the version (CONTRACTS section 2, audit C9).
+- 2026-12-17: Derek approved scheduling's two test changes (version expectation 0.2.0 to 0.3.0 in its recall and rules tests) because its C2 migration bumps the version (CONTRACTS section 2, audit C9).
