@@ -9,9 +9,10 @@ Every step returns only BUSINESS VALUES: names, statuses, amounts, counts and re
 ("today+2"). Never ids or clock times; the runner refuses a result that has one.
 
 Real steps sign in the app's way: `directory_lookup(email)` first, then the Supabase API at the
-address it returns, with the public key it returns. The service key is used for one thing only:
-step 1 runs backoffice's create-client script with it (our side, as on the real system). It is
-handed to that script in its environment and never printed or written anywhere.
+address it returns, with the public key it returns. The service key is used by our side's code
+only, as on the real system: step 1 runs backoffice's create-client script with it, and step 10
+hands it to ai's service code (the AI service holds it to read its catalog and write its log). It
+is never printed or written anywhere.
 """
 
 from __future__ import annotations
@@ -58,6 +59,7 @@ USE: dict[str, str] = {
     "7p": "real",   # inventory and jobs, Phase 3 slice (k)
     "8": "real",    # money, Phase 3 slice (k) (number next for Grand River: 2326 after the seed's 325)
     "9": "real",    # foundation, Phase 0 (for the tables that exist)
+    "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -901,6 +903,35 @@ def real_invoice(ctx: Context) -> dict:
             else f"{inv['number']} (the next number was {want})"}
 
 
+def real_ask(ctx: Context) -> dict:
+    """Priya asks "How many open jobs are there?" through ai's own service code (modules/ai/service,
+    the Asker the HTTP service runs) with the fake model: no AI key, no network. The question runs
+    as her, with her sign-in token, so the answer must match what her own Jobs list counts as open
+    (not done, not cancelled). It is logged once, with its cost, in her past questions."""
+    service_dir = ROOT / "modules" / "ai" / "service"
+    if str(service_dir) not in sys.path:
+        sys.path.insert(0, str(service_dir))
+    from hbs_ai.ask import Asker  # noqa: E402
+    from hbs_ai.fake_questions import DEMO_QUERIES, OPEN_JOBS  # noqa: E402
+    from hbs_ai.models import FakeModel  # noqa: E402
+    from hbs_ai.settings import DEFAULT_MODEL, Settings  # noqa: E402
+
+    priya = office(ctx)
+    require_local(priya.api)
+    if not ctx.service:
+        raise StepFailed("no local service key: the AI service's code needs it")
+    settings = Settings(supabase_url=priya.api, anon_key=priya.key, service_key=ctx.service,
+                        model=DEFAULT_MODEL)
+    asked_before = len(priya.get("ai_question_v1?select=id&question=eq." + urllib.parse.quote(OPEN_JOBS)))
+    result = Asker(settings, FakeModel(DEFAULT_MODEL, DEMO_QUERIES)).ask(priya.token, OPEN_JOBS)
+    listed = len(priya.get("jobs_job_v1?select=id&status=not.in.(done,cancelled)"))
+    asked_after = len(priya.get("ai_question_v1?select=id&question=eq." + urllib.parse.quote(OPEN_JOBS)))
+    value = (result.rows or [{}])[0].get("open_jobs") if result.status == "answered" else None
+    return {"status": result.status, "answer": result.message,
+            "same as the open jobs on her Jobs list": value == listed,
+            "logged in her past questions": asked_after - asked_before}
+
+
 # ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
@@ -934,6 +965,7 @@ STEPS: list[Step] = [
     Step("7p", "Check in: parts", stub_check_in_parts, real_check_in_parts),
     Step("8", "Invoice", stub_invoice, real_invoice),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
+    Step("10", "Ask", stub_unused, real_ask),
 ]
 
 

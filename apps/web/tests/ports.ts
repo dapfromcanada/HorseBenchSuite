@@ -6,6 +6,9 @@
  *   HBS_WEB_PORT             hosted app port (slot N: 3000 + 10*N)
  *   HBS_WEB_PORT_SELFHOSTED  self-hosted app port (slot N: 3001 + 10*N)
  *   HBS_MAILPIT_URL          mail catcher (slot N: http://127.0.0.1:54324 + 1000*N)
+ * The AI service's test copy (the fake model, slice o) goes on HBS_AI_PORT when set; otherwise on
+ * 8787 plus the hosted port's distance from 3000 (8787 normally, 8797 on slot 1), so slots never
+ * share it.
  * The database side needs nothing here: every `npx supabase` follows SUPABASE_WORKDIR by itself.
  * A port that isn't a whole number from 1024 to 65535, or a mail catcher that isn't on 127.0.0.1
  * or localhost, stops the run.
@@ -18,6 +21,8 @@ export type TestPorts = {
   hosted: string;
   selfHosted: string;
   mailpit: string;
+  aiPort: number;
+  ai: string;
 };
 
 function port(value: string | undefined, fallback: number, name: string): number {
@@ -45,11 +50,17 @@ export function testPorts(env: Env = process.env): TestPorts {
   if (host !== "127.0.0.1" && host !== "localhost") {
     throw new Error(`refusing a non-local mail catcher: ${mailpit}`);
   }
+  const aiPort = port(env.HBS_AI_PORT, 8787 + (webPort - 3000), "HBS_AI_PORT");
+  if (aiPort === webPort || aiPort === selfHostedPort) {
+    throw new Error(`HBS_AI_PORT ${aiPort} is one of the app copies' ports`);
+  }
   return {
     webPort,
     selfHostedPort,
     hosted: `http://127.0.0.1:${webPort}`,
     selfHosted: `http://127.0.0.1:${selfHostedPort}`,
     mailpit,
+    aiPort,
+    ai: `http://127.0.0.1:${aiPort}`,
   };
 }
