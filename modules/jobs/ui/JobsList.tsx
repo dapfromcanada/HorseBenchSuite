@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { dateWords, db, loadAssignments, loadNames, loadNeedsReview, must, useCanChange, useLoad, type AssignmentView } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { matchesSearch, pageOf, pageWords, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
+import { LIST_WORDS, matchesSearch, pageOf, pageWords, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
 
 const SCREEN = "Jobs";
 
@@ -116,10 +116,30 @@ export function JobsList() {
       <ListPage
         title={SCREEN}
         testId="screen-jobs"
-        actions={state.status === "failed" ? <Button onClick={() => void reload()}>Try again</Button> : actions}
+        actions={
+          state.status === "failed" ? (
+            <>
+              {myJobs}
+              <Button onClick={() => void reload()}>Try again</Button>
+            </>
+          ) : (
+            actions
+          )
+        }
         table={null}
         cards={null}
-        empty={state.status === "failed" ? <ErrorBox error={state.error} /> : <Note>Loading…</Note>}
+        empty={
+          state.status === "failed" ? (
+            // Shell's request (E5): the server can't be reached, but work already on this tablet is
+            // still in My jobs, which works from the tablet's own store.
+            <div className="flex flex-col gap-3">
+              <ErrorBox error={state.error} />
+              <Note testId="jobs-offline-note">{LIST_WORDS.myJobsOnError}</Note>
+            </div>
+          ) : (
+            <Note>Loading…</Note>
+          )
+        }
       />
     );
   }

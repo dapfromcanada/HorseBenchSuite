@@ -19,6 +19,7 @@ test.afterAll(() => resetDatabase());
 
 const TOM = "tom.kowalczyk@grandriver.test";
 const PRIYA = "priya.raman@grandriver.test";
+const MY_JOBS_NOTE = "Jobs already on this tablet are in My jobs.";
 const OVER = /^Tom Kowalczyk would have more than 24 hours on [A-Z][a-z]{2} \d{1,2}, \d{4}\.$/;
 
 async function signIn(page: Page, email: string) {
@@ -86,6 +87,23 @@ test.describe.serial("jobs: exploratory pass fixes", () => {
     await expect(page.getByRole("status").filter({ hasText: /^Job 1354/ })).toHaveText("Job 1354 was checked in.");
     await expect(page.getByRole("heading", { name: "Job 1354" })).toBeVisible();
     await shot(page, "jobs-explore-checked-in");
+    await ctx.close();
+  });
+
+  test("E5: the Jobs list can't reach the server: its error page leads to My jobs", async ({ browser }) => {
+    const { ctx, page } = await tablet(browser);
+    await signIn(page, TOM);
+    // The device is online, but the list's request never reaches the server.
+    await page.route("**/rest/v1/jobs?*", (r) => r.abort("internetdisconnected"));
+    await page.goto("/m/jobs");
+    // The data client tries again a few times before it gives up.
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("jobs-offline-note")).toHaveText(MY_JOBS_NOTE);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await shot(page, "jobs-explore-my-jobs-link");
+    await page.getByTestId("go-my-jobs").click();
+    await expect(page).toHaveURL(/\/m\/jobs\/tablet$/);
+    await expect(page.getByTestId("screen-my-jobs")).toBeVisible();
     await ctx.close();
   });
 

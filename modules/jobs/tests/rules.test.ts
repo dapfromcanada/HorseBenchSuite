@@ -17,6 +17,7 @@ import {
   overDay,
   pageOf,
   pageWords,
+  LIST_WORDS,
   PHOTO_MAX_BYTES,
   PHOTO_WORDS,
   onJobWords,
@@ -323,4 +324,7 @@ test("a photo on the tablet: pictures only (JPEG, PNG, HEIC, WebP), up to 10 MB 
   // The SPEC's words.
   const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
   assert.ok(spec.includes(PHOTO_WORDS.notAllowed), "the SPEC has the same sentence");
+});
+test("E5 (shell's request): the Jobs list's error page points to My jobs", () => {
+  assert.equal(LIST_WORDS.myJobsOnError, "Jobs already on this tablet are in My jobs.");
 });

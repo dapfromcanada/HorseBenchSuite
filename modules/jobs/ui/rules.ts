@@ -280,6 +280,12 @@ export function pageOf(total: number, page: number, size = PAGE_SIZE): PageShown
   return { page: p, pages, from: p * size, to: Math.min(total, (p + 1) * size) };
 }
 
+/** The Jobs list's words beyond its rows. myJobsOnError: under the error when the list can't load
+ *  (shell's request E5: work already on the tablet is still in My jobs). */
+export const LIST_WORDS = {
+  myJobsOnError: "Jobs already on this tablet are in My jobs.",
+} as const;
+
 /** "Jobs 1–50 of 362". */
 export function pageWords(s: PageShown, total: number): string {
   return `Jobs ${total === 0 ? 0 : s.from + 1}–${s.to} of ${total}`;
