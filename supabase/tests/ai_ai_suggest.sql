@@ -56,9 +56,9 @@ select ok((select relrowsecurity and relforcerowsecurity from pg_class where oid
           'ai_suggestions: row rules on and forced');
 select is((select count(*)::integer from pg_trigger where tgrelid = 'public.ai_suggestions'::regclass and tgname = 'ai_rules'), 1,
           'ai_suggestions: the rules trigger is on (direct writes by app users and every delete refused; tested below)');
-select ok(has_function_privilege('service_role', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb)', 'execute')
-          and not has_function_privilege('authenticated', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb)', 'execute')
-          and not has_function_privilege('anon', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb, integer, text[])', 'execute')
+          and not has_function_privilege('authenticated', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb, integer, text[])', 'execute')
+          and not has_function_privilege('anon', 'public.ai_save_suggestions(uuid, uuid, text, text, integer, integer, jsonb, integer, text[])', 'execute'),
           'ai_save_suggestions: our side only');
 select ok(has_function_privilege('authenticated', 'public.ai_suggest_context(integer)', 'execute')
           and not has_function_privilege('anon', 'public.ai_suggest_context(integer)', 'execute'),
@@ -71,7 +71,7 @@ select ok(has_function_privilege('authenticated', 'public.ai_approve_suggestion(
           and not has_function_privilege('anon', 'public.ai_approve_all(uuid)', 'execute')
           and not has_function_privilege('service_role', 'public.ai_approve_suggestion(uuid)', 'execute'),
           'approve, skip and approve all: signed-in people only (our side never approves)');
-select is((select version from public.module_versions where module = 'ai'), '0.3.0', 'module_versions: ai 0.3.0 (slice p)');
+select is((select version from public.module_versions where module = 'ai'), '0.3.1', 'module_versions: ai 0.3.1 (slice q)');
 
 -- ---------------------------------------------------------------- the context, as the person
 

@@ -2327,7 +2327,7 @@ isOneToOne: false
 { Args: { "ticket": string }; Returns: Json
                            },
 "ai_save_suggestions":
-{ Args: { "client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"picks": Json,"status": string,"user_id": string }; Returns: {
+{ Args: { "client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"picks": Json,"service_dropped"?: number,"service_reasons"?: (string)[],"status": string,"user_id": string }; Returns: {
               "agent_log_id": string,"dropped": number,"saved": number
             }[]
                            },
