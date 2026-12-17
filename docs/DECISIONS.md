@@ -87,3 +87,4 @@ with a new line that says what changed.
 - 2026-12-17: Derek approved ai's new message for when the model, the database or the log can't be reached: "AI help isn't working right now. Try again later." (slice n, ai/phase4-service).
 - 2026-12-17: Derek approved foundation's test change in roles.sql: the version expectation moves to 0.8.0 because its C10 migration (one admin check, ef7ba8b) bumps the version (CONTRACTS section 2, audit C9).
 - 2026-12-17: Derek approved shell's test change in apps/web/tests/e2e.spec.ts (explore item E4): with the server unreachable but the device "online", a reload now opens the app from the saved copy (Home, signed in), not the "can't reach the server" message (shell 2444dd1).
+- 2026-12-17: Derek approved ai's two new Suggest techs database messages (slice p, ai/suggest-db d11d728): "This suggestion was already decided." and "Use Suggest techs to change suggestions."
