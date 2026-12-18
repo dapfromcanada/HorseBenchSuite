@@ -139,7 +139,7 @@ the 24 screenshot images as the reference images.
 22. **[confirmed]** The spec gave no words for some Set password and error messages; the agent
     chose them (e.g. "The two passwords don't match."). **Derek to decide** (accept or change).
 23. **[confirmed]** "Forgot password?" is a plain text link; §4 has no "link" element.
-    **Derek to decide.**
+    **Derek: block (2026-12-18).**
 24. **[confirmed]** The app can't tell a disabled person from one with no `users` row (row rules
     hide both); both get the disabled message. **Open:** for slice (c)/(d), foundation may need
     `foundation_my_status()` if they should differ. **2026-12-03:** now needed (a locked-out
@@ -844,11 +844,11 @@ searches, copied addresses, database calls or the AI service) [measured by the p
 certification and scheduling block refused. Counts: allowed wrongly 3, bug 8, words 9, manual 17.
 
 - **X1** allowed wrongly, money: a paid invoice can be voided with no warning; the $248.60 payment
-  stays on it and the job offers Make invoice again (bill twice). Derek to decide.
+  stays on it and the job offers Make invoice again (bill twice). Derek: block (2026-12-18).
 - **X2** allowed wrongly, money: Next invoice number can be set below numbers used (100 after 2326);
-  job numbers refuse the same. Derek to decide.
+  job numbers refuse the same. Derek: block (2026-12-18).
 - **X3** allowed wrongly, money: a payment can be dated in the future; Mark done refuses future dates.
-  Derek to decide.
+  Derek: block (2026-12-18).
 - **X4** bug, serious, shell offline app: a job recalled while out with work on it is never sent: no
   Finish, Sync does nothing, Sign out refused forever. [confirmed in part: `store.ts:464` syncs only
   finished jobs; `store.ts:571` says a recalled job with work "can still be finished"]. Shell, jobs.
