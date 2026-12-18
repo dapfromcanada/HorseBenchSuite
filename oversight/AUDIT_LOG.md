@@ -805,3 +805,33 @@ even with forced ids [measured by the pass]. 17 findings; the overseer's triage:
 - **E16** question: adding and inviting people exists only on our side (foundation's
   `invite-user`, backoffice); no screen yet.
 - **E17** jobs: page the jobs list; seed or show Due.
+
+## Test-hole audit 2026-12-18 (Phase 4), checked by the overseer 2026-12-18
+
+Read-only audit of every enforced rule against the tests (main `0788834`; full tables kept by the
+overseer). 56 rules checked; the database tests are strong (refusals tested with code and exact
+words; the isolation sweep finds every client_id table itself; every view checked). 17 holes:
+
+- **T1** known answer step 9 (isolation spot-check) never grew past Phase 0: `expected/9.json`
+  says "not_checked_yet" for the new job, its schedule and the invoice [confirmed:
+  `tests/known_answer/steps.py:536`]. Shell; a known-answer change, needs a note.
+- **T2** no known-answer step presses Suggest techs and approves a pick. Needs Derek (new step).
+- **T3** no Playwright test for Suggest techs (panel, no button for a tech, approve, Approve all,
+  out of date) [confirmed: no match in `apps/web/tests/`]. ai with shell.
+- **T4** no test that every security-definer function refuses anon (all revoked today except 13
+  on purpose; a new one that forgets would pass). foundation.
+- **T5** AI off: approve, skip, approve all and the context not tested refused. ai.
+- **T6** skipping another business's suggestion not tested. ai.
+- **T7** approving after the job was cancelled not tested (SPEC names it). ai.
+- **T8** some cross-business tests use a made-up id, not a real Other Shop row; none at all for
+  `jobs_mark_unscheduled`, `jobs_mark_recalled`, `scheduling_cancel_job`. jobs, scheduling.
+- **T9** money: a tech reads no payments; a tech refused change line, remove line, delete draft. money.
+- **T10** Playwright: Ask over the allowance; Mark done refused on an expired certification. ai, jobs, shell.
+- **T11 to T17** smaller: isolation's both-shops row check skipped for ai tables (seed row could
+  vanish unnoticed); `marks.sql` uses a stand-in when scheduling's view is missing; no Phase 4
+  overseer probe (overseer: add `probe_suggest`); `run_all` doesn't fail by exit code on a pgTAP
+  "not ok" (overseer's tool); 2 minor P3.
+- **Q** for Derek: should an agent token also be refused for inventory stock moves (allocate, use,
+  return, receive)? Today only cost and price changes refuse it. A gap in the rule, not the tests.
+
+Fixes wait for the Phase 4 click-through report, so each module gets one batch.
