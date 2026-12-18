@@ -97,3 +97,4 @@ with a new line that says what changed.
 - 2026-12-17: Derek approved ai's change to modules/ai/db/tests/ai.sql tests 204 and 205 (ai/suggest-q 0ccec33): they count only kind = 'question' log rows, since Suggest techs presses now share the log. The Other Shop check still counts every row.
 - 2026-12-18: Derek approved ai's test updates for marking ai built (ai/built 49038ac): ai.sql and ai_run_query.sql expect version 0.2.1 and built = true.
 - 2026-12-18: Derek approved ai's version tests moving from 0.2.1 to 0.3.1 for Suggest techs (ai/suggest-q ad7e801: ai.sql and ai_run_query.sql).
+- 2026-12-18: Derek approved the 4 remade desktop Schedule screenshots (schedule and schedule-out, light and dark), which show both "Ask" in the menu and the "Suggest techs" button. Both changes were approved before; nothing else changed. Tablet and phone shots already matched.
