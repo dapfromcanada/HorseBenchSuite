@@ -179,6 +179,7 @@ or `postgres` (migrations, seed).
 `db/tests/` (pgTAP; each makes its own businesses and rolls back, no seed needed):
 
 - `admin_check.sql`: `foundation_caller_is_owner()` and `foundation_caller_is_admin()` agree for an admin, another business's admin, office, tech, an admin of a suspended business, a disabled admin and nobody; the wrapper's body only calls `foundation_caller_is_admin()`; `foundation_client_is_owner` stays closed to signed-in people
+- `view_isolation.sql` (audit C11): every `public` view is `security_invoker`, or on the short "filters itself" list (`inventory_item_v1`, `inventory_job_parts_v1`, `inventory_move_v1`); for each listed view, Priya, Tom, Olive and Otto see some of their own business's rows and none of the other's (Other Shop gets inventory rows inside the test)
 - `isolation.sql`: finds every `public` table with `client_id` itself, plus a scratch
   `isolation_probe` table protected inside the test. For A→B, A's tech→B and B→A: read,
   change, delete 0 rows, add with the other's `client_id` refused; row counts unchanged;
@@ -389,3 +390,5 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 - 2026-12-17: one admin check (Derek, outside audit C10): `foundation_caller_is_owner()` now just calls
   `foundation_caller_is_admin()`; `foundation_client_is_owner(auth_id)` stays separate (our side, no JWT). Test
   `admin_check.sql`. Version 0.8.0
+- 2026-12-17: view isolation (Derek, outside audit C11): test `view_isolation.sql`, the view sweep and the
+  "filters itself" list. No code change
