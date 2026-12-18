@@ -15,7 +15,12 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
   techs only record parts used on the tablet. Inventory and jobs.
 - **Techs doing quotes** (Derek, 2026-12-18): quotes aren't built yet at all. Money (new).
 - **Users and how to set them up** (Derek, 2026-12-18): no screen yet to add or invite people,
-  change a role or turn someone off (only on our side); what each role may do. Foundation, people, shell.
+  change a role or turn someone off (only on our side). Foundation, people, shell.
+- **A person has several roles, not one** (Derek, 2026-12-18): in a 5-person shop a tech may also
+  do purchasing and receiving. Today each person has exactly one of admin, office or tech, plus menu
+  hides. Look at roles as jobs a person can hold (tech, purchasing, receiving, scheduling, billing...),
+  any mix per person. Every module checks roles through foundation's shared checks (B7), so the change
+  starts there.
 ## Phases (from `docs/PLAN.md`)
 
 | Phase | What | Status | Note |
