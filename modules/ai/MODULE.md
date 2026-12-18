@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.3.1 · **Status:** slices (m) and (n) built; Suggest techs (p) database and (q) service and panel built (branches `ai/suggest-db`, `ai/suggest-q`); slice (o) screens on `ai/phase4-service`; screens wait for shell and scheduling ·
-**Last verified against code:** the slice (q) commit on `ai/suggest-q` (2026-12-17)
+**Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built, on main (slice o wired by shell, ce36b7c); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q` (main merged in); the panel waits for scheduling to place it; "mark ai built" is on `ai/built` ·
+**Last verified against code:** the merge of main into `ai/suggest-q` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -88,7 +88,16 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| (none yet: slice o) | | |
+| Ask (`/m/ai`, everyone): question box, Ask; the answer; "How I got this" (the query and its rows as a table); "Ask another"; my past questions newest first (`ai_question_v1`, own rows); admin and office: "Used this month: $3.10 of $10.00" (`ai_my_usage`); admin: "See usage"; offline: "Asking needs a connection." and Ask disabled; "AI help isn't working..." in the error box with Copy details | form, with a list under it | `AskPage.tsx` |
+| Usage (`/m/ai/usage`, admin): this month per person, questions and cost (`ai_usage_by_person`), the allowance, used and reset day; anyone else: "Only an admin can see the usage." | list (read only) | `UsagePage.tsx` |
+
+`index.tsx` exports `AiRoutes` (the shell wires `/m/ai/*`); `paths.ts`; `data.ts` (views,
+functions, and `askService`, which posts the person's own token to the service at
+`VITE_HBS_AI_URL`, default `http://127.0.0.1:8787`); `rules.ts` (words and checks; any reply the
+service didn't word itself is shown as "AI help isn't working right now. Try again later.").
+Tests: `tests/rules.test.ts` (Node). The service's test mode: `python -m hbs_ai.server --fake`
+answers the fixed questions in `service/hbs_ai/fake_questions.py` (refused unless the database is
+on this computer), for the app's Playwright tests and the known-answer step "Ask".
 
 ## Open requests
 
@@ -114,10 +123,12 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
   step must be added to its `after` list; `ai.sql` fails until it is.
 - `ai_usage_by_person` lists only people with questions this month.
 - The allowance can't be changed from the app (SPEC: our side only for now).
-- The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). It
-  is not wired into the app (slice o), and the real model has not been called (Derek's one
-  by-hand question).
+- The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). The
+  real model has not been called (Derek's one by-hand question).
 - Suggest techs words not in the SPEC: "This suggestion was already decided." and "Use Suggest techs to change suggestions." approved by Derek 2026-12-17 (docs/DECISIONS.md). The panel's new words ("Suggesting...", "Approve", "Skip", "Schedule all", "Cancel", column heads Job, Status, Person, Day, Start, Reason, Actions, badges "Suggested", "Approved", "Skipped", "Out of date") wait for Derek's OK with the screenshots. A press with no job that has a free slot calls no model and costs nothing (still logged). A model reply that isn't a list of picks is logged 'error' and shows "AI help isn't working right now. Try again later." Untimed assignments don't block a time (SPEC: "timed jobs"); a timed one with no expected minutes takes its job type's usual minutes, else the rest of the work day. The work day is fixed at 8:00-17:00 Monday to Friday until scheduling has working hours; "the next work days" start tomorrow. Foundation's `isolation.sql` and shell's seed rows for `ai_suggestions` are requested (mail 2026-12-17).
+- Slice (o) is live on main (ce36b7c): shell wired `/m/ai/*`, `VITE_HBS_AI_URL` and the `--fake`
+  service for Playwright; the `--fake` service also answers `/suggest` with the fake's earliest picks.
+  Its screen words wait for Derek's OK with shell's screenshots. ai is marked built on `ai/built`.
 
 ## Changes
 
@@ -128,4 +139,5 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", not 
 - 2026-12-17: Derek approved "This suggestion was already decided." and "Use Suggest techs to change suggestions."
 - 2026-12-17: slice (p), Suggest techs, the database part: `ai_suggestions`, `agent_log` kind 'suggest', `ai_suggest_context`, `ai_save_suggestions`, `ai_approve_suggestion`, `ai_skip_suggestion`, `ai_approve_all`, `ai_suggestion_v1`; usage counts questions only; version 0.3.0 (migration `20261217200100_ai_suggest_techs.sql`); `ai_suggest.sql` (86)
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
+- 2026-12-17: slice (o) screens: Ask and Usage (`ui/`), the service's `--fake` test mode (`fake_questions.py`, local only); `tests/rules.test.ts` (11), `test_fake_mode.py` (4)
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests

@@ -15,7 +15,8 @@ import { testPorts } from "./tests/ports";
  * One test at a time: the end-to-end tests change people's passwords and status.
  *
  * Ports: 3000 (hosted) and 3001 (self-hosted), or a test slot's from HBS_WEB_PORT and
- * HBS_WEB_PORT_SELFHOSTED (tests/ports.ts; tools/run_all.ps1 -Slot sets them).
+ * HBS_WEB_PORT_SELFHOSTED (tests/ports.ts; tools/run_all.ps1 -Slot sets them). The AI service's
+ * test copy (fake model, slice o) on 8787, or the slot's (tests/ports.ts).
  */
 const PORTS = testPorts();
 const BASE = PORTS.hosted;
@@ -38,17 +39,25 @@ export default defineConfig({
   webServer: [
     {
       command: `node scripts/write-env-local.mjs --dir .env.d/hosted && npm run dev -- --port ${PORTS.webPort}`,
-      env: { HBS_ENV_DIR: ".env.d/hosted" },
+      env: { HBS_ENV_DIR: ".env.d/hosted", VITE_HBS_AI_URL: PORTS.ai },
       url: `${BASE}/sign-in`,
       reuseExistingServer: false,
       timeout: 120_000,
     },
     {
       command: `node scripts/write-env-local.mjs --self-hosted --dir .env.d/self-hosted && npm run dev -- --port ${PORTS.selfHostedPort}`,
-      env: { HBS_ENV_DIR: ".env.d/self-hosted" },
+      env: { HBS_ENV_DIR: ".env.d/self-hosted", VITE_HBS_AI_URL: PORTS.ai },
       url: `${PORTS.selfHosted}/sign-in`,
       reuseExistingServer: false,
       timeout: 120_000,
+    },
+    {
+      // The AI service with the fake model (modules/ai/service --fake): fixed questions, no AI key,
+      // local database only. Only the hosted copy may call it (HBS_AI_APP_URL, CORS).
+      command: `node scripts/run-ai-service.mjs --port ${PORTS.aiPort} --app-url ${BASE}`,
+      port: PORTS.aiPort,
+      reuseExistingServer: false,
+      timeout: 60_000,
     },
   ],
   projects: [
@@ -69,7 +78,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings|ask)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
@@ -77,7 +86,7 @@ export default defineConfig({
       // database, so each file resets it before and after itself; each makes its own tablet,
       // phone or desktop window.
       name: "field",
-      testMatch: /(offline|jobs-field|offline-reload)\.spec\.ts/,
+      testMatch: /(offline|jobs-field|offline-reload|offline-menu)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

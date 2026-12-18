@@ -36,8 +36,11 @@ active. Contact HorseBenchSuite."
   Home, Setup (admins), then one item per row the database marks `in_menu`, with its name and
   order (Menu per person, Derek 2026-12-10). The database decides `in_menu`: role defaults (Money
   isn't offered to a tech), the admin's choices for that person, modules that are off or not built
-  yet (Reports), and foundation, which never gets an item. There is no fixed module list and no
-  role rule in the app. The menu is tidiness, not a lock: every module that's on, except
+  yet (Reports), and foundation, which never gets an item. There is no fixed module list in the
+  app and one role rule: a person saved on this device before Menu per person has no `in_menu`,
+  and opened offline a tech's menu still leaves out Money (audit C10, Derek 2026-12-17; that old
+  copy can't tell an unbuilt module, which shows there until the next connection re-reads the
+  list). The menu is tidiness, not a lock: every module that's on, except
   foundation, still has its `/m/<code>` page and routes (`pageModules`, `WhenOn`), so a hidden
   module opens from a link. Business details is reached from Setup. Until a module has screens,
   its page says it isn't built yet. A module whose list lives elsewhere is named in
@@ -139,6 +142,13 @@ to `3`) gives a run its own database copy and sets `SUPABASE_WORKDIR`, `HBS_WEB_
 puts the hosted copy on 3000 + 10×N, the self-hosted copy on 3001 + 10×N, and the mail catcher on
 54324 + 1000×N. `npx supabase` (keys, reset, `env:local`) follows `SUPABASE_WORKDIR` by itself.
 With none of them set, everything is as above. People running the app never need these.
+
+**The AI service in tests (Ask, slice o).** Playwright also starts the AI service's test copy
+(`scripts/run-ai-service.mjs`: `python -m hbs_ai.server --fake`, fixed questions, no AI key, local
+database only) on 8787, or 8787 + 10×N on slot N (`HBS_AI_PORT` overrides it), and points both app
+copies at it with `VITE_HBS_AI_URL`. Only the hosted copy may call it. To ask questions by hand,
+run the real service (`modules/ai/service/README.md`); the app looks for it at `VITE_HBS_AI_URL`,
+default `http://127.0.0.1:8787`.
 
 **A test stops at its first failed image.** Some tests take two (Part, then its History tab;
 Import parts, then the preview). When a change hits both, the second never gets compared until

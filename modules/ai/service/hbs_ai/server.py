@@ -1,6 +1,7 @@
 """A small HTTP front for the Ask page (slice o): POST /ask; and Suggest techs (slice q): POST /suggest.
 
     python -m hbs_ai.server [--port 8787]      (run from modules/ai/service)
+    python -m hbs_ai.server --fake             (tests only: fixed questions, local database only)
 
 Request:  POST /ask, header `Authorization: Bearer <the person's own sign-in token>`,
           body {"question": "..."}.
@@ -22,10 +23,13 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from urllib.parse import urlparse
+
 from .ask import Asker, Result, result_json
-from .models import ClaudeModel, Model, ModelFailed
+from .fake_questions import DEMO_QUERIES
+from .models import ClaudeModel, FakeModel, Model, ModelFailed
+from .settings import LOCAL_HOSTS, Settings, SettingsError, load
 from .suggest import Suggester, suggest_json
-from .settings import Settings, SettingsError, load
 
 MAX_BODY = 8192
 
@@ -101,14 +105,29 @@ def serve(settings: Settings, model: Model, host: str = "127.0.0.1", port: int =
                                                           Suggester(settings, model)))
 
 
+def fake_model(settings: Settings) -> Model:
+    """The fake model (tests only), and only against a database on this computer: a fake answer
+    must never reach a real shop."""
+    host = (urlparse(settings.supabase_url).hostname or "").lower()
+    if host not in LOCAL_HOSTS:
+        raise SettingsError("--fake runs only against a local database (127.0.0.1 or localhost)")
+    print("ai service: FAKE MODEL (tests only): fixed questions, no AI", file=sys.stderr)
+    return FakeModel(settings.model, DEMO_QUERIES)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="The ai service's HTTP front (POST /ask, POST /suggest).")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--fake", action="store_true",
+                    help="tests only: the fake model's fixed questions; refused unless the database is local")
     args = ap.parse_args(argv)
     try:
         settings = load()
-        model = ClaudeModel(settings.model, settings.api_key)
+        if args.fake:
+            model = fake_model(settings)
+        else:
+            model = ClaudeModel(settings.model, settings.api_key)
     except (SettingsError, ModelFailed) as exc:
         print(f"ai service: can't start: {exc}", file=sys.stderr)
         return 3

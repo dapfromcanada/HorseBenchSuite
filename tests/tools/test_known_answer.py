@@ -173,11 +173,12 @@ class ChainTests(unittest.TestCase):
         # Slice (h): 3, 4a, 4b, 4c real (overseer 2026-12-06). Parts split out of 5-7 into 5p, 6p,
         # 7p (SPEC.md 2026-12-07): 14 checks. Slice (j): 5, 6, 7 real. Slice (k): 5p, 6p, 7p and 8
         # real (the seed's invoice numbers, Derek 2026-12-09): every step real, nothing a stub.
+        # Slice (o): step 10 "Ask", real from the start (ai's SPEC "Tests", 2026-12-12): 15 checks.
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (0, "pass"))
-        self.assertEqual(result["counts"], {"checks": 14, "failed": 0, "real": 14, "stub": 0})
-        self.assertEqual(result["summary"], "14 checks, 0 failed; 14 real, 0 stub; exit 0 (all real)")
+        self.assertEqual(result["counts"], {"checks": 15, "failed": 0, "real": 15, "stub": 0})
+        self.assertEqual(result["summary"], "15 checks, 0 failed; 15 real, 0 stub; exit 0 (all real)")
         self.assertEqual(result["warnings"], [])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
         self.assertEqual(by_step["4a"], "PASS")
@@ -293,8 +294,9 @@ class CompareTests(unittest.TestCase):
 
     def test_phase_3_uses_every_step_real(self) -> None:
         # Slice (j): 5, 6, 7 real. Slice (k): the parts halves (inventory) and the invoice (money).
+        # Slice (o): 10, Ask (ai).
         self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"),
-                         ["1", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p", "7", "7p", "8", "9"])
+                         ["1", "10", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p", "7", "7p", "8", "9"])
         self.assertEqual(set(steps.USE), {s.id for s in steps.STEPS})
 
 

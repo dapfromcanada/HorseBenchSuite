@@ -1,0 +1,11 @@
+{
+  "step": "10",
+  "title": "Ask",
+  "source": "modules/ai/SPEC.md \"Tests\": known-answer step Ask (slice o); Grand River's seed has 20 open jobs (8 open, 10 scheduled, 2 checked out; the chain's own job is done by step 7)",
+  "answer": {
+    "status": "answered",
+    "answer": "The answer is 20.",
+    "same as the open jobs on her Jobs list": true,
+    "logged in her past questions": 1
+  }
+}

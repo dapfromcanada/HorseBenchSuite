@@ -81,7 +81,14 @@ try {
   Set-Location $Folder
   if ($slotNo) { Use-Slot $slotNo }
   "== git"; git log --oneline -1; git status --short
-  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-Object -Last 2
+  # The Supabase CLI must be the pinned one: a folder without node_modules makes npx fetch the
+  # newest CLI, whose type generator marks some view columns differently (2026-12-17, 3.4.0 vs 3.7.0).
+  $pin = (Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.supabase
+  if (-not (Test-Path node_modules\supabase)) { npm ci --no-audit --no-fund 2>&1 | Select-Object -Last 1 }
+  $cli = (npx supabase --version 2>$null | Select-Object -First 1)
+  "== supabase cli"; "pinned $pin, running $cli"; if ($cli -ne $pin) { "exit 2" } else { "exit 0" }
+  # Print unittest's own summary (Ran / OK / FAILED): the last lines can be other output (shell, 2026-12-17).
+  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-String '^(Ran|OK|FAILED)'; "exit $LASTEXITCODE"
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
   "== check_encoding"; python tools/check_encoding.py 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
   "== check_migration_names"; python tools/check_migration_names.py --tree 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
