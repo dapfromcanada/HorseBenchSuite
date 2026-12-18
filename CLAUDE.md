@@ -189,4 +189,6 @@ hearing "it's fine, I didn't touch that side" right before it wasn't.)
 
 - Lead with the answer. Short and plain, Grade 9 level.
 - One question at a time when something is his decision.
+- When a message needs Derek's answer, decision or approval, start it with **Derek input needed**,
+  with the question right under it. Reports and status updates don't get the label. (Derek, 2026-12-17)
 - Reports are about three lines: what changed, what you tested it on, test results.

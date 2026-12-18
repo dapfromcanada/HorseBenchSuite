@@ -1508,7 +1508,7 @@ isOneToOne: false
                   ]
                 },"customers_open_jobs_v1": {
                   Row: {
-                    "customer_id": string,"open_jobs": number
+                    "customer_id": string,"open_jobs": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1614,7 +1614,7 @@ isOneToOne: false
                   ]
                 },"inventory_item_v1": {
                   Row: {
-                    "allocated": number,"archived": boolean,"barcode": string | null,"category": string | null,"cost_cents": number | null,"currency": string,"id": string,"location_id": string | null,"location_name": string | null,"low": boolean | null,"name": string,"on_hand": number,"part_number": string,"price_cents": number | null,"reorder_level": number,"unit": string,"warning": string | null
+                    "allocated": number | null,"archived": boolean,"barcode": string | null,"category": string | null,"cost_cents": number | null,"currency": string,"id": string,"location_id": string | null,"location_name": string | null,"low": boolean | null,"name": string,"on_hand": number | null,"part_number": string,"price_cents": number | null,"reorder_level": number,"unit": string,"warning": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1762,7 +1762,7 @@ isOneToOne: false
                   ]
                 },"jobs_job_type_v1": {
                   Row: {
-                    "archived": boolean | null,"id": string,"name": string,"required_kind_ids": (string)[],"usual_labour_minutes": number | null
+                    "archived": boolean | null,"id": string,"name": string,"required_kind_ids": (string)[] | null,"usual_labour_minutes": number | null
                   }
                   ComputedFields: never
                   Insert: {
@@ -1858,7 +1858,7 @@ isOneToOne: false
                   ]
                 },"money_invoice_v1": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
+                    "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1968,7 +1968,7 @@ isOneToOne: false
                   ]
                 },"scheduling_assignment_v1": {
                   Row: {
-                    "customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"person_name": string | null,"problems": (string)[],"site_id": string,"start_time": string | null,"user_id": string,"usual_labour_minutes": number | null,"work_on": string
+                    "customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"person_name": string | null,"problems": (string)[] | null,"site_id": string,"start_time": string | null,"user_id": string,"usual_labour_minutes": number | null,"work_on": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2036,7 +2036,7 @@ isOneToOne: false
                   ]
                 },"scheduling_assignment_v2": {
                   Row: {
-                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"person_name": string | null,"problems": (string)[],"site_id": string,"start_time": string | null,"user_id": string,"usual_labour_minutes": number | null,"work_on": string
+                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"person_name": string | null,"problems": (string)[] | null,"site_id": string,"start_time": string | null,"user_id": string,"usual_labour_minutes": number | null,"work_on": string
                   }
                   ComputedFields: never
                   Relationships: [
