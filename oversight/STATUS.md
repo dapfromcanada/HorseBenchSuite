@@ -11,6 +11,11 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
   job's tasks differ. An uncertified person may be on a job when a certified person is there; only a
   certified person does the certified work. Today a job has one person (scheduling SPEC, Phase 1
   choice). Needs a SPEC change to scheduling, jobs (tasks, who signs off), the tablet and Suggest techs.
+- **Techs pulling their own parts** (Derek, 2026-12-18): today the office puts parts on a job;
+  techs only record parts used on the tablet. Inventory and jobs.
+- **Techs doing quotes** (Derek, 2026-12-18): quotes aren't built yet at all. Money (new).
+- **Users and how to set them up** (Derek, 2026-12-18): no screen yet to add or invite people,
+  change a role or turn someone off (only on our side); what each role may do. Foundation, people, shell.
 ## Phases (from `docs/PLAN.md`)
 
 | Phase | What | Status | Note |
