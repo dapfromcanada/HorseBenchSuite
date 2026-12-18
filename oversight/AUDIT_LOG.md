@@ -835,3 +835,28 @@ words; the isolation sweep finds every client_id table itself; every view checke
   return, receive)? Today only cost and price changes refuse it. A gap in the rule, not the tests.
 
 Fixes wait for the Phase 4 click-through report, so each module gets one batch.
+## Exploratory pass 2026-12-18 (Phase 4, following the AI manual), checked by the overseer 2026-12-18
+
+Report: `mail\overseer\2026-12-18-explore-phase4-pass2.md` (main, fake shop, all 10 logins, desktop,
+tablet, phone; every manual part and BLOCK TEST, also by typed address and direct database call).
+**No data crossed between businesses** (Olive and Otto saw nothing of Grand River on screens,
+searches, copied addresses, database calls or the AI service) [measured by the pass]. Every role,
+certification and scheduling block refused. Counts: allowed wrongly 3, bug 8, words 9, manual 17.
+
+- **X1** allowed wrongly, money: a paid invoice can be voided with no warning; the $248.60 payment
+  stays on it and the job offers Make invoice again (bill twice). Derek to decide.
+- **X2** allowed wrongly, money: Next invoice number can be set below numbers used (100 after 2326);
+  job numbers refuse the same. Derek to decide.
+- **X3** allowed wrongly, money: a payment can be dated in the future; Mark done refuses future dates.
+  Derek to decide.
+- **X4** bug, serious, shell offline app: a job recalled while out with work on it is never sent: no
+  Finish, Sync does nothing, Sign out refused forever. [confirmed in part: `store.ts:464` syncs only
+  finished jobs; `store.ts:571` says a recalled job with work "can still be finished"]. Shell, jobs.
+- **X5** bug, ai: no speed limit on asking; 980 questions in 11 s, usage $10.03 of a $10.00 cap.
+- **X6** bug, ai: "total of all invoices" answered in raw cents (16147187). From pass 1.
+- **X7** bug, shell: reload with the server hanging stays on "Loading…" instead of the offline copy;
+  after coming back online My jobs keeps the red error until you leave the page.
+- **X8** bug: seed photo on job 1352 "We couldn't load this photo." (pass 1); unsaved Business details
+  lost on a menu click with no question (foundation/shell); service-worker console error (minor).
+- **X9** 9 wording findings, 17 manual fixes (with the real words): to Derek / the manual.
+- Not covered: "Copied." message, template download, Overdue badge (no overdue seed), a real reset email.
