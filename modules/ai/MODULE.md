@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built, on main (slice o wired by shell, ce36b7c); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q` (main merged in); the panel waits for scheduling to place it; "mark ai built" is on `ai/built` ·
-**Last verified against code:** the ai.sql question-count fix on `ai/suggest-q` (2026-12-17)
+**Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
+**Last verified against code:** the merge of main (ai built) into `ai/suggest-q` (2026-12-18)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -13,8 +13,8 @@ Holds each shop's monthly AI allowance, the log of every question asked (with it
 each model costs, and the list of views the AI may query; checks a person may ask before any
 model call. The service (`service/hbs_ai/`, Python) answers one question: checks the person,
 asks the model for one query, checks it with the guard, runs it read-only as the person, words
-the answer, and logs it with its cost. Registered as an add-on named "Ask", not marked built
-(the menu doesn't show it yet).
+the answer, and logs it with its cost. Registered as an add-on named "Ask", marked built (migration
+`20261217190000_ai_built.sql`), so "Ask" is in the menu where AI is on and the person's menu shows it.
 
 ## Tables it owns
 
@@ -125,16 +125,17 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 - The allowance can't be changed from the app (SPEC: our side only for now).
 - The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). The
   real model has not been called (Derek's one by-hand question).
-- Suggest techs words not in the SPEC: "This suggestion was already decided." and "Use Suggest techs to change suggestions." approved by Derek 2026-12-17 (docs/DECISIONS.md). The panel's new words ("Suggesting...", "Approve", "Skip", "Schedule all", "Cancel", column heads Job, Status, Person, Day, Start, Reason, Actions, badges "Suggested", "Approved", "Skipped", "Out of date") wait for Derek's OK with the screenshots. A press with no job that has a free slot calls no model and costs nothing (still logged). A model reply that isn't a list of picks is logged 'error' and shows "AI help isn't working right now. Try again later." Untimed assignments don't block a time (SPEC: "timed jobs"); a timed one with no expected minutes takes its job type's usual minutes, else the rest of the work day. The work day is fixed at 8:00-17:00 Monday to Friday until scheduling has working hours; "the next work days" start tomorrow. Foundation's `isolation.sql` and shell's seed rows for `ai_suggestions` are requested (mail 2026-12-17).
+- Suggest techs words not in the SPEC: "This suggestion was already decided." and "Use Suggest techs to change suggestions." approved by Derek 2026-12-17 (docs/DECISIONS.md). The panel's new words ("Suggesting...", "Approve", "Skip", "Schedule all", "Cancel", column heads Job, Status, Person, Day, Start, Reason, Actions, badges "Suggested", "Approved", "Skipped", "Out of date") wait for Derek's OK with the screenshots. A press with no job that has a free slot calls no model and costs nothing (still logged). A model reply that isn't a list of picks is logged 'error' and shows "AI help isn't working right now. Try again later." Untimed assignments don't block a time (SPEC: "timed jobs"); a timed one with no expected minutes takes its job type's usual minutes, else the rest of the work day. The work day is fixed at 8:00-17:00 Monday to Friday until scheduling has working hours; "the next work days" start tomorrow. Shell's seed saves one press per shop (`shell/suggest-seed`), so foundation's isolation test has rows in both shops.
 - Slice (o) is live on main (ce36b7c): shell wired `/m/ai/*`, `VITE_HBS_AI_URL` and the `--fake`
   service for Playwright; the `--fake` service also answers `/suggest` with the fake's earliest picks.
-  Its screen words wait for Derek's OK with shell's screenshots. ai is marked built on `ai/built`.
+  ai is marked built (migration `20261217190000_ai_built.sql`, on main), so "Ask" is in the menu.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
 - 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
+- 2026-12-18: main (ai built, 0.2.1) merged into `ai/suggest-q`; migrations run built (0.2.1), then p (0.3.0), then q (0.3.1), so a fresh database is at 0.3.1, and `ai.sql` keeps main's built check
 - 2026-12-17: `ai.sql` tests 204 and 205 count questions only (`kind = 'question'`), as `ai_question_v1` does, so shell's seeded Suggest techs presses don't count (shell's report)
 - 2026-12-17: the panel's helper renamed `ui/suggestTechs.ts` → `ui/suggestRules.ts` (and its test), so `@modules/ai/ui/SuggestTechs` finds the panel on Windows, which ignores case and tries .ts before .tsx (scheduling's report)
 - 2026-12-17: slice (q), Suggest techs: the service (`suggest.py`, `POST /suggest`, the model's `pick_techs`, the fake's `earliest_picks`), `ai_save_suggestions` counts the service's drops (migration `20261217210100_ai_suggest_service.sql`), the panel `ui/SuggestTechs.tsx` and its words and checks (now `ui/suggestRules.ts`); `test_suggest.py` (22), `tests/suggestRules.test.ts` (6)
@@ -142,4 +143,5 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 - 2026-12-17: slice (p), Suggest techs, the database part: `ai_suggestions`, `agent_log` kind 'suggest', `ai_suggest_context`, `ai_save_suggestions`, `ai_approve_suggestion`, `ai_skip_suggestion`, `ai_approve_all`, `ai_suggestion_v1`; usage counts questions only; version 0.3.0 (migration `20261217200100_ai_suggest_techs.sql`); `ai_suggest.sql` (86)
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
 - 2026-12-17: slice (o) screens: Ask and Usage (`ui/`), the service's `--fake` test mode (`fake_questions.py`, local only); `tests/rules.test.ts` (11), `test_fake_mode.py` (4)
+- 2026-12-17: ai marked built (`foundation_mark_module_built('ai')`, migration `20261217190000_ai_built.sql`), version 0.2.1; `ai.sql` and `ai_run_query.sql` check it
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
