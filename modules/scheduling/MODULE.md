@@ -5,7 +5,7 @@ Phase 2 database part built (slice i, merged): recall, and the schedule frozen w
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
 schedule change ·
-**Last verified against code:** scheduling/suggest-panel, 2026-12-17 (see the commit)
+**Last verified against code:** scheduling/phase4-fixes, 2026-12-18 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -59,6 +59,7 @@ unless that person is active and holds every certification the job type needs, v
 | Only open or scheduled jobs | `scheduling_assign` | `rules.sql` |
 | No past days, against `foundation_client_today()` (never `current_date`) | `scheduling_assign`; form `min` and check | `certs.sql` (time zone far from UTC), `rules.sql` |
 | Only admin / office change the schedule | the four writers (`auth.uid()`) | `rules.sql` |
+| Only this business's jobs: assign, move, take off, cancel and recall refuse another business's job with "This record belongs to another business." (42501), both ways, and change nothing | the five writers (job looked up with `client_id = me`) | `rules.sql`, `recall.sql`, `cross_business.sql` (real Other Shop and Grand River rows) |
 | A person, not an agent, changes the schedule: a token with the `hbs_agent` mark (top level or in `app_metadata`) gets "A person has to do this." (42501) on assign, move, unassign, cancel and recall, before any other check and before jobs is called. Reading stays allowed | `scheduling_caller_can_change()`, first thing in the four writers | `person_check.sql` |
 | Only through the functions: "Use Schedule to change the schedule." for any app user's insert / update / delete | trigger `scheduling_rules` | `rules.sql` |
 | Job and person in the row's business, our side included; one assignment per job | trigger; unique `job_id` | `rules.sql` |
@@ -121,3 +122,8 @@ migration's).
 - 2026-12-17: ai's "Suggest techs" panel placed on the office Schedule list, under the search row
   (ai's request, ai SPEC Phase 4 part 2); `useLoad` gains `refresh` (load again without
   "Loading…") for the panel's `onChanged`. Needs ai/suggest-q merged first
+- 2026-12-18: outside audit Phase 4, T8: new test `cross_business.sql`, with no code change. Using
+  real seed rows (Other Shop 1004 and 1005, a scheduled Grand River job), it checks that cancel,
+  recall, take off, move and assign each refuse another business's job both ways, and that nothing
+  changes. T12: jobs told its `marks.sql` stand-in can go (scheduling's view and functions have
+  been there since Phase 1)
