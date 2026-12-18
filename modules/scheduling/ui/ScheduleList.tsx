@@ -8,6 +8,7 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { SuggestTechs } from "@modules/ai/ui/SuggestTechs";
 import { ASSIGNMENT_COLUMNS, ASSIGNMENT_VIEW, db, loadPlaceNames, must, shopToday, useLoad, useMe, type AssignmentRow } from "./data";
 import { schedulingPaths } from "./paths";
 import { addDays, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords } from "./rules";
@@ -22,6 +23,10 @@ type Data = { today: string; rows: Row[] };
  * from scheduling_assignment_v2). Filters:
  * person, the week (7 days from a day; from today by default), problems only. On touch: one card per
  * assignment. A tech sees only their own rows, read-only, as "My schedule".
+ *
+ * Under the search row, on the office's Schedule only: ai's "Suggest techs" panel (ai's piece,
+ * modules/ai/ui/SuggestTechs.tsx; it hides itself for techs and when AI is off). After an approval
+ * the list loads again quietly (refresh, no "Loading…"), so the panel and its other suggestions stay.
  */
 export function ScheduleList() {
   const me = useMe();
@@ -42,7 +47,7 @@ export function ScheduleList() {
     }));
     return { today, rows };
   }, []);
-  const { state, reload } = useLoad(load, "SCHEDULE-LIST", title, "We couldn't find the schedule.");
+  const { state, reload, refresh } = useLoad(load, "SCHEDULE-LIST", title, "We couldn't find the schedule.");
 
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState("");
@@ -133,19 +138,22 @@ export function ScheduleList() {
       title={title}
       testId="screen-schedule"
       search={
-        layout === "touch" ? (
-          // On touch the search box gets its own full-width row; the filters wrap below it.
-          <div className="flex flex-col gap-4">
-            <SearchRow value={search} onChange={setSearch} label={searchLabel} />
-            <div data-testid="schedule-filters" className="flex flex-wrap items-end gap-4">
-              {filters}
+        <>
+          {layout === "touch" ? (
+            // On touch the search box gets its own full-width row; the filters wrap below it.
+            <div className="flex flex-col gap-4">
+              <SearchRow value={search} onChange={setSearch} label={searchLabel} />
+              <div data-testid="schedule-filters" className="flex flex-wrap items-end gap-4">
+                {filters}
+              </div>
             </div>
-          </div>
-        ) : (
-          <SearchRow value={search} onChange={setSearch} label={searchLabel}>
-            {filters}
-          </SearchRow>
-        )
+          ) : (
+            <SearchRow value={search} onChange={setSearch} label={searchLabel}>
+              {filters}
+            </SearchRow>
+          )}
+          {mine ? null : <SuggestTechs onChanged={() => void refresh()} />}
+        </>
       }
       empty={empty}
       table={

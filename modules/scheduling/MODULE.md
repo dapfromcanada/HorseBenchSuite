@@ -5,7 +5,7 @@ Phase 2 database part built (slice i, merged): recall, and the schedule frozen w
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
 schedule change ·
-**Last verified against code:** scheduling/c2-person, 2026-12-17 (see the commit)
+**Last verified against code:** scheduling/suggest-panel, 2026-12-17 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -34,6 +34,7 @@ unless that person is active and holds every certification the job type needs, v
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
 | `foundation_caller_is_office()`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: an active admin or office person (B7), and a person, not an agent (C2) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
+| `SuggestTechs` (`@modules/ai/ui/SuggestTechs`, a screen piece, not the database) | ai | the "Suggest techs" panel under the Schedule list's search row (office view); its approvals go through `scheduling_assign` as the person. Needs ai/suggest-q merged first |
 
 ## What it offers other modules
 
@@ -70,7 +71,7 @@ unless that person is active and holds every certification the job type needs, v
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`) | List page | `ScheduleList.tsx` |
+| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
 | Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
 | Recall dialog (jobs' Job page renders it behind its "Recall" button): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
@@ -117,3 +118,6 @@ migration's).
   and recall need a person (migration `20261217120000_scheduling_person_check.sql`); test
   `person_check.sql`. Until now an agent was stopped only by jobs' check, after scheduling's own
   refusals
+- 2026-12-17: ai's "Suggest techs" panel placed on the office Schedule list, under the search row
+  (ai's request, ai SPEC Phase 4 part 2); `useLoad` gains `refresh` (load again without
+  "Loading…") for the panel's `onChanged`. Needs ai/suggest-q merged first
