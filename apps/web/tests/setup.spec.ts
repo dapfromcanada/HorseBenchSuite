@@ -78,7 +78,8 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   const modules = await myModules(PEOPLE.dana.email);
   expect(modules).toContain("Parts"); // inventory's shop-facing name (DECISIONS 2026-12-09)
   expect(modules).not.toContain("Reports"); // on, but not built yet: in no one's menu (2026-12-10)
-  expect(modules).toHaveLength(6); // six core + inventory (the seed), less foundation
+  expect(modules).toContain("Ask"); // ai, built 2026-12-17 (ai/built 49038ac) and on for Grand River
+  expect(modules).toHaveLength(7); // six core + inventory + ai (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...modules]);
