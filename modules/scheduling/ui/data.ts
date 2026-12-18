@@ -52,7 +52,18 @@ export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: 
   useEffect(() => {
     void run();
   }, [run]);
-  return { state, reload: run };
+  // Loads again without showing "Loading…" first, so what's on the page (another module's panel,
+  // with its own state) stays mounted. A failure still shows the error.
+  const refresh = useCallback(async () => {
+    try {
+      const data = await load();
+      if (data === null) setState({ status: "failed", error: makeError(notFound, `${code}-NOT-FOUND`, screen, business) });
+      else setState({ status: "ready", data });
+    } catch {
+      setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
+    }
+  }, [load, code, screen, notFound, business]);
+  return { state, reload: run, refresh };
 }
 
 /** Asks before leaving (closing or reloading the tab) while a form has unsaved changes. */
