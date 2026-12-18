@@ -54,6 +54,8 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   per business, techs_see_prices false.
 - menu per person (foundation 2026-12-10): two person_menu rows, Jordan (Grand River) and Otto
   (Other Shop) each hide Customers. Nobody else has a choice: each starts from the role defaults.
+- ai Suggest techs (slice p/q, ai's notes 2026-12-17): one press per shop through
+  ai_save_suggestions, 2 picks at Grand River and 1 at Other Shop, on the next work days.
 - ai (Phase 4 slice (m), agreed with ai 2026-12-12): ai_settings for both shops (Grand River 1000
   cents, Other Shop 0; seed.sql turns the add-on on for Grand River only); agent_log: three
   questions at Grand River this month through ai_log_question (Dana answered, Tom answered, Tom
@@ -647,6 +649,63 @@ from public.clients c
 cross join lateral (select (date_trunc('month', public.foundation_client_today(c.id)) - interval '1 month')::date
                     as last_month) t
 where c.id = 'd2000000-0000-4000-8000-000000000000';
+
+-- Suggest techs (ai SPEC "Phase 4, part 2"; ai's notes 2026-12-17): one "Suggest techs" press per
+-- shop, saved through ai's own ai_save_suggestions so the rows pass the same checks as the
+-- service's. The days are relative to today (ai_work_days), so each pick is worked out at reset:
+-- the open, unassigned jobs with a usual time, in number order; each on its own next work day at
+-- 08:00; the first person scheduling_who_can_do gives for that job and day (asked as the owner,
+-- since it needs a signed-in business) who also passes ai_pick_problem. Grand River gets 2 picks,
+-- Other Shop 1 (its one open job). They stay 'proposed'. Any pick dropped stops the reset.
+-- 0 tokens, so the presses cost nothing: Grand River's "Used this month" and Usage stay as the
+-- approved Ask screenshots show them (a 1-cent press moved $0.06 to $0.07).
+create function pg_temp.seed_suggestions(client uuid, how_many int) returns void
+language plpgsql volatile set search_path = '' as $f$
+declare
+  owner uuid;
+  days  date[];
+  picks jsonb := '[]';
+  j     record;
+  who   uuid;
+  n     int := 0;
+  res   record;
+begin
+  select u.id into owner from public.users u where u.client_id = client and u.role = 'owner' order by u.id limit 1;
+  select array_agg(d order by d) into days from public.ai_work_days(client, 10) d;
+  perform set_config('request.jwt.claims', json_build_object('sub', owner, 'role', 'authenticated')::text, true);
+  for j in
+    select x.id, t.usual_labour_minutes as mins
+    from public.jobs x join public.jobs_job_type_v1 t on t.id = x.job_type_id
+    where x.client_id = client and x.status = 'open'
+      and not exists (select 1 from public.assignments a where a.job_id = x.id)
+      and t.usual_labour_minutes is not null and t.usual_labour_minutes <= 540
+    order by x.number
+  loop
+    exit when n >= how_many;
+    select w.user_id into who
+    from public.scheduling_who_can_do(j.id, days[n + 1]) w
+    where public.ai_pick_problem(client, j.id, w.user_id, days[n + 1], '08:00', j.mins) is null
+    order by w.person_name
+    limit 1;
+    if who is not null then
+      picks := picks || jsonb_build_array(jsonb_build_object(
+        'job_id', j.id, 'user_id', who, 'work_on', days[n + 1], 'start_time', '08:00',
+        'reason', 'Has the certifications this job needs and is free that morning.'));
+      n := n + 1;
+    end if;
+  end loop;
+  perform set_config('request.jwt.claims', '', true);
+  if n < how_many then
+    raise exception 'seed: only % of % suggestions found for %', n, how_many, client;
+  end if;
+  select * into res from public.ai_save_suggestions(client, owner, 'suggested', 'claude-opus-5-5', 0, 0, picks);
+  if res.saved <> how_many or res.dropped <> 0 then
+    raise exception 'seed: ai_save_suggestions saved % and dropped % for %', res.saved, res.dropped, client;
+  end if;
+end
+$f$;
+select pg_temp.seed_suggestions('d1000000-0000-4000-8000-000000000000', 2);   -- Grand River
+select pg_temp.seed_suggestions('d2000000-0000-4000-8000-000000000000', 1);   -- Other Shop
 
 -- The planted note (ai's service tests, slice (n), look for this exact text): on the check-in of
 -- Grand River's highest-numbered done job that has one, written by the tech who did it.
