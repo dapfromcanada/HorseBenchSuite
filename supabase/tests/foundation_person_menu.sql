@@ -95,13 +95,13 @@ select ok(exists (select 1 from pg_proc p where p.proname = 'foundation_my_modul
 -- ---------------------------------------------------------------- role defaults
 
 select is(pg_temp.menu_of(pg_temp.id('dana')),
-          array['customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
           'Grand River''s admin: every module that is on and built (no Foundation, no Reports)');
 select is(pg_temp.menu_of(pg_temp.id('priya')),
-          array['customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
           'Grand River''s office: the same as the admin by default');
 select is(pg_temp.menu_of(pg_temp.id('tom')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'Grand River''s tech: everything but Money by default');
 select is(pg_temp.menu_of(pg_temp.id('olive')),
           array['customers', 'jobs', 'money', 'people', 'scheduling'],
@@ -127,13 +127,13 @@ select lives_ok($$select public.foundation_set_person_menu(
                 'the admin hides Scheduling for Tom');
 select pg_temp.sign_out();
 select is(pg_temp.menu_of(pg_temp.id('tom')),
-          array['customers', 'inventory', 'jobs', 'people'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people'],
           'Tom''s menu has no Scheduling');
 select is(pg_temp.menu_of(pg_temp.id('marcus')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'another tech (Marcus) is unchanged');
 select is(pg_temp.menu_of(pg_temp.id('priya')),
-          array['customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
           'the office is unchanged');
 select is(pg_temp.choices(pg_temp.id('tom')), array['scheduling=false'],
           'only the difference from the role default is stored');
@@ -149,7 +149,7 @@ select pg_temp.sign_out();
 select is(pg_temp.choices(pg_temp.id('tom')), '{}'::text[],
           'a choice equal to the role default stores nothing');
 select is(pg_temp.menu_of(pg_temp.id('tom')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'Tom''s Scheduling is back');
 
 select pg_temp.sign_in(pg_temp.id('dana'));
@@ -158,7 +158,7 @@ select lives_ok($$select public.foundation_set_person_menu(
                 'the admin hides Money for the office');
 select pg_temp.sign_out();
 select is(pg_temp.menu_of(pg_temp.id('priya')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'Priya''s menu has no Money');
 
 -- A choice for a module that isn't built yet is kept, but the module still never shows.
@@ -168,7 +168,7 @@ select lives_ok($$select public.foundation_set_person_menu(
                 'a choice for a module not built yet is accepted');
 select pg_temp.sign_out();
 select is(pg_temp.menu_of(pg_temp.id('tom')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'Reports stays out of Tom''s menu');
 
 -- ---------------------------------------------------------------- back to role defaults
@@ -181,7 +181,7 @@ select lives_ok($$select public.foundation_reset_person_menu((select id from who
 select pg_temp.sign_out();
 select is(pg_temp.choices(pg_temp.id('tom')), '{}'::text[], 'back to role defaults clears every choice');
 select is(pg_temp.menu_of(pg_temp.id('tom')),
-          array['customers', 'inventory', 'jobs', 'people', 'scheduling'],
+          array['ai', 'customers', 'inventory', 'jobs', 'people', 'scheduling'],
           'Tom''s menu is the tech default again');
 select is(pg_temp.choices(pg_temp.id('priya')), array['money=false'],
           'putting Tom back leaves Priya''s choice alone');
@@ -192,7 +192,8 @@ select pg_temp.sign_in(pg_temp.id('dana'));
 select results_eq(
   $$select module_code, role_default, choice, shown, changeable, reason
     from public.foundation_person_menu((select id from who where name = 'priya')) order by module_code$$,
-  $$values ('customers', true, null::boolean, true, true, null::text),
+  $$values ('ai',        true, null::boolean, true, true, null::text),
+           ('customers', true, null, true, true, null),
            ('inventory', true, null, true, true, null),
            ('jobs',      true, null, true, true, null),
            ('money',     true, false, false, true, null),
