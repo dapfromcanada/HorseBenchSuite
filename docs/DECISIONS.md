@@ -95,3 +95,4 @@ with a new line that says what changed.
 - 2026-12-17: Derek approved 22 more screenshots with "Ask" in the menu (shell/menu-ask, mail\overseer\menu-ask-images-2): Ask answered, Usage and Ask offline on all devices, part history and parts import on desktop, light and dark. Same change as the 80, no new words.
 - 2026-12-17: Derek approved 12 office Schedule screenshots with ai's "Suggest techs" button (scheduling/suggest-panel 9c4b370): schedule and schedule-out, desktop/tablet/phone, light and dark. No new words; tech screens unchanged.
 - 2026-12-17: Derek approved ai's change to modules/ai/db/tests/ai.sql tests 204 and 205 (ai/suggest-q 0ccec33): they count only kind = 'question' log rows, since Suggest techs presses now share the log. The Other Shop check still counts every row.
+- 2026-12-18: Derek approved ai's test updates for marking ai built (ai/built 49038ac): ai.sql and ai_run_query.sql expect version 0.2.1 and built = true.
