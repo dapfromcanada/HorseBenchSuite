@@ -9,8 +9,10 @@ only: nothing to install.
 | `hbs_ai/guard.py` | The query guard: one SELECT over the catalog's views, or refused (an allow list) |
 | `hbs_ai/models.py` | `ClaudeModel` (the real one; needs the key) and `FakeModel` (tests: no network, no key) |
 | `hbs_ai/supabase.py` | Database API calls, as the person (their token) or as our side |
-| `hbs_ai/ask.py` | One question, start to end, logged once with its cost |
-| `hbs_ai/server.py` | `POST /ask` for the Ask page |
+| `hbs_ai/ask.py` | One question, start to end, logged once with its cost; money (columns ending `_cents`) reaches the model, so the answer, as dollars |
+| `hbs_ai/budget.py` | The speed limit (10 model uses a minute per person, Ask and Suggest techs together) and the allowance hold: each model call's worst cost is held first, so many questions at once never take the month past the allowance |
+| `hbs_ai/suggest.py` | One Suggest techs press, start to end |
+| `hbs_ai/server.py` | `POST /ask` for the Ask page, `POST /suggest` for the Schedule's panel; one speed limit and hold for both |
 
 ## Settings (environment only)
 

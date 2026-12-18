@@ -14,6 +14,7 @@ export const SUGGEST_MESSAGES = {
   signIn: "Sign in to your business first.",
   aiOff: "AI help isn't turned on for this business.",
   offline: "Asking needs a connection.",
+  tooFast: "You're asking too fast. Wait a minute, then try again.", // approved by Derek 2026-12-18
 } as const;
 
 /** The panel's words (SPEC words, plus new ones waiting for Derek's OK with the screenshots). */

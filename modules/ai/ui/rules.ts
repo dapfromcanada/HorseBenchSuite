@@ -15,6 +15,7 @@ export const MESSAGES = {
   nothing: "I couldn't find anything you can see about that.",
   tooBig: "That question is too big. Try narrowing it, for example to one month.",
   broken: "AI help isn't working right now. Try again later.",
+  tooFast: "You're asking too fast. Wait a minute, then try again.", // approved by Derek 2026-12-18
   offline: "Asking needs a connection.",
 } as const;
 
