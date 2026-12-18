@@ -115,6 +115,80 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"ai_suggestions": {
+                  Row: {
+                    "agent_log_id": string,"client_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"expected_minutes": number,"id": string,"job_id": string,"kind": string,"reason": string,"start_time": string,"status": string,"user_id": string,"work_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_log_id": string,"client_id": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"expected_minutes": number,"id"?: string,"job_id": string,"kind"?: string,"reason": string,"start_time": string,"status"?: string,"user_id": string,"work_on": string
+                  }
+                  Update: {
+                    "agent_log_id"?: string,"client_id"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"expected_minutes"?: number,"id"?: string,"job_id"?: string,"kind"?: string,"reason"?: string,"start_time"?: string,"status"?: string,"user_id"?: string,"work_on"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_suggestions_agent_log_id_fkey"
+      columns: ["agent_log_id"]
+isOneToOne: false
+      referencedRelation: "agent_log"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_agent_log_id_fkey"
+      columns: ["agent_log_id"]
+isOneToOne: false
+      referencedRelation: "ai_question_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assignments": {
                   Row: {
                     "assigned_by": string | null,"client_id": string,"created_at": string,"expected_minutes": number | null,"id": string,"job_id": string,"start_time": string | null,"updated_at": string,"user_id": string,"work_on": string
@@ -1460,6 +1534,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ai_suggestion_v1": {
+                  Row: {
+                    "agent_log_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decided_by_name": string | null,"expected_minutes": number,"id": string,"job_id": string,"job_number": number | null,"job_type_name": string | null,"person_name": string | null,"reason": string,"start_time": string,"status": string,"user_id": string,"work_on": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_suggestions_agent_log_id_fkey"
+      columns: ["agent_log_id"]
+isOneToOne: false
+      referencedRelation: "agent_log"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_agent_log_id_fkey"
+      columns: ["agent_log_id"]
+isOneToOne: false
+      referencedRelation: "ai_question_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"customers_customer_v1": {
                   Row: {
                     "archived": boolean | null,"contact_name": string | null,"email": string | null,"id": string,"name": string,"phone": string | null
@@ -2117,13 +2247,32 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "ai_check_ask":
+            "ai_approve_all":
+{ Args: { "agent_log_id": string }; Returns: {
+              "scheduled": number,"stale": number
+            }[]
+                           },
+"ai_approve_suggestion":
+{ Args: { "id": string }; Returns: {
+              "message": string,"status": string
+            }[]
+                           },
+"ai_booked_minutes":
+{ Args: { "expected_minutes": number,"start_time": string,"usual_minutes": number }; Returns: number
+                           },
+"ai_check_ask":
 { Args: Record<PropertyKey, never>; Returns: {
               "client_id": string,"left_cents": number,"role": string,"user_id": string
             }[]
                            },
+"ai_cost_cents":
+{ Args: { "input_tokens": number,"model": string,"output_tokens": number }; Returns: number
+                           },
 "ai_date_words":
 { Args: { "d": string }; Returns: string
+                           },
+"ai_decide_one":
+{ Args: { "s": Omit<Database["public"]['Tables']["ai_suggestions"]['Row'], Database["public"]['Tables']["ai_suggestions"]['ComputedFields']>,"who": Omit<Database["public"]['Tables']["users"]['Row'], Database["public"]['Tables']["users"]['ComputedFields']> }; Returns: string
                            },
 "ai_hold_query":
 { Args: { "sql": string,"user_id": string }; Returns: string
@@ -2131,12 +2280,34 @@ isOneToOne: false
 "ai_log_question":
 { Args: { "answer": string,"client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"question": string,"reason": string,"row_count": number,"sql": string,"status": string,"user_id": string }; Returns: string
                            },
+"ai_minute_of":
+{ Args: { "t": string }; Returns: number
+                           },
 "ai_my_usage":
 { Args: Record<PropertyKey, never>; Returns: {
               "allowance_cents": number,"left_cents": number,"questions": number,"resets_on": string,"used_cents": number
             }[]
                            },
+"ai_pick_problem":
+{ Args: { "client_id": string,"job_id": string,"minutes": number,"start_time": string,"user_id": string,"work_on": string }; Returns: string
+                           },
 "ai_require_person":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "client_id": string,
+"created_at": string,
+"email": string,
+"full_name": string,
+"id": string,
+"role": string,
+"status": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "users"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"ai_require_scheduler":
 { Args: Record<PropertyKey, never>; Returns: {
               "client_id": string,
 "created_at": string,
@@ -2155,10 +2326,21 @@ isOneToOne: false
 "ai_run_query":
 { Args: { "ticket": string }; Returns: Json
                            },
+"ai_save_suggestions":
+{ Args: { "client_id": string,"input_tokens": number,"model": string,"output_tokens": number,"picks": Json,"service_dropped"?: number,"service_reasons"?: (string)[],"status": string,"user_id": string }; Returns: {
+              "agent_log_id": string,"dropped": number,"saved": number
+            }[]
+                           },
 "ai_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"ai_skip_suggestion":
+{ Args: { "id": string }; Returns: undefined
+                           },
+"ai_suggest_context":
+{ Args: { "days": number }; Returns: Json
                            },
 "ai_usage_by_person":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2169,6 +2351,15 @@ isOneToOne: false
 { Args: { "client_id": string }; Returns: {
               "allowance_cents": number,"month": string,"questions": number,"resets_on": string,"used_cents": number
             }[]
+                           },
+"ai_work_day_end":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"ai_work_day_start":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"ai_work_days":
+{ Args: { "client_id": string,"n": number }; Returns: string[]
                            },
 "backoffice_directory_write":
 { Args: { "action": string,"args"?: Json }; Returns: Json
