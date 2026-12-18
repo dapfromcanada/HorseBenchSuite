@@ -123,6 +123,9 @@ try {
   # The overseer's probes run on a fresh seed: reset again so Playwright's changes don't count.
   "== reset for probes"; npx supabase db reset 2>&1 | Select-Object -Last 1
   python tools/set_test_passwords.py 2>&1 | Out-Null; python tools/set_local_directory.py 2>&1 | Out-Null
+  # A reset adds job_photos rows but no files; the folder is left on this seed, so upload them (jobs X8,
+  # 2026-12-18). Not before pgTAP: a pgTAP test may count files in an empty bucket.
+  "== seed_photo_files"; python tools/seed_photo_files.py --json 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   Invoke-Probe "probe_slice_f" "FAIL|TOTAL"
   foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu") {
     Invoke-Probe $p "FAIL|PROBES|ERROR|WRONG|NAMED"

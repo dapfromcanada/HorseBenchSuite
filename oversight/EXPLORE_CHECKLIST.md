@@ -8,7 +8,8 @@ tries to break it.
 
 - **Fake test shop only**, on the local app (http://127.0.0.1:3000). Never a live client.
 - **Take the DB lock first** (`mail\db-lock`, create-new only) and hold it for the whole pass;
-  remove it when done. Start from a fresh reset (`apps/web/README.md`, "Run the app locally").
+  remove it when done. Start from a fresh reset (`apps/web/README.md`, "Run the app locally"),
+  then run `python tools/seed_photo_files.py`: a reset adds the seed's photo rows but not the files.
 - **Change no code, test or doc.** You report; the owning module fixes.
 - Never print the test password. It is `HBS_TEST_PASSWORD` in `.agent-copies\shell\.env`.
 - Use the built-in browser. Save screenshots of anything wrong in `mail\overseer\explore-<date>\`.
