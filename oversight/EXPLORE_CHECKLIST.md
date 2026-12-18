@@ -20,7 +20,10 @@ tries to break it.
 
 ## Who and where
 
-Do each task as the person it fits, at desktop and phone sizes (tablet for anything a tech does):
+Do each task as the person it fits, at desktop and phone sizes (tablet for anything a tech does).
+**Sign in as every fake-shop login** (Derek, 2026-12-18), not only the ones below: check each one's
+menu matches their role and menu settings, reach every screen they may, and try one thing they must not
+(by button and by typing the address). Report a "Who was tested" table.
 
 | Person | Role | Business |
 | --- | --- | --- |
