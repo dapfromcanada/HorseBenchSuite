@@ -1,5 +1,5 @@
-// Suggest techs: the panel's words and checks (modules/ai/ui/suggestTechs.ts).
-// Run: node --test modules/ai/tests/suggestTechs.test.ts   (Node 24 runs .ts as is)
+// Suggest techs: the panel's words and checks (modules/ai/ui/suggestRules.ts).
+// Run: node --test modules/ai/tests/suggestRules.test.ts   (Node 24 runs .ts as is)
 //
 // Also checks that every message the panel knows is written word for word in the service or
 // the database, so they can never say different things.
@@ -16,7 +16,7 @@ import {
   readSuggestReply,
   SUGGEST_MESSAGES,
   suggestionBadge,
-} from "../ui/suggestTechs.ts";
+} from "../ui/suggestRules.ts";
 
 const here = new URL(".", import.meta.url);
 const service = ["ask.py", "suggest.py"].map((f) => readFileSync(new URL(`../service/hbs_ai/${f}`, here), "utf8")).join("\n");

@@ -20,7 +20,7 @@ import {
   SUGGEST_WORDS,
   suggestionBadge,
   type SuggestReply,
-} from "./suggestTechs";
+} from "./suggestRules";
 
 /**
  * "Suggest techs" on the Schedule screen (modules/ai/SPEC.md "Phase 4, part 2", Screens), for
