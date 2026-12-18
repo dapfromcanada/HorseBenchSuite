@@ -1,19 +1,17 @@
 {
   "step": "9",
   "title": "Isolation spot-check",
-  "source": "tests/known_answer/SPEC.md, step 9; jobs, schedules and invoices have no tables in Phase 0",
+  "source": "tests/known_answer/SPEC.md, step 9: Olive (Other Shop) sees none of Known Answer Co., the new job, its schedule, the invoice; 0 rows changed when she tries to edit them",
   "answer": {
     "sees": {
       "Known Answer Co.": 0,
       "its people": 0,
-      "its modules": 0
+      "its modules": 0,
+      "the new job": 0,
+      "its schedule": 0,
+      "the invoice": 0
     },
     "rows_changed": 0,
-    "database_unchanged": true,
-    "not_checked_yet": [
-      "the new job",
-      "its schedule",
-      "the invoice"
-    ]
+    "database_unchanged": true
   }
 }
