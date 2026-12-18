@@ -1,6 +1,6 @@
 /**
  * Suggest techs: the panel's words and checks (modules/ai/SPEC.md "Phase 4, part 2", Screens),
- * shared by SuggestTechs.tsx and its Node tests (modules/ai/tests/suggestTechs.test.ts). The
+ * shared by SuggestTechs.tsx and its Node tests (modules/ai/tests/suggestRules.test.ts). The
  * service and the database check everything again. Plain TypeScript, no imports.
  */
 
