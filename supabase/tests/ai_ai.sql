@@ -214,13 +214,13 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select is((select count(*) from public.ai_question_v1),
-          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000'),
+          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000' and kind = 'question'),
           'Priya (office) sees every question in Grand River');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is((select count(*) from public.ai_question_v1),
-          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000'),
+          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000' and kind = 'question'),
           'Dana (admin) sees every question in Grand River');
 select is((select count(*) from public.ai_question_v1 where id in (select id from ids)), 3::bigint,
           'including Tom''s');

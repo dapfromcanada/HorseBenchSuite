@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built, on main (slice o wired by shell, ce36b7c); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q` (main merged in); the panel waits for scheduling to place it; "mark ai built" is on `ai/built` ·
-**Last verified against code:** the helper rename on `ai/suggest-q` (2026-12-17)
+**Last verified against code:** the ai.sql question-count fix on `ai/suggest-q` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -135,6 +135,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
 - 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
+- 2026-12-17: `ai.sql` tests 204 and 205 count questions only (`kind = 'question'`), as `ai_question_v1` does, so shell's seeded Suggest techs presses don't count (shell's report)
 - 2026-12-17: the panel's helper renamed `ui/suggestTechs.ts` → `ui/suggestRules.ts` (and its test), so `@modules/ai/ui/SuggestTechs` finds the panel on Windows, which ignores case and tries .ts before .tsx (scheduling's report)
 - 2026-12-17: slice (q), Suggest techs: the service (`suggest.py`, `POST /suggest`, the model's `pick_techs`, the fake's `earliest_picks`), `ai_save_suggestions` counts the service's drops (migration `20261217210100_ai_suggest_service.sql`), the panel `ui/SuggestTechs.tsx` and its words and checks (now `ui/suggestRules.ts`); `test_suggest.py` (22), `tests/suggestRules.test.ts` (6)
 - 2026-12-17: Derek approved "This suggestion was already decided." and "Use Suggest techs to change suggestions."
