@@ -81,6 +81,12 @@ try {
   Set-Location $Folder
   if ($slotNo) { Use-Slot $slotNo }
   "== git"; git log --oneline -1; git status --short
+  # The Supabase CLI must be the pinned one: a folder without node_modules makes npx fetch the
+  # newest CLI, whose type generator marks some view columns differently (2026-12-17, 3.4.0 vs 3.7.0).
+  $pin = (Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.supabase
+  if (-not (Test-Path node_modules\supabase)) { npm ci --no-audit --no-fund 2>&1 | Select-Object -Last 1 }
+  $cli = (npx supabase --version 2>$null | Select-Object -First 1)
+  "== supabase cli"; "pinned $pin, running $cli"; if ($cli -ne $pin) { "exit 2" } else { "exit 0" }
   # Print unittest's own summary (Ran / OK / FAILED): the last lines can be other output (shell, 2026-12-17).
   "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-String '^(Ran|OK|FAILED)'; "exit $LASTEXITCODE"
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
@@ -98,8 +104,14 @@ try {
   # In a slot, the web app must point at the slot's database: write .env.local for this run.
   if ($slotNo -or -not (Test-Path .env.local)) { npm run env:local 2>&1 | Select-Object -Last 1 }
   "== lint"; npm run lint 2>&1 | Select-Object -Last 2; "exit $LASTEXITCODE"
-  "== build"; npm run build 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
-  "== playwright"; npx playwright test --reporter=line 2>&1 | Select-String '^\s+\d+ (passed|failed|skipped|flaky|did not run)|^\s+\[[\w-]+\] '; "exit $LASTEXITCODE"
+  "== build"; $buildOut = npm run build 2>&1; $buildExit = $LASTEXITCODE; $buildOut | Select-Object -Last 1; "exit $buildExit"
+  # A failed build leaves Playwright with no app: it waited 3 hours once (scheduling, 2026-12-17). Show the errors and skip it.
+  if ($buildExit -ne 0) {
+    $buildOut | Select-String 'error' | Select-Object -First 10 | ForEach-Object { "  $_" }
+    "== playwright"; "skipped: the build failed"; "exit 2"
+  } else {
+    "== playwright"; npx playwright test --reporter=line 2>&1 | Select-String '^\s+\d+ (passed|failed|skipped|flaky|did not run)|^\s+\[[\w-]+\] '; "exit $LASTEXITCODE"
+  }
   Set-Location $Folder
   foreach ($d in Get-ChildItem modules\*\tests -Directory -ErrorAction SilentlyContinue) {
     if (Get-ChildItem $d.FullName -Filter "test_*.py" -ErrorAction SilentlyContinue) {

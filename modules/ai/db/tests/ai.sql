@@ -66,9 +66,9 @@ select ok(not exists (select 1 from public.client_modules
 
 -- ---------------------------------------------------------------- registered
 
-select ok((select not core and not built and name = 'Ask' from public.modules where code = 'ai'),
-          'ai is an add-on named "Ask" (the menu word), not marked built yet (slice o)');
-select is((select version from public.module_versions where module = 'ai'), '0.2.0', 'module_versions: ai 0.2.0 (slice n)');
+select ok((select not core and built and name = 'Ask' from public.modules where code = 'ai'),
+          'ai is an add-on named "Ask" (the menu word), marked built (its pages are on main)');
+select is((select version from public.module_versions where module = 'ai'), '0.3.1', 'module_versions: ai 0.3.1 (slice q)');
 select results_eq($$select title, required, after, screen, add_on from public.setup_steps where module = 'ai'$$,
                   $$values ('Ask'::text, false, array['foundation', 'inventory', 'jobs', 'money']::text[], '/m/ai'::text, true)$$,
                   'setup step: not required, after every required step, an add-on');
@@ -214,13 +214,13 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select is((select count(*) from public.ai_question_v1),
-          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000'),
+          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000' and kind = 'question'),
           'Priya (office) sees every question in Grand River');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is((select count(*) from public.ai_question_v1),
-          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000'),
+          (select count(*) from public.agent_log where client_id = 'd1000000-0000-4000-8000-000000000000' and kind = 'question'),
           'Dana (admin) sees every question in Grand River');
 select is((select count(*) from public.ai_question_v1 where id in (select id from ids)), 3::bigint,
           'including Tom''s');

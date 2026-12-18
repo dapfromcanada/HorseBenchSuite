@@ -7,12 +7,15 @@
  * My schedule (Aaron, a tech), Schedule a job refused (Jordan for 1341) and jobs' Mark done (1355), in
  * light and dark, on the desktop, tablet and phone projects. Each compares to its approved
  * image in screens.spec.ts-snapshots/. A difference fails. Update images only on purpose.
+ * ai's Ask and Usage (slice o, Derek 2026-12-17) are taken as Dana with the AI service's test copy
+ * (fake model); asking writes agent_log rows, which nobody can delete, so that test starts from a
+ * freshly reset database.
  *
  * The seed's dates move with the day it loads (issued and expiry dates are offsets from the seed
  * day), so shown dates ("Nov 30, 2026") are masked; "Expires in 7 days" and the like are not.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { api, GRAND_RIVER_ID, PEOPLE, recoveryLink, testPassword, tokenFor } from "./local";
+import { api, GRAND_RIVER_ID, PEOPLE, recoveryLink, resetDatabase, testPassword, tokenFor } from "./local";
 
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
 
@@ -713,6 +716,45 @@ for (const scheme of SCHEMES) {
       await expect(parts).toContainText("FST-ANCH-12");
       await expect(parts.getByRole("button")).toHaveCount(0); // out: frozen
       await expect(page).toHaveScreenshot(`job-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    // ai's slice (o): Ask (before a question, answered with "How I got this" open, offline) and the
+    // admin's Usage, as Dana. agent_log rows can't be deleted (ai's rule), so start from the seed.
+    test(`Ask and Usage (${scheme})`, async ({ page, context }) => {
+      test.setTimeout(400_000);
+      resetDatabase();
+      const OPEN_JOBS = "How many open jobs are there?";
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/m/ai");
+      await settle(page, "screen-ai-ask");
+      await expect(page.getByTestId("ai-past")).toBeVisible();
+      await expect(page.getByTestId("ai-used")).toBeVisible();
+      await expect(page).toHaveScreenshot(`ask-empty-${scheme}.png`, { fullPage: true, mask: dates(page) });
+
+      await page.getByLabel("Your question").fill(OPEN_JOBS);
+      await page.getByRole("button", { name: "Ask", exact: true }).click();
+      await expect(page.getByTestId("ai-answer")).toContainText("The answer is");
+      await page.getByRole("button", { name: "How I got this" }).click();
+      await expect(page.getByTestId("ai-how")).toBeVisible();
+      await expect(page.getByTestId("ai-past")).toContainText(OPEN_JOBS);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page).toHaveScreenshot(`ask-answered-${scheme}.png`, { fullPage: true, mask: dates(page) });
+
+      await page.getByRole("button", { name: "See usage" }).click();
+      await settle(page, "screen-ai-usage");
+      await expect(page.getByTestId("screen-ai-usage")).toContainText(PEOPLE.dana.name);
+      await expect(page).toHaveScreenshot(`usage-admin-${scheme}.png`, { fullPage: true, mask: dates(page) });
+
+      await page.getByRole("button", { name: "Back to Ask" }).click();
+      await settle(page, "screen-ai-ask");
+      await context.setOffline(true);
+      try {
+        await expect(page.getByText("Asking needs a connection.")).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page).toHaveScreenshot(`ask-offline-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      } finally {
+        await context.setOffline(false);
+      }
     });
   });
 }

@@ -23,8 +23,8 @@ export type MenuItem = { label: string; to: string; icon: LucideIcon };
 
 /**
  * One row of foundation_my_modules(). `in_menu` can be missing only in a signed-in person saved
- * on this device before Menu per person; that row is treated as shown (except foundation) until
- * the next online sign-in replaces it.
+ * on this device before Menu per person, opened with no signal; the next time the server answers,
+ * the app reads foundation_my_modules() again and saves it (lib/session.tsx).
  */
 export type MyModule = { code: string; name: string; core: boolean; in_menu?: boolean };
 
@@ -34,9 +34,23 @@ export const SETUP_ITEM: MenuItem = { label: "Setup", to: "/setup", icon: ListCh
 /** The module that is always on but has no menu item and no page of its own. */
 export const BEHIND_THE_SCENES_MODULE = "foundation";
 
-/** The modules that get a menu item: those foundation_my_modules() marks `in_menu`, in its order. */
-export function menuModules(modules: readonly MyModule[]): MyModule[] {
-  return modules.filter((m) => m.in_menu ?? m.code !== BEHIND_THE_SCENES_MODULE);
+/**
+ * The one role default the app keeps for such an old saved copy (foundation SPEC, "Menu per
+ * person": Money is never offered to a tech). Audit C10, Derek 2026-12-17: the old copy says
+ * nothing about which modules are built, so a module not built yet still shows there until the
+ * next connection; only this rule is copied here, to keep the list in the app to one line.
+ */
+const NOT_OFFERED_TO: Readonly<Record<string, string>> = { money: "tech" };
+
+/**
+ * The modules that get a menu item: those foundation_my_modules() marks `in_menu`, in its order.
+ * A row with no `in_menu` (an old saved copy) shows, except foundation and a module not offered
+ * to this role.
+ */
+export function menuModules(modules: readonly MyModule[], role?: string): MyModule[] {
+  return modules.filter(
+    (m) => m.in_menu ?? (m.code !== BEHIND_THE_SCENES_MODULE && (role === undefined || NOT_OFFERED_TO[m.code] !== role)),
+  );
 }
 
 /**
@@ -60,11 +74,12 @@ export function buildMenu(
   modules: readonly MyModule[],
   isAdmin: boolean,
   homes: Readonly<Record<string, string>> = {},
+  role?: string,
 ): MenuItem[] {
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
-    ...menuModules(modules).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
+    ...menuModules(modules, role).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
   ];
 }
 

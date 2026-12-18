@@ -1,11 +1,16 @@
-"""A small HTTP front for the Ask page (slice o): POST /ask.
+"""A small HTTP front for the Ask page (slice o): POST /ask; and Suggest techs (slice q): POST /suggest.
 
     python -m hbs_ai.server [--port 8787]      (run from modules/ai/service)
+    python -m hbs_ai.server --fake             (tests only: fixed questions, local database only)
 
 Request:  POST /ask, header `Authorization: Bearer <the person's own sign-in token>`,
           body {"question": "..."}.
 Response: 200 with {"status", "message", "sql", "rows", "log_id"}; the message is always words
           a person can read. 400 for a body that isn't JSON with a question.
+
+POST /suggest, same header, no body needed: one press of "Suggest techs" (hbs_ai/suggest.py).
+Response: 200 with {"status", "message", "agent_log_id", "saved", "dropped", "open_jobs",
+"no_one_free"}; the suggestions themselves are read from ai_suggestion_v1 by the screen.
 
 Standard library only, not FastAPI (overseer, 2026-12-17: no new installs). Listens on 127.0.0.1 unless told
 otherwise. Only HBS_AI_APP_URL may call it from a browser (CORS). The key is never in a response.
@@ -18,14 +23,18 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from urllib.parse import urlparse
+
 from .ask import Asker, Result, result_json
-from .models import ClaudeModel, Model, ModelFailed
-from .settings import Settings, SettingsError, load
+from .fake_questions import DEMO_QUERIES
+from .models import ClaudeModel, FakeModel, Model, ModelFailed
+from .settings import LOCAL_HOSTS, Settings, SettingsError, load
+from .suggest import Suggester, suggest_json
 
 MAX_BODY = 8192
 
 
-def make_handler(asker: Asker, app_url: str = ""):
+def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "hbs-ai"
         sys_version = ""
@@ -56,8 +65,22 @@ def make_handler(asker: Asker, app_url: str = ""):
             self._cors()
             self.end_headers()
 
+        def _token(self) -> str:
+            auth = self.headers.get("Authorization") or ""
+            return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
         def do_POST(self) -> None:
-            if self.path.split("?")[0] != "/ask":
+            path = self.path.split("?")[0]
+            if path == "/suggest" and suggester is not None:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > MAX_BODY:
+                    self._send(400, json.dumps({"message": "Too big."}))
+                    return
+                if length > 0:
+                    self.rfile.read(length)  # no body is needed; any is ignored
+                self._send(200, suggest_json(suggester.suggest(self._token())))
+                return
+            if path != "/ask":
                 self._send(404, json.dumps({"message": "Not found."}))
                 return
             length = int(self.headers.get("Content-Length") or 0)
@@ -72,25 +95,39 @@ def make_handler(asker: Asker, app_url: str = ""):
             if not isinstance(question, str):
                 self._send(400, result_json(Result("not_asked", "Type a question.")))
                 return
-            auth = self.headers.get("Authorization") or ""
-            token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-            self._send(200, result_json(asker.ask(token, question)))
+            self._send(200, result_json(asker.ask(self._token(), question)))
 
     return Handler
 
 
 def serve(settings: Settings, model: Model, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(Asker(settings, model), settings.app_url))
+    return ThreadingHTTPServer((host, port), make_handler(Asker(settings, model), settings.app_url,
+                                                          Suggester(settings, model)))
+
+
+def fake_model(settings: Settings) -> Model:
+    """The fake model (tests only), and only against a database on this computer: a fake answer
+    must never reach a real shop."""
+    host = (urlparse(settings.supabase_url).hostname or "").lower()
+    if host not in LOCAL_HOSTS:
+        raise SettingsError("--fake runs only against a local database (127.0.0.1 or localhost)")
+    print("ai service: FAKE MODEL (tests only): fixed questions, no AI", file=sys.stderr)
+    return FakeModel(settings.model, DEMO_QUERIES)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="The ai service's HTTP front (POST /ask).")
+    ap = argparse.ArgumentParser(description="The ai service's HTTP front (POST /ask, POST /suggest).")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--fake", action="store_true",
+                    help="tests only: the fake model's fixed questions; refused unless the database is local")
     args = ap.parse_args(argv)
     try:
         settings = load()
-        model = ClaudeModel(settings.model, settings.api_key)
+        if args.fake:
+            model = fake_model(settings)
+        else:
+            model = ClaudeModel(settings.model, settings.api_key)
     except (SettingsError, ModelFailed) as exc:
         print(f"ai service: can't start: {exc}", file=sys.stderr)
         return 3
