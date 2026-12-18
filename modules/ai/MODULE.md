@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.2.0 · **Status:** slices (m) and (n) built; slice (o) screens written, not wired into the app yet ·
-**Last verified against code:** the slice (o) screens commit on `ai/phase4-service` (2026-12-17)
+**Version:** 0.2.1 · **Status:** slices (m), (n) and (o) built and wired (shell's route `/m/ai/*`); marked built, so "Ask" is in the menu ·
+**Last verified against code:** the "mark ai built" commit on `ai/built` (2026-12-17)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -13,8 +13,8 @@ Holds each shop's monthly AI allowance, the log of every question asked (with it
 each model costs, and the list of views the AI may query; checks a person may ask before any
 model call. The service (`service/hbs_ai/`, Python) answers one question: checks the person,
 asks the model for one query, checks it with the guard, runs it read-only as the person, words
-the answer, and logs it with its cost. Registered as an add-on named "Ask", not marked built
-(the menu doesn't show it yet).
+the answer, and logs it with its cost. Registered as an add-on named "Ask", marked built (migration
+`20261217190000_ai_built.sql`), so "Ask" is in the menu where AI is on and the person's menu shows it.
 
 ## Tables it owns
 
@@ -111,9 +111,8 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 - The service is standard-library Python, not FastAPI (overseer, 2026-12-17: no new installs). It
   is not wired into the app (slice o), and the real model has not been called (Derek's one
   by-hand question).
-- Slice (o) is not live yet: the shell wires `/m/ai/*`, the menu and `VITE_HBS_AI_URL`, and
-  starts the `--fake` service for Playwright (mail to shell, 2026-12-17). ai is not marked built
-  (`foundation_mark_module_built`) until then, so "Ask" doesn't appear in menus without a page.
+- Slice (o) is live on main (ce36b7c): shell wired `/m/ai/*`, `VITE_HBS_AI_URL` and the `--fake` service
+  for Playwright. The menu screenshots with "Ask" are shell's (asked by mail 2026-12-17).
   New screen words (labels, buttons, column heads, "You haven't asked anything yet.", "Nobody has
   asked anything this month.", "Only an admin can see the usage.") wait for Derek's OK with the
   screenshots.
@@ -127,4 +126,5 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 - 2026-12-17: Derek approved "AI help isn't working right now. Try again later."; the held-query design and plain Python confirmed (overseer); comments match
 - 2026-12-17: slice (n): the service (`service/hbs_ai/`: settings, guard, models with a fake, database calls, ask, HTTP front), `ai_hold_query` / `ai_run_query` (migration `20261217140700_ai_run_query.sql`), version 0.2.0; `test_guard.py`, `test_ask.py`, `ai_run_query.sql`
 - 2026-12-17: slice (o) screens: Ask and Usage (`ui/`), the service's `--fake` test mode (`fake_questions.py`, local only); `tests/rules.test.ts` (11), `test_fake_mode.py` (4)
+- 2026-12-17: ai marked built (`foundation_mark_module_built('ai')`, migration `20261217190000_ai_built.sql`), version 0.2.1; `ai.sql` and `ai_run_query.sql` check it
 - 2026-12-12: the "Ask" setup step goes last (after every required step), migration `20261212180100_ai_setup_last.sql`; `ai.sql` 237 tests
