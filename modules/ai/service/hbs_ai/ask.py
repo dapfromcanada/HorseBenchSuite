@@ -11,11 +11,17 @@
      their row rules. Over 5 s or over 200 rows -> "That question is too big...". Nothing they
      can see (no rows, all empty, or the view refuses them) -> "I couldn't find anything you
      can see about that."
-  7. The model words the answer from the rows. Its text is shown, never run.
+  7. The model words the answer from the rows, with money (columns ending _cents) as dollars:
+     "$161,471.87", never "16147187" (AUDIT_LOG X6). Its text is shown, never run. The rows
+     under "How I got this" stay as the query gave them.
   8. ai_log_question writes the one agent_log row with the tokens; the database works out the
      cost. If the log can't be written, the person gets no answer (everything is logged).
 
-Every question that passes step 2 gets exactly one agent_log row. Text the person sees and the
+The speed limit and the allowance hold (budget.py, AUDIT_LOG X5): after step 2, a person past 10
+model uses a minute is refused (MSG_TOO_FAST, nothing logged); before each model call its worst
+cost is held, and a question the allowance can't cover is logged 'over_allowance' instead.
+
+Every question that passes step 2 and the speed limit gets exactly one agent_log row. Text the person sees and the
 log never hold a key: every secret the service has is scrubbed out first.
 """
 
@@ -25,8 +31,10 @@ import json
 import re
 import sys
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation
 
 from . import guard
+from .budget import Budget, Refused
 from .models import NONE, Model, ModelFailed
 from .settings import Settings
 from .supabase import Api, ApiError
@@ -43,6 +51,8 @@ MSG_NOTHING = "I couldn't find anything you can see about that."
 MSG_TOO_BIG = "That question is too big. Try narrowing it, for example to one month."
 # Not in the SPEC; approved by Derek 2026-12-17 (docs/DECISIONS.md).
 MSG_BROKEN = "AI help isn't working right now. Try again later."
+# The speed limit (budget.py, AUDIT_LOG X5). Not in the SPEC; approved by Derek 2026-12-18 (docs/DECISIONS.md).
+MSG_TOO_FAST = "You're asking too fast. Wait a minute, then try again."
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ALLOWANCE_PREFIX = "Your shop has used this month's AI allowance."
@@ -66,15 +76,51 @@ class Result:
         return d
 
 
+def _dollars(value: object) -> object:
+    if value is None or isinstance(value, bool):
+        return value
+    try:
+        cents = Decimal(str(value))
+    except InvalidOperation:
+        return value
+    if cents != cents.to_integral_value():
+        return value
+    sign = "-" if cents < 0 else ""
+    return f"{sign}${abs(cents) / 100:,.2f}"
+
+
+def money_as_dollars(rows: list[dict]) -> list[dict]:
+    """Columns ending _cents become dollars, named without _cents ("total_cents": 16147187 ->
+    "total": "$161,471.87"), unless that name is already in the row. Anything that isn't a
+    whole number is left as it is. Other columns are untouched."""
+    out: list[dict] = []
+    for row in rows:
+        new: dict = {}
+        for key, value in row.items():
+            if isinstance(key, str) and key.endswith("_cents") and len(key) > 6:
+                money = _dollars(value)
+                if money is value and value is not None:
+                    new[key] = value
+                    continue
+                plain = key[:-6]
+                new[plain if plain not in row else key] = money
+            else:
+                new[key] = value
+        out.append(new)
+    return out
+
+
 def _log(text: str) -> None:
     print(f"ai service: {text}", file=sys.stderr)
 
 
 class Asker:
-    def __init__(self, settings: Settings, model: Model, api: Api | None = None) -> None:
+    def __init__(self, settings: Settings, model: Model, api: Api | None = None,
+                 budget: Budget | None = None) -> None:
         self.settings = settings
         self.model = model
         self.api = api or Api(settings)
+        self.budget = budget or Budget(self.api)
 
     # -------------------------------------------------------------- helpers
     def scrub(self, text: str | None) -> str | None:
@@ -135,7 +181,14 @@ class Asker:
         if not isinstance(rows, list) or len(rows) != 1:
             return Result("not_asked", MSG_SIGN_IN)
         client_id, user_id = rows[0]["client_id"], rows[0]["user_id"]
-        return self._answer(token, q, client_id, user_id)
+        if not self.budget.admit(user_id):
+            _log("a question refused: over the speed limit")
+            return Result("not_asked", MSG_TOO_FAST)
+        hold = self.budget.hold(client_id, token)
+        try:
+            return self._answer(token, q, client_id, user_id, hold)
+        finally:
+            hold.done()  # normally already dropped with the log row (settle)
 
     def _over_allowance(self, token: str, q: str, message: str) -> Result:
         user_id = self.api.person_id(token)
@@ -144,6 +197,8 @@ class Asker:
         found = self.api.select_as_service(f"users?select=client_id&id=eq.{user_id}")
         if not found:
             return Result("not_asked", MSG_SIGN_IN)
+        if not self.budget.admit(user_id):
+            return Result("not_asked", MSG_TOO_FAST)
         try:
             log_id = self.write_log(found[0]["client_id"], user_id, q, "over_allowance",
                                     reason="this month's allowance is used")
@@ -152,15 +207,17 @@ class Asker:
             return Result("error", MSG_BROKEN)
         return Result("over_allowance", message, log_id=log_id)
 
-    def _answer(self, token: str, q: str, client_id: str, user_id: str) -> Result:
+    def _answer(self, token: str, q: str, client_id: str, user_id: str, hold=None) -> Result:
         tin = tout = 0
 
         def finish(status: str, message: str, *, sql: str | None = None, rows: list | None = None,
                    row_count: int | None = None, answer: str | None = None,
                    reason: str | None = None) -> Result:
+            def write() -> str:
+                return self.write_log(client_id, user_id, q, status, sql=sql, row_count=row_count,
+                                      answer=answer, reason=reason, tokens=(tin, tout))
             try:
-                log_id = self.write_log(client_id, user_id, q, status, sql=sql, row_count=row_count,
-                                        answer=answer, reason=reason, tokens=(tin, tout))
+                log_id = hold.settle(write) if hold is not None else write()
             except ApiError as e:
                 _log(f"logging failed: HTTP {e.status} {e.code}")
                 return Result("error", MSG_BROKEN)
@@ -176,7 +233,9 @@ class Asker:
             _log(f"reading the catalog failed: HTTP {e.status} {e.code}")
             return finish("error", MSG_BROKEN, reason="the catalog couldn't be read")
         try:
-            reply = self.model.write_query(q, catalog_text)
+            reply = self.model.write_query(q, catalog_text, hold=hold)
+        except Refused as e:
+            return finish("over_allowance", e.message, reason="this month's allowance can't cover it")
         except ModelFailed as e:
             return finish("error", MSG_BROKEN, reason=str(e))
         tin, tout = tin + reply.input_tokens, tout + reply.output_tokens
@@ -214,7 +273,10 @@ class Asker:
 
         # 7. The model words the answer. Shown, never run.
         try:
-            worded = self.model.word_answer(q, sql, result)
+            worded = self.model.word_answer(q, sql, money_as_dollars(result), hold=hold)
+        except Refused as e:
+            return finish("over_allowance", e.message, sql=sql, row_count=len(result),
+                          reason="this month's allowance can't cover it")
         except ModelFailed as e:
             return finish("error", MSG_BROKEN, sql=sql, row_count=len(result), reason=str(e))
         tin, tout = tin + worded.input_tokens, tout + worded.output_tokens

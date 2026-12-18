@@ -30,6 +30,8 @@ from .fake_questions import DEMO_QUERIES
 from .models import ClaudeModel, FakeModel, Model, ModelFailed
 from .settings import LOCAL_HOSTS, Settings, SettingsError, load
 from .suggest import Suggester, suggest_json
+from .supabase import Api
+from .budget import Budget
 
 MAX_BODY = 8192
 
@@ -101,8 +103,9 @@ def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = 
 
 
 def serve(settings: Settings, model: Model, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(Asker(settings, model), settings.app_url,
-                                                          Suggester(settings, model)))
+    budget = Budget(Api(settings))  # one speed limit and allowance hold for Ask and Suggest techs
+    return ThreadingHTTPServer((host, port), make_handler(Asker(settings, model, budget=budget), settings.app_url,
+                                                          Suggester(settings, model, budget=budget)))
 
 
 def fake_model(settings: Settings) -> Model:

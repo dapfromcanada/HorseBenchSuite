@@ -25,7 +25,8 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 
-from .ask import (ALLOWANCE_PREFIX, MSG_AI_OFF, MSG_BROKEN, MSG_SIGN_IN, UUID)
+from .ask import (ALLOWANCE_PREFIX, MSG_AI_OFF, MSG_BROKEN, MSG_SIGN_IN, MSG_TOO_FAST, UUID)
+from .budget import Budget, Refused
 from .models import Model, ModelFailed
 from .settings import Settings
 from .supabase import Api, ApiError
@@ -175,10 +176,12 @@ class Plan:
 
 
 class Suggester:
-    def __init__(self, settings: Settings, model: Model, api: Api | None = None) -> None:
+    def __init__(self, settings: Settings, model: Model, api: Api | None = None,
+                 budget: Budget | None = None) -> None:
         self.settings = settings
         self.model = model
         self.api = api or Api(settings)
+        self.budget = budget or Budget(self.api)
 
     def scrub(self, text: str) -> str:
         for secret in self.settings.secrets():
@@ -231,10 +234,20 @@ class Suggester:
         if not isinstance(rows, list) or len(rows) != 1:
             return SuggestResult("not_asked", MSG_SIGN_IN)
         client_id, user_id = rows[0]["client_id"], rows[0]["user_id"]
+        if not self.budget.admit(user_id):  # the speed limit (budget.py): nothing logged
+            _log("a press refused: over the speed limit")
+            return SuggestResult("not_asked", MSG_TOO_FAST)
+        hold = self.budget.hold(client_id, token)
+        try:
+            return self._press(context, plan, client_id, user_id, open_jobs, no_one_free, hold)
+        finally:
+            hold.done()  # normally already dropped with the saved press (settle)
 
+    def _press(self, context: dict, plan: "Plan", client_id: str, user_id: str, open_jobs: int,
+               no_one_free: int, hold) -> SuggestResult:
         def logged(status: str, message: str, **kw) -> SuggestResult:
             try:
-                row = self._save(client_id, user_id, status, **kw)
+                row = hold.settle(lambda: self._save(client_id, user_id, status, **kw))
             except ApiError as e:
                 _log(f"saving the press failed: HTTP {e.status} {e.code}")
                 return SuggestResult("error", MSG_BROKEN)
@@ -250,7 +263,9 @@ class Suggester:
 
         # 3. The model picks.
         try:
-            reply = self.model.pick_techs(context)
+            reply = self.model.pick_techs(context, hold=hold)
+        except Refused as e:
+            return logged("over_allowance", e.message)
         except ModelFailed:
             return logged("error", MSG_BROKEN)
         tokens = (reply.input_tokens, reply.output_tokens)
@@ -275,6 +290,8 @@ class Suggester:
         found = self.api.select_as_service(f"users?select=client_id&id=eq.{user_id}")
         if not found:
             return SuggestResult("not_asked", MSG_SIGN_IN)
+        if not self.budget.admit(user_id):
+            return SuggestResult("not_asked", MSG_TOO_FAST)
         try:
             row = self._save(found[0]["client_id"], user_id, "over_allowance")
         except ApiError as e:

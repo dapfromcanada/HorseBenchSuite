@@ -41,11 +41,11 @@ class Reply:
 class Model(Protocol):
     name: str
 
-    def write_query(self, question: str, catalog: str) -> Reply: ...
+    def write_query(self, question: str, catalog: str, hold=None) -> Reply: ...
 
-    def word_answer(self, question: str, sql: str, rows: list[dict]) -> Reply: ...
+    def word_answer(self, question: str, sql: str, rows: list[dict], hold=None) -> Reply: ...
 
-    def pick_techs(self, context: dict) -> Reply: ...
+    def pick_techs(self, context: dict, hold=None) -> Reply: ...
 
 
 QUERY_RULES = """You turn a question about one repair shop's own records into ONE PostgreSQL query.
@@ -89,6 +89,10 @@ def strip_fences(text: str) -> str:
     return m.group(1).strip() if m else text
 
 
+# Room for the message wrapping the API adds around the text (roles, turn markers).
+FRAMING_TOKENS = 64
+
+
 class ClaudeModel:
     """The real model, through the Messages API. The key is sent only in the x-api-key header."""
 
@@ -104,7 +108,10 @@ class ClaudeModel:
     def __repr__(self) -> str:  # never the key
         return f"ClaudeModel({self.name!r})"
 
-    def _call(self, system: str, user: str, max_tokens: int) -> Reply:
+    def _call(self, system: str, user: str, max_tokens: int, hold=None) -> Reply:
+        if hold is not None:  # the worst cost, held before sending (budget.py): a token is at least one byte
+            hold.before_call(self.name, len(system.encode("utf-8")) + len(user.encode("utf-8")) + FRAMING_TOKENS,
+                             max_tokens)
         body = json.dumps({"model": self.name, "max_tokens": max_tokens, "system": system,
                            "messages": [{"role": "user", "content": user}]}).encode()
         req = urllib.request.Request(self.API, data=body, method="POST", headers={
@@ -124,19 +131,19 @@ class ClaudeModel:
         return Reply(text.strip(), int(usage.get("input_tokens") or 0),
                      int(usage.get("output_tokens") or 0))
 
-    def write_query(self, question: str, catalog: str) -> Reply:
+    def write_query(self, question: str, catalog: str, hold=None) -> Reply:
         r = self._call(QUERY_RULES + "\n\nThe views:\n" + catalog,
-                       f"The question:\n{question}", 800)
+                       f"The question:\n{question}", 800, hold)
         return Reply(strip_fences(r.text), r.input_tokens, r.output_tokens)
 
-    def word_answer(self, question: str, sql: str, rows: list[dict]) -> Reply:
+    def word_answer(self, question: str, sql: str, rows: list[dict], hold=None) -> Reply:
         r = self._call(ANSWER_RULES, f"The question:\n{question}\n\nThe query:\n{sql}\n\n"
-                       f"The rows (JSON):\n{json.dumps(rows, default=str)[:20000]}", 400)
+                       f"The rows (JSON):\n{json.dumps(rows, default=str)[:20000]}", 400, hold)
         return Reply(r.text[:MAX_ANSWER], r.input_tokens, r.output_tokens)
 
-    def pick_techs(self, context: dict) -> Reply:
+    def pick_techs(self, context: dict, hold=None) -> Reply:
         r = self._call(PICK_RULES, "The shop's open jobs and people (JSON):\n"
-                       + json.dumps(context, default=str)[:60000], 4000)
+                       + json.dumps(context, default=str)[:60000], 4000, hold)
         return Reply(strip_fences(r.text), r.input_tokens, r.output_tokens)
 
 
@@ -180,20 +187,26 @@ class FakeModel:
     def key(question: str) -> str:
         return " ".join(question.lower().split()).rstrip("?.! ")
 
-    def write_query(self, question: str, catalog: str) -> Reply:
+    def write_query(self, question: str, catalog: str, hold=None) -> Reply:
+        if hold is not None:
+            hold.before_call(self.name, *FAKE_QUERY_TOKENS)
         self.calls.append(("write_query", question))
         if self.fail:
             raise ModelFailed("the model couldn't be reached")
         return Reply(self.queries.get(self.key(question), NONE), *FAKE_QUERY_TOKENS)
 
-    def word_answer(self, question: str, sql: str, rows: list[dict]) -> Reply:
+    def word_answer(self, question: str, sql: str, rows: list[dict], hold=None) -> Reply:
+        if hold is not None:
+            hold.before_call(self.name, *FAKE_ANSWER_TOKENS)
         self.calls.append(("word_answer", question))
         text = self.answer_hook(question, sql, rows) if self.answer_hook else plain_answer(rows)
         return Reply(text[:MAX_ANSWER], *FAKE_ANSWER_TOKENS)
 
-    def pick_techs(self, context: dict) -> Reply:
+    def pick_techs(self, context: dict, hold=None) -> Reply:
         """`pick_hook(context)` returns the picks (a list, or any text to act like a model that
         answers nonsense); without one, the plain fake: earliest_picks."""
+        if hold is not None:
+            hold.before_call(self.name, *FAKE_PICK_TOKENS)
         self.calls.append(("pick_techs", ""))
         if self.fail:
             raise ModelFailed("the model couldn't be reached")
