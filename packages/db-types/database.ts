@@ -2774,6 +2774,9 @@ isOneToOne: false
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
                            },
+"money_highest_number":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "money_labour_words":
 { Args: { "hours": number }; Returns: string
                            },

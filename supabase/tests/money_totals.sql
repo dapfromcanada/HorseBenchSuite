@@ -96,11 +96,11 @@ select results_eq(
   $$select (select id from t where name = 'ka_job'), 'approved'::text, 54975, 54975$$,
   'money_job_invoice_v1: the job shows its invoice');
 
-select lives_ok($$select public.money_record_payment((select id from t where name = 'ka'), 50000, current_date, 'cheque', null)$$,
+select lives_ok($$select public.money_record_payment((select id from t where name = 'ka'), 50000, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cheque', null)$$,
                 'a payment of 50000');
 select results_eq($$select paid_cents, balance_cents, paid from public.money_invoice_v1 where id = (select id from t where name = 'ka')$$,
                   $$values (50000, 4975, false)$$, 'balance 4975, not paid yet');
-select lives_ok($$select public.money_record_payment((select id from t where name = 'ka'), 4975, current_date, 'e-transfer', 'rest')$$,
+select lives_ok($$select public.money_record_payment((select id from t where name = 'ka'), 4975, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'e-transfer', 'rest')$$,
                 'the rest, 4975');
 select results_eq($$select balance_cents, paid from public.money_invoice_v1 where id = (select id from t where name = 'ka')$$,
                   $$values (0, true)$$, 'paid in full: balance 0, paid');

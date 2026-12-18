@@ -94,7 +94,7 @@ select throws_ok($$insert into public.money_settings (client_id, labour_rate_cen
                  '42501', 'A person has to do this.', 'agent: adding money settings is refused');
 select throws_ok($$select public.money_approve((select id from t where name = 'draft'))$$,
                  '42501', 'A person has to approve this invoice.', 'agent: approving is refused');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '42501', 'A person has to do this.', 'agent: recording a payment is refused');
 select throws_ok($$select public.money_void((select id from t where name = 'owing'), 'Wrong customer')$$,
                  '42501', 'A person has to do this.', 'agent: voiding is refused');
@@ -109,7 +109,7 @@ select pg_temp.sign_out();
 select pg_temp.sign_in_agent('d1000000-0000-4000-8000-000000000002', 'app_metadata');
 select throws_ok($$select public.money_add_line((select id from t where name = 'draft'), 'other', 'Rags', 1, 500, null)$$,
                  '42501', 'A person has to do this.', 'agent (app_metadata): adding a line is refused');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '42501', 'A person has to do this.', 'agent (app_metadata): recording a payment is refused');
 select throws_ok($$update public.money_settings set payment_terms_days = 15
                    where client_id = 'd1000000-0000-4000-8000-000000000000'$$,
@@ -153,12 +153,13 @@ select lives_ok($$update public.money_settings set payment_terms_days = 15
                 'person: changes money settings');
 select is((select payment_terms_days from public.money_settings where client_id = 'd1000000-0000-4000-8000-000000000000'), 15,
           'person: the settings change was kept');
-select lives_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, current_date, 'cash', null)$$,
+select lives_ok($$select public.money_record_payment((select id from t where name = 'owing'), 1000, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                 'person: records a payment');
-select lives_ok($$select public.money_void((select id from t where name = 'owing'), 'Wrong customer')$$,
-                'person: voids an invoice');
 select lives_ok($$select public.money_approve((select id from t where name = 'draft'))$$,
                 'person: approves a draft');
+-- X1 (Derek 2026-12-18): 'owing' now has a payment, so the person voids the unpaid one.
+select lives_ok($$select public.money_void((select id from t where name = 'draft'), 'Wrong customer')$$,
+                'person: voids an invoice');
 select lives_ok($$insert into t (name, id) select 'draft3', public.money_draft_from_job((select id from t where name = 'j3'))$$,
                 'person: drafts from a job');
 select lives_ok($$delete from public.money_invoices where id = (select id from t where name = 'draft3')$$,
