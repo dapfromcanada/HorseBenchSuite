@@ -20,7 +20,9 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
   do purchasing and receiving. Today each person has exactly one of admin, office or tech, plus menu
   hides. Look at roles as jobs a person can hold (tech, purchasing, receiving, scheduling, billing...),
   any mix per person. Every module checks roles through foundation's shared checks (B7), so the change
-  starts there.
+  starts there. Cross-training protects the company (Derek): when the purchaser is on holiday someone
+  else must still buy and receive. Ideas to go over: any role on more than one person, a role given for
+  a set time (holiday cover), and a warning when only one person holds a role.
 ## Phases (from `docs/PLAN.md`)
 
 | Phase | What | Status | Note |
