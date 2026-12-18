@@ -5,6 +5,12 @@ Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, *
 
 **Last updated:** 2026-12-18 (rough progress, overseer's estimate [inference]: about 68% of the whole plan; Phases 0 to 3 done, Phase 3 audit follow-ups nearly done, Phase 4 built: Ask, Usage and Suggest techs on main; next the AI manual, the click-through pass and the Fable audit; Phase 5 and go-live not started)
 
+## Rules to go over with Derek after the Phase 4 testing
+
+- **More than one person on a job** (Derek, 2026-12-18): normally several people work a job, and a
+  job's tasks differ. An uncertified person may be on a job when a certified person is there; only a
+  certified person does the certified work. Today a job has one person (scheduling SPEC, Phase 1
+  choice). Needs a SPEC change to scheduling, jobs (tasks, who signs off), the tablet and Suggest techs.
 ## Phases (from `docs/PLAN.md`)
 
 | Phase | What | Status | Note |
