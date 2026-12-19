@@ -107,6 +107,23 @@ test.describe.serial("jobs: exploratory pass fixes", () => {
     await ctx.close();
   });
 
+  test("X8: job 1352's seeded photo loads on the Field work tab", async ({ browser }) => {
+    // The seed adds the photo row; tools/seed_photo_files.py puts its file in storage (this file's
+    // resetDatabase() runs it). Then the photo must show, never "We couldn't load this photo."
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    await signIn(page, PRIYA);
+    await page.goto("/m/jobs");
+    await page.getByLabel("Search by job number, customer or machine").fill("1352");
+    await page.getByRole("link", { name: "Job 1352" }).first().click();
+    await page.getByRole("tab", { name: "Field work", exact: true }).click();
+    const img = page.getByTestId("field-photo").locator("img").first();
+    await expect(img).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.getByText("We couldn't load this photo.")).toHaveCount(0);
+    await ctx.close();
+  });
+
   test("E17: the Jobs list shows 50 a page, Previous and Next", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
