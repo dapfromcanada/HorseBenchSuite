@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.5.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/explore-fixes`, merge of main 02c22ef (2026-12-17)
+**Version:** 0.5.1 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/phase4-words`, from main 183c645 (2026-12-18)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -211,3 +211,4 @@ each message is word for word in the migration).
 - 2026-12-13: outside audit C2 (Derek: a person approves): `jobs_caller_can_change()` refuses a signed-in token with the hbs_agent mark, "A person has to do this." (foundation's `foundation_caller_is_person()`), so every jobs change, cancel and mark needs a person; the tablet's check-out and check-in unchanged; screens show the sentence as is (`MESSAGES.person`); test `person_check.sql`; version 0.5.0
 - 2026-12-13: time own only (Derek 2026-12-12): restrictive read rule `jobs_own_time` on `job_time_entries`: an app user reads a time entry only if it's theirs or `foundation_caller_is_office()`; covers `jobs_field_work_v1`'s time rows; notes, photos and jobs unchanged; money unaffected (reads `jobs.labour_minutes`); test `time_own_only.sql`; version 0.5.1
 - 2026-12-17: finding 61 check (nothing inside the Jobs list's intro `<p>`; the fix was already in from slice (l)); shell's request E5: when the Jobs list can't reach the server, its error page says "Jobs already on this tablet are in My jobs." with My jobs beside Try again (`LIST_WORDS.myJobsOnError`); spec test E5 aborts the list's request on a tablet
+- 2026-12-18: X9 wording fix 5 (Derek): a job out on a tablet shows "This job is out on <tech>'s tablet. Recall it first." (`outMessage` in `rules.ts`, the database's own words; tech from `jobs_checkout_v1`) on Edit (instead of the form) and Mark done (instead of "Schedule this job before marking it done."); spec test `jobs-out-words.spec.ts` (job 1350, Aaron Little)
