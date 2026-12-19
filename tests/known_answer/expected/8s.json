@@ -1,0 +1,26 @@
+{
+  "step": "8s",
+  "title": "Suggest techs",
+  "source": "Derek approved 2026-12-18 (T2, overseer note 2026-12-18-overseer-known-answer-suggest); modules/ai/SPEC.md \"Phase 4, part 2\"; scheduling_who_can_do is scheduling's list",
+  "answer": {
+    "status": "suggested",
+    "count line": true,
+    "at least one suggestion": true,
+    "all proposed": true,
+    "each pick can do that job on that day": true,
+    "approved one": {
+      "answer": "approved",
+      "suggestion": "approved",
+      "job status": "scheduled",
+      "on that person's schedule that day": true,
+      "decided by": "Priya Raman",
+      "assigned by her": true
+    },
+    "Other Shop sees": {
+      "the suggestions": 0,
+      "the press": 0,
+      "the approved job's schedule": 0
+    },
+    "Other Shop approved": 0
+  }
+}
