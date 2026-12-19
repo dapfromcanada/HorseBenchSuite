@@ -45,11 +45,58 @@ export function db() {
   return client;
 }
 
-/** Who may add, change and cancel: an Admin (role code owner) or office person. */
-export function useCanChange(): boolean {
+/**
+ * An Admin (role code owner) or office person: the Invoice and Parts pieces (money's and
+ * inventory's own checks) and Reviewed. The database still asks its office check for those.
+ */
+export function useIsOffice(): boolean {
   const { state } = useSession();
   const role = state.status === "signed-in" ? state.me.role : null;
   return role === "owner" || role === "office";
+}
+
+/** The last answer per person and permission, so a screen doesn't flicker when it opens again. */
+const answers = new Map<string, boolean>();
+
+/**
+ * One of foundation's permissions (slice 5.1), asked of the database (foundation_caller_can).
+ * Until it answers, the role decides as before (with nobody's switches touched they agree). The
+ * database checks again on every save.
+ */
+function usePermission(permission: "jobs" | "schedule"): boolean {
+  const { state } = useSession();
+  const userId = state.status === "signed-in" ? state.me.userId : null;
+  const key = userId ? `${userId}:${permission}` : null;
+  const byRole = useIsOffice();
+  const [answer, setAnswer] = useState<boolean | undefined>(key ? answers.get(key) : undefined);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void (async () => {
+      try {
+        const { data, error } = await db().rpc("foundation_caller_can", { permission });
+        if (error || typeof data !== "boolean") return;
+        answers.set(key, data);
+        if (live) setAnswer(data);
+      } catch {
+        // Not reachable: the role decides; the database refuses anything it shouldn't allow.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [key, permission]);
+  return answer ?? byRole;
+}
+
+/** Add, change and cancel jobs and job types, and mark someone else's job done: 'jobs'. */
+export function useCanChange(): boolean {
+  return usePermission("jobs");
+}
+
+/** Scheduling's buttons on the Job page (Schedule, Move, Take off schedule, Recall): 'schedule'. */
+export function useCanSchedule(): boolean {
+  return usePermission("schedule");
 }
 
 export function useBusiness(): string | null {
