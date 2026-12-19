@@ -95,7 +95,9 @@ try {
   "== db reset"; npx supabase db reset 2>&1 | Select-Object -Last 1
   "== set_test_passwords"; python tools/set_test_passwords.py 2>&1 | Select-Object -Last 1
   "== set_local_directory"; python tools/set_local_directory.py 2>&1 | Select-Object -Last 1
-  "== pgtap"; npx supabase test db 2>&1 | Select-String 'Files=|Result|not ok|Failed'
+  # Print an exit line too: a "not ok" must show as a failure by code, not only in the text (T14, 2026-12-18).
+  "== pgtap"; $pgOut = npx supabase test db 2>&1; $pgOut | Select-String 'Files=|Result|not ok|Failed'
+  if (($pgOut | Select-String -SimpleMatch 'Result: PASS') -and -not ($pgOut | Select-String '^\s*not ok')) { "exit 0" } else { "exit 2" }
   "== check_seed"; python tools/check_seed.py 2>&1 | Select-Object -Last 1
   "== check_types"; & "C:\Program Files\Git\bin\sh.exe" tools/check_types.sh 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   "== check_role_lists"; python tools/check_role_lists.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
