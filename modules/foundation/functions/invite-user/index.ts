@@ -3,6 +3,16 @@
 //
 // Called by the app with the signed-in person's token:
 //   POST /functions/v1/invite-user   { "email": "...", "full_name": "...", "role": "owner" | "office" | "tech" }
+//   POST /functions/v1/invite-user   { "resend": true, "user_id": "<uuid>" }   (Send invite again)
+//
+// The plan's people limit (slice 5.1): before anything is made, and again in step 2 under a lock
+// (foundation_add_invited_user_within_plan), so two admins can't both take the last seat. At the
+// limit: 409, step "limit", "Your plan allows 10 people. Contact us to add more."
+//
+// Send invite again: only for a person of the caller's business who is still invited. A new
+// invite email if they never followed the first link; if they followed it but never chose a
+// password (Auth then refuses a second invite), a set-password email instead. Same link target.
+// Nothing is created or changed in the database.
 //
 // Who may call: only an active admin (role code `owner`) of an active business, checked with
 // foundation_client_is_owner. The business is the caller's own, never taken from the request.
@@ -32,7 +42,14 @@ const ROLES = new Set(["owner", "office", "tech"]);
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 type Settings = { mode: "hosted" | "self-hosted"; appUrl: string };
-type Step = "settings" | "caller" | "input" | "auth_invite" | "add_user" | "directory";
+const NOT_HERE = "That person isn't in this business.";
+const NOT_INVITED = "Only a person who is still invited can get the invite again.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The database's own limit sentence (foundation_plan_refusal); nothing else is passed on.
+const LIMIT = /^Your plan allows \d+ (person|people)\. Contact us to add more\.$/;
+
+type Step = "settings" | "caller" | "input" | "limit" | "auth_invite" | "add_user" | "directory" |
+  "resend";
 
 function readSettings(): Settings | string {
   const mode = (Deno.env.get("HBS_MODE") ?? "").trim();
@@ -153,6 +170,54 @@ async function failed(step: Step, error: string, detail: string,
   return refuse(status, step, error, appUrl);
 }
 
+// Send invite again: the caller is already checked (an active admin of clientId).
+async function resend(input: any, clientId: string, settings: Settings): Promise<Response> {
+  const appUrl = settings.appUrl;
+  const userId = String(input?.user_id ?? "").trim();
+  if (!UUID.test(userId)) {
+    return refuse(400, "input", "Choose the person to send the invite to again.", appUrl);
+  }
+  const found = await rpc("foundation_person_in_business", { client_id: clientId, user_id: userId });
+  if (found.status !== 200 || !Array.isArray(found.body)) {
+    console.error(`invite-user: resend lookup failed: HTTP ${found.status} ${message(found.body)}`);
+    return refuse(502, "resend", "The invite couldn't be sent again.", appUrl);
+  }
+  const person = found.body[0];
+  // Another business's person and nobody get the same answer: no probing.
+  if (!person) return refuse(404, "resend", NOT_HERE, appUrl);
+  if (person.status !== "invited") return refuse(409, "resend", NOT_INVITED, appUrl);
+  const email = String(person.email ?? "").trim().toLowerCase();
+
+  const redirect = encodeURIComponent(`${appUrl}/set-password?kind=invite`);
+  const again = await api(`/auth/v1/invite?redirect_to=${redirect}`, {
+    method: "POST", body: { email, data: { full_name: person.full_name } },
+  });
+  let sent = again.status === 200 && again.body?.id === userId;
+  let how = "invite";
+  if (again.status === 422) {
+    // They followed the first link but never chose a password: Auth won't invite them again.
+    // A set-password (recovery) email to the same page does the same job.
+    const recover = await api(`/auth/v1/recover?redirect_to=${redirect}`, {
+      method: "POST", body: { email },
+    });
+    sent = recover.status === 200;
+    how = "recovery";
+    if (!sent) {
+      console.error(`invite-user: resend (recovery) failed: HTTP ${recover.status} ${message(recover.body)}`);
+      if (recover.status === 429) {
+        return refuse(429, "resend", "An invite was just sent. Wait a minute, then try again.", appUrl);
+      }
+    }
+  } else if (!sent) {
+    console.error(`invite-user: resend failed: HTTP ${again.status} ${message(again.body)}`);
+    if (again.status === 429) {
+      return refuse(429, "resend", "An invite was just sent. Wait a minute, then try again.", appUrl);
+    }
+  }
+  if (!sent) return refuse(502, "resend", "The invite couldn't be sent again.", appUrl);
+  return answer(200, { ok: true, resent: true, user_id: userId, email, how }, appUrl);
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   const settings = readSettings();
   const appUrl = typeof settings === "string" ? null : settings.appUrl;
@@ -185,6 +250,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   } catch {
     return refuse(400, "input", "Send the email, full name and role as JSON.", appUrl);
   }
+  if (input?.resend === true) return await resend(input, clientId, settings);
+
   const email = String(input?.email ?? "").trim().toLowerCase();
   const fullName = String(input?.full_name ?? "").trim();
   const role = String(input?.role ?? "").trim();
@@ -195,6 +262,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return refuse(400, "input", "Enter the person's full name.", appUrl);
   }
   if (!ROLES.has(role)) return refuse(400, "input", "Choose a role: Admin, Office or Tech.", appUrl);
+
+  // ---- the plan's people limit, before any sign-in is made or email sent (checked again in
+  // step 2, under a lock)
+  const room = await rpc("foundation_plan_refusal", { client_id: clientId });
+  if (room.status !== 200) {
+    return failed("limit", "The invite couldn't be sent (checking the plan's limit).",
+                  `HTTP ${room.status} ${message(room.body)}`, {}, settings.appUrl);
+  }
+  if (typeof room.body === "string") {
+    if (!LIMIT.test(room.body)) {
+      return failed("limit", "The invite couldn't be sent (checking the plan's limit).",
+                    `unexpected answer: ${room.body}`, {}, settings.appUrl);
+    }
+    return refuse(409, "limit", room.body, appUrl);
+  }
 
   // ---- step 1a: create the sign-in. Auth's unique email makes this the one atomic check: if
   // the email has any Auth user (another business's pending invitee, our own, one with no users
@@ -227,10 +309,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
                   `HTTP ${invited.status} ${message(invited.body)}`, { authId }, settings.appUrl);
   }
 
-  // ---- step 2: the users row
-  const added = await rpc("foundation_add_invited_user", {
+  // ---- step 2: the users row, inside the plan's limit
+  const added = await rpc("foundation_add_invited_user_within_plan", {
     client_id: clientId, auth_id: authId, email, full_name: fullName, role,
   });
+  if (added.status >= 300 && added.body?.code === "23514" && LIMIT.test(message(added.body))) {
+    // Another admin took the last seat a moment ago: undo ours, say why.
+    return failed("limit", message(added.body), "the plan's limit was reached during the invite",
+                  { authId }, settings.appUrl, 409);
+  }
   if (added.status >= 300) {
     return failed("add_user", "The person couldn't be added (step 2: add the person).",
                   message(added.body), { authId }, settings.appUrl);

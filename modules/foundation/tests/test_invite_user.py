@@ -13,6 +13,10 @@ What it checks:
   can follow it, set a password, sign in, and becomes `active`.
 - Refused: nobody signed in, the public key alone, office, tech, a disabled admin, an admin of
   a suspended business; a bad email, an empty name, an unknown role, an email already used.
+- The plan's people limit (slice 5.1): one under the limit is allowed; at the limit 409 "limit",
+  nothing made and no email sent.
+- Send invite again (slice 5.1): a second invite email; a set-password email once the first link
+  was followed; refused for office, tech, another business, an active or turned-off person.
 - A forced failure at each step leaves nothing behind: no Auth user, no `users` row, no
   directory login. Failures are forced FROM THIS TEST ONLY: as `postgres`, inside the local
   database container (docker exec), it adds a temporary trigger that refuses one throwaway
@@ -204,6 +208,12 @@ class InviteChecks:
                 remove_person(cls.api, cls.service, email)
         finally:
             cls.server.__exit__()
+
+    def tearDown(self) -> None:
+        # Each test's people go right after it (slice 5.1): Grand River has 8 of its plan's 10
+        # seats, so people left over from earlier tests would hit the people limit.
+        while self.made:
+            remove_person(self.api, self.service, self.made.pop())
 
     # ---------------------------------------------------------------- helpers
 
@@ -514,6 +524,119 @@ class InviteChecks:
             self.assertEqual(len(found["auth"]), 1, found)
             self.assertEqual(found["auth"][0]["id"], answers[winner][1].get("user_id"))
             self.assertEqual(found["users"], [[client, "invited", "tech"]])
+            remove_person(self.api, self.service, email)  # free the seat (people limit)
+
+    # ---------------------------------------------------------------- the plan's people limit
+
+    def test_invite_limit(self) -> None:
+        """SPEC "Invite limit": one under the limit is allowed; at the limit it's refused. Grand
+        River goes on a test-only plan with room for exactly one more (local only; put back)."""
+        seats = int(local_sql(f"select count(*) from public.users where client_id = "
+                              f"{sql_text(GRAND_RIVER)} and status in ('active', 'invited')")[0][0])
+        plan = f"zz_test_limit_{secrets.token_hex(3)}"
+        local_sql(f"insert into public.plans (code, name, price_cents, currency, max_people) "
+                  f"values ({sql_text(plan)}, 'Test limit', 0, 'CAD', {seats + 1});"
+                  f"update public.clients set plan_code = {sql_text(plan)} where id = {sql_text(GRAND_RIVER)};")
+        try:
+            under = new_email("limit-ok")
+            code, body = self.as_admin(under, role="tech")
+            self.assertEqual(code, 200, f"one under the limit must be allowed: {body}")
+            self.assertEqual(self.left_behind(under)["users"], [[GRAND_RIVER, "invited", "tech"]])
+
+            at = new_email("limit-no")
+            code, body = self.as_admin(at, role="tech")
+            self.assertEqual((code, body.get("step"), body.get("error")),
+                             (409, "limit", f"Your plan allows {seats + 1} people. Contact us to add more."))
+            self.assert_nothing_left(at)
+            time.sleep(2)
+            self.assertEqual(self.mail_count(at), 0, "no email goes out past the limit")
+        finally:
+            local_sql(f"update public.clients set plan_code = 'team_10' where id = {sql_text(GRAND_RIVER)};"
+                      f"delete from public.plans where code = {sql_text(plan)};")
+
+    # ---------------------------------------------------------------- send invite again
+
+    def test_send_invite_again(self) -> None:
+        email = new_email("again")
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+        user_id = body["user_id"]
+        self.assertEqual(len(self.mail_links(email)), 1)
+
+        # Not followed yet: a second invite email.
+        code, body = self.invite({"resend": True, "user_id": user_id}, self.token(ADMIN))
+        self.assertEqual((code, body.get("ok"), body.get("how")), (200, True, "invite"), body)
+        for _ in range(20):
+            if len(self.mail_links(email)) == 2:
+                break
+            time.sleep(1)
+        links = self.mail_links(email)
+        self.assertEqual(len(links), 2, links)
+
+        # Followed (signed in by the link) but no password chosen: Auth won't invite again, so a
+        # set-password email goes out instead, to the same page.
+        # The mail catcher lists the newest message first: links[0] is the newest link.
+        status, location = self.follow(links[0])
+        self.assertIn(status, (302, 303))
+        self.assertNotIn("error", location, location)
+        followed = self.auth_user(email)
+        self.assertTrue(followed and followed.get("email_confirmed_at"), "following the link didn't confirm the email")
+        self.assertEqual(self.left_behind(email)["users"], [[GRAND_RIVER, "invited", "tech"]])
+        time.sleep(2)  # Auth's minimum time between emails to one person (local: 1s)
+        code, body = self.invite({"resend": True, "user_id": user_id}, self.token(ADMIN))
+        self.assertEqual((code, body.get("ok"), body.get("how")), (200, True, "recovery"), body)
+        for _ in range(20):
+            if len(self.mail_links(email)) == 3:
+                break
+            time.sleep(1)
+        links = self.mail_links(email)
+        self.assertEqual(len(links), 3, links)
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(links[0]).query)
+        self.assertEqual(query.get("redirect_to"), [EXPECTED_REDIRECT])
+
+        # The newest link lets them choose a password: then they're active, and no more resends.
+        status, location = self.follow(links[0])
+        access = urllib.parse.parse_qs(urllib.parse.urlparse(location).fragment).get("access_token", [""])[0]
+        self.assertTrue(access, location)
+        code, answer = call("PUT", f"{self.api}/auth/v1/user", self.anon,
+                            {"password": secrets.token_urlsafe(18)}, bearer=access)
+        self.assertEqual(code, 200, answer)
+        self.assertEqual(self.left_behind(email)["users"], [[GRAND_RIVER, "active", "tech"]])
+        code, body = self.invite({"resend": True, "user_id": user_id}, self.token(ADMIN))
+        self.assertEqual((code, body.get("step"), body.get("error")),
+                         (409, "resend", "Only a person who is still invited can get the invite again."))
+
+    def test_send_invite_again_refusals(self) -> None:
+        email = new_email("again-no")
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+        user_id = body["user_id"]
+        self.mail_links(email)
+        mails = self.mail_count(email)
+        ask = {"resend": True, "user_id": user_id}
+        for who in (OFFICE, TECH):
+            with self.subTest(who=who):
+                code, body = self.invite(ask, self.token(who))
+                self.assertEqual((code, body.get("error")), (403, ADMIN_ONLY))
+        code, body = self.invite(ask, self.token(OTHER_ADMIN))
+        self.assertEqual((code, body.get("step"), body.get("error")),
+                         (404, "resend", "That person isn't in this business."), "another business's admin")
+        code, body = self.invite({"resend": True, "user_id": self.ids[TECH]}, self.token(ADMIN))
+        self.assertEqual((code, body.get("error")),
+                         (409, "Only a person who is still invited can get the invite again."), "an active person")
+        code, body = self.invite({"resend": True, "user_id": "d2000000-0000-4000-8000-000000000002"},
+                                 self.token(ADMIN))
+        self.assertEqual((code, body.get("error")), (404, "That person isn't in this business."),
+                         "another business's person")
+        code, body = self.invite({"resend": True, "user_id": "not-an-id"}, self.token(ADMIN))
+        self.assertEqual((code, body.get("error")),
+                         (400, "Choose the person to send the invite to again."))
+        local_sql(f"update public.users set status = 'disabled' where lower(email) = {sql_text(email)}")
+        code, body = self.invite(ask, self.token(ADMIN))
+        self.assertEqual((code, body.get("error")),
+                         (409, "Only a person who is still invited can get the invite again."), "a turned-off person")
+        time.sleep(2)
+        self.assertEqual(self.mail_count(email), mails, "a refused resend sent an email")
 
     def test_forced_failure_at_auth_invite_leaves_nothing(self) -> None:
         self.forced("auth_invite")

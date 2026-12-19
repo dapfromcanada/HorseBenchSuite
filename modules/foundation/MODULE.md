@@ -65,6 +65,12 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 | `foundation_audit()` | trigger | Attach `after insert or update or delete ... for each row`. Writes one `audit_log` row per real change (an update that changes nothing writes none). On `clients`, `client_id` is the row's `id`. If the setting `hbs.audit_reason` is set in the transaction, `changes` also gets `"reason"` (the undo helpers set it to "undone: ...") |
 | `foundation_create_client_rows(client_name, time_zone, plan_code, owner_auth_id, owner_email, owner_full_name)` → uuid | our side only (`service_role`, `postgres`); app users: "New businesses are set up by HorseBenchSuite." | backoffice create-client script. Makes the `clients` row (`active`; `time_zone` null → `America/Toronto`), the owner's `users` row (`owner`, `invited`) and turns on the six core modules (`client_modules`); returns the new client id. Refuses: no Auth user ("There is no sign-in for this person."), email not the Auth user's, any case ("The email doesn't match this person's sign-in."), person already in a business ("This person already belongs to a business."), plus the table rules (plan, zone, blank name) |
 | `foundation_add_invited_user(client_id, auth_id, email, full_name, role)` → void | our side only, same refusal | `invite-user` Edge Function (part 2). Adds a `users` row (`invited`). Refuses: no such business ("There is no such business."), business not `active` ("This business's account is not active. Contact HorseBenchSuite."), and the same person checks as above |
+| `foundation_add_invited_user_within_plan(client_id, auth_id, email, full_name, role)` → void | `service_role` only | `invite-user` step 2 since slice 5.1: takes the business's people lock, refuses at the plan's limit (23514, the `foundation_plan_refusal` sentence), then `foundation_add_invited_user`. The plain one stays unlimited for our side's own use (backoffice, tests; HorseBenchSuite may add past a plan) |
+| `foundation_plan_refusal(client_id)` → text | `service_role` only | Null when there's room for one more; else "Your plan allows 10 people. Contact us to add more." (`plans.max_people`; "1 person" for one). **A seat is a person who is `active` or `invited`; `disabled` holds none.** No such business: null |
+| `foundation_person_in_business(client_id, user_id)` → table (`email`, `full_name`, `status`) | `service_role` only | `invite-user`'s Send invite again. Nothing for another business's person or nobody |
+| `foundation_set_person_role(user_id, role)` → void | admin only, own business; `authenticated`, `service_role` (not anon) | People's Person page, Change role (slice 5.1). `owner`/`office`/`tech`; the same role again changes nothing. Audited (actor = the admin). Refusals: "Only an admin can change this." (office, tech, service key), "That person isn't in this business.", "There is no such role." (P0002, unknown or null), "This business needs at least one admin." (23514) |
+| `foundation_set_person_status(user_id, status)` → text | same | Person page, Turn off (`disabled`) and Turn back on (`active`). Returns the status now: back on is `active` if the person has chosen a password, else `invited` (they can be sent the invite again); already on: unchanged. Turning back on takes a seat: at the limit, the limit sentence (23514). Audited. Refusals as above, plus "There is no such status." (P0002: anything but `active`/`disabled`). Turning off someone with scheduled work is allowed |
+| `foundation_lock_people(client_id)` | internal (`service_role`) | One people change at a time per business: the same advisory lock as the at-least-one-admin rule |
 | `foundation_client_is_owner(auth_id)` → table (`is_owner`, `client_id`) | `service_role` only (app roles: permission denied) | `invite-user` Edge Function. One row: (true, their client) for an active owner of an active business, else (false, null). **Kept separate from `foundation_caller_is_admin()` on purpose** (C10): it runs on our side with no signed-in person, takes the id as an argument and also returns the business id |
 | `foundation_undo_create_client(client_id)` → void | `service_role` only | Create-client undo. Deletes the business's `client_modules` rows, `users` rows, then the `clients` row. Refuses ("Can't undo: ...") if any person isn't an invited owner, anyone has signed in, or any other `public` table with `client_id` has rows for it; "Nothing to undo: there is no such business." |
 | `foundation_undo_invited_user(auth_id)` → void | `service_role` only | Invite undo. Deletes the `users` row. Refuses if not `invited`, signed in, rows point at the person (any foreign key to `users.id`), or they are the business's only admin (undo the business instead); "Nothing to undo: this person isn't in a business." |
@@ -91,7 +97,10 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 **Edge Function `invite-user`** (`functions/invite-user/index.ts`, copied to
 `supabase/functions/` by `sync_modules.py`; plain `fetch`, no packages). The app calls
 `POST /functions/v1/invite-user` with the signed-in person's token and
-`{email, full_name, role}` (`owner`/`office`/`tech`). Gateway JWT check left on.
+`{email, full_name, role}` (`owner`/`office`/`tech`), or `{resend: true, user_id}` for Send invite again (slice 5.1). Gateway JWT check left on.
+
+- **People limit (slice 5.1):** after the input checks and before anything is made, `foundation_plan_refusal`: at the limit, 409 `limit`, no sign-in made, no email. Step 2 is `foundation_add_invited_user_within_plan`, which checks again under the business's lock; if another admin took the last seat in between, our new sign-in is undone and the answer is the same 409 `limit` (the invite email has already gone; its link leads nowhere).
+- **Send invite again:** caller checked as below; `foundation_person_in_business` for the caller's business (another business's person and nobody: the same 404). Only `invited` people. Auth invite again (works while they haven't followed a link); if Auth says 422 (they followed the link but never chose a password), a set-password (recovery) email instead, same `redirect_to`. Nothing in the database changes. Answer `{ok: true, resent: true, user_id, email, how: "invite" | "recovery"}`.
 
 - **Caller:** `GET /auth/v1/user` with their token, then `foundation_client_is_owner`. Only an
   active admin of an active business; the business is theirs (a `client_id` in the body is ignored).
@@ -125,6 +134,13 @@ Foundation's step: "Business details", required, first, route `/setup/business-d
 | Email has any sign-in: this business, another, or none (same answer, so no probing) | 409 | `auth_invite` | This email can't be invited. Contact HorseBenchSuite if this is wrong. |
 | A step failed, undone | 502 | `auth_invite` / `add_user` / `directory` | The invite couldn't be sent (step 1: Auth invite). / The person couldn't be added (step 2: add the person). / The sign-in couldn't be added to the directory (step 3: directory). |
 | Settings missing | 500 | `settings` | Inviting isn't set up on this server. |
+| At the plan's people limit (before anything is made, or lost to another admin in step 2, undone) | 409 | `limit` | Your plan allows 10 people. Contact us to add more. (the plan's number; "1 person") |
+| The limit check itself failed | 502 | `limit` | The invite couldn't be sent (checking the plan's limit). |
+| Resend: `user_id` not an id | 400 | `input` | Choose the person to send the invite to again. |
+| Resend: another business's person, or nobody | 404 | `resend` | That person isn't in this business. |
+| Resend: the person is active or turned off | 409 | `resend` | Only a person who is still invited can get the invite again. |
+| Resend: Auth says too soon | 429 | `resend` | An invite was just sent. Wait a minute, then try again. |
+| Resend: the email couldn't be sent | 502 | `resend` | The invite couldn't be sent again. |
 
 **Order callers must use** (`users.id` points at `auth.users` with no cascade):
 
@@ -164,6 +180,7 @@ or `postgres` (migrations, seed).
 | Audit log add-only for everyone: "The audit log can't be changed." on edit, delete or truncate; app users can't add rows: "The audit log is written by the database only." | `foundation_audit_log_guard` | `audit.sql` |
 | Only admins and office read `audit_log`; a tech reads no audit rows (they hold part costs and prices, invoice totals, payments); nobody reads another business's | restrictive read policy `foundation_audit_office_only` (`foundation_caller_is_office()`) with the own-business rule | `audit_readers.sql` |
 | Menu per person (tidiness, not a lock): role defaults; an admin's menu stays whole ("An admin always sees everything."); Money never for a tech ("Money is only for the office."); only an admin sets or resets ("Only an admin can change this."); same business only ("That person isn't in this business."); off and unbuilt modules and Foundation never in a menu | `foundation_my_modules()`, the set/reset/list functions, trigger `foundation_person_menu_rules` (for every writer, our side too) | `person_menu.sql` |
+| The plan's people limit: an admin's invite and Turn back on are refused at `plans.max_people` people (active or invited; turned-off people hold no seat): "Your plan allows 10 people. Contact us to add more." Under one lock per business | `foundation_add_invited_user_within_plan`, `foundation_set_person_status`, `invite-user` (also before anything is made) | `people_actions.sql`, `test_invite_user.py` |
 | Changes to `clients` and `users` are audited | trigger `foundation_audit` on both | `audit.sql` |
 | `roles`, `plans`, `module_versions` read-only | revoked writes; RLS on, select only | `roles.sql`, `isolation.sql` |
 | A business that isn't `active` is locked out: its people read 0 rows and every write is refused; our side and other businesses unaffected; back to `active` gives everything back | `foundation_current_client_id()` | `lockout.sql` |
@@ -187,6 +204,7 @@ or `postgres` (migrations, seed).
 - `view_isolation.sql` (audit C11): every `public` view is `security_invoker`, or on the short "filters itself" list (`inventory_item_v1`, `inventory_job_parts_v1`, `inventory_move_v1`); for each listed view, Priya, Tom, Olive and Otto see some of their own business's rows and none of the other's (Other Shop gets inventory rows inside the test)
 - `definer_anon.sql` (audit T4): every security-definer function in `public` is closed to anon, apart from a named list of 13 open on purpose (each gives anon nothing: null, false or a refusal, checked for foundation's ones)
 - `isolation_ai_rows.sql` (audit T11): every ai client table (`ai_...`, `agent_log`) has seed rows for Grand River and for Other Shop, though AI is off for Other Shop
+- `people_actions.sql` (slice 5.1 step 2, 65 tests, uses the seed): the limit (8 of 9 allowed, 9 of 9 refused with the sentence, nobody added; a turned-off person frees a seat; "1 person"; our-side only); the within-plan add keeps the plain add's checks; the resend lookup (own business only, service key only); Change role (office, tech, other business, anon, service key refused; unknown/null role; works, audited with Dana as actor, same role adds no row; at least one admin); Turn off / back on (refusals; `invited` and unknown statuses refused; back on is `active` with a password, `invited` without; at the limit refused; at least one admin); grants. Mutations: counting turned-off people as seats, and no limit on Turn back on, each fail it
 - `permissions.sql` (slice 5.1, 76 tests, uses the seed): the fixed list; with no switches Dana and Priya can do all 10 and Tom none (as today); unknown or null names error; nobody signed in, the service key, postgres, a disabled or invited office person and a suspended business's admin get false; only admins set switches (not office, tech, service key, direct writes); first match wins (person, then shop, then built-in), null resets; admin always (even with a stored switch); each change has an audit row by Dana; Other Shop's admin can't read or set Grand River's; the person list; `foundation_caller_is_office()` unchanged. Mutations: layers swapped and "unknown = false" each fail it
 - `tests/role_permissions.test.ts` (node): the Settings, Permissions form rules (choices, what gets saved)
 - `tests/leave_guard.test.ts` (node, audit X8): which link clicks ask before leaving a form with unsaved changes
@@ -276,7 +294,13 @@ Never touching someone else's sign-in: another business's pending invitee, our o
 invitee, and an Auth user with no `users` row are each refused with the neutral answer, and the
 Auth user (id, `invited_at`, metadata), its row and its mail are unchanged; two admins inviting
 the same new email at once (3 rounds): one 200, one neutral 409, one Auth user, one row. No
-answer has a `detail`. Takes a few minutes (three server starts).
+answer has a `detail`. Slice 5.1: the people limit (Grand River on a test-only plan with room for
+one more: one invite 200, the next 409 `limit` with the plan's sentence, nothing made, no email);
+Send invite again (a second invite email; after the link is followed, a set-password email to the
+same page; that link sets a password → `active` → refused); its refusals (office, tech, another
+business's admin and person, an active or turned-off person, a bad id; no email). Each test's
+people are removed right after it (Grand River has 8 of 10 seats). Takes a few minutes (three
+server starts).
 `db/tests/invite_password.sql` (pgTAP): invited → active when a random hash is replaced by a
 chosen one; not on following the link, the same hash written back, or a cleared hash;
 disabled and active unchanged.
@@ -309,6 +333,8 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 | seed rows | foundation → shell | The fake shops' business details and module rows (mail 2026-12-04) | done (shell a8bc336) |
 | app wiring | foundation → shell | Vite `resolve.dedupe`, route, Setup list, move `SelectField`/`CheckboxField` (mail 2026-12-04) | done (shell a8bc336) |
 | permissions route | foundation → shell | Settings, Permissions route, menu entry and screenshots for `RolePermissions` (mail 2026-12-19) | open |
+| invite limit, Send invite again | people → foundation | `invite-user` refuses past `plans.max_people`; resend for invited people (mail 2026-12-19) | done (branch foundation/slice-5-1) |
+| role and status functions | people → foundation | `foundation_set_person_role`, `foundation_set_person_status` (mail 2026-12-19) | done (branch foundation/slice-5-1); DEPENDENCIES.md lines asked of the overseer |
 | permission seed | shell → foundation | 4 seed rows equal to the defaults, for isolation.sql (overseer 2026-12-19) | columns sent; shell seeds |
 | techs read audit rows | inventory → foundation | `audit_log` showed techs part costs and prices (and money figures) (mail 2026-12-10) | done: only admin and office read it |
 
@@ -318,12 +344,12 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
 - Deleting or undoing a business leaves its `audit_log` rows (they can't be deleted).
 - `users.id` points at `auth.users` with no cascade: an Auth user with a `users` row can't be
   deleted until the row is.
-- Nothing checks `plans.max_people` when people are added.
+- The people limit covers an admin's invite and Turn back on. Our side's `foundation_add_invited_user` and the create-client script don't check it (on purpose: HorseBenchSuite may add past a plan).
 - `invite-user`: if step 2 or 3 fails, the invite email is already sent; its link is dead after
   the undo. The refusal for an email with a sign-in still differs from success (by design: the
   admin has to know the invite didn't go), but it no longer says where the email is. Our side's
   create-client script still uses Auth's plain invite, which re-sends to an unconfirmed user
-  (backoffice's script must check first). Nothing checks `plans.max_people` yet.
+  (backoffice's script must check first).
 
 - Turning modules on or off isn't audited yet (`client_modules` has no audit trigger).
 - Nothing checks the plan when an add-on is turned on (billing is backoffice's, later).
@@ -410,3 +436,4 @@ The app bundles module screens because shell's Vite config has `resolve.dedupe` 
   (audit X8; `ui/leaveGuard.ts`, `ui/leaveGuardRules.ts`). Tests `definer_anon.sql` (T4), `isolation_ai_rows.sql`
   (T11), `leave_guard.test.ts`. Three stale lines fixed (ai built; one `foundation_my_modules()` row; 9 modules)
 - 2026-12-19: roles and switches (Phase 5 slice 5.1, step 1): `foundation_permissions` (view), `client_role_permissions`, `person_permissions`, `foundation_caller_can`, the two set functions, `foundation_person_permissions`, the Settings, Permissions screen. Tests `permissions.sql`, `role_permissions.test.ts`. Version 0.9.0
+- 2026-12-19: people's slice 5.1 step 2 asks (Phase 5 slice 5.1): the plan's people limit (`foundation_plan_refusal`, `foundation_add_invited_user_within_plan`; active and invited people count, turned-off people don't), `invite-user` refuses at the limit (409 `limit`) and does Send invite again (`{resend: true, user_id}`; `foundation_person_in_business`), `foundation_set_person_role`, `foundation_set_person_status` (back on: active with a password, else invited; limit applies). Version stays 0.9.0 (same unmerged slice). Tests `people_actions.sql` 65 pass; `test_invite_user.py` 36 pass (new limit and resend tests; each test's people now removed right after it); full pgTAP 4074 with only the 6 isolation checks waiting on shell's seed rows; Playwright 337, node, probes, known answer 16/0 all pass [measured].
