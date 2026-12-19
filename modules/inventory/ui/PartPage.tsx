@@ -16,6 +16,7 @@ import {
   loadStock,
   loadTimeZone,
   saveError,
+  useCanStock,
   useLoad,
   useMe,
   type Location,
@@ -95,6 +96,7 @@ export function PartPage() {
 function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
   const { part, locations } = data;
   const me = useMe();
+  const canStock = useCanStock();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<null | "receive" | "count" | "archive">(null);
   const [busy, setBusy] = useState(false);
@@ -127,7 +129,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
       setBusy(false);
     }
   };
-  const can = new Set(partActions({ archived: part.archived, canChange: me.canChange }));
+  const can = new Set(partActions({ archived: part.archived, canChange: me.canChange, canStock }));
 
   const onHand = (
     <div className="flex flex-col gap-6">

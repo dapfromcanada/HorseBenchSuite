@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, loadJobMoves, loadLocations, loadStock, saveError, useLoad, useMe, type Location } from "./data";
+import { db, loadJobMoves, loadLocations, loadStock, saveError, useCanStock, useLoad, useMe, type Location } from "./data";
 import { Cell, Note, SmallTable } from "./parts";
 import { checkQty, jobParts, jobPartsButtons, MESSAGES, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, type JobPart, type Part, OneAtATime } from "./rules";
 
@@ -33,7 +33,6 @@ export function JobPartsTab({
   jobId,
   jobNumber,
   status,
-  canChange,
   outOn,
   onChanged,
 }: {
@@ -41,7 +40,8 @@ export function JobPartsTab({
   jobNumber: number;
   /** The job's status: open, scheduled, checked_out, done, cancelled. */
   status: string;
-  /** Admin or office (jobs' useCanChange()). */
+  /** Admin or office (jobs' useCanChange()). Kept for jobs' call; the buttons now follow the
+   * stock permission (useCanStock, slice 5.1), which starts from the same answer. */
   canChange: boolean;
   /** Whose tablet the job is out on, else null: no buttons while out. */
   outOn: string | null;
@@ -55,6 +55,7 @@ export function JobPartsTab({
   const { state, reload, refresh } = useLoad(load, "JOB-PARTS", `Job ${jobNumber}`, "We couldn't find this job's parts.");
   const { layout } = useFrame();
   const [asking, setAsking] = useState<Asking>(null);
+  const canStock = useCanStock();
 
   if (state.status === "loading") {
     return (
@@ -74,7 +75,7 @@ export function JobPartsTab({
     );
   }
   const { parts, review, stock, locations } = state.data;
-  const can = jobPartsButtons(status, canChange, outOn !== null);
+  const can = jobPartsButtons(status, canStock, outOn !== null);
   const used = (p: JobPart) =>
     p.used ? `${qtyWords(p.used, p.unit)}${p.prices.length ? ` at $${p.prices.map(moneyWords).join(", $")}` : ""}` : "";
 

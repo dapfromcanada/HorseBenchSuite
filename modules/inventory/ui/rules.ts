@@ -42,10 +42,13 @@ const SENTENCES = [
 export const PRICE_MESSAGES = { adminOnly: "Only an admin can change this." } as const;
 /** The cost and price limit (migration 20261212200700_inventory_money_limit.sql, click-through E7). */
 export const LIMIT_MESSAGES = { moneyTooBig: "Enter an amount up to 999,999.99." } as const;
+/** Permissions (migration 20261219184400_inventory_permissions.sql, slice 5.1): an office person switched off. */
+export const PERMISSION_MESSAGES = { stockOff: "You can't change stock. Ask an admin to turn it on for you." } as const;
 
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
+    (Object.values(PERMISSION_MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
     (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
     SENTENCES.some((s) => s.test(m))
@@ -538,10 +541,14 @@ export function partFormLocked(canChange: boolean): boolean {
   return !canChange;
 }
 
-/** The Part page's buttons for the office (a tech gets none). An archived part offers only Bring back:
- * Edit, Count and Receive wait until it is back (Derek, DECISIONS 2026-12-18, X9). */
+/** The Part page's buttons. Archive, Bring back and Edit are the office's (canChange); Count and
+ * Receive follow the stock permission (canStock, slice 5.1; left out, canChange decides, as before).
+ * An archived part offers only Bring back: Edit, Count and Receive wait until it is back
+ * (Derek, DECISIONS 2026-12-18, X9). */
 export type PartAction = "bringBack" | "archive" | "edit" | "count" | "receive";
-export function partActions(p: { archived: boolean; canChange: boolean }): PartAction[] {
-  if (!p.canChange) return [];
-  return p.archived ? ["bringBack"] : ["archive", "edit", "count", "receive"];
+export function partActions(p: { archived: boolean; canChange: boolean; canStock?: boolean }): PartAction[] {
+  const stock = p.canStock ?? p.canChange;
+  if (p.archived) return p.canChange ? ["bringBack"] : [];
+  const out: PartAction[] = p.canChange ? ["archive", "edit"] : [];
+  return stock ? [...out, "count", "receive"] : out;
 }
