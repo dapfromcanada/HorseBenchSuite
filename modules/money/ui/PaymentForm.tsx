@@ -5,10 +5,10 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FORM_ID, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
 import type { AppError } from "@/lib/errors";
-import { loadInvoice, networkError, saveError, shopToday, db, useAskBeforeLeaving, useBusiness, useLoad, type InvoiceView } from "./data";
-import { NotReady } from "./parts";
+import { loadInvoice, networkError, saveError, shopToday, db, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type InvoiceView } from "./data";
+import { BlockedPage, NotReady } from "./parts";
 import { paths } from "./paths";
-import { centsText, dollars, FORM_WORDS, invoiceTitle, MESSAGES, METHODS, parseCents } from "./rules";
+import { centsText, dollars, FORM_WORDS, invoiceTitle, MESSAGES, METHODS, notFoundWords, parseCents, paymentBlocked } from "./rules";
 
 type Data = { invoice: InvoiceView; today: string };
 type Values = { amount: string; paid_on: string; method: string; note: string };
@@ -27,16 +27,21 @@ function check(v: Values): Errors {
 /**
  * Record payment (Form), on an approved invoice: amount (filled in with what's owing, so the
  * person sees it), the day it was paid (the shop's today, shown), how it was paid, a note. The
- * database refuses more than the balance with its own words (money_record_payment).
+ * database refuses more than the balance with its own words (money_record_payment). A draft's
+ * address shows "Approve the invoice before recording a payment." and no form (X9); a tech is
+ * told "Only the office can see invoices.".
  */
 export function PaymentForm() {
   const { invoiceId = "" } = useParams();
+  const isOffice = useIsOffice();
   const load = useCallback(async (): Promise<Data | null> => {
     const [invoice, today] = await Promise.all([loadInvoice(invoiceId), shopToday()]);
     return invoice ? { invoice, today } : null;
   }, [invoiceId]);
-  const { state, reload } = useLoad(load, "INVOICE-PAYMENT", "Record payment", "We couldn't find that invoice.");
+  const { state, reload } = useLoad(load, "INVOICE-PAYMENT", "Record payment", notFoundWords(isOffice, "We couldn't find that invoice."));
   if (state.status !== "ready") return <NotReady title="Record payment" testId="screen-invoice-payment" state={state} reload={() => void reload()} />;
+  const why = paymentBlocked(state.data.invoice.status);
+  if (why) return <BlockedPage title="Record payment" testId="screen-invoice-payment" invoiceId={state.data.invoice.id} words={why} />;
   return <PaymentFormView data={state.data} />;
 }
 

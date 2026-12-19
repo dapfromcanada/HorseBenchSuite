@@ -2,11 +2,11 @@ import { useCallback } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PageActions } from "@/components/app/PageActions";
 import { Button } from "@/components/ui/button";
-import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLines, useLoad, type Business, type InvoiceView, type LineRow, type Site } from "./data";
+import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLines, useIsOffice, useLoad, type Business, type InvoiceView, type LineRow, type Site } from "./data";
 import { FormPage } from "@/components/app/FormPage";
 import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { dollars, invoiceTitle, printBlocked } from "./rules";
+import { dollars, invoiceTitle, notFoundWords, printBlocked } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; business: Business | null; site: Site | null };
 
@@ -15,7 +15,8 @@ type Data = { invoice: InvoiceView; lines: LineRow[]; business: Business | null;
  * address, phone and tax number; the invoice number, issued and due days; the customer and site;
  * the lines and totals; paid and balance. "Print" opens the browser's print (or save as PDF);
  * the buttons don't print. A draft can't be printed (it has no number yet): the page says so
- * (printBlocked, exploratory pass E9) with a way back to the invoice.
+ * (printBlocked, exploratory pass E9) with a way back to the invoice. A tech is told "Only the
+ * office can see invoices." (X9).
  */
 export function PrintInvoice() {
   const { invoiceId = "" } = useParams();
@@ -27,7 +28,8 @@ export function PrintInvoice() {
     const [lines, business, site] = await Promise.all([loadLines(invoice.id), loadBusiness(), loadJobSite(invoice.job_id)]);
     return { invoice, lines, business, site };
   }, [invoiceId]);
-  const { state, reload } = useLoad(load, "INVOICE-PRINT", "Print", "We couldn't find that invoice.");
+  const isOffice = useIsOffice();
+  const { state, reload } = useLoad(load, "INVOICE-PRINT", "Print", notFoundWords(isOffice, "We couldn't find that invoice."));
   if (state.status !== "ready") return <NotReady title="Print" testId="screen-invoice-print" state={state} reload={() => void reload()} />;
   if ("blocked" in state.data) return <PrintBlocked blocked={state.data} />;
   return <PrintView data={state.data} />;

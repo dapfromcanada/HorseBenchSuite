@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.2.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase4-fixes, X1 to X3 commit (see "Changes")
+**Last verified against code:** money/phase4-words, X9 wording commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -77,14 +77,14 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 
 `ui/` (React), exported from `ui/index.tsx` as `MoneyRoutes` (shell mounts it at `/m/money/*`)
 and `JobInvoice` (jobs' Job page). Office only: a tech is told "Only the office can see
-invoices." and the database shows them nothing. Shared components only (GUI_Standards).
+invoices." on every invoice address (page, line, payment, print) and the database shows them nothing. Shared components only (GUI_Standards).
 
 | Screen | Path | What it does | Test id |
 | --- | --- | --- | --- |
 | Invoices (List) | `/m/money` | number, customer, job, issued, due, total, balance, badge (Draft/Approved/Paid/Overdue/Void); filter by status; search number or customer; drafts first | `screen-invoices` |
 | Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason). Approve is offered only to the office; the database decides | `screen-invoice` |
-| Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line` | `screen-invoice-line` |
-| Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment` | `screen-invoice-payment` |
+| Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line`. An approved invoice shows "An approved invoice can't be changed. Void it and make a new one." and Back to invoice, no form | `screen-invoice-line`, `invoice-blocked` |
+| Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment`. A draft shows "Approve the invoice before recording a payment." and Back to invoice, no form | `screen-invoice-payment`, `invoice-blocked` |
 | Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); a draft shows "This invoice is a draft. Approve it before printing." and Back to invoice | `screen-invoice-print`, `print-draft` |
 | Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; insert or update `money_settings` | `screen-money-settings` |
 | Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing for a tech | `job-invoice`, `make-invoice` |
@@ -136,3 +136,6 @@ new images; not run on this branch (routes not wired here).
   `tests/phase4.test.ts`; T9 `db/tests/tech.sql`): X1 no void with a payment, X2 no next number at or
   below the highest used, X3 no payment dated in the future. Screen shows the three refusals. Payment tests
   pass the shop's today. Test changes approved by Derek 2026-12-18
+- 2026-12-18: Phase 4 wording X9 (test `tests/phase4words.test.ts`): a draft's payment address and an
+  approved invoice's line addresses say why instead of showing the form (`BlockedPage`); a tech gets
+  "Only the office can see invoices." on the payment, print and line addresses too. No database change
