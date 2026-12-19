@@ -2369,6 +2369,22 @@ isOneToOne: false
 "ai_pick_problem":
 { Args: { "client_id": string,"job_id": string,"minutes": number,"start_time": string,"user_id": string,"work_on": string }; Returns: string
                            },
+"ai_require_approver":
+{ Args: { "books": boolean }; Returns: {
+              "client_id": string,
+"created_at": string,
+"email": string,
+"full_name": string,
+"id": string,
+"role": string,
+"status": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "users"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "ai_require_person":
 { Args: Record<PropertyKey, never>; Returns: {
               "client_id": string,
