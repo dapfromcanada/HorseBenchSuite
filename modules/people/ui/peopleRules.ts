@@ -302,7 +302,7 @@ export function holdersCell(role: string | null | undefined, count: number): str
 }
 export function holdersWords(role: string | null | undefined, count: number): string {
   if (canEdit(role)) return `${count} holding it (valid today)`;
-  return count > 0 ? "You hold it (valid today)" : "You don't hold it (valid today)";
+  return count > 0 ? "You hold it (valid today)" : "You don't hold it today";
 }
 
 /** People shown to someone: everyone for admin and office; a tech sees only themself. */
