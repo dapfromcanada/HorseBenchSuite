@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
-**Last verified against code:** the Phase 4 fix batch on `ai/phase4-fixes` (2026-12-18)
+**Last verified against code:** void invoices left out of money totals, on `ai/void-invoices` (2026-12-19)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -68,6 +68,7 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | Never past the allowance, even with many at once: right before each model call the service holds its worst cost (every byte sent as a token, plus the reply's max_tokens, at the model's price); this month's spend plus all held must fit, else the same allowance words and the question or press is logged 'over_allowance'. The hold is dropped as the log row is written, under one lock per business, in the one service process | `service/hbs_ai/budget.py` | `test_phase4_fixes.py` (18 at once, room for 3: exactly 3 answered, spend = the allowance) |
 | Speed limit: at most 10 model uses a minute per person (questions and Suggest techs presses together); the next: "You're asking too fast. Wait a minute, then try again." (not in the SPEC; approved by Derek 2026-12-18); no model call, nothing logged | `service/hbs_ai/budget.py` | `test_phase4_fixes.py` |
 | Money in answers is in dollars: columns ending `_cents` reach the model as `total` `,471.87`; the rows under "How I got this" stay as the query gave them | `service/hbs_ai/ask.py` (`money_as_dollars`) | `test_phase4_fixes.py` |
+| Invoice money counts approved invoices only: a void invoice never counts, a draft isn't billed yet. The fake's "What is the total of all invoices?" adds `where status = 'approved'` and names its column `approved_invoices_total_cents`, so "How I got this" shows what counts; the real model is told the same in its query rules and in the catalog's words for `money_invoice_v1` (migration `20261219090100`, words only, version stays 0.3.1) | `service/hbs_ai/fake_questions.py`, `models.py` (QUERY_RULES), `ai_catalog` | `test_void_invoices.py` (one void and one draft added for Grand River) |
 | Only real questions: "Type a question." / "Keep the question under 500 characters." | `agent_log_rules` trigger (and a check constraint) | `ai.sql` |
 | The log can't be edited: "The AI log can't be changed." (update or delete by anyone, our side too; any app add) | `agent_log_rules` trigger; no truncate for any API role | `ai.sql` |
 | Allowance written only by our side: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." | `ai_settings_rules` trigger | `ai.sql` |
@@ -137,6 +138,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-19: money totals in Ask count approved invoices only (click-through pass 3: the invoice total counted void invoice 2327, $248.60): fake query, the model's query rules, the catalog's words for money_invoice_v1 (migration `20261219090100_ai_approved_invoices_only.sql`); test `test_void_invoices.py` (5)
 - 2026-12-18: Phase 4 fix batch: X5 speed limit (10 a minute per person) and the allowance hold (`service/hbs_ai/budget.py`; no more going past the cap with many at once), X6 money in answers as dollars (`money_as_dollars`); tests `test_phase4_fixes.py` (12) and `db/tests/ai_suggest_refusals.sql` (33: T5 AI off, T6 another business, T7 the job cancelled, T11 seed rows in both shops)
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-12: slice (m): tables, functions, `ai_question_v1`, catalog, price, setup step; `ai.sql` (235 tests)
