@@ -142,3 +142,5 @@ begin
   return new;
 end
 $$;
+
+update public.module_versions set version = '0.6.0', updated_at = now() where module = 'people';

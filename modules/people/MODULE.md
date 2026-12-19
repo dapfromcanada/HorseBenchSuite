@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.5.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1); Phase 5 slice 5.1 step 2 in part: `certifications` permission, Permissions tab, Invite person (Person page actions waiting on foundation) · **Last verified against code:** people/slice-5-1-step2, 2026-12-19 commit (certifications permission, Permissions tab, Invite)
+**Version:** 0.6.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1); Phase 5 slice 5.1 step 2 in part: `certifications` permission, Permissions tab, Invite person (Person page actions waiting on foundation) · **Last verified against code:** people/slice-5-1-step2, 2026-12-19 commit (certifications permission, Permissions tab, Invite)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -22,7 +22,7 @@ all audited (`foundation_audit()`).
 | `person_certifications` | One person holding one kind | `id`; `client_id`; `user_id` → `users`; `kind_id` → `certification_kinds`; `issued_on` date; `expires_on` date (null = never); `note`; `created_at`, `updated_at`, `updated_by` (auth user, no foreign key; null for our side). `unique (user_id, kind_id)`; check `expires_on >= issued_on` |
 | `people_settings` | The business's setup choice | `id`; `client_id` (unique); `tracks_certifications` (false = "We don't track certifications"); `updated_at`, `updated_by` |
 
-Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.5.0` (0.2.0 in `20261212201200_people_own_only.sql`, 0.4.0 in `20261213120500_people_person_check.sql`, 0.5.0 in `20261216120300_people_no_self_certify.sql`).
+Also: `foundation_register_module('people', 'People', true, '{}')`, `module_versions` people `0.6.0` (0.2.0 in `20261212201200_people_own_only.sql`, 0.4.0 in `20261213120500_people_person_check.sql`, 0.5.0 in `20261216120300_people_no_self_certify.sql`, 0.6.0 in `20261219160500_people_certifications_permission.sql`).
 
 ## What it reads from other modules
 
@@ -125,8 +125,7 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 
 - No certificate photos, expiry reminders or timesheets (SPEC: later).
 - Person page actions (Change role, Turn off, Turn back on, Send invite again) aren't built yet: they wait on foundation (Open requests).
-- A tech switched on for `certifications` can add someone else's certification but can't change or remove it: the read rule stays own or office (SPEC). A tech can't open another person's page, so no screen offers it yet.
-- Version stays 0.5.0: `setup.sql` pins it, and existing tests don't change without Derek's OK.
+- A tech switched on for `certifications` can add someone else's certification but can't change or remove it: the read rule stays own or office (SPEC). A tech can't open another person's page, so no screen offers it yet. Accepted for now (overseer, 2026-12-19).
 - A tech who deletes or changes someone else's certification gets no message: the row is hidden from them, so nothing matches and nothing changes (overseer, 2026-12-13: fine for now, since a tech can't see the row to pick it).
 
 ## Changes
@@ -155,4 +154,5 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused
 - 2026-12-18: Phase 4 words (Derek, X9): no Add certification / Change / Delete on your own person page (except a solo shop's admin); a tech's Certification types column says "You hold it (valid today)" Yes/No instead of a count that looked shop-wide; `tests/own_page.test.ts`
 - 2026-12-19: Phase 5 slice 5.1 step 2, part 1 (Derek approved the slice): recording other people's certifications asks `foundation_caller_can('certifications')` (migration `20261219160500_people_certifications_permission.sql`, `permission.sql`); Person page tab "Permissions"; Invite person; the certification buttons follow the permission; `permissions.test.ts`. Person page actions wait on foundation
+- 2026-12-19: version 0.6.0 (overseer, under Derek's 30-day version rule); the new words approved
 - 2026-12-19: Phase 4 pass 3 words (overseer, under Derek's word-only rule): a tech's phone card for a type they don't hold says "You don't hold it today" (was "You don't hold it (valid today)"); the yes case and the desktop Yes/No are unchanged
