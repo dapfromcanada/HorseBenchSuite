@@ -1,11 +1,11 @@
 # MODULE: scheduling
 
-**Version:** 0.3.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.4.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
-schedule change ·
-**Last verified against code:** scheduling/phase4-fixes, 2026-12-18 (see the commit)
+schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule ·
+**Last verified against code:** scheduling/slice-5-1, 2026-12-19 (see the commit)
 **Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -32,7 +32,7 @@ unless that person is active and holds every certification the job type needs, v
 | `jobs_mark_recalled(job_id, reason)` | jobs | called by `scheduling_recall` (reason already trimmed) |
 | `jobs` table (row lock only, inside scheduling's own security definer functions) | jobs | lock the job so two saves queue; status read for done/cancelled |
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
-| `foundation_caller_is_office()`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: an active admin or office person (B7), and a person, not an agent (C2) |
+| `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
 | `SuggestTechs` (`@modules/ai/ui/SuggestTechs`, a screen piece, not the database) | ai | the "Suggest techs" panel under the Schedule list's search row (office view); its approvals go through `scheduling_assign` as the person. Needs ai/suggest-q merged first |
 
@@ -58,14 +58,14 @@ unless that person is active and holds every certification the job type needs, v
 | Active member of this business; another business's person never named | `scheduling_assign` | `certs.sql`, `rules.sql` |
 | Only open or scheduled jobs | `scheduling_assign` | `rules.sql` |
 | No past days, against `foundation_client_today()` (never `current_date`) | `scheduling_assign`; form `min` and check | `certs.sql` (time zone far from UTC), `rules.sql` |
-| Only admin / office change the schedule | the four writers (`auth.uid()`) | `rules.sql` |
+| Only a person with the 'schedule' permission assigns, moves, takes off and recalls (admin always; office and tech by switch, shop default, then built-in default: office on, tech off), before scheduling's own checks. Refused: an office person switched off "You can't change the schedule. Ask an admin to turn it on for you."; anyone else "Only an admin or office staff can change the schedule." (42501). Cancel stays on the office check (jobs' `jobs_cancel` needs 'jobs'). Screens follow it (`useMe`: `canChange`, `switchedOff`) | `scheduling_caller_can_change()` → `foundation_caller_can('schedule')`; `scheduling_caller_can_cancel()` → `foundation_caller_is_office()` | `rules.sql`, `permissions.sql` (both ways) |
 | Only this business's jobs: assign, move, take off, cancel and recall refuse another business's job with "This record belongs to another business." (42501), both ways, and change nothing | the five writers (job looked up with `client_id = me`) | `rules.sql`, `recall.sql`, `cross_business.sql` (real Other Shop and Grand River rows) |
 | A person, not an agent, changes the schedule: a token with the `hbs_agent` mark (top level or in `app_metadata`) gets "A person has to do this." (42501) on assign, move, unassign, cancel and recall, before any other check and before jobs is called. Reading stays allowed | `scheduling_caller_can_change()`, first thing in the four writers | `person_check.sql` |
 | Only through the functions: "Use Schedule to change the schedule." for any app user's insert / update / delete | trigger `scheduling_rules` | `rules.sql` |
 | Job and person in the row's business, our side included; one assignment per job | trigger; unique `job_id` | `rules.sql` |
 | All or nothing with jobs' mark functions | one transaction | `rules.sql` |
 | Out means frozen: move, take off, cancel refused while the job is out ("This job is out on Tom Kowalczyk's tablet. Recall it first.") | the three writers, before any other check | `recall.sql` |
-| Recall: admin / office only, job must be out, reason required; the job returns to scheduled with the same person and day; a later check-in is kept as needs review (jobs) | `scheduling_recall` | `recall.sql` |
+| Recall: 'schedule' permission only, job must be out, reason required; the job returns to scheduled with the same person and day; a later check-in is kept as needs review (jobs) | `scheduling_recall` | `recall.sql` |
 | Live problems after a cert or job type changes | view `problems`; `scheduling_check_assignment` | `certs.sql` |
 
 ## Screens
@@ -127,3 +127,10 @@ migration's).
   recall, take off, move and assign each refuse another business's job both ways, and that nothing
   changes. T12: jobs told its `marks.sql` stand-in can go (scheduling's view and functions have
   been there since Phase 1)
+- 2026-12-19: slice 5.1 step 3, 0.4.0: `scheduling_caller_can_change()` asks
+  `foundation_caller_can('schedule')` instead of `foundation_caller_is_office()` for assign, move, take off and recall; cancel keeps the office check through the new `scheduling_caller_can_cancel()` (migration
+  `20261219220000_scheduling_schedule_permission.sql`); the person check stays first. An office person switched off gets
+  "You can't change the schedule. Ask an admin to turn it on for you." (overseer-approved). With no
+  switches set, same people, same answers. The screens' `useMe().canChange` asks the same
+  permission (role default until it answers). Test `permissions.sql`: a tech with it on is allowed,
+  an office person with it off is refused and nothing changes, the shop default, back to default

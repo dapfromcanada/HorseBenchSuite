@@ -27,7 +27,7 @@ import {
   timeWords,
 } from "../ui/rules.ts";
 
-const MIGRATION = ["20261207400000_scheduling_phase1.sql", "20261209400000_scheduling_recall.sql", "20261217120000_scheduling_person_check.sql"]
+const MIGRATION = ["20261207400000_scheduling_phase1.sql", "20261209400000_scheduling_recall.sql", "20261217120000_scheduling_person_check.sql", "20261219220000_scheduling_schedule_permission.sql"]
   .map((f) => readFileSync(new URL(`../db/migrations/${f}`, import.meta.url), "utf8"))
   .join("\n");
 const sql = (m: string) => m.replaceAll("'", "''");
@@ -122,4 +122,10 @@ test("recall (Phase 2): the SPEC's words, the reason check, the Out badge", () =
 test("an agent's refusal (outside audit C2) is one of the database's messages", () => {
   assert.equal(MESSAGES.agent, "A person has to do this.");
   assert.ok(isDatabaseMessage("A person has to do this."));
+});
+
+test("slice 5.1: an office person switched off for 'schedule' gets the database's own sentence", () => {
+  assert.equal(MESSAGES.switchedOff, "You can't change the schedule. Ask an admin to turn it on for you.");
+  assert.ok(isDatabaseMessage(MESSAGES.switchedOff));
+  assert.equal(MESSAGES.changers, "Only an admin or office staff can change the schedule.");
 });

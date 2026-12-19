@@ -2976,6 +2976,9 @@ isOneToOne: false
 "scheduling_assign":
 { Args: { "expected_minutes"?: number,"job_id": string,"start_time"?: string,"user_id": string,"work_on": string }; Returns: string
                            },
+"scheduling_caller_can_cancel":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "scheduling_caller_can_change":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
