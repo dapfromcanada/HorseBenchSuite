@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import { CertificationForm } from "./CertificationForm";
 import { CertificationKindForm, Certifications } from "./Certifications";
+import { InvitePerson } from "./InvitePerson";
 import { PeopleList, PersonPage, TrainingMatrix } from "./PeopleScreens";
 
 /**
@@ -12,7 +13,8 @@ import { PeopleList, PersonPage, TrainingMatrix } from "./PeopleScreens";
  *   CERTIFICATIONS_ROUTE  "/m/people/certifications", the setup step's screen
  *
  *   /m/people                                   People (list)
- *   /m/people/person/:personId                  Person (their certifications)
+ *   /m/people/invite                            Invite person (admin)
+ *   /m/people/person/:personId                  Person (certifications, permissions, menu)
  *   /m/people/person/:personId/add              Certification form, add (admin, office)
  *   /m/people/person/:personId/certification/:certId   Certification form, change (admin, office)
  *   /m/people/certifications                    Certification types (+ "We don't track certifications")
@@ -23,6 +25,7 @@ export function PeopleRoutes() {
   return (
     <Routes>
       <Route index element={<PeopleList />} />
+      <Route path="invite" element={<InvitePerson />} />
       <Route path="person/:personId" element={<PersonPage />} />
       <Route path="person/:personId/add" element={<CertificationForm />} />
       <Route path="person/:personId/certification/:certId" element={<CertificationForm />} />
@@ -37,4 +40,5 @@ export function PeopleRoutes() {
 export { CERTIFICATIONS_ROUTE, PEOPLE_BASE } from "./paths";
 export { PeopleList, PersonPage, TrainingMatrix } from "./PeopleScreens";
 export { CertificationForm } from "./CertificationForm";
+export { InvitePerson } from "./InvitePerson";
 export { Certifications, CertificationKindForm } from "./Certifications";

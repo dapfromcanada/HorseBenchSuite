@@ -1,5 +1,6 @@
 import { currentClient } from "@/lib/supabase";
 import { isDatabaseMessage, isMenuMessage, type MenuRow } from "./peopleRules";
+import { inviteAnswerWords, isPermissionMessage, type InviteInput, type PermRow } from "./permissionsRules";
 
 /**
  * People's reads and writes. Everything goes through the row rules, so only the signed-in
@@ -24,6 +25,8 @@ export type Matrix = {
   certs: Cert[];
   /** null = not chosen yet; false = "We don't track certifications". */
   tracks: boolean | null;
+  /** May the signed-in person record other people's certifications (foundation_caller_can). */
+  certsOn: boolean;
 };
 
 /** A database refusal with one of people's own messages, or null for anything else. */
@@ -61,14 +64,15 @@ const CERT_COLUMNS = "id, user_id, kind_id, issued_on, expires_on, note";
 /** Everything the people screens show, in one go. */
 export async function loadMatrix(): Promise<Matrix> {
   const c = client();
-  const [biz, people, kinds, certs, settings] = await Promise.all([
+  const [biz, people, kinds, certs, settings, certsOn] = await Promise.all([
     c.from("foundation_client_v1").select("time_zone").maybeSingle(),
     c.from("foundation_user_v1").select("id, full_name, role, status").order("full_name"),
     c.from("certification_kinds").select(KIND_COLUMNS).order("name"),
     c.from("person_certifications").select(CERT_COLUMNS),
     c.from("people_settings").select("tracks_certifications").maybeSingle(),
+    c.rpc("foundation_caller_can", { permission: "certifications" }),
   ]);
-  for (const r of [biz, people, kinds, certs, settings]) if (r.error) throw r.error;
+  for (const r of [biz, people, kinds, certs, settings, certsOn]) if (r.error) throw r.error;
   if (!biz.data) throw new Error("no business");
   return {
     timeZone: (biz.data as { time_zone: string }).time_zone,
@@ -81,6 +85,7 @@ export async function loadMatrix(): Promise<Matrix> {
     kinds: ((kinds.data ?? []) as KindRow[]).map(toKind),
     certs: ((certs.data ?? []) as CertRow[]).map(toCert),
     tracks: settings.data ? (settings.data as { tracks_certifications: boolean }).tracks_certifications : null,
+    certsOn: certsOn.data === true,
   };
 }
 
@@ -205,4 +210,70 @@ export async function setTracks(tracks: boolean): Promise<boolean> {
   check(error);
   if (!data) throw new Error("no row");
   return (data as { tracks_certifications: boolean }).tracks_certifications;
+}
+
+// ------------------------------------------------------------------------- permissions per person
+// Foundation's functions (Phase 5 slice 5.1): the person, admin and office read; only an admin
+// changes; same business only. A refusal comes back with foundation's own sentence, as Refused.
+
+function checkPermission(e: { message: string } | null): void {
+  if (!e) return;
+  if (isPermissionMessage(e.message)) throw new Refused(e.message);
+  throw new Error(e.message);
+}
+
+type PermDbRow = {
+  permission: string;
+  label: string;
+  role_default: boolean;
+  choice: boolean | null;
+  allowed: boolean;
+  changeable: boolean;
+  reason: string | null;
+};
+
+/** One row per permission, in foundation's order. */
+export async function loadPermissions(userId: string): Promise<PermRow[]> {
+  const { data, error } = await client().rpc("foundation_person_permissions", { user_id: userId });
+  checkPermission(error);
+  return ((data ?? []) as PermDbRow[]).map((r) => ({
+    permission: r.permission,
+    label: r.label,
+    roleDefault: r.role_default,
+    choice: r.choice,
+    allowed: r.allowed,
+    changeable: r.changeable,
+    reason: r.reason,
+  }));
+}
+
+/** On, off, or null ("use the default"). */
+export async function setPermission(userId: string, permission: string, isOn: boolean | null): Promise<void> {
+  const { error } = await client().rpc("foundation_set_person_permission", { user_id: userId, permission, is_on: isOn });
+  checkPermission(error);
+}
+
+// --------------------------------------------------------------------------------- invite person
+
+/**
+ * Foundation's invite-user Edge Function, with the signed-in person's token (supabase-js adds it).
+ * Its refusals (admin only, the plan's people limit, an email that can't be invited, a failed step)
+ * come back as Refused with its own sentence; anything else throws for "can't reach".
+ */
+export async function invitePerson(input: InviteInput): Promise<string> {
+  const { data, error } = await client().functions.invoke("invite-user", {
+    body: { full_name: input.fullName.trim(), email: input.email.trim(), role: input.role },
+  });
+  let status = 200;
+  let body: unknown = data;
+  if (error) {
+    const res = (error as { context?: unknown }).context;
+    if (!(res instanceof Response)) throw new Error(error.message);
+    status = res.status;
+    body = await res.json().catch(() => null);
+  }
+  const answer = inviteAnswerWords(status, body, input.fullName.trim());
+  if (answer.ok) return answer.words;
+  if (answer.refused) throw new Refused(answer.words);
+  throw new Error(`invite-user ${status}`);
 }
