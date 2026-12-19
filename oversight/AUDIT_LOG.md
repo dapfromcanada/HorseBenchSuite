@@ -860,3 +860,10 @@ certification and scheduling block refused. Counts: allowed wrongly 3, bug 8, wo
   lost on a menu click with no question (foundation/shell); service-worker console error (minor).
 - **X9** 9 wording findings, 17 manual fixes (with the real words): to Derek / the manual.
 - Not covered: "Copied." message, template download, Overdue badge (no overdue seed), a real reset email.
+
+### Fixed 2026-12-18 (merged into main, checked by the overseer's full runs 33, 34, 36)
+- X1 to X3 blocked in the database (money a1e24d2); X4, X7 (shell 0581719); X5, X6 (ai baa3751, overseer probe 4/0); X8 photo (run_all uploads seed photos) and Business details warning (foundation e5b3f7b); X8 console message is the built-in browser refusing service workers (harmless, README).
+- T1, T3 (shell); T4, T11 (foundation and ai); T5 to T7 (ai); T8 (jobs, scheduling); T9 (money). X9 wording 5 (jobs c87bd63).
+- Open: X9 wording 1 to 4 and 6 to 9 (inventory, money, people, shell); T2 and T12 and money's version bump (Derek); T10 (Playwright for the allowance and expired cert on Mark done) [inference: shell's T10 tests were in its tests-first commit; confirm]; T13 to T17.
+- New follow-up: the browser's back and forward buttons don't ask about unsaved changes, and the forms in customers, jobs, money, inventory, people and scheduling have the same gap (foundation, 2026-12-18).
+- Known limit: the AI allowance hold works within one AI service process; run one copy at go-live.
