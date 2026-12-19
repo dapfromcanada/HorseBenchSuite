@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage } from "./rules";
+import { isDatabaseMessage, roleCanBill } from "./rules";
 
 /**
  * Reading money's views and tables from the screens, and other modules through their views
@@ -92,6 +92,34 @@ export function useIsOffice(): boolean {
   const { state } = useSession();
   const role = state.status === "signed-in" ? state.me.role : null;
   return role === "owner" || role === "office";
+}
+
+/**
+ * May the signed-in person work on invoices? foundation_caller_can('billing') (slice 5.1). Starts
+ * from the role's built-in default and keeps it if the database can't be asked (offline): the
+ * database checks every change again.
+ */
+export function useCanBill(): boolean {
+  const { state } = useSession();
+  const role = state.status === "signed-in" ? state.me.role : null;
+  const userId = state.status === "signed-in" ? state.me.userId : null;
+  const [can, setCan] = useState<{ userId: string; can: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    void (async () => {
+      try {
+        const { data, error } = await db().rpc("foundation_caller_can", { permission: "billing" });
+        if (live && !error) setCan({ userId, can: data === true });
+      } catch {
+        // keep the role's default
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  return can && can.userId === userId ? can.can : roleCanBill(role);
 }
 
 export function useBusiness(): string | null {

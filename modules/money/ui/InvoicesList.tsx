@@ -5,21 +5,22 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components/app/ListPage";
 import { SearchRow } from "@/components/app/SearchRow";
 import { Button } from "@/components/ui/button";
-import { dateWords, db, INVOICE_COLUMNS, must, useIsOffice, useLoad, type InvoiceView } from "./data";
+import { dateWords, db, INVOICE_COLUMNS, must, useCanBill, useIsOffice, useLoad, type InvoiceView } from "./data";
 import { InvoiceBadge, Note } from "./parts";
 import { paths } from "./paths";
-import { dollars, invoiceTitle, matchesSearch, shownStatus, STATUS_BADGE, type ShownStatus } from "./rules";
+import { dollars, invoiceTitle, matchesSearch, refusalWords, shownStatus, STATUS_BADGE, type ShownStatus } from "./rules";
 
 const SCREEN = "Invoices";
 
 /**
  * Invoices (SPEC "Screens": List page). Number, status badge, customer, job, issued, due, total,
  * balance; drafts first, then newest number first. Search by number or customer; filter by status
- * (Draft, Approved, Paid, Overdue, Void). Office only: a tech is told so (the database shows them
- * nothing anyway). No main button: an invoice is made from a done job ("Make invoice" on the Job
- * page). "Money settings" opens the settings form.
+ * (Draft, Approved, Paid, Overdue, Void). Billing only (slice 5.1, useCanBill): anyone else is told
+ * why (refusalWords; the database shows them nothing anyway). No main button: an invoice is made from
+ * a done job ("Make invoice" on the Job page). "Money settings" opens the settings form (office only).
  */
 export function InvoicesList() {
+  const canBill = useCanBill();
   const isOffice = useIsOffice();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -36,15 +37,15 @@ export function InvoicesList() {
     return state.data.filter((r) => (!status || shownStatus(r) === status) && matchesSearch(r, search));
   }, [state, search, status]);
 
-  if (!isOffice) {
-    return <ListPage title={SCREEN} testId="screen-invoices" table={null} cards={null} empty={<Note>{"Only the office can see invoices."}</Note>} />;
+  if (!canBill) {
+    return <ListPage title={SCREEN} testId="screen-invoices" table={null} cards={null} empty={<Note>{refusalWords(isOffice)}</Note>} />;
   }
 
-  const actions = (
+  const actions = isOffice ? (
     <Button data-testid="go-money-settings" onClick={() => void navigate(paths.settings)}>
       Money settings
     </Button>
-  );
+  ) : null;
 
   if (state.status !== "ready") {
     return (

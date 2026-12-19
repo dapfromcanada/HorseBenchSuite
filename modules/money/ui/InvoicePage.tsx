@@ -19,6 +19,7 @@ import {
   networkError,
   saveError,
   useBusiness,
+  useCanBill,
   useIsOffice,
   useLoad,
   type Business,
@@ -29,7 +30,7 @@ import {
 } from "./data";
 import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { canVoid, dollars, invoiceTitle, METHODS } from "./rules";
+import { canVoid, dollars, invoiceTitle, METHODS, notFoundWords } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; payments: PaymentRow[]; business: Business | null; site: Site | null };
 type Asking = null | "approve" | "void" | "delete" | { remove: LineRow };
@@ -40,17 +41,19 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  * Invoice (SPEC "Screens": Detail page). Title "Invoice 2326" (a draft: "Draft invoice") with its
  * badge; side panel: the business, the customer and site, the job (linked), issued, due, total,
  * paid, balance. Tabs: Lines (with subtotal, tax, total) and Payments.
- * Buttons for the office, by status:
+ * Buttons for someone with billing (slice 5.1, useCanBill), by status:
  *   draft:    Delete draft (asks), Add line, Approve (asks with the SPEC's words; money_approve
  *             gives the next number). Each line: Change, Remove (asks).
  *   approved: Void (asks for a reason; only with no payment on it, pass 3), Print, Record payment (while something is owed).
  *   void:     Print.
- * A tech is told "Only the office can see invoices." (the database shows them nothing).
- * Approve is shown only to the office: the only people the database lets approve (a person, never
- * an agent or our side's scripts; agents never use these screens).
+ * Anyone else is told why (refusalWords: "Only the office can see invoices.", or for an office
+ * person switched off "You can't work on invoices. Ask an admin to turn it on for you."); the database
+ * shows them nothing. Approve is shown only with billing: the only people the database lets approve
+ * (a person, never an agent or our side's scripts; agents never use these screens).
  */
 export function InvoicePage() {
   const { invoiceId = "" } = useParams();
+  const canBill = useCanBill();
   const isOffice = useIsOffice();
   const load = useCallback(async (): Promise<Data | null> => {
     const invoice = await loadInvoice(invoiceId);
@@ -63,14 +66,14 @@ export function InvoicePage() {
     ]);
     return { invoice, lines, payments: (must(payments) ?? []) as PaymentRow[], business, site };
   }, [invoiceId]);
-  const { state, reload } = useLoad(load, "INVOICE-PAGE", "Invoice", isOffice ? "We couldn't find that invoice." : "Only the office can see invoices.");
+  const { state, reload } = useLoad(load, "INVOICE-PAGE", "Invoice", notFoundWords(canBill, "We couldn't find that invoice.", isOffice));
   if (state.status !== "ready") return <NotReady title="Invoice" testId="screen-invoice" state={state} reload={() => void reload()} />;
   return <InvoiceViewPage data={state.data} reload={() => void reload()} />;
 }
 
 function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
   const { invoice, lines, payments, business, site } = data;
-  const isOffice = useIsOffice();
+  const canBill = useCanBill();
   const businessName = useBusiness();
   const navigate = useNavigate();
   const [asking, setAsking] = useState<Asking>(null);
@@ -120,7 +123,7 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
       () => void navigate(invoice.job_id ? paths.job(invoice.job_id) : paths.invoices),
     );
 
-  const actions = !isOffice ? null : draft ? (
+  const actions = !canBill ? null : draft ? (
     <>
       <Button variant="neutral" onClick={() => ask("delete")}>
         Delete draft
@@ -155,7 +158,7 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
   );
 
   const lineActions =
-    isOffice && draft
+    canBill && draft
       ? (l: LineRow) => (
           <span className="flex flex-wrap justify-end gap-2">
             <Button variant="neutral" onClick={() => void navigate(paths.line(invoice.id, l.id))}>
