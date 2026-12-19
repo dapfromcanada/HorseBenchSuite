@@ -100,16 +100,19 @@ select pg_temp.expect_refused('payment on a draft', $q$select public.money_recor
 select pg_temp.expect_rows('approve gives 2326', $q$select public.money_approve((select v::uuid from kv where name='inv1'))$q$, 2326);
 select pg_temp.expect_refused('approved invoice is locked', $q$select public.money_add_line((select v::uuid from kv where name='inv1'),'other','probe',1,100,null)$q$);
 select pg_temp.expect_refused('approve twice', $q$select public.money_approve((select v::uuid from kv where name='inv1'))$q$);
-select pg_temp.expect_refused('pay more than owing', $q$select public.money_record_payment((select v::uuid from kv where name='inv1'),(select total_cents+1 from public.money_invoices where id=(select v::uuid from kv where name='inv1'))::int,current_date,'cash',null)$q$);
-select public.money_record_payment((select v::uuid from kv where name='inv1'),100,current_date,'cash','probe');
-select pg_temp.expect_rows('balance down by the payment', $q$select (select total_cents from public.money_invoices where id=(select v::uuid from kv where name='inv1')) - (select balance_cents from public.money_invoice_v1 where id=(select v::uuid from kv where name='inv1'))$q$, 100);
+select pg_temp.expect_refused('pay more than owing', $q$select public.money_record_payment((select v::uuid from kv where name='inv1'),(select total_cents+1 from public.money_invoices where id=(select v::uuid from kv where name='inv1'))::int,public.foundation_client_today(),'cash',null)$q$);
 select pg_temp.expect_refused('void with no reason', $q$select public.money_void((select v::uuid from kv where name='inv1'), '  ')$q$);
 select public.money_void((select v::uuid from kv where name='inv1'), 'probe void');
 insert into kv values ('inv1b', public.money_draft_from_job((select done1 from k))::text);
 select pg_temp.expect_rows('after a void the job can be invoiced again; next number is 2327, 2326 not reused', $q$select public.money_approve((select v::uuid from kv where name='inv1b'))$q$, 2327);
+select public.money_record_payment((select v::uuid from kv where name='inv1b'),100,public.foundation_client_today(),'cash','probe');
+select pg_temp.expect_rows('balance down by the payment', $q$select (select total_cents from public.money_invoices where id=(select v::uuid from kv where name='inv1b')) - (select balance_cents from public.money_invoice_v1 where id=(select v::uuid from kv where name='inv1b'))$q$, 100);
+select pg_temp.expect_refused('void a paid invoice (X1, Derek 2026-12-18)', $q$select public.money_void((select v::uuid from kv where name='inv1b'), 'probe void paid')$q$);
+select pg_temp.expect_rows('paid invoice still approved after the refused void', $q$select count(*) from public.money_invoices where id=(select v::uuid from kv where name='inv1b') and status<>'void'$q$, 1);
+select pg_temp.expect_refused('payment dated tomorrow (X3, Derek 2026-12-18)', $q$select public.money_record_payment((select v::uuid from kv where name='inv1b'),1,public.foundation_client_today()+1,'cash',null)$q$);
 insert into kv values ('inv2', public.money_draft_from_job((select done2 from k))::text);
 insert into kv values ('inv3', public.money_draft_from_job((select done3 from k))::text);
-select pg_temp.expect_refused('direct delete of a payment', $q$delete from public.money_payments where invoice_id=(select v::uuid from kv where name='inv1') returning 1$q$);
+select pg_temp.expect_refused('direct delete of a payment', $q$delete from public.money_payments where invoice_id=(select v::uuid from kv where name='inv1b') returning 1$q$);
 reset role;
 
 -- ---- Tom, tech ----
