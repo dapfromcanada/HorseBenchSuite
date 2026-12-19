@@ -20,6 +20,7 @@ import {
   type Details,
   type FieldName,
 } from "./businessDetailsRules";
+import { useAskBeforeLeaving } from "./leaveGuard";
 
 const SCREEN = "Business details";
 export const ADMIN_ONLY = "Only an admin can change business details. Ask your admin.";
@@ -81,13 +82,9 @@ export function BusinessDetails({ onSaved }: { onSaved?: () => void }) {
   }, [isAdmin, load]);
 
   // §10: leaving with unsaved changes asks first (closing or reloading the tab).
+  // A menu link in the app asks too (audit X8), not only closing or reloading the tab.
   const dirty = loaded.status === "ready" && !sameDetails(form, saved);
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  useAskBeforeLeaving(dirty && !busy);
 
   if (!isAdmin) {
     return (
