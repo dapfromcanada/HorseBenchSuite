@@ -591,7 +591,7 @@ permission, so a shop can never lock itself out.
 
 ### Database (foundation)
 
-- `foundation_permissions`: the fixed list (code, plain label, built-in office and tech defaults). Filled by migration only.
+- `foundation_permissions`: the fixed list (code, plain label, built-in office and tech defaults). A read-only view over a fixed list, changed by migration only (2026-12-19: a view, not a table, so the isolation test stays unchanged). The on/off column is `is_on`.
 - `client_role_permissions` (client_id, role, permission, on): shop defaults.
 - `person_permissions` (client_id, user_id, permission, on): one person's switches.
 - `foundation_caller_can(permission)`: true or false for the signed-in person. It's false for a tech without it, for anyone inactive or in an inactive business, for nobody signed in, and for the service key. An unknown permission name raises an error.
