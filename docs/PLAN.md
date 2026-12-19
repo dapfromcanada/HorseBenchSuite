@@ -13,7 +13,8 @@ A snapshot is in `F:\Business Plan`. This file holds only the build order.
 | 2. Field | Offline tablet work orders (PWA): check-out, offline work, check-in, recall | A job done fully offline syncs correctly |
 | 3. Stock and money | `inventory`, then `money` (or QuickBooks/Xero sync) | Parts and invoices flow from a finished job |
 | 4. AI | AI reports, agents with approvals, metering | Agents propose and a person approves, all logged |
-| 5. Add-ons | `manuals`, `stations`, `manufacturing` | Each add-on's own known-answer test passes |
+| 5. Quotes, work orders, roles (Derek, 2026-12-19) | Quotes (one line, T&M, full) -> job -> work orders (ours, vendor, client; supervisor and crew); vendors, permits, documents, change orders; deposit, progress and final invoices; quoted versus actual; roles with admin on/off switches. Planning items and certifications warn, never block | The known-answer test runs quote -> job -> work orders -> deposit -> progress -> final on the fake shop, and the isolation test covers every new table |
+| 6. Add-ons | `manuals`, `stations`, `manufacturing` (moved from Phase 5 by Derek, 2026-12-19) | Each add-on's own known-answer test passes |
 | How-to manual (Derek, 2026-12-17) | First an **AI manual**: plain step-by-step instructions for using HorseBenchSuite, written for an AI to follow. The click-through tester follows it exactly, starting with the Phase 4 pass; where it gets stuck, the manual or the app is fixed. **At the very end**, once the AI manual passes, the **human manual** (friendly, with screenshots, Grade 9) is made from it. Separate from the `manuals` add-on, which stores each shop's equipment manuals | The click-through tester completes every task in the AI manual with no stuck steps; then the human manual is approved by Derek |
 | Go live (before the first real client; can start any time after Phase 3) | Hosting; daily backups and a tested restore; monitoring and alerts; tag the first release and freeze its migrations (a commit check refuses editing a released migration, a timestamp that isn't a real `YYYYMMDDHHMMSS` time, or one older than the newest); an upgrade test that runs the new migrations on a copy of the released database (`CONTRACTS.md` section 2) | A restore from last night's backup and an upgrade from the released database both pass on a copy, and a real client's data never sits on the fake shop's machine |
 
@@ -93,3 +94,18 @@ Phase 4, part 2 (approved by Derek 2026-12-17; spec: "Phase 4, part 2" at the en
 | (r) | Schedule's "Suggest techs" panel with Approve and Skip; seed (a planted note); known-answer step | scheduling (screen), ai, shell | screenshots approved by Derek; known answer all real |
 
 Go-live row added 2026-12-10 (Derek, outside audit B6): migrations are only safe while every database is rebuilt from zero; before the first hosted client they need a release, a freeze and an upgrade test.
+
+## Phase 5 build order (approved by Derek 2026-12-19, with `oversight/PHASE5_PROPOSAL_2026-12-19.md`)
+
+Each slice gets its spec approved by Derek first, then build, the full suite, a merge and
+`oversight/STATUS.md` updated.
+
+| Slice | What | Who |
+| --- | --- | --- |
+| 5.1 | Roles and switches: a fixed permission list, shop defaults per role, a per-person override, `foundation_caller_can`; the Person page's Permissions tab and the invite screens; each module swaps "is office?" for "can do X?", one module per commit | foundation, people, then each module; shell |
+| 5.2 | Work orders: each existing job gets one work order; a supervisor and crew per work order; required certifications per work order, checked across the crew, as a warning | jobs, scheduling; foundation (isolation); shell |
+| 5.3 | Field: the tablet takes out a work order; time per person if tracking is on; parts per work order | jobs, inventory, shell |
+| 5.4 | Vendor and client work orders, vendors, permits, documents, waits-for, warnings | jobs, customers (vendors), shell |
+| 5.5 | Quotes -> job with draft work orders; change orders | money, jobs, shell |
+| 5.6 | Billing: deposit, progress, final minus billed, vendor cost choice, quoted versus actual | money, shell |
+| 5.7 | A "to buy" list per work order | inventory, shell |

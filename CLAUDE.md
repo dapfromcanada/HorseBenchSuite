@@ -6,8 +6,12 @@ builds, tests and reports.
 
 **The two worst bugs this product can have:**
 1. One client seeing another client's data.
-2. Work let through that should have been blocked (an uncertified person, a failed check).
+2. Work let through that should have been blocked (a person without permission, a failed check),
+   or a warning that should have shown and didn't.
 When in doubt, block and say why. A wrong "OK" is worse than an error.
+Planning items and certifications **warn, never block** (Derek, 2026-12-19, Phase 5 proposal):
+a work order states the certifications it needs, and the app warns when nobody on the crew holds
+one. Until Phase 5 slice 5.2 is built, today's certification block stays as it is.
 
 ---
 
