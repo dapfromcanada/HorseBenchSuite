@@ -13,7 +13,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { deleteCert, Refused, type Cert, type Person } from "./data";
 import { PersonMenu } from "./PersonMenu";
-import { canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
+import { canChangeCertsOf, canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
 
@@ -167,8 +167,10 @@ export function PersonPage() {
       setBusy(false);
     }
   };
+  // Admin and office, but not on their own page (the database refuses it), except a solo admin.
+  const changer = canChangeCertsOf(me, person.id, loaded.m.people);
   const rowButtons = (c: Cert) =>
-    editor ? (
+    changer ? (
       <span className="inline-flex flex-wrap justify-end gap-3">
         <Button variant="neutral" onClick={() => void navigate(paths.changeCert(person.id, c.id))}>
           Change
@@ -200,7 +202,11 @@ export function PersonPage() {
   const list =
     certs.length === 0 ? (
       <FormMessage>
-        {editor ? `${person.fullName} holds no certifications yet. Add the first one.` : "You hold no certifications yet."}
+        {changer
+          ? `${person.fullName} holds no certifications yet. Add the first one.`
+          : editor
+            ? `${person.fullName} holds no certifications yet.`
+            : "You hold no certifications yet."}
       </FormMessage>
     ) : layout === "touch" ? (
       <ListCards>
@@ -219,7 +225,7 @@ export function PersonPage() {
         })}
       </ListCards>
     ) : (
-      <ListTable head={editor ? ["Certification", "Status", "Issued", "Expires", ""] : ["Certification", "Status", "Issued", "Expires"]}>
+      <ListTable head={changer ? ["Certification", "Status", "Issued", "Expires", ""] : ["Certification", "Status", "Issued", "Expires"]}>
         {certs.map((c) => {
           const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
           return (
@@ -230,7 +236,7 @@ export function PersonPage() {
               </ListCell>
               <ListCell>{showDay(c.issuedOn)}</ListCell>
               <ListCell>{expires(c)}</ListCell>
-              {editor ? <ListCell className="text-right">{rowButtons(c)}</ListCell> : null}
+              {changer ? <ListCell className="text-right">{rowButtons(c)}</ListCell> : null}
             </tr>
           );
         })}
@@ -244,7 +250,7 @@ export function PersonPage() {
         badge={<StatusBadge tone={pb.tone} label={pb.label} testId="person-status" />}
         testId="screen-person"
         actions={
-          editor ? (
+          changer ? (
             <Button variant="main" onClick={() => void navigate(paths.addCert(person.id))}>
               Add certification
             </Button>

@@ -271,6 +271,40 @@ export function canEdit(role: string | undefined | null): boolean {
   return role === "owner" || role === "office";
 }
 
+/**
+ * Whether the screens offer Add certification / Change / Delete on a person's page. Admin and
+ * office, but not on their own page: the database refuses that ("You can't enter your own
+ * certification..."), except for an admin who is the only active person in the business (migration
+ * 20261216120300_people_no_self_certify.sql). Derek, 2026-12-18 (X9): don't show buttons that
+ * always fail.
+ */
+export function canChangeCertsOf(
+  me: { role: string; userId: string } | null | undefined,
+  personId: string,
+  people: ReadonlyArray<{ id: string; role: string; status: string }>,
+): boolean {
+  if (!me || !canEdit(me.role)) return false;
+  if (me.userId !== personId) return true;
+  return me.role === "owner" && people.filter((p) => p.status === "active").length === 1;
+}
+
+/**
+ * Certification types' holder column. Admin and office read everyone's certifications, so they
+ * see the shop's count. A tech reads only their own (C3), so a count would look shop-wide but
+ * only ever be 0 or 1: they see whether they hold it (Derek, 2026-12-18, X9).
+ */
+export function holdersHead(role: string | null | undefined): string {
+  return canEdit(role) ? "People holding it (valid today)" : "You hold it (valid today)";
+}
+export function holdersCell(role: string | null | undefined, count: number): string {
+  if (canEdit(role)) return String(count);
+  return count > 0 ? "Yes" : "No";
+}
+export function holdersWords(role: string | null | undefined, count: number): string {
+  if (canEdit(role)) return `${count} holding it (valid today)`;
+  return count > 0 ? "You hold it (valid today)" : "You don't hold it (valid today)";
+}
+
 /** People shown to someone: everyone for admin and office; a tech sees only themself. */
 export function visiblePeople<T extends { id: string }>(people: readonly T[], role: string, myId: string): T[] {
   return canEdit(role) ? [...people] : people.filter((p) => p.id === myId);
