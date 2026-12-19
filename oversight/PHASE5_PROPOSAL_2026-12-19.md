@@ -40,7 +40,7 @@ Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" 
 | people | Person page: Permissions tab (role defaults shown, admin flips switches). Invite person, change role, turn off, send again (review topic 4) |
 | money | Quotes and quote lines (set price, T&M rate, or grouped lines); quote approval; change orders; deposit; progress and final invoices; how each outside cost is billed (at cost, markup, customer pays); quoted versus actual |
 | jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, vendor and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on. **Permits** on a job, tied to the work orders that need them: kind, issued by, number, cost, status (needed, applied, approved), valid dates, document |
-| scheduling | People assigned to a work order (more than one); the certification check moves from the job to the work order; viewers who aren't assigned |
+| scheduling | A supervisor and crew per work order; the certification check moves to the work order, across the crew, as a warning; viewers who aren't assigned |
 | inventory | Parts held and used per work order, pulled and returned by the people assigned (with the parts switch); a simple "to buy" list per work order (requested, ordered, received). Full purchase orders later |
 | customers (owner to confirm) | **Vendors**, their own table (not mixed with customers): name, kind (contractor, supplier, rental, engineer), contacts, address, account number, payment terms, notes, active; Work orders, vendor quotes, parts orders and vendor bills point to a vendor |
 | ai | Suggest techs per work order; Ask reads the new views |
@@ -55,8 +55,10 @@ show on the work order, the job and the schedule until they are cleared.
 
 ## Certifications warn too (Derek, 2026-12-19)
 
-Each work order states the certifications and licences it needs. If a person on it doesn't hold
-one, or it has expired, the app **warns and does not block** ("the work order should state what
+Each work order has a **supervisor** (runs it, takes it out on the tablet, signs it off; needs
+no certifications) and a **crew**. It states the certifications and licences it needs, checked
+**across the crew**: the app warns only when **nobody on the crew** holds a needed one (or every
+holder's has expired), and it **warns and does not block** ("the work order should state what
 certs and licenses are required but not blocked"). The warning shows on the work order, the
 schedule and the tablet, and the record keeps who scheduled whom. **This changes a Phase 1
 rule:** today scheduling refuses a person without the certification, and many tests check that.
