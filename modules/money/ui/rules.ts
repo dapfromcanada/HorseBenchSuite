@@ -22,6 +22,8 @@ export const MESSAGES = {
   approveFirst: "Approve the invoice before recording a payment.",
   throughPage: "Invoices are changed only through the invoice page.",
   settingsKept: "Money settings can't be removed. Change them instead.",
+  paidNoVoid: "This invoice has a payment on it, so it can't be voided.",
+  futurePayment: "The payment date can't be in the future.",
 } as const;
 
 export function isDatabaseMessage(m: string): boolean {
@@ -30,7 +32,8 @@ export function isDatabaseMessage(m: string): boolean {
     /^Job \d+ isn't done yet\.$/.test(m) ||
     /^Job \d+ already has invoice \d+\.$/.test(m) ||
     /^Job \d+ already has a draft invoice\.$/.test(m) ||
-    /^That's more than the \$[\d,]+\.\d\d still owing\.$/.test(m)
+    /^That's more than the \$[\d,]+\.\d\d still owing\.$/.test(m) ||
+    /^Invoice numbers already go up to (\d+)\. Choose a number above \1\.$/.test(m)
   );
 }
 

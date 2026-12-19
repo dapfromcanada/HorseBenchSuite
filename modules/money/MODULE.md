@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.2.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/c2-person, C2 person-check commit (see "Changes")
+**Last verified against code:** money/phase4-fixes, X1 to X3 commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -64,11 +64,13 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | "This invoice has nothing to bill." | `money_approve`; invoice rule | rules.sql |
 | "Enter more than 0." / "A price can't be below 0." / "Say what this line is for." | line rule | rules.sql |
 | "Say why you're voiding it." / "Drafts can be deleted instead." | `money_void`; invoice rule | rules.sql |
+| X1: "This invoice has a payment on it, so it can't be voided." (everyone, our side too) | trigger `money_rules_void_paid` | phase4.sql, rules.sql |
 | "Approve the invoice before recording a payment." / "That's more than the $54.75 still owing." / "Enter more than 0." | payment rule | rules.sql |
+| X3: "The payment date can't be in the future." (after the shop's today, `foundation_client_today`; everyone) | trigger `money_rules_payment_day` (after `money_rules`) | phase4.sql |
 | Numbers never reused: settings row locked during approval; skips any number already given; unique (client_id, number) | `money_approve`; constraint | rules.sql |
 | Totals never typed: line amount qty × price rounded half up; tax on the subtotal rounded half up | line and invoice rules | totals.sql |
 | A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
-| A next invoice number already used is never stored: it moves to the first free one; the settings screen says "Saved. Invoice 2300 is already used, so the next invoice will be 2328." | settings rule; `savedSettingsWords` | explore_fixes.sql, rules.test.ts |
+| X2: the office can't set the next invoice number at or below the highest used (void ones count): "Invoice numbers already go up to N. Choose a number above N." (app writes only; our side isn't checked). E14's move-forward and `savedSettingsWords` stay as a backstop for our side | trigger `money_next_number` (before `money_rules`), `money_highest_number()` | phase4.sql, explore_fixes.sql, rules.sql, phase4.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
@@ -130,3 +132,7 @@ new images; not run on this branch (routes not wired here).
   test `db/tests/person.sql`): agent-marked tokens are refused for settings, draft, lines, delete
   draft, void and payments; `money_caller_is_person()` now calls `foundation_caller_is_person()`.
   Version 0.2.0
+- 2026-12-18: Phase 4 fixes (migration `20261218170000_money_phase4_blocks.sql`, tests `db/tests/phase4.sql`,
+  `tests/phase4.test.ts`; T9 `db/tests/tech.sql`): X1 no void with a payment, X2 no next number at or
+  below the highest used, X3 no payment dated in the future. Screen shows the three refusals. Payment tests
+  pass the shop's today. Test changes approved by Derek 2026-12-18

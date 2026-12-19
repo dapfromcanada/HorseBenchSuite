@@ -112,7 +112,7 @@ select throws_ok($$select public.money_add_line((select id from t where name = '
                  '42501', 'Only the office can see invoices.', 'a tech can''t add a line');
 select throws_ok($$select public.money_approve((select id from t where name = 'i1'))$$,
                  '42501', 'Only the office can see invoices.', 'a tech can''t approve');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i1'), 100, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i1'), 100, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '42501', 'Only the office can see invoices.', 'a tech can''t record a payment');
 select throws_ok($$select public.money_void((select id from t where name = 'i1'), 'x')$$,
                  '42501', 'Only the office can see invoices.', 'a tech can''t void');
@@ -250,41 +250,51 @@ select throws_ok($$select public.money_void((select id from t where name = 'i2')
 
 -- ---------------------------------------------------------------- Pay only what's owed
 
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i4'), 100, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i4'), 100, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '23514', 'Approve the invoice before recording a payment.', 'no payment on a draft');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), 0, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), 0, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '23514', 'Enter more than 0.', 'a payment of 0 is refused');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), -5, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), -5, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '23514', 'Enter more than 0.', 'a payment below 0 is refused');
 -- i2: 120 min at $110.00 = 22000 + 13% (2860) = 24860.
 select is((select total_cents from public.money_invoices where id = (select id from t where name = 'i2')), 24860, 'i2 totals 24860');
-select lives_ok($$select public.money_record_payment((select id from t where name = 'i2'), 19385, current_date, 'cash', null)$$, 'a part payment');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), 5476, current_date, 'cash', null)$$,
+select lives_ok($$select public.money_record_payment((select id from t where name = 'i2'), 19385, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$, 'a part payment');
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), 5476, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '23514', 'That''s more than the $54.75 still owing.', 'more than the balance is refused, with what''s owing');
 
 -- ---------------------------------------------------------------- Void: number kept, never reused
+-- X1 (Derek 2026-12-18): an invoice with a payment on it can't be voided. i2 has a part payment;
+-- i1 (approved, nothing paid) is the one voided below.
 
-select lives_ok($$select public.money_void((select id from t where name = 'i2'), 'Billed to the wrong customer')$$, 'an approved invoice is voided');
-select results_eq($$select status, number, void_reason, voided_by from public.money_invoices where id = (select id from t where name = 'i2')$$,
-                  $$select 'void'::text, (select n + 1 from t where name = 'next'), 'Billed to the wrong customer'::text,
+select throws_ok($$select public.money_void((select id from t where name = 'i2'), 'Billed to the wrong customer')$$,
+                 '23514', 'This invoice has a payment on it, so it can''t be voided.', 'an invoice with a payment can''t be voided');
+select is((select status from public.money_invoices where id = (select id from t where name = 'i2')), 'approved', 'it stays approved');
+
+select lives_ok($$select public.money_void((select id from t where name = 'i1'), 'Billed to the wrong customer')$$, 'an approved invoice is voided');
+select results_eq($$select status, number, void_reason, voided_by from public.money_invoices where id = (select id from t where name = 'i1')$$,
+                  $$select 'void'::text, (select n from t where name = 'next'), 'Billed to the wrong customer'::text,
                            'd1000000-0000-4000-8000-000000000002'::uuid$$,
                   'void: it keeps its number, the reason and who');
-select throws_ok($$select public.money_record_payment((select id from t where name = 'i2'), 100, current_date, 'cash', null)$$,
+select throws_ok($$select public.money_record_payment((select id from t where name = 'i1'), 100, public.foundation_client_today('d1000000-0000-4000-8000-000000000000'), 'cash', null)$$,
                  '23514', 'Approve the invoice before recording a payment.', 'no payment on a void invoice');
-select throws_ok($$select public.money_void((select id from t where name = 'i2'), 'again')$$,
+select throws_ok($$select public.money_void((select id from t where name = 'i1'), 'again')$$,
                  '23514', 'An approved invoice can''t be changed. Void it and make a new one.', 'a void invoice can''t be voided again');
-select is((select count(*)::int from public.money_job_invoice_v1 where job_id = (select id from t where name = 'j2')), 0,
+select is((select count(*)::int from public.money_job_invoice_v1 where job_id = (select id from t where name = 'j1')), 0,
           'its job shows no invoice now');
 
-insert into t (name, id) select 'i2b', public.money_draft_from_job((select id from t where name = 'j2'));
-select ok((select id from t where name = 'i2b') is not null, 'the job of a void invoice can be invoiced again');
-select is(public.money_approve((select id from t where name = 'i2b')), (select n + 2 from t where name = 'next'),
+insert into t (name, id) select 'i1b', public.money_draft_from_job((select id from t where name = 'j1'));
+select ok((select id from t where name = 'i1b') is not null, 'the job of a void invoice can be invoiced again');
+select is(public.money_approve((select id from t where name = 'i1b')), (select n + 2 from t where name = 'next'),
           'the new invoice gets a new number, not the void one''s');
 
--- The office sets the next number back onto used numbers: approval skips every number already given.
-update public.money_settings set next_invoice_number = (select n from t where name = 'next');
+-- X2 (Derek 2026-12-18, replacing the set-back check): the office can't set the next number back
+-- onto used numbers; the refusal names the highest number used.
+select throws_ok($$update public.money_settings set next_invoice_number = (select n from t where name = 'next')$$,
+                 '23514', format('Invoice numbers already go up to %s. Choose a number above %s.',
+                                 (select n + 2 from t where name = 'next'), (select n + 2 from t where name = 'next')),
+                 'next number set back onto used numbers: refused');
 select is(public.money_approve((select id from t where name = 'i4')), (select n + 3 from t where name = 'next'),
-          'next number set back: approval skips the used (and void) numbers');
+          'the next approval still gets the next free number');
 select pg_temp.sign_out();
 
 select throws_ok($$insert into public.money_invoices (client_id, customer_id, status, number)
@@ -297,7 +307,7 @@ from public.jobs where id = (select id from t where name = 'j1');
 insert into public.money_invoice_lines (client_id, invoice_id, kind, description, qty, unit_price_cents)
 values ('d1000000-0000-4000-8000-000000000000', 'aa000000-0000-4000-8000-0000000000d1', 'other', 'Test line', 1, 100);
 select throws_ok(format($$update public.money_invoices set status = 'approved', number = %s, issued_on = current_date,
-                          due_on = current_date where id = 'aa000000-0000-4000-8000-0000000000d1'$$, (select n + 1 from t where name = 'next')),
+                          due_on = current_date where id = 'aa000000-0000-4000-8000-0000000000d1'$$, (select n from t where name = 'next')),
                  '23505', null, 'a number already given (a void one) can''t be given again, even by our side');
 select lives_ok($$update public.money_invoices set status = 'approved', number = 9000, issued_on = current_date,
                   due_on = current_date where id = 'aa000000-0000-4000-8000-0000000000d1'$$,
