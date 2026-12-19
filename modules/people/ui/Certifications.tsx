@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { addKind, Refused, setArchived, setTracks, type Kind } from "./data";
-import { canEdit, checkKindName, kindBadge, MESSAGES, validOn } from "./peopleRules";
+import { canEdit, checkKindName, holdersCell, holdersHead, holdersWords, kindBadge, MESSAGES, validOn } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
 
@@ -104,12 +104,12 @@ export function Certifications() {
         ) : undefined)
       }
       table={
-        <ListTable head={editor ? ["Name", "Status", "People holding it (valid today)", ""] : ["Name", "Status", "People holding it (valid today)"]}>
+        <ListTable head={editor ? ["Name", "Status", holdersHead(me?.role), ""] : ["Name", "Status", holdersHead(me?.role)]}>
           {kinds.map((k) => (
             <tr key={k.id} data-testid="kind-row">
               <ListCell>{k.name}</ListCell>
               <ListCell>{badge(k)}</ListCell>
-              <ListCell className="text-right">{holders(k)}</ListCell>
+              <ListCell className="text-right">{holdersCell(me?.role, holders(k))}</ListCell>
               {editor ? <ListCell className="text-right">{archiveButton(k)}</ListCell> : null}
             </tr>
           ))}
@@ -123,7 +123,7 @@ export function Certifications() {
               testId="kind-card"
               title={k.name}
               badge={badge(k)}
-              facts={`${holders(k)} holding it (valid today)`}
+              facts={holdersWords(me?.role, holders(k))}
               actions={archiveButton(k)}
             />
           ))}

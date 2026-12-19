@@ -78,7 +78,7 @@ refused for themselves, Dana for Priya allowed, a solo admin allowed, a solo adm
 the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from the shop's own date).
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
-`tests/people_rules.test.ts` (`node --test modules/people/tests/people_rules.test.ts`): screen
+`tests/people_rules.test.ts` and `tests/own_page.test.ts` (`node --test modules/people/tests/<file>`): screen
 rules, badges, counts, form checks, and that each message is word for word in the migrations.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
 `apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
@@ -94,9 +94,9 @@ StatusBadge: Valid / In use / Active green (`done`); Expires soon / Invited / Tu
 | Screen | Layout | File in `ui/` |
 | --- | --- | --- |
 | People `/m/people`: name, status, role, "3 certifications, 1 expiring soon"; search by name; buttons to the matrix and types | List | `PeopleScreens.tsx` |
-| Person `/m/people/person/:id`: name and status badge; side panel Role and "2 certifications, 1 expiring soon"; tab "Certifications": (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change", "Delete" (shared ConfirmDialog: "Delete Tom Becker's Lockout/tagout?") for admin/office | Detail (shared `DetailPage`; loading and "not yours" show just the title and message) | `PeopleScreens.tsx` |
+| Person `/m/people/person/:id`: name and status badge; side panel Role and "2 certifications, 1 expiring soon"; tab "Certifications": (Valid / Expires in N days / Expired, "Never" expires); "Add certification", "Change", "Delete" (shared ConfirmDialog: "Delete Tom Becker's Lockout/tagout?") for admin/office, but not on their own page (the database refuses it) unless they are a solo shop's admin (`canChangeCertsOf`); on their own page with none held: "Dana Whitfield holds no certifications yet." (no "Add the first one.") | Detail (shared `DetailPage`; loading and "not yours" show just the title and message) | `PeopleScreens.tsx` |
 | Certification form `.../add`, `.../certification/:certId`: kind, issued, expires ("Leave blank if it never expires."), note; checked on leave and Save | Form | `CertificationForm.tsx` |
-| Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today; Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
+| Certification types `/m/people/certifications` (also the setup screen): name, In use/Archived, people holding it valid today (a tech, who reads only their own: "You hold it (valid today)" Yes/No; `holdersHead`, `holdersCell`, `holdersWords`); Archive / Bring back; "We don't track certifications" tick box | List | `Certifications.tsx` |
 | Add certification type `/m/people/certifications/add` | Form | `Certifications.tsx` |
 | Training matrix `/m/people/matrix`: person × kind cells; cards on touch; "Show only expired or expiring" | List | `PeopleScreens.tsx` |
 | Person page tab "Menu" (admins only; office and techs don't get the tab): "Choose what Tom sees in the menu. This only tidies the menu: it doesn't give or take away access to anything." (for an admin: "Dana is an admin, so their menu always shows everything that's turned on."); one tick box per module on and built (from `foundation_person_menu`), shown at once and saved (put back from the database if refused); under each "Role default: shown.", or after a change "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek, 2026-12-12), or the reason it can't change ("An admin always sees everything.", "Money is only for the office."); "Back to role defaults" (off when no choice is stored; not shown for an admin); refusals in foundation's words (codes `MENU-LOAD`, `MENU-SET`, `MENU-RESET`, `-REFUSED`) | Detail tab | `PersonMenu.tsx` |
@@ -141,3 +141,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-13: own only (0.2.0) and a person (0.4.0) stacked on one branch; Known limits: a tech's change or delete of someone else's certification matches nothing, with no message
 - 2026-12-12: version 0.3.0 (now 0.5.0): nobody certifies themselves, except a solo shop's admin (exploratory pass E1); the screens show the database's sentence on a refused save or delete; `self_certify.sql`; `people_rules.test.ts` reads every migration
 - 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused
+- 2026-12-18: Phase 4 words (Derek, X9): no Add certification / Change / Delete on your own person page (except a solo shop's admin); a tech's Certification types column says "You hold it (valid today)" Yes/No instead of a count that looked shop-wide; `tests/own_page.test.ts`
