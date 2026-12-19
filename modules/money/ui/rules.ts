@@ -10,6 +10,7 @@ export const MESSAGES = {
   setUpTaxes: "Set up your labour rate and taxes first.",
   setUpNumbers: "Set up your invoice numbers first.",
   officeOnly: "Only the office can see invoices.",
+  billingOff: "You can't work on invoices. Ask an admin to turn it on for you.",
   notThisBusiness: "That invoice isn't in this business.",
   notThisJob: "That job isn't in this business.",
   locked: "An approved invoice can't be changed. Void it and make a new one.",

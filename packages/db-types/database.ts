@@ -2907,10 +2907,16 @@ isOneToOne: false
 "money_remove_line":
 { Args: { "line_id": string }; Returns: undefined
                            },
+"money_require_billing":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "money_require_office":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "money_require_person":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"money_require_settings_office":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "money_settings_can_draft":
