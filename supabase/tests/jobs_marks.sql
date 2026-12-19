@@ -55,65 +55,14 @@ begin
 end
 $stand_in$;
 
--- UNTIL SCHEDULING HAS THEM: scheduling_assignment_v1 and scheduling_check_assignment(job_id,
--- on_day), the shapes agreed by mail (2026-12-06-jobs-seam-proposal.md), over a stand-in table.
--- Made here only if scheduling's aren't there; rolled back. pg_temp.assign / pg_temp.unassign use
--- scheduling_assign / scheduling_unassign when they exist, else the stand-in table plus jobs'
--- own functions (what scheduling's do inside).
-create temp table real_scheduling as select to_regclass('public.scheduling_assignment_v1') is not null as yes;
-grant select on real_scheduling to public;
-do $stand_in$
-begin
-  if not (select yes from real_scheduling) then
-    create table public.jobs_test_assignments (job_id uuid primary key, user_id uuid not null, work_on date not null);
-    grant select, insert, delete on public.jobs_test_assignments to authenticated;
-    create function public.scheduling_check_assignment(job_id uuid, on_day date)
-    returns table (kind_id uuid, kind_name text, problem text, expires_on date, valid_from date,
-                   user_id uuid, person_name text, message text)
-    language plpgsql stable set search_path = '' as $f$
-    declare a public.jobs_test_assignments;
-    begin
-      select * into a from public.jobs_test_assignments x where x.job_id = scheduling_check_assignment.job_id;
-      if not found then
-        return query select null::uuid, null::text, 'not_assigned'::text, null::date, null::date,
-                            null::uuid, null::text, 'This job isn''t on the schedule.'::text;
-        return;
-      end if;
-      return query select m.kind_id, m.kind_name, m.problem, m.expires_on, null::date, a.user_id,
-                          (select u.full_name from public.users u where u.id = a.user_id), null::text
-        from public.people_missing_certifications(a.user_id,
-        (select coalesce(array_agg(c.kind_id), '{}') from public.jobs j
-         join public.job_type_certifications c on c.job_type_id = j.job_type_id
-         where j.id = scheduling_check_assignment.job_id), on_day) m;
-    end $f$;
-    grant execute on function public.scheduling_check_assignment(uuid, date) to authenticated;
-    create view public.scheduling_assignment_v1 as
-      select a.job_id, a.user_id, u.full_name as person_name, a.work_on, null::time as start_time,
-             null::integer as expected_minutes, '{}'::text[] as problems
-      from public.jobs_test_assignments a join public.users u on u.id = a.user_id;
-    grant select on public.scheduling_assignment_v1 to authenticated;
-  end if;
-end
-$stand_in$;
-
-create function pg_temp.assign(job uuid, who uuid, day date) returns void language plpgsql as $$
-begin
-  if (select yes from real_scheduling) then
-    execute 'select public.scheduling_assign($1, $2, $3, null, null)' using job, who, day;
-  else
-    execute 'insert into public.jobs_test_assignments values ($1, $2, $3)' using job, who, day;
-    perform public.jobs_mark_scheduled(job);
-  end if;
-end $$;
-create function pg_temp.unassign(job uuid) returns void language plpgsql as $$
-begin
-  if (select yes from real_scheduling) then
-    execute 'select public.scheduling_unassign($1)' using job;
-  else
-    execute 'delete from public.jobs_test_assignments where job_id = $1' using job;
-    perform public.jobs_mark_unscheduled(job);
-  end if;
-end $$;
+-- Scheduling's own functions do the assigning (T12, Derek 2026-12-18: they are in scheduling's
+-- first migration, 20261207400000_scheduling_phase1.sql, so every fresh database has them).
+create function pg_temp.assign(job uuid, who uuid, day date) returns void language sql as $$
+  select public.scheduling_assign(job, who, day, null, null)
+$$;
+create function pg_temp.unassign(job uuid) returns void language sql as $$
+  select public.scheduling_unassign(job)
+$$;
 
 -- Two new Hydraulic pump rebuild jobs (needs Hydraulics repair and Lockout/tagout; Tom holds
 -- both, his Lockout/tagout until today + 7), made the Job form's way as Priya.
