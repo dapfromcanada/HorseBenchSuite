@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage, todayIn } from "./rules";
+import { isDatabaseMessage, readableAssignment, todayIn } from "./rules";
 
 /**
  * Reading and writing jobs' own tables from the screens, and reading other modules through their
@@ -187,7 +187,8 @@ export async function loadAssignments(jobIds?: string[]): Promise<Map<string, As
   const { data, error } = await q;
   const map = new Map<string, AssignmentView>();
   if (error) return null;
-  for (const a of (data ?? []) as AssignmentView[]) map.set(a.job_id, a);
+  // A person the reader can't read (a tech, someone else's job): a plain word, and no problems.
+  for (const a of (data ?? []) as (Omit<AssignmentView, "person_name"> & { person_name: string | null })[]) map.set(a.job_id, readableAssignment(a));
   return map;
 }
 

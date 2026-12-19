@@ -320,6 +320,32 @@ export function overDay(entries: { work_on: string | null; minutes: number }[], 
 }
 
 /**
+ * Click-through pass 3: a tech reads only their own person row (own only, Derek 2026-12-12, audit
+ * C3), so scheduling_assignment_v1 gives a tech no name, and a "not an active member" problem, for
+ * anyone else. The screens show OTHER_PERSON for the name and no problems for a person they can't
+ * read (they can't know); a person they can read keeps their name and real problems.
+ */
+export const OTHER_PERSON = "Someone else";
+export function readableAssignment<T extends { person_name: string | null; problems: string[] | null }>(
+  a: T,
+): Omit<T, "person_name"> & { person_name: string; personHidden: boolean } {
+  return a.person_name === null
+    ? { ...a, person_name: OTHER_PERSON, problems: [], personHidden: true }
+    : { ...a, person_name: a.person_name, personHidden: false };
+}
+
+/**
+ * What the tablet's old job page says once the server answered its check-in. A recalled job's work
+ * (jobs_check_in's problem "This job was recalled on … before this work arrived.") says the work
+ * was sent, since the job is back in My jobs (overseer approved, pass 3); others: checkedInWords.
+ */
+export function checkInAnswerWords(jobNumber: number, outcome: "applied" | "needs_review", problems: string[]): string {
+  return problems.some((p) => /^This job was recalled on .+ before this work arrived\.$/.test(p))
+    ? `Your work on job ${jobNumber} was sent. The office will review it.`
+    : checkedInWords(jobNumber, outcome);
+}
+
+/**
  * E14: the tablet's job page after its check-in landed (the job has left the tablet; the server's
  * answer is kept for the screen).
  */

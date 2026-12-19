@@ -18,7 +18,7 @@ import {
   bannerWords,
   checkAddNote,
   checkAddTime,
-  checkedInWords,
+  checkInAnswerWords,
   checkFinish,
   checkPhoto,
   dayLimitWords,
@@ -285,7 +285,7 @@ export function TabletJob() {
             </Button>
           }
         >
-          <FormMessage>{answer ? checkedInWords(answer.jobNumber, answer.outcome) : "This job isn't on this tablet."}</FormMessage>
+          <FormMessage>{answer ? checkInAnswerWords(answer.jobNumber, answer.outcome, answer.problems ?? []) : "This job isn't on this tablet."}</FormMessage>
         </FormPage>
       </div>
     );
