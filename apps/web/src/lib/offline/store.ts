@@ -179,7 +179,9 @@ function makeSnapshot(): OfflineSnapshot {
     .filter((j) => j.userId === me)
     .sort((a, b) => b.packet.checked_out_at.localeCompare(a.packet.checked_out_at));
   return {
-    online: isOnline(),
+    // Online only with a connection to the database: the device saying "online" isn't enough when
+    // the app opened offline because the server didn't answer (X7). Screens reload when it flips.
+    online: isOnline() && client !== null,
     jobs,
     answers: allAnswers.filter((a) => a.userId === me).sort((a, b) => b.answeredAt.localeCompare(a.answeredAt)),
     unsynced: jobs.filter(holdsWork).length,
@@ -461,11 +463,11 @@ export function syncNow(): Promise<void> {
 async function syncAll(): Promise<void> {
   if (!client || !me || !isOnline()) return;
   await reload();
+  // Recalls first, so work typed on a job the office took back goes in this same sync (X4).
+  await checkRecalls();
+  await sendRecalledWork();
   const todo = allJobs.filter((j) => j.userId === me && j.finished && (j.state === "waiting" || j.state === "sending"));
-  if (todo.length === 0) {
-    await checkRecalls();
-    return;
-  }
+  if (todo.length === 0) return;
   syncing = true;
   publish();
   try {
@@ -473,7 +475,6 @@ async function syncAll(): Promise<void> {
       const reached = await sendOne(job);
       if (!reached) break; // no signal: stop, everything stays for the next try
     }
-    await checkRecalls();
   } finally {
     syncing = false;
     publish();
@@ -568,8 +569,8 @@ async function sendOne(job: OfflineJob): Promise<boolean> {
 /**
  * Recall: a job the office recalled shows "Recalled by the office: <reason>" at the next sync.
  * Reads jobs' view of this person's own check-outs (agreed with jobs by mail). Work already typed
- * stays and can still be finished (it lands as needs review). If the view can't be read the
- * check is skipped; a check-in still lands as needs review with the recall sentence.
+ * on it is sent at once by sendRecalledWork (it lands as needs review). If the view can't be read
+ * the check is skipped; a check-in still lands as needs review with the recall sentence.
  */
 async function checkRecalls(): Promise<void> {
   const db = client;
@@ -591,6 +592,26 @@ async function checkRecalls(): Promise<void> {
     await saveJob({ ...job, recalled: { on: row.recalled_on ?? "", reason: row.recall_reason ?? "" } });
   }
   publish();
+}
+
+/**
+ * Work typed on a recalled job is sent by itself (X4, explore pass 2026-12-18): the job is back with
+ * the office, so nobody can finish it here, and before this it sat "not synced" for ever and
+ * blocked sign-out. It goes as a check-in with today's date (this device's); jobs_check_in saves
+ * it as needs review because the check-out was recalled, and leaves the job as it is. Work from
+ * the tablet is never thrown away (jobs SPEC). A job already finished here is sent as it is.
+ */
+async function sendRecalledWork(): Promise<void> {
+  const held = allJobs.filter((j) => j.userId === me && j.recalled && !j.finished && hasWork(j));
+  for (const job of held) {
+    await saveJob({ ...job, finished: { checkinId: crypto.randomUUID(), doneOn: deviceToday() }, state: "waiting", problem: null });
+  }
+}
+
+/** Today on this device's clock, as YYYY-MM-DD. */
+function deviceToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /** jobs' view of the signed-in person's own check-outs and their state (name agreed by mail). */

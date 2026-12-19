@@ -73,25 +73,32 @@ active. Contact HorseBenchSuite."
   installable; `public/sw.js` keeps the app's own files (same origin only; nothing from the
   database, directory or storage) network-first, and every page address falls back to the saved
   `/` with no signal. `src/lib/offline/install.ts` registers it and hands it the files the first
-  page already loaded, so one online visit is enough.
+  page already loaded, so one online visit is enough. A browser that refuses service workers (the
+  Claude app's built-in browser does) logs "An unknown error occurred when fetching the script."
+  itself; the app catches the refusal and works online as usual (X8; `sw-console.spec.ts` proves
+  Chromium logs nothing).
 - **Signed in with no signal.** `session.tsx` saves the person, business, role, modules and setup
   steps after each online sign-in (`hbs.offline-me`). Starting when the server can't be reached
   (no signal, or a device that says "online" on Wi-Fi with no internet: exploratory pass E4), and
   the session saved here is that same person's: the app opens signed in with
   `state.offline === true`. Nobody saved here: Sign in, "We can't reach the server", code
   SIGNIN-NETWORK. When the signal comes back it connects again from scratch (hosted: a fresh
-  directory lookup); a device that said "online" all along is tried again every 20 s. A real
-  refusal or sign-out forgets the saved copy.
+  directory lookup); a device that said "online" all along is tried again every 20 s. A server
+  that takes the request but never answers opens the saved copy after 6 s (`SLOW_START_MS`, X7);
+  a late answer still switches to online. A real refusal or sign-out forgets the saved copy.
 - **The menu offline.** While the device is offline or the app opened offline, Jobs opens My jobs
   (`/m/jobs/tablet`), since the office list needs the server (E5).
 - **The offline store** (`src/lib/offline/`, `@/lib/offline`; shape agreed with jobs by mail
   2026-12-07): `useOffline()` (online, jobs, unsynced, syncing, lastSync), `takeOut`, `addTime`,
   `addNote`, `addPhoto` (shrunk to 2000 px long side, JPEG), `photoUrl`, `finish`, `syncNow`,
-  `isPhone`, `deviceId`. Kept in IndexedDB `hbs-offline` (jobs, photos, answers). Every item id is
+  `isPhone`, `deviceId`. `online` (and `useOnline()`) means the browser says online **and** the
+  app is connected to the database, so screens reload when the connection comes back (X7). Kept in IndexedDB `hbs-offline` (jobs, photos, answers). Every item id is
   made on the device. Sync: photos to `job-photos` (`<client_id>/<job_id>/<id>.jpg`, "already
   exists" counts as uploaded), then `jobs_check_in`; the answer is saved and the local copies
   deleted in one IndexedDB write, never before. A refusal keeps everything. Recalls are read from
-  jobs' `jobs_my_checkout_state_v1`. It syncs on app open, when the signal comes back, after
+  jobs' `jobs_my_checkout_state_v1` at the start of each sync; work typed on a recalled job is then
+  sent by itself, dated today on the device, and lands as needs review (X4: it used to sit "not
+  synced" for ever and block sign-out). It syncs on app open, when the signal comes back, after
   Finish, and every 30 s while anything waits; one sync at a time across tabs (Web Locks).
 - **Sign-out is refused** while a job is still on the tablet or holds unanswered work
   (`signOutRefusal`, E13): a job still out: "1 job is still out on this tablet. Finish it in My

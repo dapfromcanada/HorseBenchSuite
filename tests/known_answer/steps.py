@@ -58,7 +58,7 @@ USE: dict[str, str] = {
     "7": "real",    # jobs, Phase 2 (slice j)
     "7p": "real",   # inventory and jobs, Phase 3 slice (k)
     "8": "real",    # money, Phase 3 slice (k) (number next for Grand River: 2326 after the seed's 325)
-    "9": "real",    # foundation, Phase 0 (for the tables that exist)
+    "9": "real",    # foundation, Phase 0; the job, schedule and invoice from Phase 4 (T1)
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
 }
 
@@ -511,29 +511,53 @@ def real_sign_in_at_the_shop(ctx: Context) -> dict:
 
 
 def real_isolation(ctx: Context) -> dict:
-    """Olive (Other Shop) can't see or change Known Answer Co. Jobs, schedules and invoices have
-    no tables yet (Phase 1 and 3): listed as not checked, never counted as seen-nothing."""
+    """Olive (Other Shop) can't see or change Known Answer Co., nor Grand River's new job from step 3,
+    its schedule from step 4c or its invoice from step 8. Each of those must really be in the
+    database first: a row that isn't there is never counted as seen-nothing."""
     ka = ctx.data.get("ka_client_id")
     if not ka:
         raise StepFailed("step 1 made no business to check against")
-    before = local_sql(f"select phone from public.clients where id = {sql_text(ka)};"
-                       f"select full_name from public.users where client_id = {sql_text(ka)}")
+    job_id, invoice_id = ctx.data.get("job_id"), ctx.data.get("invoice_id")
+    if not job_id:
+        raise StepFailed("step 3 made no job to check against")
+    if not invoice_id:
+        raise StepFailed("step 8 made no invoice to check against")
+    there = local_sql(f"select count(*) from public.jobs where id = {sql_text(job_id)};"
+                      f"select count(*) from public.assignments where job_id = {sql_text(job_id)};"
+                      f"select count(*) from public.money_invoices where id = {sql_text(invoice_id)}")
+    for (count,), what in zip(there, ("the new job", "its schedule", "the invoice")):
+        if int(count) < 1:
+            raise StepFailed(f"{what} isn't in the database: nothing to check Olive can't see")
+    snapshot = (f"select phone from public.clients where id = {sql_text(ka)};"
+                f"select full_name from public.users where client_id = {sql_text(ka)};"
+                f"select description from public.jobs where id = {sql_text(job_id)};"
+                f"select work_on from public.assignments where job_id = {sql_text(job_id)};"
+                f"select tax_name from public.money_invoices where id = {sql_text(invoice_id)}")
+    before = local_sql(snapshot)
     olive = sign_in(ctx, OLIVE, ctx.password)
     names = [c["name"] for c in olive.get("clients?select=name")]
     sees = {
         "Known Answer Co.": names.count(KA_NAME),
         "its people": sum(r["email"].lower() == KA_OWNER_EMAIL for r in olive.get("users?select=email")),
         "its modules": len(olive.get(f"client_modules?select=module&client_id=eq.{ka}")),
+        "the new job": len(olive.get(f"jobs?select=id&id=eq.{job_id}"))
+        + len(olive.get(f"jobs_job_v1?select=id&id=eq.{job_id}")),
+        "its schedule": len(olive.get(f"assignments?select=id&job_id=eq.{job_id}"))
+        + len(olive.get(f"scheduling_assignment_v1?select=job_id&job_id=eq.{job_id}")),
+        "the invoice": len(olive.get(f"money_invoices?select=id&id=eq.{invoice_id}"))
+        + len(olive.get(f"money_invoice_v1?select=id&id=eq.{invoice_id}"))
+        + len(olive.get(f"money_invoice_lines?select=id&invoice_id=eq.{invoice_id}")),
     }
     changed = 0
     for path, body in ((f"clients?id=eq.{ka}", {"phone": "519-555-0199"}),
-                       (f"users?client_id=eq.{ka}", {"full_name": "Changed By Olive"})):
+                       (f"users?client_id=eq.{ka}", {"full_name": "Changed By Olive"}),
+                       (f"jobs?id=eq.{job_id}", {"description": "Changed by Olive"}),
+                       (f"assignments?job_id=eq.{job_id}", {"work_on": "2000-01-01"}),
+                       (f"money_invoices?id=eq.{invoice_id}", {"tax_name": "Olive"})):
         code, rows_ = olive.patch(path, body)
         changed += len(rows_) if code == 200 and isinstance(rows_, list) else 0
-    after = local_sql(f"select phone from public.clients where id = {sql_text(ka)};"
-                      f"select full_name from public.users where client_id = {sql_text(ka)}")
-    return {"sees": sees, "rows_changed": changed, "database_unchanged": before == after,
-            "not_checked_yet": ["the new job", "its schedule", "the invoice"]}
+    after = local_sql(snapshot)
+    return {"sees": sees, "rows_changed": changed, "database_unchanged": before == after}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -897,6 +921,7 @@ def real_invoice(ctx: Context) -> dict:
         key = "labour" if line["kind"] == "labour" else line["part_number"] or line["kind"]
         lines[key] = lines.get(key, 0) + line["amount_cents"]
     want = settings["next_invoice_number"]
+    ctx.data["invoice_id"] = invoice_id  # step 9 checks Other Shop can't see it
     return {"lines": lines, "subtotal": inv["subtotal_cents"], "tax_name": inv["tax_name"],
             "tax": inv["tax_cents"], "total": inv["total_cents"], "currency": inv["currency"],
             "invoice_number": "next for Grand River" if inv["number"] == want == number
