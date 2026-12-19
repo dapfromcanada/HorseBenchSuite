@@ -6,19 +6,20 @@ import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, JOB_COLUMNS, loadNames, must, saveError, useAskBeforeLeaving, useBusiness, useCanChange, useLoad, type JobRow, type Names } from "./data";
+import { db, JOB_COLUMNS, loadCheckouts, loadNames, must, saveError, useAskBeforeLeaving, useBusiness, useCanChange, useLoad, type JobRow, type Names } from "./data";
 import { NotReady } from "./parts";
 import { paths } from "./paths";
-import { checkJob, EMPTY_JOB, finalWords, jobRow, MESSAGES, problemList, type JobFields } from "./rules";
+import { checkJob, EMPTY_JOB, finalWords, jobRow, MESSAGES, outMessage, problemList, type JobFields } from "./rules";
 
-type Data = { names: Names; job: JobRow | null; hasNumber: boolean };
+type Data = { names: Names; job: JobRow | null; hasNumber: boolean; outWith: string | null };
 
 /**
  * Job form (SPEC "Screens": Form). Customer, then site (only that customer's), then machine (only
  * that site's, optional), job type, description, due date. Archived customers, sites, machines and
  * job types aren't offered (a job being edited keeps its own). Each rule is checked when leaving a
  * field and again on Save; the database checks them again (customers_check_place for the place).
- * A new job gets its number from the database. Done and cancelled jobs can't be edited.
+ * A new job gets its number from the database. Done and cancelled jobs can't be edited, and a job
+ * out on a tablet says "This job is out on <tech>'s tablet. Recall it first." instead of the form.
  */
 export function JobForm() {
   const { jobId } = useParams();
@@ -29,14 +30,15 @@ export function JobForm() {
 
   const load = useCallback(async (): Promise<Data | null> => {
     const client = db();
-    const [names, j, n] = await Promise.all([
+    const [names, j, n, checkouts] = await Promise.all([
       loadNames(),
       jobId ? client.from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle() : Promise.resolve({ data: null, error: null }),
       client.from("job_numbers").select("next_number"),
+      jobId ? loadCheckouts([jobId]) : Promise.resolve(null),
     ]);
     const job = must(j) as JobRow | null;
     if (jobId && !job) return null;
-    return { names, job, hasNumber: ((must(n) ?? []) as unknown[]).length > 0 };
+    return { names, job, hasNumber: ((must(n) ?? []) as unknown[]).length > 0, outWith: (jobId && checkouts?.get(jobId)?.person_name) || null };
   }, [jobId]);
   const { state, reload } = useLoad(load, "JOB-FORM", title, "We couldn't find that job.");
 
@@ -52,7 +54,7 @@ export function JobForm() {
 }
 
 function JobFormView({ title, testId, data }: { title: string; testId: string; data: Data }) {
-  const { names, job, hasNumber } = data;
+  const { names, job, hasNumber, outWith } = data;
   const navigate = useNavigate();
   const business = useBusiness();
   const initial: JobFields = job
@@ -89,7 +91,8 @@ function JobFormView({ title, testId, data }: { title: string; testId: string; d
     }
   }, [form.customerId, form.siteId, sites]);
 
-  const final = job ? finalWords(job.status) : null;
+  // A job out on a tablet: say so instead of a form whose Save would be refused (X9).
+  const final = job ? (job.status === "checked_out" ? outMessage(outWith) : finalWords(job.status)) : null;
   if (final && job) {
     return (
       <FormPage title={title} testId={testId} actions={<Button onClick={() => void navigate(paths.job(job.id))}>Back to job {job.number}</Button>}>

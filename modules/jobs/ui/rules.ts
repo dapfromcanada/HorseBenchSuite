@@ -95,6 +95,14 @@ export function outWords(personName: string, sinceDay: string): string {
   return `Out on ${personName}'s tablet since ${sinceDay}`;
 }
 
+/**
+ * A job that is out (X9 wording fix 5, Derek 2026-12-18): what Edit and Mark done show instead of
+ * the form, in the database's own words (jobs_out_message, migration 20261209300000_jobs_phase2).
+ */
+export function outMessage(personName: string | null | undefined): string {
+  return personName ? `This job is out on ${personName}'s tablet. Recall it first.` : "This job is out on a tablet. Recall it first.";
+}
+
 /** The tablet's line for a job the office recalled (overseer's slice (j) note, SPEC "The tablet"). */
 export function recalledWords(reason: string | null): string {
   return `Recalled by the office: ${reason ?? ""}`;

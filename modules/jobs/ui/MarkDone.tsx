@@ -10,6 +10,7 @@ import {
   db,
   JOB_COLUMNS,
   loadAssignments,
+  loadCheckouts,
   loadShopToday,
   must,
   saveError,
@@ -23,9 +24,9 @@ import {
 } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { checkMarkDone, finalWords, MESSAGES } from "./rules";
+import { checkMarkDone, finalWords, MESSAGES, outMessage } from "./rules";
 
-type Data = { job: JobRow; assignment: AssignmentView | null; today: string };
+type Data = { job: JobRow; assignment: AssignmentView | null; today: string; outWith: string | null };
 
 /**
  * Mark done (SPEC "Screens": Form), from the Job page of a scheduled job. Done date (the shop's
@@ -33,17 +34,19 @@ type Data = { job: JobRow; assignment: AssignmentView | null; today: string };
  * which runs scheduling's certification check for the assigned person on the done date: any
  * problem comes back as one message naming each certification and date, shown in the error box,
  * and nothing is saved. An admin or office person, or the person assigned, may mark it done.
+ * A job out on a tablet shows "This job is out on <tech>'s tablet. Recall it first." instead (X9).
  */
 export function MarkDone() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, assignments, today] = await Promise.all([
+    const [j, assignments, today, checkouts] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadAssignments([jobId]),
       loadShopToday(),
+      loadCheckouts([jobId]),
     ]);
     const job = must(j) as JobRow | null;
-    return job ? { job, assignment: assignments?.get(job.id) ?? null, today } : null;
+    return job ? { job, assignment: assignments?.get(job.id) ?? null, today, outWith: checkouts?.get(job.id)?.person_name ?? null } : null;
   }, [jobId]);
   const { state, reload } = useLoad(load, "MARK-DONE", "Mark done", "We couldn't find that job.");
   if (state.status !== "ready") return <NotReady title="Mark done" testId="screen-mark-done" state={state} reload={() => void reload()} />;
@@ -78,6 +81,13 @@ function MarkDoneView({ data }: { data: Data }) {
     return (
       <FormPage title={title} testId={testId} actions={back}>
         <FormMessage>{final}</FormMessage>
+      </FormPage>
+    );
+  }
+  if (job.status === "checked_out") {
+    return (
+      <FormPage title={title} testId={testId} actions={back}>
+        <FormMessage>{outMessage(data.outWith)}</FormMessage>
       </FormPage>
     );
   }
