@@ -42,7 +42,7 @@ Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" 
 | jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, outside company and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on |
 | scheduling | People assigned to a work order (more than one); the certification check moves from the job to the work order; viewers who aren't assigned |
 | inventory | Parts held and used per work order, pulled and returned by the people assigned (with the parts switch); a simple "to buy" list per work order (requested, ordered, received). Full purchase orders later |
-| customers | **Question for Derek below:** outside companies (contractors, engineers, rental firms) as a list next to customers |
+| customers (owner to confirm) | **Vendors**, their own table (not mixed with customers): name, kind (contractor, supplier, rental, engineer), contacts, address, account number, payment terms, notes, active; paperwork with expiry dates (insurance, safety), which warns and never blocks. Work orders, vendor quotes, parts orders and vendor bills point to a vendor |
 | ai | Suggest techs per work order; Ask reads the new views |
 | shell | Tablet packet per work order, routes, menus, seed (the example above), known-answer steps |
 
@@ -80,7 +80,7 @@ only.
 | --- | --- | --- |
 | 1 | Who can view a work order besides the people on it | Office and admin always; a "See all work orders" switch for others |
 | 2 | Techs seeing names on other work orders of the same job | Names only, no phone or email |
-| 3 | Quote valid for N days | A date on the quote, blank allowed |
+| 3 | Quote valid for N days | A "good until" date on our quotes and vendor quotes, blank allowed; warns when passed (Derek: yes, time period) |
 | 4 | Who approves a quote before it goes out | A "Approve quotes" switch; a shop setting lets a solo owner skip the second person |
 | 5 | Invites past the plan's people limit | Refuse, with a plain sentence |
 | 6 | Turning off a person with scheduled work | Allowed; their work orders show as problems (today's behaviour) |
@@ -90,6 +90,5 @@ only.
 
 ## One question for Derek before specs are written
 
-Where do outside companies (concrete contractor, engineer, crane rental) live? Suggested: in
-`customers`, as a second list called "Outside companies", because it already holds companies,
-sites and contacts.
+Which module looks after the Vendors table? Suggested: `customers`, because it already handles
+company names, addresses, contacts and imports. The table stays separate from Customers.

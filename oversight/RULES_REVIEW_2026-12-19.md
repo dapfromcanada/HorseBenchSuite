@@ -266,3 +266,8 @@ hourly rate** instead of a set price.
 2. Each person logs their own time **if time tracking is turned on**.
 3. Parts: work orders are assigned to persons; the people assigned pull and return the parts.
 4. **No warning** when one person buys, receives and pays. Ordering and paying are separate (a purchaser may order while someone else pays, or may hold a company card or PayPal).
+**Vendors (Derek, 2026-12-19):** "vendor" is the right word. Vendors get their own table, not
+mixed with customers. Work orders, vendor quotes, parts orders and vendor bills point to a vendor.
+Contractor paperwork with an expiry date (insurance, safety certificate): **always warn, never
+block**. Quotes can have a time period: vendor quotes and our own quotes carry a "good until"
+date, and the app warns when it has passed. Still open: which module owns the Vendors table.
