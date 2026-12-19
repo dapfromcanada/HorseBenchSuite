@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { useFrame } from "@/components/app/AppFrame";
@@ -6,6 +7,7 @@ import { ListCard, ListCards, ListCell, ListTable } from "@/components/app/ListP
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import type { InvoiceView, LineRow, Loaded } from "./data";
+import { paths } from "./paths";
 import { dollars, KIND_WORDS, qtyWords, shownStatus, STATUS_BADGE } from "./rules";
 
 /** A quiet line of text: empty states, "Loading…", "None". */
@@ -29,6 +31,27 @@ export function NotReady<T>({ title, testId, state, reload }: { title: string; t
   return (
     <FormPage title={title} testId={testId}>
       <FormMessage>Loading…</FormMessage>
+    </FormPage>
+  );
+}
+
+/**
+ * A page that can't be used for this invoice (a draft's Print or Record payment, an approved
+ * invoice's Add line or Change line): says why, with a way back to the invoice, and no form.
+ */
+export function BlockedPage({ title, testId, invoiceId, words }: { title: string; testId: string; invoiceId: string; words: string }) {
+  const navigate = useNavigate();
+  return (
+    <FormPage
+      title={title}
+      testId={testId}
+      actions={
+        <Button variant="neutral" onClick={() => void navigate(paths.invoice(invoiceId))}>
+          Back to invoice
+        </Button>
+      }
+    >
+      <Note testId="invoice-blocked">{words}</Note>
     </FormPage>
   );
 }

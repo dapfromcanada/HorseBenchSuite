@@ -5,10 +5,10 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FORM_ID, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
 import type { AppError } from "@/lib/errors";
-import { db, LINE_COLUMNS, loadInvoice, must, networkError, saveError, useAskBeforeLeaving, useBusiness, useLoad, type InvoiceView, type LineRow } from "./data";
-import { NotReady } from "./parts";
+import { db, LINE_COLUMNS, loadInvoice, must, networkError, saveError, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type InvoiceView, type LineRow } from "./data";
+import { BlockedPage, NotReady } from "./parts";
 import { paths } from "./paths";
-import { centsText, FORM_WORDS, invoiceTitle, KIND_WORDS, MESSAGES, parseCents, parseQty, qtyWords } from "./rules";
+import { centsText, FORM_WORDS, invoiceTitle, KIND_WORDS, lineBlocked, MESSAGES, notFoundWords, parseCents, parseQty, qtyWords } from "./rules";
 
 type Data = { invoice: InvoiceView; line: LineRow | null };
 type Values = { kind: string; description: string; part_number: string; qty: string; price: string };
@@ -29,7 +29,9 @@ function check(v: Values): Errors {
 /**
  * Add line / Change line (Form), on a draft only: kind (Part, Other, Labour), what it's for, part
  * number, qty, unit price. The database works out the amount and the invoice's totals
- * (money_add_line, money_change_line) and refuses an approved invoice with its own words.
+ * (money_add_line, money_change_line) and refuses an approved invoice with its own words. An
+ * approved invoice's address shows "An approved invoice can't be changed. Void it and make a new
+ * one." and no form (X9); a tech is told "Only the office can see invoices.".
  */
 export function LineForm() {
   const { invoiceId = "", lineId } = useParams();
@@ -40,9 +42,12 @@ export function LineForm() {
     const line = must(await db().from("money_invoice_lines").select(LINE_COLUMNS).eq("id", lineId).eq("invoice_id", invoiceId).maybeSingle()) as LineRow | null;
     return line ? { invoice, line } : null;
   }, [invoiceId, lineId]);
+  const isOffice = useIsOffice();
   const title = lineId ? "Change line" : "Add line";
-  const { state, reload } = useLoad(load, "INVOICE-LINE", title, "We couldn't find that line.");
+  const { state, reload } = useLoad(load, "INVOICE-LINE", title, notFoundWords(isOffice, "We couldn't find that line."));
   if (state.status !== "ready") return <NotReady title={title} testId="screen-invoice-line" state={state} reload={() => void reload()} />;
+  const why = lineBlocked(state.data.invoice.status);
+  if (why) return <BlockedPage title={title} testId="screen-invoice-line" invoiceId={state.data.invoice.id} words={why} />;
   return <LineFormView data={state.data} title={title} />;
 }
 

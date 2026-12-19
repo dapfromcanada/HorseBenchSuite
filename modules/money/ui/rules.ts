@@ -139,6 +139,26 @@ export function printBlocked(status: string): string | null {
   return status === "draft" ? "This invoice is a draft. Approve it before printing." : null;
 }
 
+// ---------------------------------------------------------------- Phase 4 wording (DECISIONS 2026-12-18, X9)
+
+/** Why an invoice's Record payment page shows no form; null when a payment can be recorded. */
+export function paymentBlocked(status: string): string | null {
+  return status === "draft" ? MESSAGES.approveFirst : null;
+}
+
+/** Why an invoice's Add line / Change line page shows no form; null when it can be changed. */
+export function lineBlocked(status: string): string | null {
+  return status === "approved" ? MESSAGES.locked : null;
+}
+
+/**
+ * What an invoice address says when nothing loads. The database shows a tech no invoices, so a
+ * tech gets the reason (the same words as the invoice page), the office gets "couldn't find".
+ */
+export function notFoundWords(isOffice: boolean, officeWords: string): string {
+  return isOffice ? officeWords : MESSAGES.officeOnly;
+}
+
 /**
  * E14: what Money settings says after a save. The database never stores a next invoice number
  * that's already used (it moves to the first free one), so when the stored number isn't the one
