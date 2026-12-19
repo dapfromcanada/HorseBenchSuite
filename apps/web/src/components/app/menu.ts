@@ -7,7 +7,7 @@ import { Blocks, House, ListChecks, type LucideIcon } from "lucide-react";
  * 2026-12-10): Home, then Setup for an admin, then ONE ITEM PER MODULE WHOSE `in_menu` IS TRUE,
  * straight from foundation_my_modules() (its `name` and its order: core first, then by name).
  * Never a fixed list of modules in the app, and no rule about roles here: the database decides
- * `in_menu` from the role defaults (Money not offered to a tech), the admin's choices for that
+ * `in_menu` from permissions (Money follows 'billing', slice 5.1), the admin's choices for that
  * person, modules not built yet (Reports) and modules that are off. Foundation's own row is never
  * in the menu either.
  *
@@ -39,6 +39,8 @@ export const BEHIND_THE_SCENES_MODULE = "foundation";
  * person": Money is never offered to a tech). Audit C10, Derek 2026-12-17: the old copy says
  * nothing about which modules are built, so a module not built yet still shows there until the
  * next connection; only this rule is copied here, to keep the list in the app to one line.
+ * Kept after slice 5.1 (overseer 2026-12-19): it only hides, so a tech switched on for 'billing'
+ * goes without Money offline on such an old copy until the next connection.
  */
 const NOT_OFFERED_TO: Readonly<Record<string, string>> = { money: "tech" };
 

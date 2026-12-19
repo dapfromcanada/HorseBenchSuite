@@ -34,13 +34,16 @@ active. Contact HorseBenchSuite."
 
 - **The menu** is built after sign-in from `foundation_my_modules()` (`src/components/app/menu.ts`):
   Home, Setup (admins), then one item per row the database marks `in_menu`, with its name and
-  order (Menu per person, Derek 2026-12-10). The database decides `in_menu`: role defaults (Money
-  isn't offered to a tech), the admin's choices for that person, modules that are off or not built
-  yet (Reports), and foundation, which never gets an item. There is no fixed module list in the
-  app and one role rule: a person saved on this device before Menu per person has no `in_menu`,
-  and opened offline a tech's menu still leaves out Money (audit C10, Derek 2026-12-17; that old
-  copy can't tell an unbuilt module, which shows there until the next connection re-reads the
-  list). The menu is tidiness, not a lock: every module that's on, except
+  order (Menu per person, Derek 2026-12-10). The database decides `in_menu`: Money follows the
+  'billing' permission (slice 5.1, foundation dc9718b, DECISIONS 2026-12-19: a tech switched on
+  for billing gets Money, an office person switched off doesn't), the admin's choices for that
+  person, modules that are off or not built yet (Reports), and foundation, which never gets an
+  item. There is no fixed module list in the app and one role rule: a person saved on this device
+  before Menu per person has no `in_menu`, and opened offline a tech's menu still leaves out Money
+  (audit C10, Derek 2026-12-17; that old copy can't tell an unbuilt module, which shows there
+  until the next connection re-reads the list). Kept on purpose after slice 5.1 (overseer
+  2026-12-19): it can only hide Money, never show it, so a tech switched on for billing goes
+  without Money offline on such an old copy until the next connection. The menu is tidiness, not a lock: every module that's on, except
   foundation, still has its `/m/<code>` page and routes (`pageModules`, `WhenOn`), so a hidden
   module opens from a link. Business details is reached from Setup. Until a module has screens,
   its page says it isn't built yet. A module whose list lives elsewhere is named in

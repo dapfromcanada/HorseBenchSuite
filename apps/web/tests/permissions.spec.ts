@@ -8,10 +8,14 @@ import { api, PEOPLE, resetDatabase, testPassword, tokenFor } from "./local";
  *    sees "Saved.", and Tom (a tech) then gets true from foundation_caller_can('stock'), where he
  *    got false before.
  * 2. Priya (office): no Permissions link on Setup, and the address shows only the admin sentence.
+ * 3. The menu follows 'billing': Tom with billing on sees Money and opens Invoices; Priya with
+ *    billing off has no Money.
  * Changes the database: resets before and after.
  */
 
 const TOM = "tom.kowalczyk@grandriver.test";
+const TOM_ID = "d1000000-0000-4000-8000-000000000005";
+const PRIYA_ID = "d1000000-0000-4000-8000-000000000002";
 
 test.beforeAll(() => resetDatabase());
 test.afterAll(() => resetDatabase());
@@ -78,5 +82,50 @@ test("Priya (office) has no Permissions link and can't open the screen", async (
   const screen = page.getByTestId("screen-role-permissions");
   await expect(screen).toContainText("Only an admin can change permissions. Ask your admin.");
   await expect(screen.getByRole("button", { name: "Save permissions" })).toHaveCount(0);
+  await page.context().close();
+});
+
+/** Dana (admin) sets one person's switch, as foundation_set_person_permission does for the Permissions tab. */
+async function setPersonSwitch(userId: string, permission: string, isOn: boolean): Promise<void> {
+  const token = await tokenAfterReset(PEOPLE.dana.email);
+  const r = await api("/rest/v1/rpc/foundation_set_person_permission", {
+    method: "POST",
+    bearer: token,
+    body: { user_id: userId, permission, is_on: isOn },
+  });
+  expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+}
+
+/** The words of the menu's links, as the person sees them. */
+async function menuWords(page: Page): Promise<string[]> {
+  const nav = page.getByRole("navigation", { name: "Menu" });
+  await expect(nav.getByRole("link", { name: "Home", exact: true })).toBeVisible();
+  return (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim());
+}
+
+// The menu follows permissions (slice 5.1; foundation dc9718b, DECISIONS 2026-12-19): Money shows
+// to whoever holds 'billing', whatever their role.
+test("Tom (tech) switched on for billing sees Money and opens Invoices", async ({ browser }) => {
+  const before = await signedIn(browser, TOM);
+  expect(await menuWords(before), "a tech has no Money by default").not.toContain("Money");
+  await before.context().close();
+
+  await setPersonSwitch(TOM_ID, "billing", true);
+  const page = await signedIn(browser, TOM);
+  expect(await menuWords(page)).toContain("Money");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Money", exact: true }).click();
+  await expect(page.getByTestId("screen-invoices")).toBeVisible();
+  await expect(page.getByText("2325").first()).toBeVisible();
+  await page.context().close();
+});
+
+test("Priya (office) switched off for billing doesn't see Money", async ({ browser }) => {
+  const before = await signedIn(browser, PEOPLE.priya.email);
+  expect(await menuWords(before), "the office has Money by default").toContain("Money");
+  await before.context().close();
+
+  await setPersonSwitch(PRIYA_ID, "billing", false);
+  const page = await signedIn(browser, PEOPLE.priya.email);
+  expect(await menuWords(page)).not.toContain("Money");
   await page.context().close();
 });
