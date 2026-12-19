@@ -140,3 +140,11 @@ None right now. Answered (Derek, 2026-12-05): equipment at sites is core, for ev
   that moving a site would carry its machines to another customer, which "Machines stay with
   their customer" forbids. Already built and tested in `9545994`
 - 2026-12-12: customer, site and equipment names are at most 100 characters (form, database, import): "Keep the name to 100 characters or fewer." A phone, when given, has 10 to 15 digits and may use + ( ) . - spaces and an extension: "Phone looks like 519-555-0123." Add customer's error box names which part: "Customer: Add a name. Site: Add a name."; import rows say Customer:, Site: or Equipment:. Long names wrap. (Derek, exploratory pass E10/E14, words approved 2026-12-12.)
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Adding and changing customers, sites and equipment, and imports, ask `foundation_caller_can('customers')` in `customers_require_changer()`.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.

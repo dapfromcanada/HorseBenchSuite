@@ -219,3 +219,10 @@ New words need Derek's OK, with screenshots.
 - 2026-12-17: Derek: suggest a start time too; question 4 (busy limit) replaced by the work day, since a time must fit in one
 - 2026-12-17: Derek: work day 8:00 am to 5:00 pm, Monday to Friday. All four questions answered
 - 2026-12-17: approved by Derek
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Approving and skipping suggestions ask `foundation_caller_can('ai_approve')`. Usage for everyone and AI settings stay admin only. The question-log read rule (own or office) stays on the office check.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.

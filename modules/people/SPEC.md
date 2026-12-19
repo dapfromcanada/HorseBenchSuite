@@ -150,3 +150,19 @@ None right now. Answered (Derek, 2026-12-05): Admin and office enter certificati
 - 2026-12-12: a tech reads only their own certifications in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
 - 2026-12-12: nobody may add, change or remove their own certification, except an Admin who is the only active person in the business (a solo shop). Refused with "You can't enter your own certification. Ask another Admin or office person." Checked in the database; tests as Priya (refused), Dana with others in the business (refused), and a solo Admin (allowed). (Derek, exploratory pass E1: "Only a solo shop's admin").
 - 2026-12-17: a person, not an agent, makes every change to certifications, certification kinds and the "We don't track certifications" choice (it turns the certification check off for the business). An agent gets "A person has to do this." Checked in the database; tests as Priya with the agent mark (refused) and without it (allowed). (Derek, outside audit C2, 2026-12-12; the choice added 2026-12-17.)
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. People builds step 2, after foundation's step 1 is merged.
+
+### Screens
+
+| Screen | Module | What it does |
+| --- | --- | --- |
+| Person page, Permissions tab | people | Each permission: its plain label and three choices: Default (shows on or off), On, Off. Only an admin can change it; others see it read-only. Saving shows "Saved. Sam can now receive stock." |
+| Settings, Permissions | foundation (shell route) | The shop defaults: one column per role, office and tech. Admin only |
+| People, Invite person | people | Name, email, role. Past the plan's people limit it refuses: "Your plan allows 10 people. Contact us to add more." |
+| Person page actions | people | Change role, Turn off, Turn back on, Send invite again. Admin only. Turning off someone with scheduled work is allowed; that work shows as a problem (today's behaviour) |
+
+People's own switch-over: recording other people's certifications asks `foundation_caller_can('certifications')`. The read rule on person records (own or office) stays on the office check. Tests: each screen in light and dark on desktop, tablet and phone; Invite one under and at the plan limit; the Permissions tab read-only for office and tech; `certifications` both ways (a tech with it on is allowed, an office person with it off is refused), with the no-self-certify rule unchanged.

@@ -148,3 +148,11 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
 - 2026-12-09: approved by Derek, with the recommended answers to Q1 and Q4 (our own invoices
   now, QuickBooks/Xero sync later; the number is given on approval and never reused).
 - 2026-12-12: a labour line's text follows its quantity ("Labour, 2.75 h"); text the office typed stays. Print on a draft says "This invoice is a draft. Approve it before printing." with Back to invoice. A next invoice number already used is not saved; the next free number is, and the screen says "Saved. Invoice 2300 is already used, so the next invoice will be 2326." (Derek, exploratory pass E2/E9/E14, words approved 2026-12-12.)
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Every money table and function that asks the office check asks `foundation_caller_can('billing')` instead. Money settings stay admin only.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.

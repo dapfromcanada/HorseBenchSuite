@@ -355,3 +355,11 @@ holds the parts rules). Phase 1 and Phase 2 above stay as they are.
 - 2026-12-12: a tech reads only their own tablet packets (the packet of a job checked out to them) in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
 - 2026-12-12: job photos are pictures only (JPEG, PNG, HEIC, WebP), at most 10 MB each, set on the `job-photos` bucket itself; anything else is refused with "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB." (Derek, outside audit C4).
 - 2026-12-12: a tech reads every job in their business, with its notes and photos (shop work); a tech reads only their own time entries (office and admin read all). Checked in the database; tests as Tom (own time only), Marcus, Priya (all). (Derek, audit C3 follow-up: "Jobs yes, time own only".)
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Adding and changing jobs and job types, and marking someone else's job done, ask `foundation_caller_can('jobs')`. The time read rule `jobs_own_time` asks `foundation_caller_can('see_others_time')` (own time always). Packets and the person check stay on the office check.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.

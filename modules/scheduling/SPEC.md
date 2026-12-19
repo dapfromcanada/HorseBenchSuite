@@ -190,3 +190,11 @@ as needs review (with jobs). Playwright: the Recall dialog.
 
 - [ ] Recall and the "out means frozen" rules, tested both ways
 - [ ] `module_versions` scheduling `0.2.0`; full suite passes; screens approved by Derek
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Assigning, moving and recalling ask `foundation_caller_can('schedule')` in the scheduling office check. The person check stays on the office check.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.

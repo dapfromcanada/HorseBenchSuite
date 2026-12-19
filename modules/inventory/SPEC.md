@@ -174,3 +174,11 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
   back on the shelf at check-in; a part really used is recorded even past zero stock and flagged).
 - 2026-12-10: part prices and techs (Derek): a per-business admin switch "Techs can see part prices", off by default; when off a tech gets no price or cost from the database at all; cost is never shown to a tech. Section "Part prices and techs".
 - 2026-12-12: a part's cost and price are at most 999,999.99 (form, database, import): "Enter an amount up to 999,999.99." One Add part dialog makes one allocation, however many clicks. A tech sees Edit part read-only, with no Save. (Derek, exploratory pass E7/E8/E14, words approved 2026-12-12.)
+
+
+## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)
+
+Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
+
+- Receiving, counting and putting parts on any job ask `foundation_caller_can('stock')`. Sale prices ask `see_sale_prices` and cost asks `see_cost`. The business's "Techs can see part prices" setting becomes the shop default for `see_sale_prices` for techs, with the same value. Its screen moves to Settings, Permissions, or links there. Admin-only price settings stay admin.
+- Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
