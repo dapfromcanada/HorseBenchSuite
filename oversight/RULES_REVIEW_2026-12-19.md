@@ -202,3 +202,67 @@ until purchase orders are built, which would be a later slice.
 **Today:** under audit C3 (2026-12-12, "own only"), a tech can read only their own person record, so on the Jobs list and a job page a tech sees "Someone else" for any job assigned to another person (jobs pass-3 fix). Office and admin see names. [confirmed: DECISIONS 2026-12-12 and 2026-12-19]
 
 **Question for Derek:** should a tech see who is on other jobs (name only, no email or phone)? It matters more if topic 1 (crews) goes ahead, since helpers need to see their lead.
+
+---
+
+## Talk with Derek, 2026-12-19: jobs, work orders, quotes
+
+Derek's answers, in his words where given. This replaces the review's topic 1 recommendation
+("lead plus helpers"): it can't handle several trades on one job.
+
+**A job is made of work orders.** One job can have plumbers, millwrights and electricians, each on
+their own work order. Derek's shop example: riggers moving a large machine; the floor is too thin,
+so a concrete company cuts, digs out and pours a new slab; an engineer or the customer's rep may
+check and sign off.
+
+**The flow:** quote, approved by the customer; the job moves forward; work order breakdown. Each
+work order may need any of these, not always all: purchasing, inventory, documents, employees,
+outside resources.
+
+**Work orders:**
+- Our own (our people, certification checked), outside contractor, or client (work the customer does).
+- Contractors and customers do **not** sign in. The office tracks their work orders for cost and planning (dates, status, their quote and bill, documents).
+- Documents on a work order: instructions, drawings, sign-off sheets.
+- Inspections can be work orders too, by our side or theirs.
+- Outside cost on the invoice: **the office picks each time** (at cost, with a markup, or the customer pays directly).
+- Failed inspections and overrides: "let's not go that deep" yet.
+
+**Quotes:** rough, not a full work order breakdown. Built from rough labour hours, outside quotes,
+material cost and permit costs. These shape the work orders after approval. Written by the
+estimator, owner, sales, or in a small shop even a tech, so quoting is a **duty**, not a role.
+
+**Seeing costs:** a shop default **with a per-person override** (Derek, 2026-12-19). This replaces
+the one shop-wide "Techs can see part prices" switch.
+
+**Not decided yet:** the duty list, where work orders sit in the plan, and the Phase 5 order.
+**Roles and permissions (Derek, 2026-12-19):** keep basic roles (admin, office, tech), each with
+default permissions. The admin gets a per-person switch to turn each permission on or off. This is
+the same pattern as seeing costs, and replaces the review's "duties" idea. The overseer's
+proposed limits: a switch never overrides certification; the client wall is never a switch; only
+an admin flips switches, and each change goes in the audit log.
+**End dates on switches: no** (Derek, 2026-12-19). That goes too far for now. Temporary or
+scheduled changes can come later as automation, perhaps AI proposing them for an admin to
+approve. "Let's just get the right layout and automation can come after."
+**Sample walked through** (quote Q-2031, job 1050, five work orders: concrete, engineer
+inspection, client disconnect, rig and move, set and anchor). Derek's answers to the overseer's
+questions (2026-12-19):
+1. A job can start without a quote (small service calls).
+2. Change orders: yes, added to the same job. Derek's example: walls torn out, mold found, mold removers called in.
+3. Progressive payments: undecided. Overseer to explain how billing usually works.
+4. Work order breakdown: a permission (switch). It may be the estimator, each tech, or the secretary (in roofing, for example).
+**Billing (Derek, 2026-12-19): deposit plus progress billing** in the first version. The
+overseer's suggestion, not yet confirmed: the office picks the style per job, one invoice by
+default; the final invoice subtracts what has already been billed; holdback is left for later.
+Change orders: each has its own rough price and customer approval, adds work orders, and the job
+total is the quote plus approved change orders.
+**Change (Derek, 2026-12-19): every job has a quote, but a quote can be one line** (for example
+"Price: $10,000"). This replaces answer 1 above ("a job can start without a quote"). Why: so
+quoted versus actual always works. **The deposit can be zero.**
+**Service calls (Derek, 2026-12-19):** the same model as any job, just smaller (a one-line quote,
+one work order, one invoice). Not a separate system. **A quote may be time and materials with an
+hourly rate** instead of a set price.
+**Smaller points (Derek, 2026-12-19):**
+1. Work orders are assigned to people, and can be viewed by more people than those assigned.
+2. Each person logs their own time **if time tracking is turned on**.
+3. Parts: work orders are assigned to persons; the people assigned pull and return the parts.
+4. **No warning** when one person buys, receives and pays. Ordering and paying are separate (a purchaser may order while someone else pays, or may hold a company card or PayPal).

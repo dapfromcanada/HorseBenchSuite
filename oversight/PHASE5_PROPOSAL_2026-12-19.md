@@ -1,0 +1,95 @@
+# Phase 5 proposal: quotes, jobs with work orders, roles with switches, billing
+
+Proposal for Derek. Nothing here is built. Written by the overseer, 2026-12-19, from Derek's
+talk the same day (notes: `oversight/RULES_REVIEW_2026-12-19.md`, "Talk with Derek"). Derek
+decided this becomes the next phase, ahead of manuals, stations and manufacturing, which move
+to Phase 6.
+
+## In one picture
+
+```
+Quote (one line, T&M with an hourly rate, or full: labour, material, outside, permits)
+  -> customer approves -> Job
+       -> Work orders (ours / outside contractor / client)
+            each lists only what it needs: people, parts, purchasing, outside resources, documents
+       -> Change orders (own price, own approval) add work orders
+       -> Deposit (can be 0) -> progress invoices -> final invoice (minus what was billed)
+       -> Quoted versus actual
+Under everything: roles (admin, office, tech) + admin on/off switches per person
+```
+
+## The worked example (becomes part of the fake shop)
+
+Quote Q-2031, Acme: move a CNC lathe to Bay 4 and put a new slab under it. Total $17,950.
+
+| WO | What | Type | Needs | Waits for |
+| --- | --- | --- | --- | --- |
+| 1 | Cut, dig out, pour slab | Outside: concrete co. (cost + 10%) | Their quote, slab drawing | - |
+| 2 | Inspect slab | Outside: Acme's engineer (Acme pays) | Sign-off sheet | WO 1 |
+| 3 | Disconnect power | Client | Tracked only | - |
+| 4 | Rig and move | Ours: 4 riggers, rigging cert | Skates, rollers, crane rental, lift plan | WO 2, WO 3 |
+| 5 | Set, level, anchor | Ours: 2 riggers | Shims, anchor bolts to buy, sign-off sheet | WO 4 |
+
+Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" (ours).
+
+## Who owns what
+
+| Module | Gets |
+| --- | --- |
+| foundation | Permission list (fixed; an unknown name is an error); shop default per role; per-person on/off override; one question for every module: `foundation_caller_can(permission)`. Shop settings: time tracking on/off, see costs default |
+| people | Person page: Permissions tab (role defaults shown, admin flips switches). Invite person, change role, turn off, send again (review topic 4) |
+| money | Quotes and quote lines (set price, T&M rate, or grouped lines); quote approval; change orders; deposit; progress and final invoices; how each outside cost is billed (at cost, markup, customer pays); quoted versus actual |
+| jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, outside company and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on |
+| scheduling | People assigned to a work order (more than one); the certification check moves from the job to the work order; viewers who aren't assigned |
+| inventory | Parts held and used per work order, pulled and returned by the people assigned (with the parts switch); a simple "to buy" list per work order (requested, ordered, received). Full purchase orders later |
+| customers | **Question for Derek below:** outside companies (contractors, engineers, rental firms) as a list next to customers |
+| ai | Suggest techs per work order; Ask reads the new views |
+| shell | Tablet packet per work order, routes, menus, seed (the example above), known-answer steps |
+
+## Rules that never become switches
+
+1. Certification: nobody signs off work on our work order without the certification it needs.
+2. The client wall: no switch shows another business's data. Contractors and customers don't sign in.
+3. Only an admin flips switches; every change is logged with who and when. AI may propose, a person approves.
+
+## Build order (each slice: spec approved by Derek, then build, full test, merge)
+
+| Slice | What | Why this order |
+| --- | --- | --- |
+| 5.1 | Roles and switches: foundation's permission list and `caller_can`; people's Permissions tab and invite screens; then each module swaps "is office?" for "can do X?", one module per commit | Everything after asks "can this person do X?" |
+| 5.2 | Work orders: every existing job gets one work order holding its person, parts and time, so today's flow keeps passing; then several people per work order and the certification check per work order | The core change. Carries the most risk of a wrong OK, so it's tested hardest, alone |
+| 5.3 | Field: tablet takes out a work order, not a job; time per person if tracking is on; parts per work order | Builds on 5.2 |
+| 5.4 | Outside and client work orders, documents, waits-for | Planning on top of work orders |
+| 5.5 | Quotes (one line, T&M, full) -> job with draft work orders; change orders | Needs work orders to fill |
+| 5.6 | Billing: deposit, progress, final minus billed, outside cost choice, quoted versus actual | Needs quotes and work orders |
+| 5.7 | "To buy" list per work order | Smallest, last |
+
+The known-answer test grows with each slice: quote, approve, job with work orders, deposit,
+progress, final. Its expected numbers change with a note saying why, as the rules require.
+
+## Data that already exists
+
+Add-only, as always. No table or column is dropped. Existing jobs get one work order each, so
+the 365 seed jobs, every existing test and the invoice numbers stay the same. Scheduling's
+"one person per job" rule is replaced by a new per-work-order table. The old table stays, read
+only.
+
+## Small points, with the overseer's suggested answers (OK or change)
+
+| # | Point | Suggested |
+| --- | --- | --- |
+| 1 | Who can view a work order besides the people on it | Office and admin always; a "See all work orders" switch for others |
+| 2 | Techs seeing names on other work orders of the same job | Names only, no phone or email |
+| 3 | Quote valid for N days | A date on the quote, blank allowed |
+| 4 | Who approves a quote before it goes out | A "Approve quotes" switch; a shop setting lets a solo owner skip the second person |
+| 5 | Invites past the plan's people limit | Refuse, with a plain sentence |
+| 6 | Turning off a person with scheduled work | Allowed; their work orders show as problems (today's behaviour) |
+| 7 | Holdback | Later |
+| 8 | Failed inspection and overrides | Later ("let's not go that deep") |
+| 9 | Tasks as a checklist inside a work order | Later |
+
+## One question for Derek before specs are written
+
+Where do outside companies (concrete contractor, engineer, crane rental) live? Suggested: in
+`customers`, as a second list called "Outside companies", because it already holds companies,
+sites and contacts.
