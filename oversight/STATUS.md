@@ -3,7 +3,7 @@
 Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
 **blocked**. Every change gets the date and one line of why.
 
-**Last updated:** 2026-12-19 (rough progress, overseer's estimate [inference]: about 71% of the whole plan; Phases 0 to 4 done, Phase 4's click-through passes and fixes all merged; ready for Phase 5 once Derek goes over the rules review and starts the Phase 4 Fable audit; go-live not started)
+**Last updated:** 2026-12-19 evening (rough progress, overseer's estimate [inference]: about 60% of the whole plan. The plan grew: Derek approved a new Phase 5 (quotes, work orders, roles with switches, billing), about a quarter more work, and the add-ons moved to Phase 6. Phases 0 to 4 done; Phase 5 slice 5.1 (roles and switches) steps 1 and 2 merged, step 3 (each module switching over) in testing; Phase 4 Fable audit waits for Derek; go-live not started)
 
 ## Rules to go over with Derek after the Phase 4 testing
 
