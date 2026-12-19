@@ -141,14 +141,21 @@ export function printBlocked(status: string): string | null {
 
 // ---------------------------------------------------------------- Phase 4 wording (DECISIONS 2026-12-18, X9)
 
+/** A void invoice's payment and line pages (Derek approved 2026-12-18). */
+export const VOID_LOCKED = "A void invoice can't be changed.";
+
 /** Why an invoice's Record payment page shows no form; null when a payment can be recorded. */
 export function paymentBlocked(status: string): string | null {
-  return status === "draft" ? MESSAGES.approveFirst : null;
+  if (status === "draft") return MESSAGES.approveFirst;
+  if (status === "void") return VOID_LOCKED;
+  return null;
 }
 
 /** Why an invoice's Add line / Change line page shows no form; null when it can be changed. */
 export function lineBlocked(status: string): string | null {
-  return status === "approved" ? MESSAGES.locked : null;
+  if (status === "approved") return MESSAGES.locked;
+  if (status === "void") return VOID_LOCKED;
+  return null;
 }
 
 /**
