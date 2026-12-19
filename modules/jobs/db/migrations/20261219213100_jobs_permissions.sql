@@ -28,9 +28,9 @@
 --
 -- Refusal words: a tech without the permission keeps today's sentence. An office person with it
 -- turned off gets a new one that doesn't tell them only office staff can (they are office staff):
---   "Changing jobs is turned off for you. Ask your admin."
---   "Marking other people's jobs done is turned off for you. Ask your admin."
---   "Scheduling is turned off for you. Ask your admin." (both 'schedule' and 'jobs' off)
+--   "You can't change jobs. Ask an admin to turn it on for you."
+--   "You can't mark other people's jobs done. Ask an admin to turn it on for you."
+--   "You can't change the schedule. Ask an admin to turn it on for you." (both 'schedule' and 'jobs' off)
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. The checks
@@ -89,7 +89,7 @@ begin
     return true;
   end if;
   if public.foundation_caller_is_office() then
-    raise exception 'Scheduling is turned off for you. Ask your admin.' using errcode = '42501';
+    raise exception 'You can''t change the schedule. Ask an admin to turn it on for you.' using errcode = '42501';
   end if;
   return false;
 end
@@ -111,7 +111,7 @@ begin
     return true;
   end if;
   if public.foundation_caller_is_office() then
-    raise exception 'Changing jobs is turned off for you. Ask your admin.' using errcode = '42501';
+    raise exception 'You can''t change jobs. Ask an admin to turn it on for you.' using errcode = '42501';
   end if;
   return false;
 end
@@ -145,7 +145,7 @@ begin
           or not exists (select 1 from public.users u
                          where u.id = auth.uid() and u.client_id = me and u.status = 'active')) then
     if public.foundation_caller_is_office() then
-      raise exception 'Marking other people''s jobs done is turned off for you. Ask your admin.' using errcode = '42501';
+      raise exception 'You can''t mark other people''s jobs done. Ask an admin to turn it on for you.' using errcode = '42501';
     end if;
     raise exception 'Only the person assigned, an admin or office staff can mark this job done.' using errcode = '42501';
   end if;

@@ -124,19 +124,19 @@ select throws_ok($$insert into public.jobs (customer_id, site_id, job_type_id, d
                    join public.customer_sites s on s.customer_id = c.id and s.name = 'Pump shop'
                    join public.job_types t on t.client_id = c.client_id and t.name = 'Inspection'
                    where c.name = 'Brant Valley Pumps'$$,
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t add a job');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t add a job');
 select throws_ok(format('update public.jobs set description = %L where id = %L', 'Changed by Priya', pg_temp.j('a')),
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t change a job');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t change a job');
 select throws_ok(format('select public.jobs_cancel(%L, %L)', pg_temp.j('a'), 'Not needed'),
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t cancel a job');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t cancel a job');
 select throws_ok($$select public.jobs_save_job_type(null, 'Priya''s type', 30, '{}')$$,
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t save a job type');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t save a job type');
 select throws_ok($$insert into public.job_types (client_id, name) values ('d1000000-0000-4000-8000-000000000000', 'Priya''s type 2')$$,
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t add a job type directly');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t add a job type directly');
 select throws_ok($$update public.job_numbers set next_number = next_number + 10$$,
-                 '42501', 'Changing jobs is turned off for you. Ask your admin.', 'jobs off: Priya can''t change the next job number');
+                 '42501', 'You can''t change jobs. Ask an admin to turn it on for you.', 'jobs off: Priya can''t change the next job number');
 select throws_ok(format('select public.jobs_mark_done(%L, %L, 60, null)', pg_temp.j('d'), pg_temp.shop_today()),
-                 '42501', 'Marking other people''s jobs done is turned off for you. Ask your admin.',
+                 '42501', 'You can''t mark other people''s jobs done. Ask an admin to turn it on for you.',
                  'jobs off: Priya can''t mark Aaron''s job done');
 -- Scheduling's calls stay on the office check: she still schedules and takes off the schedule.
 select lives_ok(format('select public.scheduling_unassign(%L)', pg_temp.j('e')), 'jobs off: Priya still takes a job off the schedule');
@@ -180,11 +180,11 @@ select is((select status from public.jobs where id = pg_temp.j('a')), 'open', 'a
 select pg_temp.switch('d1000000-0000-4000-8000-000000000002', 'schedule', false);
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select throws_ok(format('select public.jobs_mark_scheduled(%L)', pg_temp.j('d')),
-                 '42501', 'Scheduling is turned off for you. Ask your admin.', 'schedule and jobs off: Priya can''t mark a job scheduled');
+                 '42501', 'You can''t change the schedule. Ask an admin to turn it on for you.', 'schedule and jobs off: Priya can''t mark a job scheduled');
 select throws_ok(format('select public.jobs_mark_unscheduled(%L)', pg_temp.j('a')),
-                 '42501', 'Scheduling is turned off for you. Ask your admin.', 'schedule and jobs off: Priya can''t mark a job unscheduled');
+                 '42501', 'You can''t change the schedule. Ask an admin to turn it on for you.', 'schedule and jobs off: Priya can''t mark a job unscheduled');
 select throws_ok(format('select public.jobs_mark_recalled(%L, %L)', pg_temp.j('g'), 'Wrong job'),
-                 '42501', 'Scheduling is turned off for you. Ask your admin.', 'schedule and jobs off: Priya can''t recall a job');
+                 '42501', 'You can''t change the schedule. Ask an admin to turn it on for you.', 'schedule and jobs off: Priya can''t recall a job');
 select pg_temp.sign_out();
 select is((select status from public.jobs where id = pg_temp.j('g')), 'checked_out', 'g: still out');
 
