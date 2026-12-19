@@ -60,6 +60,7 @@ USE: dict[str, str] = {
     "8": "real",    # money, Phase 3 slice (k) (number next for Grand River: 2326 after the seed's 325)
     "9": "real",    # foundation, Phase 0; the job, schedule and invoice from Phase 4 (T1)
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
+    "8s": "real",   # ai and scheduling, Phase 4 (T2): Suggest techs with the fake model
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -957,6 +958,103 @@ def real_ask(ctx: Context) -> dict:
             "logged in her past questions": asked_after - asked_before}
 
 
+COUNT_LINE = re.compile(r"^(\d+) suggestions? for (\d+) open jobs?\.")
+
+
+def seen_by(who: Session, path: str) -> int:
+    """How many rows `who` gets back; a refusal (401/403) is none seen. Anything else fails."""
+    code, body = call("GET", f"{who.api}/rest/v1/{path}", who.key, bearer=who.token)
+    if code in (401, 403):
+        return 0
+    if code != 200 or not isinstance(body, list):
+        raise StepFailed(f"{who.email}: GET {path.split('?')[0]} gave HTTP {code}")
+    return len(body)
+
+
+def real_suggest_techs(ctx: Context) -> dict:
+    """Priya (office) presses Suggest techs through ai's own service code (modules/ai/service, the
+    Suggester the HTTP service runs) with the fake model, as the Playwright run does: no AI key, no
+    network. Every pick must be on scheduling's own list (scheduling_who_can_do) for an open job
+    on that day. She approves the first; the job is then on that person's schedule that day,
+    decided and assigned by her. Olive (Other Shop) sees none of it and can't approve another."""
+    service_dir = ROOT / "modules" / "ai" / "service"
+    if str(service_dir) not in sys.path:
+        sys.path.insert(0, str(service_dir))
+    from hbs_ai.models import FakeModel  # noqa: E402
+    from hbs_ai.settings import DEFAULT_MODEL, Settings  # noqa: E402
+    from hbs_ai.suggest import Suggester  # noqa: E402
+
+    priya = office(ctx)
+    require_local(priya.api)
+    if not ctx.service:
+        raise StepFailed("no local service key: the AI service's code needs it")
+    settings = Settings(supabase_url=priya.api, anon_key=priya.key, service_key=ctx.service,
+                        model=DEFAULT_MODEL)
+    result = Suggester(settings, FakeModel(DEFAULT_MODEL, {})).suggest(priya.token)
+    if result.status != "suggested" or not result.agent_log_id:
+        raise StepFailed(f"the press gave {result.status}: {result.message}")
+    rows_ = priya.get("ai_suggestion_v1?select=id,job_id,user_id,person_name,work_on,status"
+                      f"&agent_log_id=eq.{result.agent_log_id}&order=work_on,start_time,id")
+    counted = COUNT_LINE.match(result.message)
+
+    open_jobs = {r["id"] for r in priya.get("jobs_job_v1?select=id&status=eq.open")}
+    can_do = True
+    for r in rows_:
+        code, people = priya.rpc("scheduling_who_can_do", {"job_id": r["job_id"], "on_day": r["work_on"]})
+        if code != 200 or not isinstance(people, list):
+            raise StepFailed(f"scheduling_who_can_do gave HTTP {code}: {people}")
+        if r["job_id"] not in open_jobs or r["user_id"] not in {p["user_id"] for p in people}:
+            can_do = False
+
+    if not rows_:
+        raise StepFailed("no suggestion came back: nothing to approve")
+    first = rows_[0]
+    code, body = priya.rpc("ai_approve_suggestion", {"id": first["id"]})
+    decided = one(priya.get(f"ai_suggestion_v1?select=status,decided_by_name&id=eq.{first['id']}"),
+                  "the approved suggestion")
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{first['job_id']}"), "the approved job")
+    placed = priya.get(f"scheduling_assignment_v1?select=user_id,work_on&job_id=eq.{first['job_id']}")
+    assigned_by = local_sql(f"select assigned_by from public.assignments where job_id = {sql_text(first['job_id'])}")
+    me = one(priya.get(f"users?select=id&email={eq(PRIYA)}"), "Priya")
+
+    # Olive: none of it, and she can't approve one still proposed.
+    still = [r for r in rows_[1:] if r["status"] == "proposed"]
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    ids = ",".join(r["id"] for r in rows_)
+    sees = {
+        "the suggestions": seen_by(olive, f"ai_suggestion_v1?select=id&id=in.({ids})")
+        + seen_by(olive, f"ai_suggestions?select=id&id=in.({ids})"),
+        "the press": seen_by(olive, f"agent_log?select=id&id=eq.{result.agent_log_id}"),
+        "the approved job's schedule": seen_by(olive, f"assignments?select=id&job_id=eq.{first['job_id']}")
+        + seen_by(olive, f"scheduling_assignment_v1?select=job_id&job_id=eq.{first['job_id']}"),
+    }
+    olive_approved = 0
+    if still:
+        before = local_sql(f"select status from public.ai_suggestions where id = {sql_text(still[0]['id'])}")
+        o_code, _ = olive.rpc("ai_approve_suggestion", {"id": still[0]["id"]})
+        after = local_sql(f"select status from public.ai_suggestions where id = {sql_text(still[0]['id'])}")
+        olive_approved = int(o_code < 300 or before != after)
+
+    return {
+        "status": result.status,
+        "count line": bool(counted) and int(counted.group(1)) == len(rows_) == result.saved,
+        "at least one suggestion": len(rows_) >= 1,
+        "all proposed": all(r["status"] == "proposed" for r in rows_),
+        "each pick can do that job on that day": can_do,
+        "approved one": {
+            "answer": body[0]["status"] if code == 200 and isinstance(body, list) and body else f"HTTP {code}",
+            "suggestion": decided["status"],
+            "job status": job["status"],
+            "on that person's schedule that day": [(p["user_id"], p["work_on"]) for p in placed]
+            == [(first["user_id"], first["work_on"])],
+            "decided by": decided["decided_by_name"],
+            "assigned by her": [row[0] for row in assigned_by] == [me["id"]],
+        },
+        "Other Shop sees": sees,
+        "Other Shop approved": olive_approved,
+    }
+
+
 # ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
@@ -989,6 +1087,7 @@ STEPS: list[Step] = [
     Step("7", "Check in", stub_check_in, real_check_in),
     Step("7p", "Check in: parts", stub_check_in_parts, real_check_in_parts),
     Step("8", "Invoice", stub_invoice, real_invoice),
+    Step("8s", "Suggest techs", stub_unused, real_suggest_techs, blocking=True),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
     Step("10", "Ask", stub_unused, real_ask),
 ]
