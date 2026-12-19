@@ -2570,6 +2570,9 @@ isOneToOne: false
 "foundation_module_is_on":
 { Args: { "module": string }; Returns: boolean
                            },
+"foundation_money_refusal":
+{ Args: { "client_id": string,"user_id": string }; Returns: string
+                           },
 "foundation_my_modules":
 { Args: Record<PropertyKey, never>; Returns: {
               "code": string,"core": boolean,"in_menu": boolean,"name": string
@@ -2580,6 +2583,9 @@ isOneToOne: false
                            },
 "foundation_permission_code":
 { Args: { "permission": string }; Returns: string
+                           },
+"foundation_person_can":
+{ Args: { "client_id": string,"permission": string,"user_id": string }; Returns: boolean
                            },
 "foundation_person_in_business":
 { Args: { "client_id": string,"user_id": string }; Returns: {
