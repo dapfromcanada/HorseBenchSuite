@@ -272,3 +272,7 @@ Contractor paperwork with an expiry date (insurance, safety certificate): **alwa
 block**. Quotes can have a time period: vendor quotes and our own quotes carry a "good until"
 date, and the app warns when it has passed. Still open: which module owns the Vendors table.
 **Change (Derek, 2026-12-19):** drop contractor paperwork tracking. "I am not sure it is our issue and that seems like a very special case." Not in Phase 5. A note on the vendor covers it.
+
+**Permits (Derek, 2026-12-19):** "Permits need to be tracked I think." Overseer's draft: a permit belongs to a job and can be tied to the work orders that need it. It records what kind, who issues it, its number, cost, status (needed, applied, approved), the dates it's valid, and the permit document. Open: warn or block when a work order's permit isn't approved.
+
+**Permits warn, never block (Derek, 2026-12-19):** "Never block or people will just tick the box to keep things moving then it is lost. Warnings just remind people." Overseer's reading: this is the rule for planning items (permits, vendor quote dates, missing parts, waits-for). Certification on our own work orders and the client wall stay blocks; they are the product's two worst bugs (CLAUDE.md).

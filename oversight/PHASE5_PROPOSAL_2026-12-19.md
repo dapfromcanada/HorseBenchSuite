@@ -39,14 +39,21 @@ Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" 
 | foundation | Permission list (fixed; an unknown name is an error); shop default per role; per-person on/off override; one question for every module: `foundation_caller_can(permission)`. Shop settings: time tracking on/off, see costs default |
 | people | Person page: Permissions tab (role defaults shown, admin flips switches). Invite person, change role, turn off, send again (review topic 4) |
 | money | Quotes and quote lines (set price, T&M rate, or grouped lines); quote approval; change orders; deposit; progress and final invoices; how each outside cost is billed (at cost, markup, customer pays); quoted versus actual |
-| jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, outside company and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on |
+| jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, vendor and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on. **Permits** on a job, tied to the work orders that need them: kind, issued by, number, cost, status (needed, applied, approved), valid dates, document |
 | scheduling | People assigned to a work order (more than one); the certification check moves from the job to the work order; viewers who aren't assigned |
 | inventory | Parts held and used per work order, pulled and returned by the people assigned (with the parts switch); a simple "to buy" list per work order (requested, ordered, received). Full purchase orders later |
 | customers (owner to confirm) | **Vendors**, their own table (not mixed with customers): name, kind (contractor, supplier, rental, engineer), contacts, address, account number, payment terms, notes, active; Work orders, vendor quotes, parts orders and vendor bills point to a vendor |
 | ai | Suggest techs per work order; Ask reads the new views |
 | shell | Tablet packet per work order, routes, menus, seed (the example above), known-answer steps |
 
-## Rules that never become switches
+## Warn, never block, for planning (Derek, 2026-12-19)
+
+Permits not approved or expired, vendor quotes past their date, parts still to buy, a work order
+started before the one it waits for: the app **warns, never blocks**. "Never block or people will
+just tick the box to keep things moving then it is lost. Warnings just remind people." Warnings
+show on the work order, the job and the schedule until they are cleared.
+
+## Rules that never become switches (these still block)
 
 1. Certification: nobody signs off work on our work order without the certification it needs.
 2. The client wall: no switch shows another business's data. Contractors and customers don't sign in.
@@ -59,7 +66,7 @@ Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" 
 | 5.1 | Roles and switches: foundation's permission list and `caller_can`; people's Permissions tab and invite screens; then each module swaps "is office?" for "can do X?", one module per commit | Everything after asks "can this person do X?" |
 | 5.2 | Work orders: every existing job gets one work order holding its person, parts and time, so today's flow keeps passing; then several people per work order and the certification check per work order | The core change. Carries the most risk of a wrong OK, so it's tested hardest, alone |
 | 5.3 | Field: tablet takes out a work order, not a job; time per person if tracking is on; parts per work order | Builds on 5.2 |
-| 5.4 | Outside and client work orders, documents, waits-for | Planning on top of work orders |
+| 5.4 | Outside and client work orders, vendors, permits, documents, waits-for, warnings | Planning on top of work orders |
 | 5.5 | Quotes (one line, T&M, full) -> job with draft work orders; change orders | Needs work orders to fill |
 | 5.6 | Billing: deposit, progress, final minus billed, outside cost choice, quoted versus actual | Needs quotes and work orders |
 | 5.7 | "To buy" list per work order | Smallest, last |
