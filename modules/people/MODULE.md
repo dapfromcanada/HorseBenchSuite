@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.6.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1); Phase 5 slice 5.1 step 2 in part: `certifications` permission, Permissions tab, Invite person (Person page actions waiting on foundation) · **Last verified against code:** people/slice-5-1-step2, 2026-12-19 commit (certifications permission, Permissions tab, Invite)
+**Version:** 0.6.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1); Phase 5 slice 5.1 step 2: `certifications` permission, Permissions tab, Invite person, Person page actions · **Last verified against code:** people/slice-5-1-step2, 2026-12-19 commit (Person page actions, Send invite again)
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -35,7 +35,8 @@ Also: `foundation_register_module('people', 'People', true, '{}')`, `module_vers
 | `foundation_person_menu(user_id)`, `foundation_set_person_menu(user_id, module_code, shown)`, `foundation_reset_person_menu(user_id)` | foundation | the Person page's Menu tab (admin only; foundation checks admin and same business) |
 | `foundation_caller_can('certifications')` | foundation | who may record other people's certifications (`people_check_cert_writer()`), and whether the Person page shows the certification buttons (`Matrix.certsOn`) |
 | `foundation_person_permissions(user_id)`, `foundation_set_person_permission(user_id, permission, is_on)` | foundation | the Person page's Permissions tab (everyone who sees the page reads it; only an admin changes it; foundation checks) |
-| Edge Function `invite-user` (`functions.invoke`, the signed-in person's token) | foundation | Invite person; its answers' `error` sentences are shown as they come |
+| Edge Function `invite-user` (`functions.invoke`, the signed-in person's token) | foundation | Invite person (`{email, full_name, role}`; the plan's people limit refuses with 409 step `limit`) and Send invite again (`{resend: true, user_id}`); its answers' `error` sentences are shown as they come |
+| `foundation_set_person_role(user_id, role)`, `foundation_set_person_status(user_id, status)` → the status now | foundation | Person page actions: Change role, Turn off (`disabled`), Turn back on (`active`; comes back `invited` for someone who never set a password). Refusals (last admin, the plan's limit, admin only) shown word for word |
 
 ## What it offers other modules
 
@@ -83,7 +84,7 @@ the seed (`supabase/seed/data/certifications.json`, loaded by shell; days from t
 `check.sql` and `rules.sql` count from `pg_temp.shop_day()` (Grand River's date in its time
 zone), never `current_date` (UTC: a day ahead from 7 PM in Toronto).
 `permission.sql` (the `certifications` permission both ways: Tom switched on records Marcus's, still not their own, the list or the choice, still reads only their own; Priya switched off refused add, change, remove, still reads and changes the list; Dana always; the shop default for techs on lets Marcus, Marcus's own off beats it; the shop default for office off refuses Priya; an agent still refused).
-`tests/people_rules.test.ts`, `tests/own_page.test.ts` and `tests/permissions.test.ts` (`node --test modules/people/tests/<file>`): screen
+`tests/people_rules.test.ts`, `tests/own_page.test.ts`, `tests/permissions.test.ts` and `tests/person_actions.test.ts` (`node --test modules/people/tests/<file>`): screen
 rules, badges, counts, form checks, and that each message is word for word in the migrations.
 Screens type-check: `npx tsc -p modules/people/ui/tsconfig.check.json` from `apps/web`; lint:
 `apps/web/node_modules/.bin/eslint -c apps/web/eslint.config.js modules/people/ui`.
@@ -106,6 +107,7 @@ StatusBadge: Valid / In use / Active green (`done`); Expires soon / Invited / Tu
 | Training matrix `/m/people/matrix`: person × kind cells; cards on touch; "Show only expired or expiring" | List | `PeopleScreens.tsx` |
 | Person page tab "Permissions" (everyone who sees the page): "Choose what Tom can do. Default follows their role." (admin) / "What Tom can do. Only an admin can change this." (others) / "Dana is an admin, so they can always do everything."; one pick-one list per permission from `foundation_person_permissions`: "Default (on)" or "Default (off)", On, Off (read-only unless admin; an admin's rows can't change); under each "Tom can do this now." / "Tom can't do this now." or foundation's reason; saved at once, then "Saved. Tom can now receive stock." / "Saved. Tom can't receive stock now."; refusals in foundation's words (`PERMS-LOAD`, `PERMS-SET`, `-REFUSED`). Rules in `permissionsRules.ts` | Detail tab | `PersonPermissions.tsx` |
 | Invite person `/m/people/invite` (admin; "Invite person" button on People): Full name, Email, Role (Tech / Office / Admin), "Send invite"; checked first with invite-user's own words; sent: "Invite sent. Sam Fox gets an email at sam@... to set a password." and the form empties; refusals shown as they come (`INVITE-CHECK`, `INVITE-REFUSED`, `INVITE-SEND`) | Form | `InvitePerson.tsx` |
+| Person page actions (admin, not on their own page; `personActions`): active → Change role, Turn off; invited → Change role, Send invite again, Turn off; turned off → Change role, Turn back on. Change role asks first ("Change Tom Kowalczyk's role?", "Their permissions follow the new role's defaults, plus any switches an admin has set for them.", a Role list); Turn off asks first ("Turn off Tom Kowalczyk?", "Tom Kowalczyk can't sign in until an admin turns them back on. Nothing is deleted. Work scheduled for them shows as a problem."). Done: "Saved. Tom Kowalczyk is now Office." / "Tom Kowalczyk is turned off. They can't sign in." / "Tom Kowalczyk is turned back on." (or "...They haven't set a password yet: send the invite again if they need it.") / "Invite sent again. Tom Kowalczyk gets a new email at tom@...". Refusals in foundation's words (`PERSON-ROLE`, `PERSON-OFF`, `PERSON-ON`, `PERSON-RESEND`, `-REFUSED`) | Page buttons and dialogs | `PersonActions.tsx` |
 | Person page tab "Menu" (admins only; office and techs don't get the tab): "Choose what Tom sees in the menu. This only tidies the menu: it doesn't give or take away access to anything." (for an admin: "Dana is an admin, so their menu always shows everything that's turned on."); one tick box per module on and built (from `foundation_person_menu`), shown at once and saved (put back from the database if refused); under each "Role default: shown.", or after a change "Hidden for Tom. Role default: shown." / "Shown for Tom. Role default: hidden." (Derek, 2026-12-12), or the reason it can't change ("An admin always sees everything.", "Money is only for the office."); "Back to role defaults" (off when no choice is stored; not shown for an admin); refusals in foundation's words (codes `MENU-LOAD`, `MENU-SET`, `MENU-RESET`, `-REFUSED`) | Detail tab | `PersonMenu.tsx` |
 
 A tech sees only their own row and page, read-only. Shell wires the route and owns the
@@ -118,13 +120,13 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 | foundation tests | people → foundation | `lockout.sql` test 5, `setup.sql` tests 43, 49 | done (`bcd0fb0`, on main) |
 | wiring + seed | people → shell | route, seed, Playwright screens | done (`00fc11c`, on main) |
 | components | people → shell | StatusBadge danger, DetailPage, ConfirmDialog | done (`00fc11c`) |
-| invite limit, send again | people → foundation | invite-user refuses past `plans.max_people`; a "send invite again" call (mail 2026-12-19) | open |
-| role and status functions | people → foundation | `foundation_set_person_role`, `foundation_set_person_status` for Change role, Turn off, Turn back on (CONTRACTS: another module's table only through its functions; mail 2026-12-19) | open |
+| invite limit, send again | people → foundation | invite-user refuses past `plans.max_people`; a "send invite again" call (mail 2026-12-19) | done (`bd12c87`, foundation/slice-5-1) |
+| role and status functions | people → foundation | `foundation_set_person_role`, `foundation_set_person_status` for Change role, Turn off, Turn back on (CONTRACTS: another module's table only through its functions; mail 2026-12-19) | done (`bd12c87`) |
 
 ## Known limits
 
 - No certificate photos, expiry reminders or timesheets (SPEC: later).
-- Person page actions (Change role, Turn off, Turn back on, Send invite again) aren't built yet: they wait on foundation (Open requests).
+- An admin gets no Change role or Turn off on their own page: another admin does that (the database also refuses the last admin).
 - A tech switched on for `certifications` can add someone else's certification but can't change or remove it: the read rule stays own or office (SPEC). A tech can't open another person's page, so no screen offers it yet. Accepted for now (overseer, 2026-12-19).
 - A tech who deletes or changes someone else's certification gets no message: the row is hidden from them, so nothing matches and nothing changes (overseer, 2026-12-13: fine for now, since a tech can't see the row to pick it).
 
@@ -154,5 +156,6 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused
 - 2026-12-18: Phase 4 words (Derek, X9): no Add certification / Change / Delete on your own person page (except a solo shop's admin); a tech's Certification types column says "You hold it (valid today)" Yes/No instead of a count that looked shop-wide; `tests/own_page.test.ts`
 - 2026-12-19: Phase 5 slice 5.1 step 2, part 1 (Derek approved the slice): recording other people's certifications asks `foundation_caller_can('certifications')` (migration `20261219160500_people_certifications_permission.sql`, `permission.sql`); Person page tab "Permissions"; Invite person; the certification buttons follow the permission; `permissions.test.ts`. Person page actions wait on foundation
+- 2026-12-19: slice 5.1 step 2, part 2 (on foundation `bd12c87`): Person page actions Change role, Turn off, Turn back on, Send invite again (`PersonActions.tsx`); Invite shows the plan's people limit; `person_actions.test.ts`
 - 2026-12-19: version 0.6.0 (overseer, under Derek's 30-day version rule); the new words approved
 - 2026-12-19: Phase 4 pass 3 words (overseer, under Derek's word-only rule): a tech's phone card for a type they don't hold says "You don't hold it today" (was "You don't hold it (valid today)"); the yes case and the desktop Yes/No are unchanged

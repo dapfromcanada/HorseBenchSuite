@@ -122,3 +122,71 @@ export function inviteAnswerWords(
   }
   return { ok: false, words: "", refused: false };
 }
+
+// -------------------------------------------------------------------------- Person page actions
+// Change role, Turn off, Turn back on, Send invite again (SPEC "Phase 5, slice 5.1"). Admin only,
+// through foundation (foundation_set_person_role, foundation_set_person_status, invite-user with
+// resend). Not on your own page: an admin turning themself off or stepping down is left to another
+// admin (the database refuses the last admin anyway).
+
+export type PersonAction = "role" | "resend" | "off" | "on";
+
+export function personActions(
+  me: { role: string; userId: string } | null | undefined,
+  person: { id: string; status: string },
+): PersonAction[] {
+  if (!me || me.role !== "owner" || me.userId === person.id) return [];
+  if (person.status === "disabled") return ["role", "on"];
+  if (person.status === "invited") return ["role", "resend", "off"];
+  return ["role", "off"];
+}
+
+const ROLE_WORDS: Readonly<Record<string, string>> = { owner: "Admin", office: "Office", tech: "Tech" };
+
+export function roleSavedWords(name: string, role: string): string {
+  return `Saved. ${name} is now ${ROLE_WORDS[role] ?? role}.`;
+}
+
+/** After Turn off or Turn back on, from the status foundation says the person has now. */
+export function statusSavedWords(name: string, status: string): string {
+  if (status === "disabled") return `${name} is turned off. They can't sign in.`;
+  if (status === "invited") {
+    return `${name} is turned back on. They haven't set a password yet: send the invite again if they need it.`;
+  }
+  return `${name} is turned back on.`;
+}
+
+/** The Turn off question's message (SPEC: allowed with scheduled work, which shows as a problem). */
+export function turnOffMessage(name: string): string {
+  return `${name} can't sign in until an admin turns them back on. Nothing is deleted. Work scheduled for them shows as a problem.`;
+}
+
+/** invite-user's answer to {resend: true, user_id}. */
+export function resendAnswerWords(
+  status: number,
+  body: unknown,
+  fullName: string,
+): { ok: boolean; words: string; refused?: boolean } {
+  const b = (body ?? {}) as { ok?: unknown; resent?: unknown; email?: unknown; step?: unknown; error?: unknown };
+  if (status === 200 && b.ok === true && b.resent === true && typeof b.email === "string") {
+    return { ok: true, words: `Invite sent again. ${fullName} gets a new email at ${b.email}.` };
+  }
+  if (b.ok === false && typeof b.step === "string" && typeof b.error === "string" && b.error) {
+    return { ok: false, words: b.error, refused: true };
+  }
+  return { ok: false, words: "", refused: false };
+}
+
+/** Foundation's refusals from the role and status functions, shown as they come. */
+export const ACTION_MESSAGES: readonly string[] = [
+  "Only an admin can change this.",
+  "That person isn't in this business.",
+  "There is no such role.",
+  "There is no such status.",
+  "This business needs at least one admin.",
+];
+const PLAN_LIMIT = /^Your plan allows \d+ (people|person)\. Contact us to add more\.$/;
+
+export function isActionMessage(message: string): boolean {
+  return ACTION_MESSAGES.includes(message) || PLAN_LIMIT.test(message);
+}

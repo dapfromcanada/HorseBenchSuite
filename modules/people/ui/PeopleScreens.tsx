@@ -13,6 +13,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { deleteCert, Refused, type Cert, type Person } from "./data";
 import { PersonMenu } from "./PersonMenu";
+import { usePersonActions } from "./PersonActions";
 import { PersonPermissions } from "./PersonPermissions";
 import { canInvite } from "./permissionsRules";
 import { canChangeCertsOf, canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
@@ -132,12 +133,15 @@ export function PersonPage() {
   const [asking, setAsking] = useState<Cert | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<AppError | null>(null);
+  const found =
+    loaded.status === "ready" && me ? visiblePeople(loaded.m.people, me.role, me.userId).find((p) => p.id === personId) : undefined;
+  const personActs = usePersonActions({ person: found, me, business, reload });
 
   const notReady = NotReady({ loaded, retry: () => void reload() });
   if (notReady || loaded.status !== "ready" || !me) {
     return <ListPage title="Person" testId="screen-person" empty={notReady ?? <></>} table={null} cards={null} />;
   }
-  const person: Person | undefined = visiblePeople(loaded.m.people, me.role, me.userId).find((p) => p.id === personId);
+  const person: Person | undefined = found;
   if (!person) {
     return (
       <ListPage
@@ -253,16 +257,20 @@ export function PersonPage() {
 
   return (
     <>
+      {personActs.notice}
       <DetailPage
         title={person.fullName}
         badge={<StatusBadge tone={pb.tone} label={pb.label} testId="person-status" />}
         testId="screen-person"
         actions={
-          changer ? (
-            <Button variant="main" onClick={() => void navigate(paths.addCert(person.id))}>
-              Add certification
-            </Button>
-          ) : null
+          <>
+            {personActs.buttons}
+            {changer ? (
+              <Button variant="main" onClick={() => void navigate(paths.addCert(person.id))}>
+                Add certification
+              </Button>
+            ) : null}
+          </>
         }
         facts={[
           { label: "Role", value: roleWords(person.role) },
@@ -275,6 +283,7 @@ export function PersonPage() {
         ]}
       />
       {dialog}
+      {personActs.dialog}
     </>
   );
 }

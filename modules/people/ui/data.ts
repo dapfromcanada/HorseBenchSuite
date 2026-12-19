@@ -1,6 +1,13 @@
 import { currentClient } from "@/lib/supabase";
 import { isDatabaseMessage, isMenuMessage, type MenuRow } from "./peopleRules";
-import { inviteAnswerWords, isPermissionMessage, type InviteInput, type PermRow } from "./permissionsRules";
+import {
+  inviteAnswerWords,
+  isActionMessage,
+  isPermissionMessage,
+  resendAnswerWords,
+  type InviteInput,
+  type PermRow,
+} from "./permissionsRules";
 
 /**
  * People's reads and writes. Everything goes through the row rules, so only the signed-in
@@ -260,20 +267,53 @@ export async function setPermission(userId: string, permission: string, isOn: bo
  * Its refusals (admin only, the plan's people limit, an email that can't be invited, a failed step)
  * come back as Refused with its own sentence; anything else throws for "can't reach".
  */
+async function callInviteUser(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
+  const { data, error } = await client().functions.invoke("invite-user", { body });
+  if (!error) return { status: 200, body: data };
+  const res = (error as { context?: unknown }).context;
+  if (!(res instanceof Response)) throw new Error(error.message);
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
 export async function invitePerson(input: InviteInput): Promise<string> {
-  const { data, error } = await client().functions.invoke("invite-user", {
-    body: { full_name: input.fullName.trim(), email: input.email.trim(), role: input.role },
+  const { status, body } = await callInviteUser({
+    full_name: input.fullName.trim(),
+    email: input.email.trim(),
+    role: input.role,
   });
-  let status = 200;
-  let body: unknown = data;
-  if (error) {
-    const res = (error as { context?: unknown }).context;
-    if (!(res instanceof Response)) throw new Error(error.message);
-    status = res.status;
-    body = await res.json().catch(() => null);
-  }
   const answer = inviteAnswerWords(status, body, input.fullName.trim());
   if (answer.ok) return answer.words;
   if (answer.refused) throw new Refused(answer.words);
   throw new Error(`invite-user ${status}`);
+}
+// ------------------------------------------------------------------------- Person page actions
+// Foundation's functions (slice 5.1): admin only, own business, audited. Refusals come back with
+// foundation's own sentence (the last admin, the plan's limit), thrown as Refused.
+
+function checkAction(e: { message: string } | null): void {
+  if (!e) return;
+  if (isActionMessage(e.message)) throw new Refused(e.message);
+  throw new Error(e.message);
+}
+
+export async function setPersonRole(userId: string, role: string): Promise<void> {
+  const { error } = await client().rpc("foundation_set_person_role", { user_id: userId, role });
+  checkAction(error);
+}
+
+/** "disabled" (Turn off) or "active" (Turn back on); returns the status the person has now. */
+export async function setPersonStatus(userId: string, status: "active" | "disabled"): Promise<string> {
+  const { data, error } = await client().rpc("foundation_set_person_status", { user_id: userId, status });
+  checkAction(error);
+  if (typeof data !== "string") throw new Error("no status");
+  return data;
+}
+
+/** Send invite again (invite-user with resend); the words to show, or Refused with its sentence. */
+export async function resendInvite(userId: string, fullName: string): Promise<string> {
+  const { status, body } = await callInviteUser({ resend: true, user_id: userId });
+  const answer = resendAnswerWords(status, body, fullName);
+  if (answer.ok) return answer.words;
+  if (answer.refused) throw new Refused(answer.words);
+  throw new Error(`invite-user resend ${status}`);
 }
