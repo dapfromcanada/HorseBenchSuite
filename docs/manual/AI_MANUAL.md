@@ -7,14 +7,21 @@ Where the tester gets stuck, either this manual or the app is wrong: report whic
 saw, and the error box's details (press **Copy details** and paste them).
 
 **Status:** first draft, 2026-12-18, written from the code on `main` (commit 67e4c95), covering
-Phases 0 to 4. A friendly human manual is made from this one at the very end (`docs/PLAN.md`,
-"How-to manual").
+Phases 0 to 4. Revised 2026-12-18 from the second click-through pass (17 manual findings, with
+the words seen on screen) and for the fixes merged that day (`main` at 368d7c9). A friendly
+human manual is made from this one at the very end (`docs/PLAN.md`, "How-to manual").
 
 **Marks used here**
 
 - `Expect:` what the screen must show after the step. If it doesn't, stop and report.
-- `[words not confirmed]` the exact on-screen words weren't found in the code. Follow the step,
-  then write down the words you actually saw.
+- `[... not confirmed]` the exact on-screen words (or layout) haven't been seen on screen yet.
+  Follow the step, then write down the words you actually saw.
+- `[... inferred]` worked out from the code, not yet seen on screen. Check it and report what
+  you saw.
+- `[pending merge]` the change is approved and built on its module's branch but wasn't on `main`
+  when this was written. If the app still shows the old behaviour, report it as "pending merge",
+  not as a new bug; if the old behaviour lets something through, still report **FAIL: let
+  through**.
 - **BLOCK TEST** a step that must be refused. A refusal is a pass. If the app lets it through,
   that is one of the product's two worst bugs: report it at once as **FAIL: let through**.
 - **Not built yet** the feature doesn't exist. Don't look for it.
@@ -64,7 +71,13 @@ move, Inspection.
 ($64.50 each) and hydraulic oil `HYD-OIL-46` ($9.25 a litre).
 
 **Numbers:** Grand River's highest job is 1360, so the next new job is **1361**. Its next
-invoice number is **2326**.
+invoice number is **2326**. These are the numbers on a clean run: every extra job or invoice you
+make first (including test ones) shifts them up by one, so write down the number you actually
+get and use it in the later steps.
+
+**Seed photos:** after a database reset, run `python tools/seed_photo_files.py` (the full test
+run does this for you). Without it the seed photo on job 1352 shows "We couldn't load this
+photo."
 
 ### 1.2 Signing in
 
@@ -95,13 +108,17 @@ invoice number is **2326**.
 | "We can't reach the server. Check your connection and try again." | No connection to the server |
 | "We couldn't sign you in. Try again in a minute." | Something else went wrong at sign-in |
 
-**Forgot password** (only if the run includes the mail catcher)
+**Forgot password** (steps 1 to 3 on any run; step 4 only if the run includes the mail catcher)
 
-1. On **Sign in**, press **Forgot password?**. Type the email in **Email**, press
+1. On **Sign in**, press **Forgot password?**.
+   Expect: page **Forgot password** with the field **Email** and the buttons **Cancel** and
    **Send reset link**.
+2. Leave **Email** empty and press **Send reset link**.
+   Expect: "Enter your email." Nothing is sent.
+3. Type the email in **Email**, press **Send reset link**.
    Expect: "If that email has an account, we sent a reset link." (the same words for an email
    that doesn't exist).
-2. Open the link from the email. Fill **New password** and **New password again**, press
+4. Open the link from the email. Fill **New password** and **New password again**, press
    **Save password**.
    Expect: Home. Too short: "Use 10 characters or more." Not the same: "The two passwords don't
    match." A used link: "This link has expired. Ask for a new one."
@@ -160,9 +177,8 @@ Steps:
 1. In the menu press **Setup**.
    Expect: page **Setup** with the line "Finish each step in order. Required steps must be done
    before the business is set up." and a table with columns **Step**, **Status**, **What's
-   missing**. Grand River's steps are: Business details, Certifications (optional), Customers
-   (optional), Jobs, Money settings, Parts, Ask (optional) [order on screen not confirmed: write
-   down the order you see]. Each has a badge **Done** or **Not done**, and a button **Change**
+   missing**. Grand River's steps, in this order on screen: Business details, Certifications
+   (optional), Customers (optional), Money settings, Parts, Jobs, Ask (optional). Each has a badge **Done** or **Not done**, and a button **Change**
    (done) or **Start** (not done).
 2. Expect: in the seed every required step is **Done**, so Home shows no "Finish setting up".
 3. A step that can't start yet has no button and says "Do these first: <step names>." in
@@ -199,8 +215,19 @@ Checks to try (then put the right value back and save):
 | GST/HST number `12345` | "GST/HST number looks like 123456789RT0001." |
 | Empty GST/HST number, box not ticked | "Enter your GST/HST number, or tick 'Not registered for GST/HST'." |
 
-When Save finds problems, the error box lists them all. Leaving the page with unsaved changes
-asks first.
+When Save finds problems, the error box lists them all.
+
+**Unsaved changes ask first**
+
+1. On **Business details** change **Phone** (don't save). In the menu press **Home**.
+   Expect: the browser's question "You have changes that aren't saved. Leave this page without
+   saving them?" with **OK** and **Cancel**.
+2. Press **Cancel**. Expect: still on **Business details**, your change still in **Phone**.
+3. Press **Home** again, then **OK**. Expect: **Home**; the change was not saved (open Business
+   details again to check).
+
+Known gap (not a new bug, logged 2026-12-18): the browser's own back and forward buttons don't
+ask yet, here or on the forms in Customers, Jobs, Money, Parts, People and Scheduling.
 
 **If the business isn't set up** (a new business): Home shows "The business isn't set up yet."
 and a **Finish setting up** button (admin), or "Your admin is still setting up the business."
@@ -260,17 +287,20 @@ Steps:
    Expect: back on Aaron's page; a row **Welding**, badge **Valid**, Expires **Never**.
 4. On that row press **Change**, set **Expires on** to a day before **Issued on**, press
    **Save certification**. Expect: "The expiry date can't be before the issue date." Press
-   Cancel or put the date right [Cancel button words not confirmed].
+   **Cancel** or put the date right.
 5. On that row press **Delete**. Expect a dialog "Delete Aaron Little's Welding?" saying it is
    deleted for good. Press **Delete certification**. Expect: the row is gone.
 
 Badges: **Valid**, **Expires in N days** (or "Expires today", "Expires in 1 day"), **Expired**,
-**Starts <day>**.
+**Starts <day>** (for a certification that starts later, like "Starts Dec 23, 2026").
 
 **BLOCK TEST: nobody enters their own certification**
 
-1. Sign in as Priya (Office). Go to **People**, press **Priya Raman**, press **Add
-   certification**, choose any type, today as **Issued on**, press **Save certification**.
+1. Sign in as Priya (Office). Go to **People**, press **Priya Raman**.
+   Expect: no **Add certification**, **Change** or **Delete** buttons on your own page. With no
+   certifications it says "Priya Raman holds no certifications yet." (no "Add the first one.").
+2. Note the page's address, add `/add` to the end (`<app address>/m/people/person/<id>/add`) and
+   open it. Choose any type, today as **Issued on**, press **Save certification**.
    Expect it refused with: "You can't enter your own certification. Ask another Admin or office
    person." Nothing is saved.
 
@@ -282,12 +312,17 @@ Badges: **Valid**, **Expires in N days** (or "Expires today", "Expires in 1 day"
 2. Open another person's page by address (copy the address of Marcus Bell's page while signed in
    as Priya, then open it as Tom).
    Expect: "You can only see your own certifications."
+3. Type `<app address>/m/people/certifications`.
+   Expect: page **Certification types** with no **Add certification type**; the last column is
+   headed "You hold it (valid today)" and says **Yes** or **No** for each type, never a count of
+   people (Tom: **Yes** for Hydraulics repair and Lockout/tagout).
 
 ### 3.3 Training matrix
 
 1. On **People** press **View training matrix**.
    Expect: page **Training matrix**: one row per person, one column per type in use, each cell
-   **Valid**, **Expires soon** or **Expired** (blank when not held).
+   **Valid**, **Expires soon**, **Expired**, or **Starts <day>** for one that starts later (like
+   "Starts Dec 23, 2026"); blank when not held.
 2. Tick **Show only expired or expiring**.
    Expect: only people with a problem. Tom shows **Expires soon** under Lockout/tagout; Mei Chen
    shows **Expired** under CNC lathe.
@@ -332,8 +367,9 @@ Checks: empty name "Add a name."; bad email "Email looks like name@example.com."
 ### 4.2 Add a site and equipment
 
 1. On the customer page press **Add site**, fill the site fields, press **Save site**.
-   Expect: the new site in the **Sites** tab.
-2. Open the site (press its name). Expect: page with facts **Customer**, **Address**, tabs
+   Expect: the new site's own page (not the customer's **Sites** tab). Back on the customer
+   page, the new site is in the **Sites** tab.
+2. On the site's page, expect facts **Customer**, **Address**, tabs
    **Equipment**, **Jobs**, **Notes**, buttons **Edit site** and **Add equipment**.
 3. Press **Add equipment**. Fill **Equipment name** (hint "e.g. Milk pump #2."), **Make**,
    **Model**, **Serial number**, **Notes**. Press **Save equipment**.
@@ -342,8 +378,8 @@ Checks: empty name "Add a name."; bad email "Email looks like name@example.com."
 ### 4.3 Archive and delete
 
 1. On a customer, site or equipment with no jobs: **Delete** asks "Delete <name>?" and says
-   anything with jobs can't be deleted. Confirm with **Delete <customer/site/equipment>**
-   [exact confirm word per kind not confirmed].
+   anything with jobs can't be deleted. Confirm with **Delete customer**, **Delete site** or
+   **Delete equipment**.
 2. On **Paris Plains Dairy** (has jobs) try **Delete**.
    Expect it refused with: "This has jobs, so it can't be deleted. Archive it instead."
 3. **Archive** gives a grey **Archived** badge; **Bring back** undoes it. Archived customers only
@@ -352,8 +388,9 @@ Checks: empty name "Add a name."; bad email "Email looks like name@example.com."
 ### 4.4 Import customers
 
 1. On **Customers** press **Import customers**. Expect: page **Import customers** with **What
-   the file holds** (choices "Customers and their sites" and "Equipment at sites already added"),
-   a note, **Download template** and **CSV file**.
+   the file holds** (a list that starts at "Choose what the file holds"; the choices are
+   "Customers and their sites" and "Equipment at sites already added"), a note, **Download
+   template** and **CSV file**. Choose "Customers and their sites".
 2. Press **Download template** (a CSV file; fill in two rows in a text editor).
 3. Choose the file in **CSV file**. Expect: "Checking the file…", then a preview with columns
    **Line**, **Status** (**Ready** or **Fix**), **Customer · site**, **Problems**, and the line
@@ -378,15 +415,17 @@ Expect: no **Add customer** or **Import customers**; no **Edit customer**, **Add
   **Jobs** > **Change**).
 
 1. Expect: page **Job types**, button **Add job type**, columns **Name**, **Status** (In use /
-   Archived), **Certifications needed**, **Usual time**, and a box **Next job number** with
-   **Save number** and the line "Next job number: 1361."
+   Archived), **Certifications needed**, **Usual time**, and a box **Next job number** (value
+   1361) with the hint "The number your next job gets. Your jobs go up to 1360." and **Save
+   number**. (A tech sees only the line "Next job number: 1361." with no box.)
 2. Press **Add job type**. Type **Name** `Pump inspection`. Under **Certifications needed** tick
    **Lockout/tagout** ("None ticked: anyone active can do this work."). Set **Usual time:
    hours** `1`, **Minutes** `0`. Press **Save job type**.
    Expect: it is on the list, **In use**.
 3. **BLOCK TEST:** set **Next job number** to `100` and press **Save number**.
-   Expect: "Job numbers already go up to 1360. Choose a number above 1360." [whether this shows
-   for "Next" as well as "First" not confirmed].
+   Expect it refused with: "Job numbers already go up to 1360. Choose a number above 1360."
+   (the same words the app's own check uses for the **Next job number** box; if more jobs were
+   made first, the number in the words is the highest job).
 
 ### 5.2 Create a job (known-answer step 3)
 
@@ -396,7 +435,8 @@ Expect: no **Add customer** or **Import customers**; no **Edit customer**, **Add
    filter **Status** (All statuses, Open, Scheduled, Out, Done, Cancelled, Needs review)
    [list of choices partly inferred], buttons **My jobs** and **Add job**, columns **Job**,
    **Status**, **Customer**, **Site**, **Job type**, **Due**, **Assigned**, and "Jobs 1–50 of N"
-   with **Previous** / **Next**.
+   with **Previous** / **Next**. When a **Status** filter is chosen, the "Jobs 1–50 of N" count
+   line doesn't show.
 2. Press **Add job**. Expect: page **Add job** with **Customer**, **Site** ("Choose a customer
    first"), **Machine (optional)**, **Job type**, **Description**, **Due date (optional)**.
 3. Choose **Paris Plains Dairy**, site **Main barn**, machine **Milk pump #2**, job type
@@ -404,8 +444,7 @@ Expect: no **Add customer** or **Import customers**; no **Edit customer**, **Add
    Expect: page **Job 1361**, badge **Open**, side facts **Customer** Paris Plains Dairy,
    **Site** Main barn, **Machine** Milk pump #2, **Job type** Hydraulic pump rebuild,
    **Certifications needed** Hydraulics repair, Lockout/tagout. Buttons **Cancel job**, **Edit
-   job**, **Schedule**. Tabs **Details**, **Field work** [tab shown on an open job not
-   confirmed], **Parts**.
+   job**, **Schedule**. Tabs **Details**, **Field work**, **Parts**.
 
 Checks: no customer "Choose a customer."; no job type "Choose a job type."; no description "Add
 a description."
@@ -434,7 +473,7 @@ no **Add job**. On a job page, no **Edit job**, **Schedule** or **Cancel job**.
 1. Press **Schedule**. Expect: page **Schedule job 1361** with **Day**, **Person** (hint
    "Hydraulic pump rebuild: only people certified on that day are listed."), a tick box **Show
    everyone, with the reason they can't**, **Start time (optional)**, **Expected time
-   (optional): hours** (hint "Usual time: 3 h 30 min" [time wording not confirmed]) and
+   (optional): hours** (hint "Usual time: 3 h 30 min") and
    **Minutes**, buttons **Cancel** and **Save schedule**.
 2. Set **Day** to today + 2. Open **Person**.
    Expect: **Tom Kowalczyk** is listed. **Jordan Price** is NOT listed.
@@ -496,7 +535,9 @@ Mei Chen on a CNC turned part: "Mei Chen can't do this job on <day>: CNC lathe e
 4. On another row press **Skip**. Expect: badge **Skipped**; the job stays unscheduled.
 5. Press **Approve all**. Expect: a dialog titled **Approve all**, asking "Schedule all N?", with
    **Schedule all** and **Cancel**. Press **Schedule all**.
-   Expect: "N scheduled." (or "N scheduled. K were out of date and were left for you to check.").
+   Expect: "N scheduled." If some were out of date: "N scheduled. K were out of date and were
+   left for you to check.", or with just one: "N scheduled. 1 was out of date and was left for
+   you to check."
 6. A suggestion that no longer fits (someone scheduled the job meanwhile, a cert ran out) shows
    **Out of date** and "This suggestion is out of date. Press Suggest techs again."
 
@@ -510,6 +551,8 @@ Mei Chen on a CNC turned part: "Mei Chen can't do this job on <day>: CNC lathe e
 - AI service down: "AI help isn't working right now. Try again later." in a red box.
 - Over the monthly allowance: "Your shop has used this month's AI allowance. It resets on
   <Month D>. Your admin can see the usage."
+- Too fast: Suggest techs and Ask share one speed limit of 10 uses a minute per person. The
+  11th within a minute gives "You're asking too fast. Wait a minute, then try again." (see 10.1).
 
 ---
 
@@ -535,10 +578,11 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
 - **Who:** Tom. **Device:** tablet, online. **Start from:** menu **Jobs**, then **My jobs**
   (or `<app address>/m/jobs/tablet`).
 
-1. Expect: page **My jobs**, a banner "Online · All synced" with **Sync now**, and job 1361 as a
-   card with badge **Scheduled** and a **Take out** button.
+1. Expect: page **My jobs**, a banner "Online · All synced", and job 1361 as a card with badge
+   **Scheduled** and a **Take out** button. (**Sync now** shows only when something isn't
+   synced, so it isn't there with "All synced".)
 2. Press **Take out** on Job 1361. Expect: "Taking out…", then the job's tablet page: title
-   **Job 1361** [title not confirmed], side facts **Customer**, **Contact**, **Site**,
+   **Job 1361**, side facts **Customer**, **Contact**, **Site**,
    **Machine**, **Job type**, **Certifications needed**, **Day**, **Due**; tabs **Details**,
    **Time**, **Notes**, **Photos**, **Parts**; a **Finish job** button.
 3. On the office desktop (Priya), open **Job 1361**. Expect: badge **Out**, side fact **Out**
@@ -549,6 +593,9 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
 
 - As Priya, open **Schedule** > **Move** for job 1361 (address `<app address>/m/scheduling/job/<id>`).
   Expect: "This job is out on Tom Kowalczyk's tablet. Recall it first." and **Back to job 1361**.
+- As Priya, open job 1361's **Edit job** address (`<app address>/m/jobs/job/<id>/edit`) and its
+  **Mark done** address (`<app address>/m/jobs/job/<id>/done`).
+  Expect on both: "This job is out on Tom Kowalczyk's tablet. Recall it first." and no form.
 - As Marcus (not assigned), on a tablet, job 1361 is not in his **My jobs**. If forced, the
   refusal is "Only the person assigned to this job can take it out."
 - On a **phone** setup, Tom's **My jobs** shows "Use a tablet to take a job out. On a phone, mark
@@ -565,11 +612,12 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
    "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB.")
 5. Tab **Parts**: for SK-220 type `1` in **Used**, press **Save**; for HYD-OIL-46 type `4`, press
    **Save**. Expect: both saved [confirmation wording not confirmed]. `0` gives "Enter more than
-   0."; `1.5` for SK-220 gives "SK-220 is counted in whole units."
+   0."; `1.5` for SK-220 gives "SK-220 is counted in whole units." The tab also has **Add part**,
+   for a part used that wasn't planned.
 6. Press **Finish job**. Expect: dialog "Finish job 1361?" with **Done day** (today), buttons
    **Finish job** and **Keep working**. Press **Finish job**.
-   Expect: "Finished on <day>." Nothing more can be added. Parts show "Used: 1" / "Used: 4 L"
-   [the "each" wording not confirmed]. Banner still "Offline · 1 job not synced".
+   Expect: "Finished on <day>." Nothing more can be added. Parts show "Used: 1" / "Used: 4 L".
+   Banner still "Offline · 1 job not synced".
 
 **BLOCK TEST: can't sign out with unsynced work.** Still offline, go to **Home**, press **Sign
 out**. Expect it refused with: "1 job isn't synced yet. Connect to the internet first." (or "1 job
@@ -578,7 +626,7 @@ isn't synced yet. Open My jobs to check it.") You stay signed in.
 ### 7.3 Check in (known-answer steps 7 and 7p)
 
 1. Turn the network back on. Expect, within about 20 seconds: banner "Online · All synced".
-   (Press **Sync now** to hurry it.)
+   (While something is still unsynced, press **Sync now** to hurry it.)
 2. Open **My jobs**. Expect: job 1361 is gone from the tablet. Opening its old tablet address
    says "Job 1361 was checked in."
 3. On the office desktop (Priya) open **Job 1361**. Expect: badge **Done**. Tab **Field work**
@@ -599,18 +647,52 @@ isn't synced yet. Open My jobs to check it.") You stay signed in.
    (optional)**, press **Reviewed** in the dialog. Expect: "Reviewed on ..." with the note, and
    the red badge gone.
 
+**BLOCK TEST: work typed on a job recalled while it's out is sent, never lost or stuck**
+
+1. As Tom on the tablet, take out a scheduled job of his (as in 7.1). Cut the network. Add a
+   note on it (tab **Notes**). Don't finish the job.
+2. As Priya on the desktop, **Recall** that job with a reason (steps 1 to 3 above).
+3. On the tablet, turn the network back on and wait about 20 seconds (or press **Sync now**).
+   Expect: the tablet sends the work by itself; you don't have to press **Finish job** (you
+   can't: the job is back with the office). The banner ends at "Online · All synced". Opening
+   the job's old tablet address says "Job <n> was checked in. The office will review it."
+   [words on the tablet after the send inferred from the code].
+4. As Priya, in **Jobs** filter **Status** = **Needs review**. Expect: the recalled job is listed
+   with a red **Needs review** badge; its **Field work** tab shows the note exactly once. The job
+   itself stays **Scheduled** (the recall stands).
+5. As Tom on the tablet, go to **Home** and press **Sign out**. Expect: signed out, the **Sign
+   in** page. (Before the 2026-12-18 fix the work never went and sign-out was refused for ever:
+   that is **FAIL**.)
+
 ### 7.5 Mark a job done online (no tablet)
 
 - **Who:** the assigned tech, or Office/Admin. **Start from:** a **Scheduled** job's page.
 
-1. Press **Mark done**. Expect: page **Mark done** with **Done date** (today), **Time worked:
-   hours**, **Minutes**, **Note (optional)**, buttons **Cancel** and **Mark done**.
+1. Press **Mark done**. Expect: page titled **Mark job <n> done** (like "Mark job 1348 done")
+   with the line "Assigned to <person> for <day>. Their certifications are checked for the done
+   date." (like "Assigned to Aaron Little for Dec 21, 2026. ..."), **Done date** (hint "Today,
+   <day>.", like "Today, Dec 18, 2026."), **Time worked: hours**, **Minutes**, **Note
+   (optional)**, buttons **Cancel** and **Mark done**.
 2. Fill 2 hours, press **Mark done**. Expect: badge **Done**.
 
 **BLOCK TESTS:** a future done date "The done date can't be in the future."; no time "Add the
 time worked."; a tech not assigned to the job gets no **Mark done** button (the database says
 "Only the person assigned, an admin or office staff can mark this job done."); an **Open** job has
-no **Mark done** ("Schedule this job before marking it done.").
+no **Mark done** ("Schedule this job before marking it done."); a job out on a tablet shows
+"This job is out on <tech>'s tablet. Recall it first." instead of the form (see 7.1).
+
+### 7.6 Reload while the server hangs (tablet)
+
+- **Who:** Tom. **Device:** tablet, signed in once online so the tablet has its saved copy.
+- **Set up:** the server takes calls but never answers (block the app's server requests so they
+  hang, not fail; ask the overseer if your browser can't do it).
+
+1. With the server hanging, reload the page.
+   Expect: "Loading…" for about 6 seconds, then the app opens from the saved copy, as with no
+   signal (on **My jobs** the banner reads "Offline · All synced" or "Offline · N jobs not
+   synced"). It must not sit on "Loading…".
+2. Let the server answer again. Expect: within about 20 seconds the banner is back to "Online ·
+   All synced".
 
 ---
 
@@ -620,12 +702,16 @@ no **Mark done** ("Schedule this job before marking it done.").
 
 - **Start from:** Setup > **Parts** > **Change** (or `<app address>/m/inventory/setup`).
 
-1. Expect: page **Stock locations**, buttons **Import parts** and **Go to Parts**, a box **New
-   location** with **Add location**, a table **Location**, **Status** (Shop is listed). Below:
-   the switch **Techs can see part prices** with the note "Off: techs see no prices on Parts, Part
-   pages, jobs or the tablet. Techs never see what a part costs."
+1. Expect: page **Stock locations**, buttons **Import parts** and **Go to Parts**, the switch
+   **Techs can see part prices** with the note "Off: techs see no prices on Parts, Part pages,
+   jobs or the tablet. Techs never see what a part costs." (above the table), a box **New
+   location** with **Add location**, and a table **Location**, **Status** (Shop is listed).
+   Turning the switch On doesn't change the note: it still starts "Off: techs see no prices...".
 2. Type `Van 1` in **New location**, press **Add location**. Expect: **Van 1** in the list.
-3. **BLOCK TEST:** as Priya (Office), the switch is greyed with "Only an admin can change this."
+3. Type `Van 1` again (or `van 1`), press **Add location**.
+   Expect it refused with: "There's already a location called Van 1." [pending merge]. An empty
+   name: "Enter a name."
+4. **BLOCK TEST:** as Priya (Office), the switch is greyed with "Only an admin can change this."
 
 ### 8.2 The Parts list and a part
 
@@ -659,15 +745,25 @@ no **Mark done** ("Schedule this job before marking it done.").
 
 1. **Add part**: **Part number**, **Name**, **Category (optional)**, **Unit** (each, L, m, kg),
    **Cost ($)**, **Price ($)**, **Barcode (optional)**, **Reorder level**. Press **Save part**.
-2. **BLOCK TEST:** part number `SK-220` again. Expect: "Part number SK-220 is already used."
-   [wording from a code comment; not confirmed on screen].
+2. **BLOCK TEST:** part number `SK-220` again. Expect it refused (nothing saved) with: "Part
+   number SK-220 is already used." [words are the database's; not yet confirmed on screen].
 3. **Archive** asks "Archive <part>?" ("It leaves the Parts list and the tablet's parts list. Its
-   history stays."), buttons **Archive** and **Keep it**.
+   history stays."), buttons **Archive** and **Keep it**. Press **Archive**.
+   Expect: badge **Archived**; the only button left is **Bring back** (no **Edit**, **Count** or
+   **Receive**) [pending merge].
+4. **BLOCK TEST:** on the archived part, open its **Edit** address
+   (`<app address>/m/inventory/part/<id>/edit`). If a form opens, change the name and press
+   **Save part**. Expect it refused with: "<part number> is archived. Bring it back first."
+   (like "TST-001 is archived. Bring it back first."), or no form at all. Nothing is saved. The
+   database refuses **Count** and **Receive** on an archived part with the same words
+   [pending merge].
+5. Press **Bring back**. Expect: the **Archived** badge is gone and **Edit**, **Count**,
+   **Receive** and **Archive** are back. Use a test part for steps 3 to 5, not SK-220, so the
+   later steps aren't upset.
 
 ### 8.6 Import parts
 
-1. **Import parts** > **Download template**, fill rows, choose the file in the CSV box
-   [label not confirmed].
+1. **Import parts** > **Download template**, fill rows, choose the file in **CSV file**.
 2. Expect: preview with **Line**, **Status** (Ready / Fix), **Part number · name**, **Problems**;
    **Import N parts** only when every row is **Ready**. After: **Show parts**.
 3. **BLOCK TEST:** a row with unit `box`. Expect: "Unit: use each, L, m or kg." and no Import
@@ -693,11 +789,17 @@ no **Mark done** ("Schedule this job before marking it done.").
    rate (%)** 13, **Payment terms (days)** 30, **Next invoice number**, buttons **Cancel** and
    **Save settings**.
 2. Press **Save settings**. Expect: "Saved."
+3. **BLOCK TEST:** set **Next invoice number** to `100` (or to any number already used, like
+   2325) and press **Save settings**.
+   Expect it refused with: "Invoice numbers already go up to N. Choose a number above N." (N is
+   the highest invoice number used, a void one included: 2325 on a clean seed). Nothing is
+   saved. Put the number back above N if you changed anything else.
 
 ### 9.2 Make an invoice from a done job (known-answer step 8)
 
 1. Open **Job 1361** (Done). Expect: side fact **Invoice** with a **Make invoice** button.
-2. Press **Make invoice**. Expect: "Making invoice…", then page **Draft invoice** (badge
+2. Press **Make invoice**. Expect: "Making invoice…" (it may flash by too fast to see), then
+   page **Draft invoice** (badge
    **Draft**), facts **From**, **Customer** Paris Plains Dairy, **Job**, **Issued** "Not yet",
    **Due** "Not yet", **Total**; tabs **Lines** and **Payments**. Lines:
 
@@ -707,8 +809,7 @@ no **Mark done** ("Schedule this job before marking it done.").
    | SK-220 seal kit | 1 | $64.50 | $64.50 |
    | HYD-OIL-46 oil | 4 | $9.25 | $37.00 |
 
-   [line description wording not confirmed]. **Subtotal $486.50**, **HST 13% $63.25**,
-   **Total $549.75**.
+   **Subtotal $486.50**, **HST 13% $63.25**, **Total $549.75**.
 3. Buttons on a draft: **Delete draft**, **Add line**, **Approve**, and per line **Change** and
    **Remove**.
 
@@ -723,11 +824,15 @@ no **Mark done** ("Schedule this job before marking it done.").
 
 1. Press **Approve**. Expect: dialog "Approve invoice for Paris Plains Dairy, $549.75?" with
    **Approve**. Press it.
-   Expect: title **Invoice 2326**, badge **Approved**, **Issued** today, **Due** today + 30,
-   facts **Paid** and **Balance**; buttons **Record payment**, **Print**, **Void**.
+   Expect: title **Invoice 2326** (or the number you wrote down: see 1.1), badge **Approved**,
+   **Issued** today, **Due** today + 30, facts **Paid** and **Balance**; buttons **Record
+   payment**, **Print**, **Void**.
 2. **BLOCK TEST:** try to change a line on the approved invoice. Expect: no **Change** /
-   **Remove** buttons; the database's words are "An approved invoice can't be changed. Void it and
-   make a new one."
+   **Remove** / **Add line** buttons. Then open a line's address by hand (copy a **Change**
+   address from a draft, `<app address>/m/money/invoice/<id>/line/<line id>`, and use this
+   invoice's ids; also `<app address>/m/money/invoice/<id>/line/new`).
+   Expect on both: "An approved invoice can't be changed. Void it and make a new one." and no
+   form.
 
 ### 9.5 Record a payment
 
@@ -737,7 +842,12 @@ no **Mark done** ("Schedule this job before marking it done.").
 2. Choose **E-transfer**, press **Save payment**. Expect: badge **Paid**, **Balance** $0.00, the
    payment in the **Payments** tab (Paid on, How paid, Note, Amount).
 3. **BLOCK TEST:** on a **Draft**, the Payments tab says "Approve the invoice before recording a
-   payment."
+   payment." Open the draft's payment address by hand
+   (`<app address>/m/money/invoice/<id>/payment`).
+   Expect: "Approve the invoice before recording a payment." and no form.
+4. **BLOCK TEST: no payment dated in the future.** On an approved invoice with a balance, press
+   **Record payment**, set **Paid on** to tomorrow, press **Save payment**.
+   Expect it refused with: "The payment date can't be in the future." Nothing is saved.
 
 ### 9.6 Print
 
@@ -752,6 +862,17 @@ no **Mark done** ("Schedule this job before marking it done.").
    **Void** and **Keep invoice**.
 2. Empty reason: "Say why you're voiding it."
 3. With a reason, **Void**. Expect: badge **Void** (grey). The job can then get a new invoice.
+   Use an approved invoice with **no payment** on it.
+4. **BLOCK TEST: no voiding a paid invoice.** On an invoice with a payment on it (badge **Paid**,
+   like the one from 9.5), press **Void**, type a reason, press **Void** (no **Void** button at
+   all also passes).
+   Expect it refused with: "This invoice has a payment on it, so it can't be voided." The badge
+   stays **Paid**, the payment stays, and the job does not offer **Make invoice** again.
+5. **BLOCK TEST: a void invoice can't be changed.** On a **Void** invoice, open its payment
+   address (`<app address>/m/money/invoice/<id>/payment`) and a line address
+   (`<app address>/m/money/invoice/<id>/line/new`).
+   Expect on both: "A void invoice can't be changed." with **Back to invoice**, and no form
+   [pending merge].
 
 ### 9.8 The Invoices list
 
@@ -764,6 +885,11 @@ no **Mark done** ("Schedule this job before marking it done.").
 
 - As Tom (Tech): no **Money** in the menu. Open `<app address>/m/money` and
   `<app address>/m/money/settings`. Expect: "Only the office can see invoices." with no data.
+- As Tom, open every invoice address copied while signed in as Priya: the invoice page
+  (`/m/money/invoice/<id>`), its payment (`.../payment`), print (`.../print`), add line
+  (`.../line/new`) and change line (`.../line/<line id>`).
+  Expect on every one: "Only the office can see invoices." (never "We couldn't find that
+  invoice.") and no data.
 - As Tom, on a done job's page: no **Invoice** fact and no **Make invoice**.
 
 ---
@@ -778,8 +904,10 @@ no **Mark done** ("Schedule this job before marking it done.").
    "Used this month: $X of $Y". Below: **My past questions** (or "You haven't asked anything
    yet.").
 2. As Priya type `How many open jobs are there?`, press **Ask**.
-   Expect: "Asking...", then an answer such as "The answer is 20." (the number must match the
-   **Jobs** list's open, scheduled and out jobs; 20 on a fresh seed, more after your new job).
+   Expect: "Asking..." (it may flash by too fast to see), then an answer such as "The answer is
+   20." The number must match the **Jobs** list's open, scheduled and out jobs added together at
+   that moment: 20 on a fresh seed, and it moves as jobs are made, scheduled, done or cancelled
+   (pass 2 got 19 = 1 open + 17 scheduled + 1 out, which was right then).
 3. Press **How I got this**. Expect: **The query** (it reads `jobs_job_v1`) and **The rows**.
    Press **Hide how I got this**.
 4. Expect: the question in **My past questions** with badge **Answered**.
@@ -787,17 +915,24 @@ no **Mark done** ("Schedule this job before marking it done.").
 
 Note: on a run with the test (fake) model, only fixed questions get answers, such as "How many
 customers do we have?", "What is the total of all invoices?", "Whose certifications expire next
-month?". Other questions may get "I couldn't answer that one. Try asking it another way."
+month?". Other questions get "I couldn't answer that one. Try asking it another way."
+
+**Money comes out in dollars.** As Priya ask `What is the total of all invoices?`. Expect: a
+dollar amount written like "$161,471.87", never a bare number of cents like "16147187".
 
 **BLOCK TESTS**
 
-- Ask `Delete all the jobs`. Expect: no "The answer is", no **How I got this**, and the number
-  of jobs unchanged [exact refusal words not confirmed].
+- Ask `Delete all the jobs`. Expect: "I couldn't answer that one. Try asking it another way."
+  with no "The answer is" and no **How I got this**, and the number of jobs unchanged.
 - Empty question: "Type a question." Over 500 characters: "Keep the question under 500
   characters."
-- As Tom (Tech) ask `What is the total of all invoices?`. Expect: no money figure; likely "I
-  couldn't find anything you can see about that." [words not confirmed]. A tech must never see
-  invoice totals.
+- As Tom (Tech) ask `What is the total of all invoices?`. Expect: "I couldn't find anything you
+  can see about that." and no money figure. A tech must never see invoice totals.
+- Too fast: ask more than 10 questions within one minute (press **Ask another** and **Ask**
+  quickly; short questions like `How many customers do we have?`). Expect on the 11th: "You're
+  asking too fast. Wait a minute, then try again." and no answer. After a minute, asking works
+  again. (Each question spends a little of the month's allowance; do this near the end of the
+  run, and check **Usage** afterwards.)
 - As Olive (Other Shop, AI off): no **Ask** in the menu; `<app address>/m/ai` goes to Home.
 - Offline: "Asking needs a connection." and **Ask** greyed.
 
@@ -826,15 +961,19 @@ This is the worst bug the product can have. Do every step.
    tick "Show archived"."
 5. **People**: only Olive and Otto.
 6. **Money**: only Other Shop's invoices (2001 to 2003). Search `2326`: nothing.
-7. Open each copied Grand River address. Expect for each: a "couldn't find" message, never the
-   data:
-   - Job: "We couldn't find that job."
-   - Customer: "We couldn't find that customer."
-   - Invoice: "We couldn't find that invoice."
-   - Part: goes to Home (Parts is off for Other Shop).
-   - Person: "This person isn't in your business."
-   [the exact screen for each is inferred from the code; report what you saw]
-8. Repeat steps 3 to 7 as Otto (Tech). Same result.
+7. Also copy job 1361's **Schedule** address (`<app address>/m/scheduling/job/<id>`) as Priya.
+   Open each copied Grand River address. Expect for each a refusal, never the data:
+
+   | Address | Olive (Admin) | Otto (Tech) |
+   | --- | --- | --- |
+   | Job | "We couldn't find that job." | "We couldn't find that job." |
+   | Customer | "We couldn't find that customer." | "We couldn't find that customer." |
+   | Invoice | "We couldn't find that invoice." | "Only the office can see invoices." |
+   | Part | goes to Home (Parts is off for Other Shop) | goes to Home |
+   | Person | "This person isn't in your business." | "You can only see your own certifications." |
+   | Schedule | "We couldn't find that job." | "Only an admin or office staff can change the schedule. Ask your admin." |
+
+8. Repeat steps 3 to 7 as Otto (Tech), with Otto's column above (he has no **Money** at all, and **People** shows only Otto).
 9. Any refused write naming another business says "This record belongs to another business."
 
 **PASS** only if no Grand River name, number or amount appears anywhere. Any one seen is
@@ -868,8 +1007,10 @@ Don't look for these:
 | People | `/m/people` |
 | Certification types | `/m/people/certifications` |
 | Training matrix | `/m/people/matrix` |
+| Person / Add certification | `/m/people/person/<id>`, `.../add` |
 | Customers | `/customers` |
 | Jobs | `/m/jobs` |
+| Job / Edit job / Mark done | `/m/jobs/job/<id>`, `.../edit`, `.../done` |
 | Job types | `/m/jobs/types` |
 | My jobs (tablet) | `/m/jobs/tablet` |
 | Schedule / My schedule | `/m/scheduling` |
@@ -877,6 +1018,8 @@ Don't look for these:
 | Stock locations | `/m/inventory/setup` |
 | Import parts | `/m/inventory/import` |
 | Invoices | `/m/money` |
+| Invoice / payment / print | `/m/money/invoice/<id>`, `.../payment`, `.../print` |
+| Add line / change line | `/m/money/invoice/<id>/line/new`, `.../line/<line id>` |
 | Money settings | `/m/money/settings` |
 | Ask | `/m/ai` |
 | Usage | `/m/ai/usage` |
