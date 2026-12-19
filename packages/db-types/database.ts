@@ -311,6 +311,38 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"client_role_permissions": {
+                  Row: {
+                    "client_id": string,"is_on": boolean,"permission": string,"role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"is_on": boolean,"permission": string,"role": string
+                  }
+                  Update: {
+                    "client_id"?: string,"is_on"?: boolean,"permission"?: string,"role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_role_permissions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_role_permissions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_role_permissions_role_fkey"
+      columns: ["role"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"clients": {
                   Row: {
                     "city": string | null,"country": string,"created_at": string,"currency": string,"id": string,"legal_name": string | null,"name": string,"phone": string | null,"plan_code": string,"postal_code": string | null,"province": string | null,"setup_done_at": string | null,"status": string,"street": string | null,"tax_number": string | null,"tax_registered": boolean | null,"time_zone": string,"foundation_details_missing": (string)[] | null
@@ -1431,6 +1463,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"person_permissions": {
+                  Row: {
+                    "client_id": string,"is_on": boolean,"permission": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"is_on": boolean,"permission": string,"user_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"is_on"?: boolean,"permission"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_permissions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_permissions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_permissions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_permissions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"plans": {
                   Row: {
                     "code": string,"currency": string,"max_people": number,"name": string,"price_cents": number
@@ -1708,6 +1778,14 @@ isOneToOne: false
                            "currency"?: string | null,"id"?: string | null,"name"?: string | null,"status"?: string | null,"time_zone"?: string | null
                          }
                         Relationships: [
+                    
+                  ]
+                },"foundation_permissions": {
+                  Row: {
+                    "code": string | null,"label": string | null,"office_default": boolean | null,"sort_order": number | null,"tech_default": boolean | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
                     
                   ]
                 },"foundation_user_v1": {
@@ -2428,6 +2506,9 @@ isOneToOne: false
               "email": string,"has_signed_in": boolean
             }[]
                            },
+"foundation_caller_can":
+{ Args: { "permission": string }; Returns: boolean
+                           },
 "foundation_caller_is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2491,9 +2572,17 @@ isOneToOne: false
 "foundation_my_status":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"foundation_permission_code":
+{ Args: { "permission": string }; Returns: string
+                           },
 "foundation_person_menu":
 { Args: { "user_id": string }; Returns: {
               "changeable": boolean,"choice": boolean,"module_code": string,"name": string,"reason": string,"role_default": boolean,"shown": boolean
+            }[]
+                           },
+"foundation_person_permissions":
+{ Args: { "user_id": string }; Returns: {
+              "allowed": boolean,"changeable": boolean,"choice": boolean,"label": string,"permission": string,"reason": string,"role_default": boolean
             }[]
                            },
 "foundation_protect_table":
@@ -2518,6 +2607,12 @@ isOneToOne: false
                            },
 "foundation_set_person_menu":
 { Args: { "module_code": string,"shown": boolean,"user_id": string }; Returns: undefined
+                           },
+"foundation_set_person_permission":
+{ Args: { "is_on": boolean,"permission": string,"user_id": string }; Returns: undefined
+                           },
+"foundation_set_role_permission":
+{ Args: { "is_on": boolean,"permission": string,"role": string }; Returns: undefined
                            },
 "foundation_setup_overview":
 { Args: Record<PropertyKey, never>; Returns: {
