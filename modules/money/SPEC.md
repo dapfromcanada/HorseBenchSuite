@@ -72,7 +72,8 @@ and `due_on` before the shop's today.
 | --- | --- | --- |
 | No guessing | Drafting with no labour rate or no tax setting | "Set up your labour rate and taxes first." |
 | Office only | A tech reading or changing invoices or payments | "Only the office can see invoices." |
-| Own business only | Another business's job, invoice or customer | "That invoice isn't in this business." |
+| Own business only | Another business's invoice or customer | "That invoice isn't in this business." |
+| Own business only | Another business's job (2026-12-19, Derek: the old words said "invoice" for a job) | "That job isn't in this business." |
 | Only finished work | Drafting from a job that isn't done | "Job 1361 isn't done yet." |
 | One invoice per job | A second draft or invoice for a job that has one that isn't void | "Job 1361 already has invoice 2051." (or "…a draft invoice.") |
 | Approved means locked | Changing lines or totals of an approved or void invoice | "An approved invoice can't be changed. Void it and make a new one." |
