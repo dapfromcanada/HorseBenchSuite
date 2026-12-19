@@ -14334,6 +14334,17 @@ insert into public.person_menu (client_id, user_id, module_code, shown) values
   ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000008', 'customers', false), -- Jordan (apprentice) hides Customers
   ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'customers', false); -- Otto hides Customers
 
+-- ---------------------------------------------------------------------------- roles and switches
+-- Permissions (Phase 5 slice 5.1, foundation's note 2026-12-19): one person switch and one shop
+-- default per fake shop, for the isolation test. Each equals the built-in default (techs have no
+-- billing and no see_cost), so nobody can do anything more or less. Each row writes one audit row.
+insert into public.person_permissions (client_id, user_id, permission, is_on) values
+  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000008', 'billing', false), -- Jordan (tech)
+  ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'billing', false); -- Otto (tech)
+insert into public.client_role_permissions (client_id, role, permission, is_on) values
+  ('d1000000-0000-4000-8000-000000000000', 'tech', 'see_cost', false),   -- Grand River
+  ('d2000000-0000-4000-8000-000000000000', 'tech', 'see_cost', false);   -- Other Shop
+
 -- ---------------------------------------------------------------------------- ai
 -- "Ask about your shop" (ai SPEC, Phase 4 slice (m); agreed with ai 2026-12-12). seed.sql turns
 -- the add-on on for Grand River only. One ai_settings row per shop: Grand River $10.00 a month
