@@ -29,6 +29,9 @@ const SENTENCES = [
   /^Part number .+ is already used\.$/,
   /^Barcode .+ is already used\.$/,
   /^.+ has history\. Archive it instead\.$/,
+  // Phase 4 wording (migration 20261218200100_inventory_phase4_words.sql, Derek X9).
+  /^There's already a location called .+\.$/,
+  /^.+ is archived\. Bring it back first\.$/,
   // jobs' "out means frozen" sentence (jobs_out_message), sent by inventory's functions.
   /^This job is out on .+'s tablet\. Recall it first\.$/,
   /^This job is out on a tablet\. Recall it first\.$/,
@@ -533,4 +536,12 @@ export class OneAtATime {
 /** The part form is read only (fields off, no Save) for anyone who can't change stock (E14). */
 export function partFormLocked(canChange: boolean): boolean {
   return !canChange;
+}
+
+/** The Part page's buttons for the office (a tech gets none). An archived part offers only Bring back:
+ * Edit, Count and Receive wait until it is back (Derek, DECISIONS 2026-12-18, X9). */
+export type PartAction = "bringBack" | "archive" | "edit" | "count" | "receive";
+export function partActions(p: { archived: boolean; canChange: boolean }): PartAction[] {
+  if (!p.canChange) return [];
+  return p.archived ? ["bringBack"] : ["archive", "edit", "count", "receive"];
 }

@@ -31,6 +31,7 @@ import {
   MOVE_WORDS,
   moveQtyWords,
   OneAtATime,
+  partActions,
   partsFromRows,
   qtyWords,
   SCREEN_WORDS,
@@ -60,7 +61,8 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  *            below zero (the view's words), and the jobs holding some of it now
  *   History  every move, newest first: day, what, quantity (as it changes on hand), location,
  *            job, who, reason
- * Buttons (Admin and office): Archive (asks), Edit, Count, Receive (the main button).
+ * Buttons (Admin and office): Archive (asks), Edit, Count, Receive (the main button); an archived
+ * part offers only Bring back (no question; Derek X9, 2026-12-18), as customers do.
  * A tech sees the page read-only.
  */
 export function PartPage() {
@@ -97,30 +99,35 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
   const [dialog, setDialog] = useState<null | "receive" | "count" | "archive">(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  const [backError, setBackError] = useState<AppError | null>(null);
   const title = part.part_number;
   const unit = UNITS.find((u) => u.value === part.unit)?.label ?? part.unit;
   const locationName = (id: string | null) => locations.find((l) => l.id === id)?.name ?? "";
 
   // One save at a time: a second click in the same instant does nothing (click-through E8).
   const gate = useRef(new OneAtATime());
-  const archive = async () => {
+  // Archive (from its dialog, errors shown there) or Bring back (straight from the page).
+  const archive = async (on: boolean) => {
     if (busy) return;
     setBusy(true);
-    setError(null);
+    const show = on ? setError : setBackError;
+    const code = on ? "PART-ARCHIVE" : "PART-BRING-BACK";
+    show(null);
     try {
-      const { error: e } = await db().from("inventory_items").update({ archived: true }).eq("id", part.id);
+      const { error: e } = await db().from("inventory_items").update({ archived: on }).eq("id", part.id);
       if (e) {
-        setError(saveError(e, "part", "PART-ARCHIVE", title, me.business));
+        show(saveError(e, "part", code, title, me.business));
         return;
       }
       setDialog(null);
       refresh();
     } catch {
-      setError(makeError(CANT_REACH_MESSAGE, "PART-ARCHIVE-NETWORK", title, me.business));
+      show(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, title, me.business));
     } finally {
       setBusy(false);
     }
   };
+  const can = new Set(partActions({ archived: part.archived, canChange: me.canChange }));
 
   const onHand = (
     <div className="flex flex-col gap-6">
@@ -198,9 +205,14 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
         badge={<PartBadges part={part} />}
         testId="screen-part"
         actions={
-          me.canChange ? (
+          can.size ? (
             <>
-              {part.archived ? null : (
+              {can.has("bringBack") ? (
+                <Button variant="main" disabled={busy} onClick={() => void gate.current.run(() => archive(false))}>
+                  Bring back
+                </Button>
+              ) : null}
+              {can.has("archive") ? (
                 <Button
                   variant="neutral"
                   onClick={() => {
@@ -210,16 +222,22 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
                 >
                   Archive
                 </Button>
-              )}
-              <Button variant="neutral" onClick={() => void navigate(paths.editPart(part.id))}>
-                Edit
-              </Button>
-              <Button variant="neutral" onClick={() => setDialog("count")}>
-                Count
-              </Button>
-              <Button variant="main" onClick={() => setDialog("receive")}>
-                Receive
-              </Button>
+              ) : null}
+              {can.has("edit") ? (
+                <Button variant="neutral" onClick={() => void navigate(paths.editPart(part.id))}>
+                  Edit
+                </Button>
+              ) : null}
+              {can.has("count") ? (
+                <Button variant="neutral" onClick={() => setDialog("count")}>
+                  Count
+                </Button>
+              ) : null}
+              {can.has("receive") ? (
+                <Button variant="main" onClick={() => setDialog("receive")}>
+                  Receive
+                </Button>
+              ) : null}
             </>
           ) : null
         }
@@ -240,6 +258,11 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           { id: "history", label: "History", content: history },
         ]}
       />
+      {backError ? (
+        <div className="mt-6" data-testid="part-bring-back-error">
+          <ErrorBox error={backError} />
+        </div>
+      ) : null}
       {dialog === "receive" || dialog === "count" ? (
         <StockDialog
           kind={dialog}
@@ -260,7 +283,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           cancelLabel="Keep it"
           busyLabel="Archiving…"
           busy={busy}
-          onConfirm={() => void gate.current.run(archive)}
+          onConfirm={() => void gate.current.run(() => archive(true))}
           onCancel={() => setDialog(null)}
         >
           {error ? <ErrorBox error={error} /> : null}
