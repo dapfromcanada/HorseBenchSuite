@@ -8,7 +8,8 @@ saw, and the error box's details (press **Copy details** and paste them).
 
 **Status:** first draft, 2026-12-18, written from the code on `main` (commit 67e4c95), covering
 Phases 0 to 4. Revised 2026-12-18 from the second click-through pass (17 manual findings, with
-the words seen on screen) and for the fixes merged that day (`main` at 368d7c9). A friendly
+the words seen on screen) and for the fixes merged that day (`main` at 368d7c9). Revised
+2026-12-19 from the third pass (14 manual findings, `main` at cd962c8). A friendly
 human manual is made from this one at the very end (`docs/PLAN.md`, "How-to manual").
 
 **Marks used here**
@@ -331,7 +332,7 @@ Badges: **Valid**, **Expires in N days** (or "Expires today", "Expires in 1 day"
 
 1. As Dana, open **People**, press **Tom Kowalczyk**, press the tab **Menu**.
    Expect: "Choose what Tom sees in the menu. This only tidies the menu: it doesn't give or take
-   away access to anything." [first-name wording inferred], one tick box per module. Under
+   away access to anything.", one tick box per module. Under
    **Money**: "Money is only for the office." (can't change).
 2. Untick **Customers**. Expect under it: "Hidden for Tom. Role default: shown."
 3. Press **Back to role defaults**. Expect: "Role default: shown." again.
@@ -533,13 +534,14 @@ Mei Chen on a CNC turned part: "Mei Chen can't do this job on <day>: CNC lathe e
 3. On one row press **Approve**. Expect: its badge **Approved**; the job appears on the Schedule
    list below. Nothing else changes.
 4. On another row press **Skip**. Expect: badge **Skipped**; the job stays unscheduled.
-5. Press **Approve all**. Expect: a dialog titled **Approve all**, asking "Schedule all N?", with
-   **Schedule all** and **Cancel**. Press **Schedule all**.
+5. Press **Approve all**. Expect: a dialog titled **Approve all**, asking "Schedule all N?" (like
+   "Schedule all 10?"), with **Cancel** and **Schedule all**. Press **Schedule all**.
    Expect: "N scheduled." If some were out of date: "N scheduled. K were out of date and were
    left for you to check.", or with just one: "N scheduled. 1 was out of date and was left for
-   you to check."
-6. A suggestion that no longer fits (someone scheduled the job meanwhile, a cert ran out) shows
-   **Out of date** and "This suggestion is out of date. Press Suggest techs again."
+   you to check." (like "9 scheduled. 1 was out of date and was left for you to check.")
+6. A suggestion that no longer fits (someone scheduled or cancelled the job meanwhile, a cert ran
+   out) shows only the badge **Out of date** on its row (no extra sentence). Press **Suggest
+   techs** again for fresh suggestions.
 
 **BLOCK TESTS**
 
@@ -584,7 +586,8 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
 2. Press **Take out** on Job 1361. Expect: "Taking out…", then the job's tablet page: title
    **Job 1361**, side facts **Customer**, **Contact**, **Site**,
    **Machine**, **Job type**, **Certifications needed**, **Day**, **Due**; tabs **Details**,
-   **Time**, **Notes**, **Photos**, **Parts**; a **Finish job** button.
+   **Time**, **Notes**, **Photos**, **Parts**; a **Finish job** button. The banner now reads
+   "Online · 1 job not synced" with a **Sync now** button.
 3. On the office desktop (Priya), open **Job 1361**. Expect: badge **Out**, side fact **Out**
    "Out on Tom Kowalczyk's tablet since <day>", and only a **Recall** button (no Edit job, no
    Move).
@@ -611,17 +614,22 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
 4. Tab **Photos**: press **Take photo** and choose a JPEG. Expect: the photo shows. (A wrong file:
    "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB.")
 5. Tab **Parts**: for SK-220 type `1` in **Used**, press **Save**; for HYD-OIL-46 type `4`, press
-   **Save**. Expect: both saved [confirmation wording not confirmed]. `0` gives "Enter more than
-   0."; `1.5` for SK-220 gives "SK-220 is counted in whole units." The tab also has **Add part**,
-   for a part used that wasn't planned.
+   **Save**. Expect: both saved; under each part "Used: 1" (SK-220) and "Used: 4 L"
+   (HYD-OIL-46). `0` gives "Enter more than 0."; `1.5` for SK-220 gives "SK-220 is counted in
+   whole units." The tab also has **Add part**, for a part used that wasn't planned.
 6. Press **Finish job**. Expect: dialog "Finish job 1361?" with **Done day** (today), buttons
-   **Finish job** and **Keep working**. Press **Finish job**.
+   **Finish job** and **Keep working**.
+   **BLOCK TEST:** set **Done day** to tomorrow and press **Finish job**. Expect it refused with:
+   "The done date can't be in the future." Put **Done day** back to today.
+   Press **Finish job**.
    Expect: "Finished on <day>." Nothing more can be added. Parts show "Used: 1" / "Used: 4 L".
    Banner still "Offline · 1 job not synced".
 
 **BLOCK TEST: can't sign out with unsynced work.** Still offline, go to **Home**, press **Sign
 out**. Expect it refused with: "1 job isn't synced yet. Connect to the internet first." (or "1 job
-isn't synced yet. Open My jobs to check it.") You stay signed in.
+isn't synced yet. Open My jobs to check it.") You stay signed in. With a job still **out** and
+not finished (before step 6), the refusal is instead: "1 job is still out on this tablet. Finish
+it in My jobs first."
 
 ### 7.3 Check in (known-answer steps 7 and 7p)
 
@@ -655,8 +663,9 @@ isn't synced yet. Open My jobs to check it.") You stay signed in.
 3. On the tablet, turn the network back on and wait about 20 seconds (or press **Sync now**).
    Expect: the tablet sends the work by itself; you don't have to press **Finish job** (you
    can't: the job is back with the office). The banner ends at "Online · All synced". Opening
-   the job's old tablet address says "Job <n> was checked in. The office will review it."
-   [words on the tablet after the send inferred from the code].
+   the job's old tablet address says "Your work on job <n> was sent. The office will review
+   it." [pending merge] (until then the words are "Job <n> was checked in. The office will
+   review it."). **My jobs** shows the job again as **Scheduled** with **Take out**.
 4. As Priya, in **Jobs** filter **Status** = **Needs review**. Expect: the recalled job is listed
    with a red **Needs review** badge; its **Field work** tab shows the note exactly once. The job
    itself stays **Scheduled** (the recall stands).
@@ -675,8 +684,8 @@ isn't synced yet. Open My jobs to check it.") You stay signed in.
    (optional)**, buttons **Cancel** and **Mark done**.
 2. Fill 2 hours, press **Mark done**. Expect: badge **Done**.
 
-**BLOCK TESTS:** a future done date "The done date can't be in the future."; no time "Add the
-time worked."; a tech not assigned to the job gets no **Mark done** button (the database says
+**BLOCK TESTS:** a future done date "Fix these, then save again: The done date can't be in the
+future."; no time "Fix these, then save again: Add the time worked."; a tech not assigned to the job gets no **Mark done** button (the database says
 "Only the person assigned, an admin or office staff can mark this job done."); an **Open** job has
 no **Mark done** ("Schedule this job before marking it done."); a job out on a tablet shows
 "This job is out on <tech>'s tablet. Recall it first." instead of the form (see 7.1).
@@ -702,16 +711,17 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
 
 - **Start from:** Setup > **Parts** > **Change** (or `<app address>/m/inventory/setup`).
 
-1. Expect: page **Stock locations**, buttons **Import parts** and **Go to Parts**, the switch
-   **Techs can see part prices** with the note "Off: techs see no prices on Parts, Part pages,
-   jobs or the tablet. Techs never see what a part costs." (above the table), a box **New
-   location** with **Add location**, and a table **Location**, **Status** (Shop is listed).
+1. Expect: page **Stock locations**, buttons **Import parts** and **Go to Parts**, then in this
+   order: a box **New location** with **Add location**; the switch **Techs can see part
+   prices** with the note "Off: techs see no prices on Parts, Part pages, jobs or the tablet.
+   Techs never see what a part costs."; then a table **Location**, **Status** (Shop is listed).
    Turning the switch On doesn't change the note: it still starts "Off: techs see no prices...".
 2. Type `Van 1` in **New location**, press **Add location**. Expect: **Van 1** in the list.
 3. Type `Van 1` again (or `van 1`), press **Add location**.
-   Expect it refused with: "There's already a location called Van 1." [pending merge]. An empty
-   name: "Enter a name."
-4. **BLOCK TEST:** as Priya (Office), the switch is greyed with "Only an admin can change this."
+   Expect it refused with: "There's already a location called Van 1." An empty name: "Enter a
+   name."
+4. **BLOCK TEST:** as Priya (Office), the switch is greyed and its note is replaced by "Only an
+   admin can change this."
 
 ### 8.2 The Parts list and a part
 
@@ -746,17 +756,17 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
 1. **Add part**: **Part number**, **Name**, **Category (optional)**, **Unit** (each, L, m, kg),
    **Cost ($)**, **Price ($)**, **Barcode (optional)**, **Reorder level**. Press **Save part**.
 2. **BLOCK TEST:** part number `SK-220` again. Expect it refused (nothing saved) with: "Part
-   number SK-220 is already used." [words are the database's; not yet confirmed on screen].
+   number SK-220 is already used." The error box shows at the bottom of the form, near **Save
+   part**.
 3. **Archive** asks "Archive <part>?" ("It leaves the Parts list and the tablet's parts list. Its
    history stays."), buttons **Archive** and **Keep it**. Press **Archive**.
    Expect: badge **Archived**; the only button left is **Bring back** (no **Edit**, **Count** or
-   **Receive**) [pending merge].
+   **Receive**).
 4. **BLOCK TEST:** on the archived part, open its **Edit** address
-   (`<app address>/m/inventory/part/<id>/edit`). If a form opens, change the name and press
-   **Save part**. Expect it refused with: "<part number> is archived. Bring it back first."
-   (like "TST-001 is archived. Bring it back first."), or no form at all. Nothing is saved. The
-   database refuses **Count** and **Receive** on an archived part with the same words
-   [pending merge].
+   (`<app address>/m/inventory/part/<id>/edit`). Expect: the form still opens. Change the name
+   and press **Save part**. Expect it refused with: "<part number> is archived. Bring it back
+   first." (like "TST-301 is archived. Bring it back first."). Nothing is saved. The database
+   refuses **Count** and **Receive** on an archived part with the same words.
 5. Press **Bring back**. Expect: the **Archived** badge is gone and **Edit**, **Count**,
    **Receive** and **Archive** are back. Use a test part for steps 3 to 5, not SK-220, so the
    later steps aren't upset.
@@ -822,8 +832,9 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
 
 ### 9.4 Approve
 
-1. Press **Approve**. Expect: dialog "Approve invoice for Paris Plains Dairy, $549.75?" with
-   **Approve**. Press it.
+1. Press **Approve**. Expect: dialog "Approve invoice for Paris Plains Dairy, $549.75?" with the
+   line "It gets the next number and can't be changed after." and buttons **Cancel** and
+   **Approve**. Press **Approve**.
    Expect: title **Invoice 2326** (or the number you wrote down: see 1.1), badge **Approved**,
    **Issued** today, **Due** today + 30, facts **Paid** and **Balance**; buttons **Record
    payment**, **Print**, **Void**.
@@ -858,21 +869,22 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
 
 ### 9.7 Void
 
-1. On an approved invoice press **Void**. Expect: dialog "Void invoice <n>?" with **Reason**,
-   **Void** and **Keep invoice**.
+1. On an approved invoice press **Void**. Expect: dialog "Void invoice <n>?" saying "It keeps its
+   number, which is never used again. The job can be invoiced again.", with **Reason**, **Void**
+   and **Keep invoice**.
 2. Empty reason: "Say why you're voiding it."
 3. With a reason, **Void**. Expect: badge **Void** (grey). The job can then get a new invoice.
    Use an approved invoice with **no payment** on it.
-4. **BLOCK TEST: no voiding a paid invoice.** On an invoice with a payment on it (badge **Paid**,
-   like the one from 9.5), press **Void**, type a reason, press **Void** (no **Void** button at
-   all also passes).
-   Expect it refused with: "This invoice has a payment on it, so it can't be voided." The badge
-   stays **Paid**, the payment stays, and the job does not offer **Make invoice** again.
+4. **BLOCK TEST: no voiding a paid invoice.** Open an invoice with a payment on it (badge
+   **Paid**, like the one from 9.5).
+   Expect: no **Void** button [pending merge]. Until that is merged the button still shows:
+   press **Void**, type a reason, press **Void**, and expect it refused with: "This invoice has
+   a payment on it, so it can't be voided." Either way the badge stays **Paid**, the payment
+   stays, and the job does not offer **Make invoice** again.
 5. **BLOCK TEST: a void invoice can't be changed.** On a **Void** invoice, open its payment
    address (`<app address>/m/money/invoice/<id>/payment`) and a line address
    (`<app address>/m/money/invoice/<id>/line/new`).
-   Expect on both: "A void invoice can't be changed." with **Back to invoice**, and no form
-   [pending merge].
+   Expect on both: "A void invoice can't be changed." with **Back to invoice**, and no form.
 
 ### 9.8 The Invoices list
 
@@ -907,7 +919,7 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
    Expect: "Asking..." (it may flash by too fast to see), then an answer such as "The answer is
    20." The number must match the **Jobs** list's open, scheduled and out jobs added together at
    that moment: 20 on a fresh seed, and it moves as jobs are made, scheduled, done or cancelled
-   (pass 2 got 19 = 1 open + 17 scheduled + 1 out, which was right then).
+   (pass 3 got "The answer is 22." = 1 open + 19 scheduled + 2 out, which was right then).
 3. Press **How I got this**. Expect: **The query** (it reads `jobs_job_v1`) and **The rows**.
    Press **Hide how I got this**.
 4. Expect: the question in **My past questions** with badge **Answered**.
@@ -986,7 +998,8 @@ This is the worst bug the product can have. Do every step.
 Don't look for these:
 
 - **Reports**: opening `<app address>/m/reports` shows "This part of HorseBenchSuite isn't built
-  yet." It is not in the menu.
+  yet." It is not in the menu. (That is Grand River's view. At Other Shop, as Olive, the same
+  address goes to Home.)
 - **Manuals**, **Stations**, **Manufacturing** (Phase 5 add-ons).
 - Inviting a person, changing a role, turning a person off, from the app.
 - Turning add-ons on or off from the app (done by HorseBenchSuite).
