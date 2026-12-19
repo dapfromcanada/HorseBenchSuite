@@ -1,0 +1,196 @@
+# Rules review for Derek, 2026-12-19
+
+Proposals only. Nothing here is built, and no code, SPEC or test changed. Written 2026-12-18 on
+Fable 5.2 from the code and docs on main `368d7c9`. Marks: **[confirmed]** I read the line named;
+**[inference]** my reasoning, treat it as a question.
+
+## One-page summary
+
+| # | Topic | Today | Recommended | Size | When |
+| --- | --- | --- | --- | --- | --- |
+| 1 | More than one person on a job | One person per job, fixed in the database | Keep one certified **lead** who signs off; add **helpers** who need no certification. Tasks per job come later | Medium (scheduling, jobs, tablet) | Phase 5, slice 3 |
+| 2 | Techs pulling their own parts | Office puts parts on a job. A tech on a tablet can already add and use any part | Let a tech put parts on, and take them off, **their own jobs** | Small (inventory, one Job page piece) | Phase 5, slice 4 |
+| 3 | Techs doing quotes | Not built at all | Quotes in `money`. A person with the quoting duty writes it; a person with the billing duty approves before the customer sees it | Large (new feature, own spec) | After topic 5; its own slice |
+| 4 | Users and how to set them up | The database part works. There is no screen | Screens on People: Invite, Change role, Turn off, Send again; and check the plan's people limit | Small to medium (people, foundation, shell) | Phase 5, slice 1 |
+| 5 | Several roles, cross-training | One role each: admin, office or tech | Keep the three roles; add **duties** a person can hold on top (any mix, with an end date for holiday cover), and a warning when only one person holds a duty | Large (foundation first, then every module) | Phase 5, slices 1 and 2 |
+
+**Suggested order:** 4 and 5 first (they share the Person page, and 2 and 3 need duties), then 1,
+then 2, then 3 with its own spec. This would go ahead of the add-ons now listed as Phase 5
+(`docs/PLAN.md:16`), so the plan needs your OK to change.
+
+**The two worst bugs, in short:** none of the recommended options changes the client wall. The
+risk is all in bug 2 (work let through). Topic 5 touches every permission check, so it carries
+the most risk and gets the most tests. Topic 1 keeps the certification check exactly where it is.
+
+**Questions for you:** 23 in all, listed under each topic. The five that shape everything else:
+
+1. Is one certified lead per job, who signs the job off, right for most of your jobs?
+2. Is the list of duties in topic 5 the right list?
+3. Should "Office" stay as a shortcut that means every office duty?
+4. Does a tech give the customer a quoted price on the spot, or does the office send it later?
+5. May the roles and users work go ahead of manuals, stations and manufacturing?
+
+---
+
+## 1. More than one person on a job
+
+**Today**
+
+- A job has exactly one person. The table allows one row per job: `constraint assignments_one_per_job unique (job_id)` (`modules/scheduling/db/migrations/20261207400000_scheduling_phase1.sql:48`) [confirmed]. It was a Phase 1 choice (`modules/scheduling/SPEC.md:22`, `docs/DECISIONS.md:39`); "several people on one job: later" (`modules/scheduling/SPEC.md:39`, `modules/jobs/SPEC.md:207`) [confirmed].
+- That one person must hold every certification the job type needs, on the work day (`modules/scheduling/SPEC.md:69-70`); the check reads the job's single assignment (`20261207400000_scheduling_phase1.sql:217`) [confirmed].
+- Only that person can take the job out on a tablet (`modules/jobs/db/migrations/20261211050000_jobs_parts.sql:55-57`), and a check-in from anyone else is refused (`modules/jobs/db/migrations/20261212201500_jobs_day_limit.sql:163`) [confirmed].
+- Mark done: only the person assigned, an admin or the office (`20261212201500_jobs_day_limit.sql:63-71`); the job records one `done_by` (`:114`) [confirmed].
+- Time entries already carry a person (`job_time_entries.user_id`, `modules/jobs/SPEC.md:216`), and the 24-hours-a-day limit is per person (`modules/jobs/MODULE.md:113`) [confirmed]. So time for more than one person fits the tables already [inference].
+- Invoices take labour from one number on the job, `jobs.labour_minutes` (`modules/money/MODULE.md:33`) [confirmed]. Suggest techs proposes one person per job (`docs/DEPENDENCIES.md:163`) [confirmed].
+
+**Options**
+
+| | A. Lead plus helpers | B. The crew covers the certifications together | C. Tasks on a job |
+| --- | --- | --- | --- |
+| In plain words | The job keeps its one certified person, now called the lead. The office can add helpers. A helper needs no certification. Only the lead takes the job out and signs it off | Several people on the job; each needed certification must be held by at least one of them | A job is a list of tasks. Each task says what certification it needs and who does it. Each task is signed off by its own person |
+| What changes | New table `assignment_helpers` (scheduling). `assignments` and its check stay as they are. Schedule form: "Add helper". My schedule and My jobs show helpers their jobs. The lead's tablet records time per person. Tests: helper must be active; helper can't take out, check in or mark done | A new people-per-job table; the check rewritten to look across the crew; who may take out and sign off must be decided again. Jobs, scheduling, tablet, Suggest techs | New task tables in jobs; job types become task lists; the check moves from the job to the task; packet, check-in, Mark done, invoices (labour per task), Suggest techs and the known-answer test all change |
+| Risk | Low. The gate does not move: a job still can't be scheduled, taken out or marked done without a certified lead. The software can't see whose hands did the work; the lead's sign-off is the record | Medium to high. The job passes when anyone on it is certified, but nothing records that the certified person did the certified part. That is the "wrong OK" we fear | High while it is built: the check itself is rebuilt. Best match to "tasks are different" once done |
+| Size | Medium | Large | Very large: a phase of its own |
+
+**Recommendation: A now, C later as its own phase.** A gives you crews soon without touching the
+certification gate. It also sets up C: a helper row can later point at a task. I would skip B:
+it loosens the gate and still doesn't model tasks.
+
+**Questions**
+
+1. Is one certified lead per job, who signs the job off, right for most of your jobs?
+2. Do some jobs need two different certifications held by two different people?
+3. Should the lead enter everyone's time on their tablet, or should each helper enter their own?
+4. May a helper be on two jobs on the same day?
+5. Should a helper see the whole job (notes, photos, parts), the same as the lead?
+
+## 2. Techs pulling their own parts
+
+**Today**
+
+- The spec says the office puts parts on a job (`modules/inventory/SPEC.md:12`), and "Only the office can change stock." (`modules/inventory/SPEC.md:74`; `modules/inventory/db/migrations/20261209500000_inventory_phase3.sql:442`) [confirmed]. Put on, take off and record used online all pass through that office check (`:517`, `:550`, `:587`) [confirmed].
+- But on a tablet a tech can already pick any part from the shop's list and mark it used (`modules/jobs/ui/TabletParts.tsx:19`, `:89`). At check-in it is taken from stock, even below zero, and flagged "Count this part" (`modules/inventory/SPEC.md:163-167`; the automatic put-on is at `20261209500000_inventory_phase3.sql:792`) [confirmed].
+- So a tech can use parts after the fact on a tablet, but can't reserve parts before leaving, can't return them, and can't do either online [inference from the lines above].
+- Receiving and counting stock are office only (`docs/DEPENDENCIES.md:53`) [confirmed]. With "Techs can see part prices" off, a tech gets no prices at all (`docs/DECISIONS.md:56`) [confirmed].
+- You decided permissions follow who is signed in, with no extra AI-only block on stock moves (`docs/DECISIONS.md:101`) [confirmed].
+
+**Options**
+
+| | A. Leave it | B. Techs pull for their own jobs | C. Only people with a Parts duty |
+| --- | --- | --- | --- |
+| In plain words | The tablet's "Add part" is the way techs pull parts | A tech assigned to a job (lead or helper) can put parts on it and return them, online and before going out. Never more than is on the shelf | Pulling parts is a duty (topic 5). A tech pulls only if the admin gave them that duty |
+| What changes | Nothing | Inventory's office check gains "or assigned to this job" for put on, return and record used. The Job page's Parts tab shows the buttons to that tech. Tests both ways: own job allowed, someone else's job refused, Other Shop refused | The same, but the check asks for the duty. Needs topic 5 first |
+| Risk | Stock is only right after check-in; two techs can each plan on the last seal kit | Shrinkage, not a safety risk: every move is kept with who made it and can't be edited. Prices stay hidden by the switch | Same as B, with tighter control |
+| Size | None | Small | Small, after topic 5 |
+
+**Recommendation: B**, and receiving and counting move under topic 5's duties. B is small, matches
+how a five-person shop works, and every move is on record.
+
+**Questions**
+
+1. May a tech pull parts for a job they are not on?
+2. Online, the office can't put on more than the shelf holds, but the tablet can go below zero. Keep both rules for techs?
+3. Should a tech be able to receive stock and count stock, or only people given that duty?
+4. Do your techs carry stock in a truck? (Truck stock is "later" in the spec, `modules/inventory/SPEC.md:38`.)
+
+## 3. Techs doing quotes
+
+**Today**
+
+- Quotes are not built. Money's spec lists "quotes and estimates" as not in scope (`modules/money/SPEC.md:37`); the plan gives them to `money` (`docs/DEPENDENCIES.md:18`) [confirmed]. A search of every migration and screen finds no quote table or screen [confirmed].
+- Everything in money is office only; a tech sees no rows (`modules/money/MODULE.md:18-19`) and has no Money menu item (`docs/DECISIONS.md:54`) [confirmed].
+- Money's own rule: agents may draft quotes; a person approves before anything is sent (`modules/money/CLAUDE.md`, module rules) [confirmed].
+- So a tech quoting runs into two walls we built on purpose: techs see no money, and (by default) no part prices [inference].
+
+**Options**
+
+| | A. Tech asks, office prices | B. Tech prices, office approves | C. Tech quotes on the spot |
+| --- | --- | --- | --- |
+| In plain words | The tech lists the work, parts and hours with no prices. The office turns it into a priced quote and sends it | A tech with the quoting duty builds the priced quote. A person with the billing duty approves it before the customer sees it | The tech builds it and hands it over. No second person |
+| What changes | New `money_quotes` and `money_quote_lines`; statuses requested, draft, approved, accepted, declined; an accepted quote makes a job and later feeds the invoice. Screens: tablet "Quote request", office Quotes list and Quote page | A's tables, plus the quoting tech sees sale prices and the labour rate on the quote screen only (never cost). Needs topic 5's duties | B without the approval step |
+| Risk | Lowest. Techs still see no money. Slower for the customer | A price leak to techs you didn't mean to show prices to; held back by the duty. Two people see every quote | A wrong price promised to a customer with nobody checking. Breaks today's "office only" money rule most |
+| Size | Large | Large, a little more than A | Large |
+
+**Recommendation: build A's tables with B's rule, and make "a second person approves" a switch
+per business that starts on.** A solo shop turns it off; a bigger shop keeps the check. It needs
+duties (topic 5) first, and it is a whole new feature, so it gets its own spec and slice. Tax,
+rounding and "a person approves" follow the invoice rules already in place.
+
+**Questions**
+
+1. Does a tech give the customer a price on the spot, or does the office send it later?
+2. May a quoting tech see sale prices? (Cost stays hidden either way.)
+3. Is a quote written before any job exists, during a job when extra work is found, or both?
+4. When the customer says yes, should the quote become a job by itself?
+5. Does a quote need an end date ("good for 30 days")?
+
+## 4. Users and how to set them up
+
+**Today**
+
+- The database part is built and tested. An admin's invite goes through the `invite-user` function: it makes the sign-in, sends the email and adds the person, all or nothing, into the admin's own business only (`modules/foundation/MODULE.md:85-102`) [confirmed].
+- Only an admin changes a role or turns a person off; the last admin can't be removed (`modules/foundation/SPEC.md:200-201`; `modules/foundation/db/migrations/20261201120000_client_wall.sql:321`) [confirmed]. A turned-off person can't sign in or read (`modules/foundation/SPEC.md:207`) [confirmed].
+- There is no screen for any of it. No file in `apps/web/src` or any module's `ui/` calls `invite-user` or writes `users` (search, no matches) [confirmed]; the invite screen is still "planned" (`docs/DEPENDENCIES.md:122`; `modules/people/SPEC.md:39-40`) [confirmed]. Today people are added only from our side.
+- Nothing checks the plan's people limit when someone is added (`modules/foundation/MODULE.md:309`); the limits exist as data (`20261201120000_client_wall.sql:36`) [confirmed].
+- A sign-in email can be changed only by our side (`modules/foundation/SPEC.md:203-204`) [confirmed].
+- A scheduled job whose person is turned off shows as a problem and can't be marked done (`modules/scheduling/SPEC.md:72`, `:77`) [confirmed].
+
+**Options**
+
+| | A. Screens on what exists | B. A plus the plan limit and a setup step | C. B plus import from a file |
+| --- | --- | --- | --- |
+| In plain words | On People: "Invite person" (name, email, role). On a Person page: Change role, Turn off, Turn back on, Send invite again. Admin only | The same, and the app refuses an invite past the plan's limit with a plain sentence, and the Setup list gets an optional "Your people" step | The same, and an admin can load a list of people from a spreadsheet |
+| What changes | People's screens call foundation's function and rules (like the Menu tab does). Foundation: a "send again" path. Shell: Playwright and images | Foundation: a limit check in the invite path, with tests at the limit and one over | An import with preview, all or nothing |
+| Risk | Low: the rules are already in the database and tested. One new thing to decide: what happens to a turned-off person's scheduled and out jobs | Low. A shop that grows is stopped until we move its plan | More ways to invite the wrong address in bulk |
+| Size | Small to medium | Medium | Medium to large |
+
+**Recommendation: B, built together with topic 5** so the invite form and Person page are made
+once with duties on them. C can wait; a shop of 5 or 10 doesn't need it.
+
+**Questions**
+
+1. Who may invite people and turn them off: admins only, or the office too?
+2. When someone with scheduled jobs is turned off, should the app refuse until the jobs are moved, or allow it and show the jobs as problems (today's behaviour)?
+3. Past the plan's limit, should the app refuse the invite, or allow it and tell us?
+4. Does a turned-off person count toward the plan's limit?
+5. Should an admin be able to fix a mistyped email, or does that stay with us?
+
+## 5. A person holding several roles, and cross-training
+
+**Today**
+
+- Each person has one role in one column (`modules/foundation/db/migrations/20261201120000_client_wall.sql:99`), from a list of three: owner (shown as Admin), office, tech (`:26-29`) [confirmed].
+- In the database, every module asks foundation one question, "is this person office?" or "admin?" (`modules/foundation/db/migrations/20261212150000_caller_is_office.sql:23`, `:39`; `docs/DEPENDENCIES.md:100`) [confirmed]. So "office" today means everything: customers, jobs, the schedule, stock, invoices and certifications [inference from each module's rules].
+- A few checks still look at the role directly: the menu defaults (`modules/foundation/db/migrations/20261212100000_person_menu.sql:276-277`) and inventory's "is a tech" price check (`modules/inventory/db/migrations/20261212160100_inventory_office_check.sql:53`) [confirmed].
+- The screens read the role themselves in about 14 places to show or hide buttons, for example `apps/web/src/App.tsx:78`, `modules/jobs/ui/data.ts:52`, `modules/money/ui/data.ts:94`, `modules/inventory/ui/data.ts:27`, `modules/scheduling/ui/data.ts:24`, `modules/people/ui/peopleRules.ts:271`, `modules/ai/ui/rules.ts:161` [confirmed]. Money's doc says this is display only and the database decides (`modules/money/MODULE.md:126`) [confirmed]; I take the others to work the same way [inference].
+- The menu per person is tidiness, not access (`modules/foundation/SPEC.md:365-367`) [confirmed].
+- Purchasing does not exist yet: purchase orders and suppliers are "not in" inventory's spec (`modules/inventory/SPEC.md:37`). Receiving exists, office only (`modules/inventory/SPEC.md:94`) [confirmed].
+
+**Options**
+
+| | A. Keep three roles | B. Duties on top of the role | C. Shops build their own roles |
+| --- | --- | --- | --- |
+| In plain words | To let a tech buy and receive, make them "office". They then get everything the office has | Admin, office and tech stay. An admin can also give any person named duties: scheduling, parts (put on, count), receiving, purchasing, billing, quoting, customers, jobs, certifications. Any mix. A duty can have an end date | Each shop makes up its own roles from tick boxes |
+| What changes | Nothing | Foundation: new table `person_duties` (person, duty, from day, until day) and one new question, `foundation_caller_can(duty)`: yes for an admin, yes for office (so nothing changes for today's people), yes for anyone holding that duty today. Each module then swaps its "is office?" for "can do X?", one module per commit, as with B7. Screens ask the same question through one shared helper in place of the 14 role checks. Person page: a Duties tab. People list and Home: "Only Priya can do billing." | Everything in B, plus a role editor, and every rule tested against any mix of ticks |
+| Risk | The tech who covers purchasing also sees every invoice and can change the schedule | Each swapped check is a chance for a wrong OK. Held back by: refuse by default, a fixed duty list (an unknown name is an error), a test both ways per duty per module, and the overseer's check that no module keeps a private list. Duties never stand in for certifications. One person holding buying, receiving and billing can do all three unseen | The most ways to let work through by a wrong tick; hard for us to support |
+| Size | None | Large but step by step | Very large |
+
+**Recommendation: B.** It is what you described ("a user with roles"), it leaves today's people
+and all their tests unchanged, and it follows the path B7 already proved. Cross-training comes
+with it:
+
+- **Any duty on more than one person:** yes, that is the point.
+- **Holiday cover:** a duty with an end date stops by itself, checked against the shop's own date.
+- **A warning when only one person holds a duty:** shown to admins on People and Home. A warning, not a block.
+- Only an admin gives duties; a person, not an agent; every change is in the audit log.
+
+Read access needs a rule per duty. My proposal: billing sees invoices; quoting and billing see
+sale prices; nothing else changes what a tech can read. The purchasing duty has nothing to guard
+until purchase orders are built, which would be a later slice.
+
+**Questions**
+
+1. Is this the right list of duties: scheduling, parts, receiving, purchasing, billing, quoting, customers, jobs, certifications?
+2. Should "Office" stay as a shortcut that means every office duty?
+3. Should a tech with the billing duty see all invoices and prices?
+4. If the same person buys, receives and pays, should the app just warn the admin, or block it?
