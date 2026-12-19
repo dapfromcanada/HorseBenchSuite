@@ -271,3 +271,4 @@ mixed with customers. Work orders, vendor quotes, parts orders and vendor bills 
 Contractor paperwork with an expiry date (insurance, safety certificate): **always warn, never
 block**. Quotes can have a time period: vendor quotes and our own quotes carry a "good until"
 date, and the app warns when it has passed. Still open: which module owns the Vendors table.
+**Change (Derek, 2026-12-19):** drop contractor paperwork tracking. "I am not sure it is our issue and that seems like a very special case." Not in Phase 5. A note on the vendor covers it.

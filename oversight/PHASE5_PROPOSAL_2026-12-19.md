@@ -42,7 +42,7 @@ Change order CO-1: mold found, adds "Mold removal" (outside) and "Rebuild wall" 
 | jobs | Work orders under a job: type (ours, outside, client), status, planned dates, waits-for, outside company and its cost, documents (instructions, drawings, sign-off sheets); time per person per work order when tracking is on |
 | scheduling | People assigned to a work order (more than one); the certification check moves from the job to the work order; viewers who aren't assigned |
 | inventory | Parts held and used per work order, pulled and returned by the people assigned (with the parts switch); a simple "to buy" list per work order (requested, ordered, received). Full purchase orders later |
-| customers (owner to confirm) | **Vendors**, their own table (not mixed with customers): name, kind (contractor, supplier, rental, engineer), contacts, address, account number, payment terms, notes, active; paperwork with expiry dates (insurance, safety), which warns and never blocks. Work orders, vendor quotes, parts orders and vendor bills point to a vendor |
+| customers (owner to confirm) | **Vendors**, their own table (not mixed with customers): name, kind (contractor, supplier, rental, engineer), contacts, address, account number, payment terms, notes, active; Work orders, vendor quotes, parts orders and vendor bills point to a vendor |
 | ai | Suggest techs per work order; Ask reads the new views |
 | shell | Tablet packet per work order, routes, menus, seed (the example above), known-answer steps |
 
