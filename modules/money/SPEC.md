@@ -154,5 +154,5 @@ None right now. Answered (Derek, 2026-12-09): the recommended answer to each que
 
 Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foundation's step 1 is merged, one commit, as in B7:
 
-- Every money table and function that asks the office check asks `foundation_caller_can('billing')` instead. Money settings stay admin only.
+- Every money table and function that asks the office check asks `foundation_caller_can('billing')` instead. Money settings stay on the office check, as today (corrected 2026-12-19 by the overseer: office people already change them and approved tests rely on it; making them admin only would be Derek's call).
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
