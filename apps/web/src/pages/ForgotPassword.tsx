@@ -12,7 +12,8 @@ export const SENT_MESSAGE = "If that email has an account, we sent a reset link.
 /**
  * Forgot password (modules/foundation/SPEC.md, "Screens"): email, "Send reset link". Always says
  * the same thing afterwards, so the screen never tells anyone who has an account. Only a
- * failure to reach the server is shown as an error (it says nothing about the email).
+ * failure to reach the server is shown as an error (it says nothing about the email). An empty
+ * email box sends nothing and says "Enter your email." (RESET-EMPTY).
  * Hosted: directory_lookup(email) first, then the reset is asked of that business's database;
  * a business that isn't active gets no email but the same words. Self-hosted: no lookup.
  */
@@ -27,7 +28,9 @@ export function ForgotPassword() {
     if (busy) return;
     setError(null);
     if (!email.trim()) {
-      setSent(true);
+      // Nothing is sent, so nothing to hide: say what's missing (X9, DECISIONS 2026-12-18).
+      setSent(false);
+      setError(makeError("Enter your email.", "RESET-EMPTY", SCREEN));
       return;
     }
     setBusy(true);
