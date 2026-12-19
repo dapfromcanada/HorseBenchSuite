@@ -62,6 +62,7 @@ Dates are relative to the day of the run ("today + 2 days"), matching the seed.
 | 7 | Check in | jobs, 2 | Back online, the job syncs | Status `done`; 3.5 h, photo and note on the job exactly once |
 | 7p | Check in: parts | inventory, 3 | The same sync | Both parts on the job exactly once |
 | 8 | Invoice | money, 3 | Invoice made from the finished job | Labour 3.5 h × $110.00 = **38500**; seal kit **6450**; oil 4 × 925 = **3700**; subtotal **48650**; HST 13% = 6324.5 rounded half up = **6325**; total **54975** cents CAD; invoice number next for Grand River |
+| 8s | Suggest techs | ai and scheduling, 4 | Priya presses Suggest techs with the test (fake) model, then approves the first pick | At least one pick; every pick is on `scheduling_who_can_do` for an open job that day; after approving, the job is Scheduled on that person's day, decided and assigned by Priya; Olive sees none of it and can't approve another. Added 2026-12-18 (Derek approved, Phase 4 T2) |
 | 9 | Isolation spot-check | foundation, **0** (for tables that exist) | Olive Other (Other Shop) signs in | Sees none of: Known Answer Co., the new job, its schedule, the invoice. 0 rows changed when she tries to edit them |
 | 10 | Ask | ai, 4 | Priya asks "How many open jobs are there?" through ai's service with the test (fake) model and her own token | "The answer is 20.", the same as her Jobs list's open jobs; logged once in her past questions |
 
