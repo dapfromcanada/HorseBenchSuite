@@ -194,3 +194,11 @@ until purchase orders are built, which would be a later slice.
 2. Should "Office" stay as a shortcut that means every office duty?
 3. Should a tech with the billing duty see all invoices and prices?
 4. If the same person buys, receives and pays, should the app just warn the admin, or block it?
+
+---
+
+## Added by the overseer, 2026-12-19: techs and other people's names
+
+**Today:** under audit C3 (2026-12-12, "own only"), a tech can read only their own person record, so on the Jobs list and a job page a tech sees "Someone else" for any job assigned to another person (jobs pass-3 fix). Office and admin see names. [confirmed: DECISIONS 2026-12-12 and 2026-12-19]
+
+**Question for Derek:** should a tech see who is on other jobs (name only, no email or phone)? It matters more if topic 1 (crews) goes ahead, since helpers need to see their lead.
