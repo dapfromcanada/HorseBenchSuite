@@ -1,4 +1,5 @@
-import { useNavigate } from "react-router";
+import { ROLE_PERMISSIONS_ROUTE } from "@modules/foundation/ui";
+import { Link, useNavigate } from "react-router";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components/app/ListPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -24,7 +25,9 @@ function whatsMissing(step: SetupStep, all: readonly SetupStep[]): string {
  * foundation_setup_overview() in its order: title, done or what's missing, and "Start" only when
  * the steps before it are done. A done step can be opened again ("Change"): its screen changes
  * the values later. Each button opens the module's own setup screen (setup_steps.screen).
- * List page layout: a table on desktop, cards on touch.
+ * List page layout: a table on desktop, cards on touch. Under the steps, a "Permissions" link to
+ * Settings, Permissions (Phase 5 slice 5.1; the overseer chose a link here over a menu item until
+ * Settings has more than one page, 2026-12-19).
  */
 export function SetupList({ steps, isAdmin }: { steps: readonly SetupStep[]; isAdmin: boolean }) {
   const navigate = useNavigate();
@@ -57,6 +60,13 @@ export function SetupList({ steps, isAdmin }: { steps: readonly SetupStep[]; isA
       testId="screen-setup"
       intro="Finish each step in order. Required steps must be done before the business is set up."
       empty={steps.length === 0 ? <FormMessage>{SETUP_EMPTY}</FormMessage> : undefined}
+      footer={
+        <p className="m-0 text-body">
+          <Link to={ROLE_PERMISSIONS_ROUTE} className="text-text underline underline-offset-4" data-testid="setup-permissions-link">
+            Permissions
+          </Link>
+        </p>
+      }
       table={
         <ListTable head={["Step", "Status", "What's missing", ""]}>
           {steps.map((step) => (

@@ -1,6 +1,6 @@
 import { AiRoutes } from "@modules/ai/ui";
 import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
-import { BUSINESS_DETAILS_ROUTE, BusinessDetails } from "@modules/foundation/ui";
+import { BUSINESS_DETAILS_ROUTE, BusinessDetails, ROLE_PERMISSIONS_ROUTE, RolePermissions } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
 import { MoneyRoutes } from "@modules/money/ui";
@@ -23,7 +23,8 @@ import { SignIn } from "@/pages/SignIn";
 /**
  * Routing. Signed out: Sign in, Forgot password, Set password (an expired link lands here
  * signed out). Signed in: Home, Setup (admin), Business details (foundation's screen, the
- * route its setup step names), a page per module that is on, and Set password (a working
+ * route its setup step names), Settings, Permissions (foundation's screen, admin only; Phase 5
+ * slice 5.1), a page per module that is on, and Set password (a working
  * invite or reset link signs the person in first). There is no "Create account" route anywhere (only approved accounts).
  *
  * Module screens come from each module's `ui/` (@modules/<name>/ui), signed in only, and only
@@ -128,6 +129,8 @@ export function App() {
             />
           }
         />
+        {/* Settings, Permissions (Phase 5 slice 5.1): foundation's screen, admin only by itself; the database is the real lock. */}
+        <Route path={ROLE_PERMISSIONS_ROUTE} element={<RolePermissions />} />
         <Route
           path="/m/people/*"
           element={
