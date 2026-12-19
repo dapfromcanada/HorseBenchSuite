@@ -26,6 +26,8 @@ import {
   saveError,
   useBusiness,
   useCanChange,
+  useCanSchedule,
+  useIsOffice,
   useLoad,
   useMyId,
   type AssignmentView,
@@ -107,6 +109,8 @@ export function JobPage() {
 function JobView({ data, reload, refresh }: { data: Data; reload: () => void; refresh: () => void }) {
   const { job, names, assignment, checkout } = data;
   const canChange = useCanChange();
+  const canSchedule = useCanSchedule();
+  const isOffice = useIsOffice();
   const myId = useMyId();
   const business = useBusiness();
   const navigate = useNavigate();
@@ -190,35 +194,43 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
         }
         testId="screen-job"
         actions={
-          canChange && editable ? (
+          (canChange || canSchedule) && editable ? (
             <>
-              <Button variant="neutral" onClick={() => ask("cancel")}>
-                Cancel job
-              </Button>
-              {scheduled ? (
+              {canChange ? (
+                <Button variant="neutral" onClick={() => ask("cancel")}>
+                  Cancel job
+                </Button>
+              ) : null}
+              {canSchedule && scheduled ? (
                 <Button variant="neutral" onClick={() => ask("unassign")}>
                   Take off schedule
                 </Button>
               ) : null}
-              <Button variant="neutral" onClick={() => void navigate(paths.editJob(job.id))}>
-                Edit job
-              </Button>
+              {canChange ? (
+                <Button variant="neutral" onClick={() => void navigate(paths.editJob(job.id))}>
+                  Edit job
+                </Button>
+              ) : null}
               {scheduled ? (
                 <>
-                  <Button variant="neutral" onClick={() => void navigate(paths.schedule(job.id))}>
-                    Move
-                  </Button>
-                  <Button variant="main" onClick={() => void navigate(paths.markDone(job.id))}>
-                    Mark done
-                  </Button>
+                  {canSchedule ? (
+                    <Button variant="neutral" onClick={() => void navigate(paths.schedule(job.id))}>
+                      Move
+                    </Button>
+                  ) : null}
+                  {canChange || mine ? (
+                    <Button variant="main" onClick={() => void navigate(paths.markDone(job.id))}>
+                      Mark done
+                    </Button>
+                  ) : null}
                 </>
-              ) : (
+              ) : canSchedule ? (
                 <Button variant="main" onClick={() => void navigate(paths.schedule(job.id))}>
                   Schedule
                 </Button>
-              )}
+              ) : null}
             </>
-          ) : canChange && out ? (
+          ) : canSchedule && out ? (
             <Button variant="main" onClick={() => ask("recall")}>
               Recall
             </Button>
@@ -261,7 +273,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
               ]
             : []),
           // money's piece (agreed by mail 2026-12-09): office only, when money is on.
-          ...(canChange && data.moneyOn
+          ...(isOffice && data.moneyOn
             ? [{ label: "Invoice", value: <JobInvoice jobId={job.id} jobNumber={job.number} jobStatus={job.status} onChanged={refresh} /> }]
             : []),
         ]}
@@ -271,7 +283,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
             id: "field-work",
             label: "Field work",
             content: (
-              <FieldWorkTab checkins={data.checkins} items={data.items} timeZone={data.timeZone} canChange={canChange} title={title} reload={refresh} />
+              <FieldWorkTab checkins={data.checkins} items={data.items} timeZone={data.timeZone} canChange={isOffice} title={title} reload={refresh} />
             ),
           },
           // inventory's tab (agreed by mail 2026-12-09), when the inventory add-on is on. The
@@ -281,7 +293,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
                 id: "parts",
                 label: "Parts",
                 content: (
-                  <JobPartsTab jobId={job.id} jobNumber={job.number} status={job.status} canChange={canChange} outOn={out ? outPerson || null : null} onChanged={refresh} />
+                  <JobPartsTab jobId={job.id} jobNumber={job.number} status={job.status} canChange={isOffice} outOn={out ? outPerson || null : null} onChanged={refresh} />
                 ),
               }]
             : []),
