@@ -157,6 +157,9 @@ function roleWords(code: string): string {
   return code.charAt(0).toUpperCase() + code.slice(1);
 }
 
+/** How long a start may wait for the server before the saved copy opens (X7). */
+const SLOW_START_MS = 6_000;
+
 type Loaded = { me: Me; modules: MyModule[]; setup: SetupStep[] } | { notice: string };
 
 /**
@@ -226,8 +229,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     startOfflineStore();
     let offlineNow = false;
+    // Until the first answer (signed in, signed out or opened offline) the screen says "Loading".
+    let stillLoading = true;
 
     const signedOut = (notice: string | null) => {
+      stillLoading = false;
       offlineNow = false;
       setConnection(null, null);
       setState((s) => ({ status: "signed-out", notice: notice ?? (s.status === "signed-out" ? s.notice : null) }));
@@ -241,6 +247,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const openOffline = (): boolean => {
       const saved = savedMe();
       if (!saved) return false;
+      stillLoading = false;
       if (offlineNow) return true;
       offlineNow = true;
       setConnection(null, saved.userId);
@@ -272,6 +279,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         saveMe({ userId: loaded.me.userId, me: loaded.me, modules: loaded.modules, setup: loaded.setup });
+        stillLoading = false;
         offlineNow = false;
         setConnection(client, loaded.me.userId);
         setState({ status: "signed-in", me: loaded.me, session, modules: loaded.modules, setup: loaded.setup, offline: false });
@@ -333,6 +341,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
     begin(startConnection);
 
+    // The server takes the requests but never answers (a hung gateway, barn Wi-Fi): after a short
+    // wait, open the saved copy as with no signal (X7, explore pass 2026-12-18). If the answer comes
+    // later, settle switches to online as usual; the retry below keeps trying meanwhile.
+    const slowStart = window.setTimeout(() => {
+      if (alive && stillLoading) openOffline();
+    }, SLOW_START_MS);
+
     // The signal came back while the app was open offline: connect again from scratch.
     const onOnline = () => {
       if (offlineNow) begin(restartConnection);
@@ -349,6 +364,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       unsubscribe?.();
       window.removeEventListener("online", onOnline);
       window.clearInterval(retry);
+      window.clearTimeout(slowStart);
     };
   }, []);
 

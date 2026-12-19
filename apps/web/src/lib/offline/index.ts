@@ -39,7 +39,7 @@ export function useOffline(): OfflineSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-/** True while the browser says it has a connection. */
+/** True while the app is connected to the database: the browser says online and the server answered. */
 export function useOnline(): boolean {
   return useOffline().online;
 }
