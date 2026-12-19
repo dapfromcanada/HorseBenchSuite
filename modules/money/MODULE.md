@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.3.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase4-void, void words and version 0.3.0 commit (see "Changes")
+**Version:** 0.3.1 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
+**Last verified against code:** money/phase4-pass3, pass 3 commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -56,7 +56,7 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | No guessing: "Set up your labour rate and taxes first." (no rate, or tax not matching registration) | `money_draft_from_job`, invoice insert rule | setup.sql |
 | "Set up your invoice numbers first." (no terms or next number) | `money_approve` | setup.sql |
 | Office only: "Only the office can see invoices." (techs see no rows) | restrictive row rule; every function; settings rule | rules.sql |
-| Own business: "That invoice isn't in this business." | every function; invoice and line rules | rules.sql |
+| Own business: "That invoice isn't in this business." (another business's job: "That job isn't in this business.") | every function; invoice and line rules | rules.sql, pass3.sql |
 | "Job N isn't done yet." / "Job N already has invoice M." / "…a draft invoice." | `money_draft_from_job`; unique index on job_id (not void) | rules.sql |
 | Locked: "An approved invoice can't be changed. Void it and make a new one." | invoice and line rules (our side too) | rules.sql |
 | "A person has to approve this invoice." | `money_approve` (`money_caller_is_person`) | rules.sql |
@@ -82,7 +82,7 @@ invoices." on every invoice address (page, line, payment, print) and the databas
 | Screen | Path | What it does | Test id |
 | --- | --- | --- | --- |
 | Invoices (List) | `/m/money` | number, customer, job, issued, due, total, balance, badge (Draft/Approved/Paid/Overdue/Void); filter by status; search number or customer; drafts first | `screen-invoices` |
-| Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason). Approve is offered only to the office; the database decides | `screen-invoice` |
+| Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason; only with no payment on it, `canVoid`). Approve is offered only to the office; the database decides | `screen-invoice` |
 | Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line`. An approved invoice shows "An approved invoice can't be changed. Void it and make a new one.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-line`, `invoice-blocked` |
 | Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment`. A draft shows "Approve the invoice before recording a payment.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-payment`, `invoice-blocked` |
 | Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); a draft shows "This invoice is a draft. Approve it before printing." and Back to invoice | `screen-invoice-print`, `print-draft` |
@@ -142,3 +142,7 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-18: a void invoice's payment and line addresses say "A void invoice can't be changed." (test
   `tests/void.test.ts`). Version 0.3.0 (migration `20261218210000_money_version_0_3_0.sql`; `setup.sql`'s
   version check moved to match). Both approved by Derek 2026-12-18
+- 2026-12-19: click-through pass 3 (tests `tests/pass3.test.ts`, `db/tests/pass3.sql`): Void is offered only on an
+  approved invoice with no payment on it; drafting from another business's job says "That job isn't in this
+  business." (migration `20261219120000_money_job_words.sql`; `rules.sql`'s check moved to match). Version 0.3.1.
+  Approved by Derek 2026-12-19
