@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.2.2 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase4-words`
+**Version:** 0.2.3 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase4-words`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -159,4 +159,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-12: click-through E7, E8, E14: cost and price limit 999,999.99 with a plain sentence on the form, in the database and in the import (migration 20261212200700, money_limit.sql); every save, Add part included, runs once even when clicked twice at once (`OneAtATime`); the part form is read only for a tech; module_versions inventory 0.2.1; tests explore.test.ts. Every save guard sits above any early return (React hook order).
 - 2026-12-12: the money limit migration renamed 20261212200000 -> 20261212200700 (it clashed with money's 20261212200000; content unchanged)
 - 2026-12-13: audit C2 (Derek 2026-12-12): a person changes part costs and prices and the "techs see prices" switch; an agent's token gets "A person has to do this." (migration 20261213200100, triggers `inventory_rules_person`; new test person_check.sql, failed 9 of 20 before); module_versions inventory 0.2.2 (0.2.1 is the E7 money limit)
-- 2026-12-18: Phase 4 words (Derek X9): a duplicate location says "There's already a location called Van 1."; an archived part offers Bring back and no Edit, Count or Receive, and the database refuses those until it is back (migration 20261218200100; tests phase4_words.sql, phase4_words.test.ts). An empty location name already said "Enter a name." (checked, no change). Version not bumped (setup.sql would change; asked the overseer)
+- 2026-12-18: Phase 4 words (Derek X9): a duplicate location says "There's already a location called Van 1."; an archived part offers Bring back and no Edit, Count or Receive, and the database refuses those until it is back (migration 20261218200100; tests phase4_words.sql, phase4_words.test.ts). An empty location name already said "Enter a name." (checked, no change). module_versions inventory 0.2.3 (migration 20261218200200; Derek approved the bump and the archived-part sentence, DECISIONS 2026-12-18)
