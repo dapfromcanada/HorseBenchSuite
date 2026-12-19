@@ -1,6 +1,6 @@
 # MODULE: inventory
 
-**Version:** 0.2.2 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/c2-person`
+**Version:** 0.2.2 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts" · **Last verified against code:** see the latest inventory commit on `inventory/phase4-words`
 **Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -87,6 +87,7 @@ The three views are security barriers (migration 20261212194000; `view_barrier.s
 | Unused parts back on the shelf at an applied check-in (Q2) | `inventory_apply_checkin` | checkin.sql |
 | No edits to history (update/delete refused for everyone) | moves trigger | stock.sql |
 | "SK-220 has history. Archive it instead." (items, locations) | items/locations triggers | stock.sql |
+| "There's already a location called Van 1." (same name, any case, archived too); "SK-220 is archived. Bring it back first." (Receive, Count or edit of an archived part by app users; Bring back allowed; our side and the database's own moves not stopped) | triggers `inventory_rules_name` (locations), `inventory_rules_archived` (items, moves); migration 20261218200100 | phase4_words.sql |
 | "Add a stock location first." | moves trigger; `inventory_pick_location`; setup; import | setup.sql, import.sql |
 | Techs see no prices with the switch off, never the cost; "Only an admin can change this." / "Choose on or off." | column rights; the three views; settings trigger; `inventory_set_techs_see_prices` | prices.sql |
 | A person changes money: a token with the agent mark (`foundation_caller_is_person()` false) can't change a part's cost or price (add, edit, saved import) or the "techs see prices" switch: "A person has to do this." (42501). Other part fields, the import preview and our side are not affected; the office and admin checks come first | triggers `inventory_rules_person` on items and settings (migration 20261213200100) | person_check.sql |
@@ -102,7 +103,7 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | Screen | Where | What it does |
 | --- | --- | --- |
 | Parts (List) | `/m/inventory` | Search by part number, name or barcode: each word may be in any of the three, never the category (Derek, 2026-12-09: "seal kit" finds 4 in the seed, SEAL-ORK included) (a scan + Enter opens the one exact match); Category; Show archived; badges Out (on hand ≤ 0) and Low (above 0, at or below the reorder level); on hand and allocated added up over locations; price (no Price column when the database gives none: a tech with the switch off); Add part (Admin, office) |
-| Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost and price when the database gives them, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive |
+| Part (Detail) | `/m/inventory/part/:partId` | Facts (name, category, unit, on hand, reorder level, cost and price when the database gives them, barcode); tabs On hand (per location, the "Count this part" warning, jobs holding it) and History (every move, newest first); Archive (asks), Edit, Count, Receive | An archived part shows only Bring back (no question); Edit, Count and Receive come back with it (`partActions`).
 | Add / Edit part (Form) | `/m/inventory/new`, `…/part/:partId/edit` | The 8 fields; checked on screen, then by the database. Anyone who can't change stock (a tech) gets "Only the office can change stock." above the part's values, read only, with Cancel and no Save |
 | Receive / Count (Dialog) | on Part | Location and quantity; Count takes what is on the shelf, saves the change, needs a reason |
 | Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
@@ -158,3 +159,4 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-12: click-through E7, E8, E14: cost and price limit 999,999.99 with a plain sentence on the form, in the database and in the import (migration 20261212200700, money_limit.sql); every save, Add part included, runs once even when clicked twice at once (`OneAtATime`); the part form is read only for a tech; module_versions inventory 0.2.1; tests explore.test.ts. Every save guard sits above any early return (React hook order).
 - 2026-12-12: the money limit migration renamed 20261212200000 -> 20261212200700 (it clashed with money's 20261212200000; content unchanged)
 - 2026-12-13: audit C2 (Derek 2026-12-12): a person changes part costs and prices and the "techs see prices" switch; an agent's token gets "A person has to do this." (migration 20261213200100, triggers `inventory_rules_person`; new test person_check.sql, failed 9 of 20 before); module_versions inventory 0.2.2 (0.2.1 is the E7 money limit)
+- 2026-12-18: Phase 4 words (Derek X9): a duplicate location says "There's already a location called Van 1."; an archived part offers Bring back and no Edit, Count or Receive, and the database refuses those until it is back (migration 20261218200100; tests phase4_words.sql, phase4_words.test.ts). An empty location name already said "Enter a name." (checked, no change). Version not bumped (setup.sql would change; asked the overseer)
