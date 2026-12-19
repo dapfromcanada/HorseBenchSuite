@@ -1,6 +1,6 @@
 # MODULE: people
 
-**Version:** 0.5.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1) · **Last verified against code:** people/no-self-certify, 2026-12-16 commit (no self-certify up to main)
+**Version:** 0.5.0 · **Status:** Phase 1 built (slice f), wired by shell at `/m/people/*`; shared StatusBadge tones, ConfirmDialog and DetailPage in use; Person page Menu tab (menu per person); a tech reads only their own certifications in the database (C3); a person makes every people change (C2); nobody certifies themselves except a solo shop's admin (E1) · **Last verified against code:** people/pass3-words, 2026-12-19 commit (phone card "You don't hold it today")
 **Owner of:** `certification_kinds`, `person_certifications`, `people_settings` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -142,3 +142,4 @@ Playwright tests (`modules.spec.ts`) and screenshots.
 - 2026-12-12: version 0.3.0 (now 0.5.0): nobody certifies themselves, except a solo shop's admin (exploratory pass E1); the screens show the database's sentence on a refused save or delete; `self_certify.sql`; `people_rules.test.ts` reads every migration
 - 2026-12-16: no self-certify brought up to main: migration renamed to `20261216120300_people_no_self_certify.sql` (after the person check), version 0.5.0; `self_certify.sql` also checks a solo admin's agent token is refused
 - 2026-12-18: Phase 4 words (Derek, X9): no Add certification / Change / Delete on your own person page (except a solo shop's admin); a tech's Certification types column says "You hold it (valid today)" Yes/No instead of a count that looked shop-wide; `tests/own_page.test.ts`
+- 2026-12-19: Phase 4 pass 3 words (overseer, under Derek's word-only rule): a tech's phone card for a type they don't hold says "You don't hold it today" (was "You don't hold it (valid today)"); the yes case and the desktop Yes/No are unchanged

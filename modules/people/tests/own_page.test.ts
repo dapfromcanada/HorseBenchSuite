@@ -61,7 +61,7 @@ test("Certification types: admin and office see the shop's count of holders", ()
 test("Certification types: a tech sees whether they hold it, not a shop-wide-looking number", () => {
   assert.equal(holdersHead("tech"), "You hold it (valid today)");
   assert.equal(holdersWords("tech", 1), "You hold it (valid today)");
-  assert.equal(holdersWords("tech", 0), "You don't hold it (valid today)");
+  assert.equal(holdersWords("tech", 0), "You don't hold it today");
   assert.equal(holdersCell("tech", 1), "Yes");
   assert.equal(holdersCell("tech", 0), "No");
   assert.equal(holdersCell("office", 4), "4");
