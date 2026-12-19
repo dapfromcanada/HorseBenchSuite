@@ -2501,6 +2501,9 @@ isOneToOne: false
 "foundation_add_invited_user":
 { Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
                            },
+"foundation_add_invited_user_within_plan":
+{ Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
+                           },
 "foundation_auth_facts":
 { Args: { "auth_id": string }; Returns: {
               "email": string,"has_signed_in": boolean
@@ -2552,6 +2555,9 @@ isOneToOne: false
 "foundation_is_time_zone":
 { Args: { "zone": string }; Returns: boolean
                            },
+"foundation_lock_people":
+{ Args: { "client_id": string }; Returns: undefined
+                           },
 "foundation_mark_module_built":
 { Args: { "code": string }; Returns: undefined
                            },
@@ -2575,6 +2581,11 @@ isOneToOne: false
 "foundation_permission_code":
 { Args: { "permission": string }; Returns: string
                            },
+"foundation_person_in_business":
+{ Args: { "client_id": string,"user_id": string }; Returns: {
+              "email": string,"full_name": string,"status": string
+            }[]
+                           },
 "foundation_person_menu":
 { Args: { "user_id": string }; Returns: {
               "changeable": boolean,"choice": boolean,"module_code": string,"name": string,"reason": string,"role_default": boolean,"shown": boolean
@@ -2584,6 +2595,9 @@ isOneToOne: false
 { Args: { "user_id": string }; Returns: {
               "allowed": boolean,"changeable": boolean,"choice": boolean,"label": string,"permission": string,"reason": string,"role_default": boolean
             }[]
+                           },
+"foundation_plan_refusal":
+{ Args: { "client_id": string }; Returns: string
                            },
 "foundation_protect_table":
 { Args: { "target": unknown }; Returns: undefined
@@ -2610,6 +2624,12 @@ isOneToOne: false
                            },
 "foundation_set_person_permission":
 { Args: { "is_on": boolean,"permission": string,"user_id": string }; Returns: undefined
+                           },
+"foundation_set_person_role":
+{ Args: { "role": string,"user_id": string }; Returns: undefined
+                           },
+"foundation_set_person_status":
+{ Args: { "status": string,"user_id": string }; Returns: string
                            },
 "foundation_set_role_permission":
 { Args: { "is_on": boolean,"permission": string,"role": string }; Returns: undefined
