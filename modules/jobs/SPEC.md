@@ -363,3 +363,5 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Adding and changing jobs and job types, and marking someone else's job done, ask `foundation_caller_can('jobs')`. The time read rule `jobs_own_time` asks `foundation_caller_can('see_others_time')` (own time always). Packets and the person check stay on the office check.
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+- Clarified 2026-12-19 (overseer, inside Derek's approved meaning of 'schedule': assign people, move and recall work): `jobs_mark_scheduled`, `jobs_mark_unscheduled` and `jobs_mark_recalled`, which scheduling calls when it assigns, moves or recalls, accept `foundation_caller_can('schedule')` **or** `foundation_caller_can('jobs')`. `jobs_cancel` stays on `jobs` only. Tests both ways for each.
