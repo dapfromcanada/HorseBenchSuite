@@ -15,7 +15,7 @@ Quote (one line, T&M with an hourly rate, or full: labour, material, outside, pe
        -> Change orders (own price, own approval) add work orders
        -> Deposit (can be 0) -> progress invoices -> final invoice (minus what was billed)
        -> Quoted versus actual
-Under everything: roles (admin, office, tech) + admin on/off switches per person
+Under everything: roles (admin, office, tech) + admin on/off switches per person; planning and certifications warn, never block
 ```
 
 ## The worked example (becomes part of the fake shop)
@@ -53,18 +53,28 @@ started before the one it waits for: the app **warns, never blocks**. "Never blo
 just tick the box to keep things moving then it is lost. Warnings just remind people." Warnings
 show on the work order, the job and the schedule until they are cleared.
 
+## Certifications warn too (Derek, 2026-12-19)
+
+Each work order states the certifications and licences it needs. If a person on it doesn't hold
+one, or it has expired, the app **warns and does not block** ("the work order should state what
+certs and licenses are required but not blocked"). The warning shows on the work order, the
+schedule and the tablet, and the record keeps who scheduled whom. **This changes a Phase 1
+rule:** today scheduling refuses a person without the certification, and many tests check that.
+On approval, those tests change to "warns" with `[test-change]` notes, and CLAUDE.md's second
+"worst bug" is reworded.
+
 ## Rules that never become switches (these still block)
 
-1. Certification: nobody signs off work on our work order without the certification it needs.
-2. The client wall: no switch shows another business's data. Contractors and customers don't sign in.
-3. Only an admin flips switches; every change is logged with who and when. AI may propose, a person approves.
-
+1. The client wall. Many shops (our clients) share one database; no shop ever sees another
+   shop's data. Customers and vendors are records, not users, and don't sign in.
+2. Only an admin flips switches; every change is logged with who and when. AI may propose, a
+   person approves.
 ## Build order (each slice: spec approved by Derek, then build, full test, merge)
 
 | Slice | What | Why this order |
 | --- | --- | --- |
 | 5.1 | Roles and switches: foundation's permission list and `caller_can`; people's Permissions tab and invite screens; then each module swaps "is office?" for "can do X?", one module per commit | Everything after asks "can this person do X?" |
-| 5.2 | Work orders: every existing job gets one work order holding its person, parts and time, so today's flow keeps passing; then several people per work order and the certification check per work order | The core change. Carries the most risk of a wrong OK, so it's tested hardest, alone |
+| 5.2 | Work orders: every existing job gets one work order holding its person, parts and time, so today's flow keeps passing; then several people per work order, and required certifications and licences per work order (warn, not block) | The core change; tested hardest, alone |
 | 5.3 | Field: tablet takes out a work order, not a job; time per person if tracking is on; parts per work order | Builds on 5.2 |
 | 5.4 | Outside and client work orders, vendors, permits, documents, waits-for, warnings | Planning on top of work orders |
 | 5.5 | Quotes (one line, T&M, full) -> job with draft work orders; change orders | Needs work orders to fill |
