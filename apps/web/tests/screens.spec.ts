@@ -219,6 +219,17 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`setup-${scheme}.png`, { fullPage: true });
     });
 
+    // Settings, Permissions (Phase 5 slice 5.1): foundation's screen on the shell route, as Dana,
+    // with the seed's shop defaults (tech see_cost Off, the rest Default).
+    test(`settings permissions (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/settings/permissions");
+      await settle(page, "screen-role-permissions");
+      await expect(page.getByTestId("perm-stock")).toBeVisible();
+      await expect(page.locator("#perm-see_cost-tech")).toHaveValue("off");
+      await expect(page).toHaveScreenshot(`settings-permissions-${scheme}.png`, { fullPage: true });
+    });
+
     test(`business details (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.dana.email);
       await page.goto("/setup/business-details");

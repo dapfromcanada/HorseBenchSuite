@@ -21,6 +21,7 @@ export function ListPage({
   cards,
   empty,
   actions,
+  footer,
   testId,
 }: {
   title: string;
@@ -34,6 +35,8 @@ export function ListPage({
   empty?: ReactNode;
   /** The page's buttons, main button last. */
   actions?: ReactNode;
+  /** Anything under the list, on every device (Setup's Permissions link). */
+  footer?: ReactNode;
   testId?: string;
 }) {
   const { layout } = useFrame();
@@ -46,6 +49,7 @@ export function ListPage({
       {intro ? <p className="m-0 text-body text-text-muted">{intro}</p> : null}
       {search}
       {empty ?? (layout === "touch" ? cards : table)}
+      {footer}
     </section>
   );
 }

@@ -13,6 +13,8 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { deleteCert, Refused, type Cert, type Person } from "./data";
 import { PersonMenu } from "./PersonMenu";
+import { PersonPermissions } from "./PersonPermissions";
+import { canInvite } from "./permissionsRules";
 import { canChangeCertsOf, canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
@@ -52,6 +54,11 @@ export function PeopleList() {
           {editor ? (
             <Button variant="neutral" onClick={() => void navigate(paths.kinds)}>
               View certification types
+            </Button>
+          ) : null}
+          {canInvite(me?.role) ? (
+            <Button variant="main" onClick={() => void navigate(paths.invite)}>
+              Invite person
             </Button>
           ) : null}
         </>
@@ -167,8 +174,9 @@ export function PersonPage() {
       setBusy(false);
     }
   };
-  // Admin and office, but not on their own page (the database refuses it), except a solo admin.
-  const changer = canChangeCertsOf(me, person.id, loaded.m.people);
+  // Whoever may record certifications (the `certifications` permission), but not on their own
+  // page (the database refuses it), except a solo admin.
+  const changer = canChangeCertsOf(me, person.id, loaded.m.people, loaded.m.certsOn);
   const rowButtons = (c: Cert) =>
     changer ? (
       <span className="inline-flex flex-wrap justify-end gap-3">
@@ -262,6 +270,7 @@ export function PersonPage() {
         ]}
         tabs={[
           { id: "certifications", label: "Certifications", content: list },
+          { id: "permissions", label: "Permissions", content: <PersonPermissions person={person} myRole={me.role} business={business} /> },
           ...(canSetMenu(me.role) ? [{ id: "menu", label: "Menu", content: <PersonMenu person={person} business={business} /> }] : []),
         ]}
       />

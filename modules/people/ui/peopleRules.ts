@@ -277,13 +277,17 @@ export function canEdit(role: string | undefined | null): boolean {
  * certification..."), except for an admin who is the only active person in the business (migration
  * 20261216120300_people_no_self_certify.sql). Derek, 2026-12-18 (X9): don't show buttons that
  * always fail.
+ *
+ * certsOn (Phase 5 slice 5.1): the signed-in person's `certifications` permission
+ * (foundation_caller_can), when known. Left out, the role decides, as before.
  */
 export function canChangeCertsOf(
   me: { role: string; userId: string } | null | undefined,
   personId: string,
   people: ReadonlyArray<{ id: string; role: string; status: string }>,
+  certsOn?: boolean,
 ): boolean {
-  if (!me || !canEdit(me.role)) return false;
+  if (!me || !(certsOn ?? canEdit(me.role))) return false;
   if (me.userId !== personId) return true;
   return me.role === "owner" && people.filter((p) => p.status === "active").length === 1;
 }

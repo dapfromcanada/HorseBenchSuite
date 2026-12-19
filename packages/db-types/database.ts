@@ -2939,7 +2939,16 @@ isOneToOne: false
 "people_caller_is_solo_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"people_cert_held":
+{ Args: { "except_id": string,"kind_id": string,"user_id": string }; Returns: boolean
+                           },
+"people_cert_person_name":
+{ Args: { "client_id": string,"user_id": string }; Returns: string
+                           },
 "people_check_app_writer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"people_check_cert_writer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "people_missing_certifications":
