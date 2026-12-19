@@ -66,9 +66,21 @@ export function duplicateCustomer(name: string): string {
  * Messages the database may send back for any save here. A message not on this list is never
  * shown as is: the screen shows its own "couldn't save" words with an error code instead.
  */
+/** An office person whose "customers" switch is off (migration 20261219171600, same words). */
+export const SWITCHED_OFF = "You can't change customers. Ask an admin to turn it on for you.";
+
+/**
+ * What a person who can't change customers is told on a form (Phase 5 slice 5.1): an office person
+ * whose "customers" switch is off gets the switch words; anyone else (a tech, by default) today's.
+ */
+export function cantChangeWords(role: string | null): string {
+  return role === "office" ? SWITCHED_OFF : `${MESSAGES.changers} Ask your admin.`;
+}
+
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
+    m === SWITCHED_OFF ||
     (Object.values(FIELD_MESSAGES) as string[]).includes(m) ||
     /^There's already a customer called .+$/.test(m) ||
     /^There's already a site called .+ for this customer\.$/.test(m) ||

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage } from "./rules";
+import { cantChangeWords, isDatabaseMessage } from "./rules";
 
 /**
  * Reading and writing customers' own tables from the screens. Row rules give only the signed-in
@@ -64,11 +64,39 @@ export function db() {
   return client;
 }
 
-/** Who may add, change, archive and delete: an Admin (role code owner) or office person. */
+/**
+ * Who may add, change, archive, delete and import (Phase 5 slice 5.1): the database's answer to
+ * foundation_caller_can('customers'): the person's own switch, else the shop's default for their
+ * role, else admin and office yes, tech no. Until it answers (or if it can't), the role decides,
+ * as before, so most people see no change. Hiding a button is only for show: the database refuses.
+ */
 export function useCanChange(): boolean {
   const { state } = useSession();
   const role = state.status === "signed-in" ? state.me.role : null;
-  return role === "owner" || role === "office";
+  const [asked, setAsked] = useState<boolean | null>(null);
+  useEffect(() => {
+    setAsked(null);
+    if (!role) return;
+    let live = true;
+    const client = currentClient();
+    if (!client) return;
+    client.rpc("foundation_caller_can", { permission: "customers" }).then(
+      ({ data, error }) => {
+        if (live && !error && typeof data === "boolean") setAsked(data);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [role]);
+  return asked ?? (role === "owner" || role === "office");
+}
+
+/** The words for someone who can't change customers (see cantChangeWords). */
+export function useCantChangeWords(): string {
+  const { state } = useSession();
+  return cantChangeWords(state.status === "signed-in" ? state.me.role : null);
 }
 
 export function useBusiness(): string | null {

@@ -16,6 +16,7 @@ import {
   useAskBeforeLeaving,
   useBusiness,
   useCanChange,
+  useCantChangeWords,
   useLoad,
   type CustomerRow,
   type EquipmentRow,
@@ -31,7 +32,6 @@ import {
   EMPTY_EQUIPMENT,
   EMPTY_SITE,
   equipmentRow,
-  MESSAGES,
   PROVINCES,
   saveProblems,
   siteRow,
@@ -104,9 +104,10 @@ function SiteFieldsBlock({ f, prefix }: { f: ReturnType<typeof useFields<SiteFie
 }
 
 function ReadOnlyNotice({ title, testId }: { title: string; testId: string }) {
+  const words = useCantChangeWords();
   return (
     <FormPage title={title} testId={testId}>
-      <FormMessage>{MESSAGES.changers} Ask your admin.</FormMessage>
+      <FormMessage>{words}</FormMessage>
     </FormPage>
   );
 }
