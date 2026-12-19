@@ -129,7 +129,7 @@ select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
 select is((select count(*)::int from public.money_invoices where client_id = 'd1000000-0000-4000-8000-000000000000'), 0,
           'Other Shop sees none of Grand River''s invoices');
 select throws_ok($$select public.money_draft_from_job((select id from t where name = 'j2'))$$,
-                 '42501', 'That invoice isn''t in this business.', 'another business''s job can''t be drafted');
+                 '42501', 'That job isn''t in this business.', 'another business''s job can''t be drafted');
 select throws_ok($$select public.money_add_line((select id from t where name = 'i1'), 'part', 'Bolt', 1, 100, null)$$,
                  '42501', 'That invoice isn''t in this business.', 'another business''s invoice: no line added');
 select throws_ok($$select public.money_change_line((select id from t where name = 'bolt'), 'part', 'Bolt', 1, 1, null)$$,

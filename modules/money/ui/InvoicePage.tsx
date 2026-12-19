@@ -29,7 +29,7 @@ import {
 } from "./data";
 import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { dollars, invoiceTitle, METHODS } from "./rules";
+import { canVoid, dollars, invoiceTitle, METHODS } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; payments: PaymentRow[]; business: Business | null; site: Site | null };
 type Asking = null | "approve" | "void" | "delete" | { remove: LineRow };
@@ -43,7 +43,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  * Buttons for the office, by status:
  *   draft:    Delete draft (asks), Add line, Approve (asks with the SPEC's words; money_approve
  *             gives the next number). Each line: Change, Remove (asks).
- *   approved: Void (asks for a reason), Print, Record payment (while something is owed).
+ *   approved: Void (asks for a reason; only with no payment on it, pass 3), Print, Record payment (while something is owed).
  *   void:     Print.
  * A tech is told "Only the office can see invoices." (the database shows them nothing).
  * Approve is shown only to the office: the only people the database lets approve (a person, never
@@ -134,9 +134,11 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
     </>
   ) : approved ? (
     <>
-      <Button variant="neutral" onClick={() => ask("void")}>
-        Void
-      </Button>
+      {canVoid(invoice) ? (
+        <Button variant="neutral" onClick={() => ask("void")}>
+          Void
+        </Button>
+      ) : null}
       <Button variant="neutral" onClick={() => void navigate(paths.print(invoice.id))}>
         Print
       </Button>

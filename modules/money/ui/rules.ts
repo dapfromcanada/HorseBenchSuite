@@ -11,6 +11,7 @@ export const MESSAGES = {
   setUpNumbers: "Set up your invoice numbers first.",
   officeOnly: "Only the office can see invoices.",
   notThisBusiness: "That invoice isn't in this business.",
+  notThisJob: "That job isn't in this business.",
   locked: "An approved invoice can't be changed. Void it and make a new one.",
   person: "A person has to approve this invoice.",
   nothingToBill: "This invoice has nothing to bill.",
@@ -140,6 +141,14 @@ export function printBlocked(status: string): string | null {
 }
 
 // ---------------------------------------------------------------- Phase 4 wording (DECISIONS 2026-12-18, X9)
+
+/**
+ * Pass 3 (Derek approved 2026-12-19): Void is offered only on an approved invoice with no payment
+ * on it. The database refuses a paid one anyway (X1); this keeps the button and its dialog away.
+ */
+export function canVoid(i: { status: string; paid_cents: number }): boolean {
+  return i.status === "approved" && i.paid_cents === 0;
+}
 
 /** A void invoice's payment and line pages (Derek approved 2026-12-18). */
 export const VOID_LOCKED = "A void invoice can't be changed.";
