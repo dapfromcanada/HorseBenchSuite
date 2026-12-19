@@ -111,3 +111,7 @@ only.
 
 Which module looks after the Vendors table? Suggested: `customers`, because it already handles
 company names, addresses, contacts and imports. The table stays separate from Customers.
+
+## Other kinds of business (Derek, 2026-12-19)
+
+One core, with features each business turns off. No separate module versions per industry, "as long as it is not a compromise for the user". So every Phase 5 spec says what disappears when its feature is off: no empty tabs, greyed buttons or steps to skip. Slice 5.5 adds the shop setting "Quotes required" (on by default; off for a salon or cleaner, where the price comes from a price list or is typed in). Starter packs (Rigging, Cleaning, Salon) come later.
