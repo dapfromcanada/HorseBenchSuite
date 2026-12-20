@@ -5,7 +5,7 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FORM_ID, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
 import type { AppError } from "@/lib/errors";
-import { loadInvoice, networkError, saveError, shopToday, db, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type InvoiceView } from "./data";
+import { loadInvoice, networkError, saveError, shopToday, db, useAskBeforeLeaving, useBusiness, useCanBill, useIsOffice, useLoad, type InvoiceView } from "./data";
 import { BlockedPage, NotReady } from "./parts";
 import { paths } from "./paths";
 import { centsText, dollars, FORM_WORDS, invoiceTitle, MESSAGES, METHODS, notFoundWords, parseCents, paymentBlocked } from "./rules";
@@ -33,12 +33,13 @@ function check(v: Values): Errors {
  */
 export function PaymentForm() {
   const { invoiceId = "" } = useParams();
+  const canBill = useCanBill();
   const isOffice = useIsOffice();
   const load = useCallback(async (): Promise<Data | null> => {
     const [invoice, today] = await Promise.all([loadInvoice(invoiceId), shopToday()]);
     return invoice ? { invoice, today } : null;
   }, [invoiceId]);
-  const { state, reload } = useLoad(load, "INVOICE-PAYMENT", "Record payment", notFoundWords(isOffice, "We couldn't find that invoice."));
+  const { state, reload } = useLoad(load, "INVOICE-PAYMENT", "Record payment", notFoundWords(canBill, "We couldn't find that invoice.", isOffice));
   if (state.status !== "ready") return <NotReady title="Record payment" testId="screen-invoice-payment" state={state} reload={() => void reload()} />;
   const why = paymentBlocked(state.data.invoice.status);
   if (why) return <BlockedPage title="Record payment" testId="screen-invoice-payment" invoiceId={state.data.invoice.id} words={why} />;

@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.3.1 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase4-pass3, pass 3 commit (see "Changes")
+**Version:** 0.4.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
+**Last verified against code:** money/phase5-switch, slice 5.1 screens commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
@@ -15,9 +15,12 @@ give it the next number, and payments are recorded against it.
 
 ## Tables it owns
 
-All client data: `foundation_protect_table`, audited, and **office only** (a restrictive row
-rule: `foundation_caller_is_office()`, an active owner or office person; a tech sees no rows).
-Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_money_office_check.sql`.
+All client data: `foundation_protect_table`, audited, behind a restrictive row rule: invoices,
+lines and payments need the **billing** permission (`foundation_caller_can('billing')`: admin
+always; office on and tech off unless switched); money settings stay **office only**
+(`foundation_caller_is_office()`). Without it a person sees no rows. Migrations
+`db/migrations/20261209700000_money_phase3.sql`, `20261212180000_money_office_check.sql`,
+`20261219200000_money_billing_permission.sql`.
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
@@ -43,10 +46,10 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | --- | --- | --- |
 | `money_invoice_v1` | `id`, `number`, `status`, `job_id`, `job_number`, `customer_id`, `customer_name`, `issued_on`, `due_on`, `tax_name`, `tax_rate_percent`, `subtotal_cents`, `tax_cents`, `total_cents`, `currency`, `paid_cents`, `balance_cents`, `paid`, `overdue`, `approved_by`, `approved_at`, `void_reason`, `voided_at`, `created_at` | money's screens (slice l), reports (planned) |
 | `money_job_invoice_v1` | `job_id`, `invoice_id`, `number`, `status`, `total_cents`, `balance_cents`, `paid`, `overdue`, `currency` (invoice that isn't void; no row = none) | jobs' Job page piece (slice l) |
-| `money_draft_from_job(job_id)` → invoice id | office | Job page "Make invoice" (slice l) |
-| `money_add_line(invoice_id, kind, description, qty, unit_price_cents, part_number)` → line id; `money_change_line(line_id, …)`; `money_remove_line(line_id)` | office, draft only | Invoice page (slice l) |
-| `money_approve(invoice_id)` → number | a person: office or owner, token role `authenticated`, not `hbs_agent` | Invoice page (slice l) |
-| `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | office | Invoice page (slice l) |
+| `money_draft_from_job(job_id)` → invoice id | billing | Job page "Make invoice" (slice l) |
+| `money_add_line(invoice_id, kind, description, qty, unit_price_cents, part_number)` → line id; `money_change_line(line_id, …)`; `money_remove_line(line_id)` | billing, draft only | Invoice page (slice l) |
+| `money_approve(invoice_id)` → number | a person with billing (office or owner by default), token role `authenticated`, not `hbs_agent` | Invoice page (slice l) |
+| `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | billing | Invoice page (slice l) |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
 ## Rules it enforces
@@ -55,7 +58,7 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 | --- | --- | --- |
 | No guessing: "Set up your labour rate and taxes first." (no rate, or tax not matching registration) | `money_draft_from_job`, invoice insert rule | setup.sql |
 | "Set up your invoice numbers first." (no terms or next number) | `money_approve` | setup.sql |
-| Office only: "Only the office can see invoices." (techs see no rows) | restrictive row rule; every function; settings rule | rules.sql |
+| Billing (slice 5.1): without it, "Only the office can see invoices." (a tech by default), or for an office person switched off "You can't work on invoices. Ask an admin to turn it on for you."; no rows seen. Settings: office only, as before | `money_require_billing()` in `money_office_client()` and `money_require_office()`; restrictive row rule; settings rule asks `money_require_settings_office()` | rules.sql, tech.sql, billing.sql, billing.test.ts |
 | Own business: "That invoice isn't in this business." (another business's job: "That job isn't in this business.") | every function; invoice and line rules | rules.sql, pass3.sql |
 | "Job N isn't done yet." / "Job N already has invoice M." / "…a draft invoice." | `money_draft_from_job`; unique index on job_id (not void) | rules.sql |
 | Locked: "An approved invoice can't be changed. Void it and make a new one." | invoice and line rules (our side too) | rules.sql |
@@ -76,18 +79,21 @@ Migrations `db/migrations/20261209700000_money_phase3.sql`, `20261212180000_mone
 ## Screens
 
 `ui/` (React), exported from `ui/index.tsx` as `MoneyRoutes` (shell mounts it at `/m/money/*`)
-and `JobInvoice` (jobs' Job page). Office only: a tech is told "Only the office can see
-invoices." on every invoice address (page, line, payment, print) and the database shows them nothing. Shared components only (GUI_Standards).
+and `JobInvoice` (jobs' Job page). Billing only (`useCanBill()`: `foundation_caller_can('billing')`,
+starting from the role's default until it answers): anyone else is told why on every invoice address
+(page, line, payment, print): "Only the office can see invoices.", or for an office person switched
+off "You can't work on invoices. Ask an admin to turn it on for you." (`refusalWords`), and the database
+shows them nothing. Money settings and its button on the list stay office only (`useIsOffice()`). Shared components only (GUI_Standards).
 
 | Screen | Path | What it does | Test id |
 | --- | --- | --- | --- |
 | Invoices (List) | `/m/money` | number, customer, job, issued, due, total, balance, badge (Draft/Approved/Paid/Overdue/Void); filter by status; search number or customer; drafts first | `screen-invoices` |
-| Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason; only with no payment on it, `canVoid`). Approve is offered only to the office; the database decides | `screen-invoice` |
+| Invoice (Detail) | `/m/money/invoice/:id` | from/customer/site/job/days/totals; Lines and Payments tabs. Draft: Add line, change/remove line, Delete draft, Approve (confirm "Approve invoice for X, $Y?"). Approved: Record payment (balance > 0), Print, Void (reason; only with no payment on it, `canVoid`). The buttons are offered only with billing; the database decides | `screen-invoice` |
 | Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line`. An approved invoice shows "An approved invoice can't be changed. Void it and make a new one.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-line`, `invoice-blocked` |
 | Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment`. A draft shows "Approve the invoice before recording a payment.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-payment`, `invoice-blocked` |
 | Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); a draft shows "This invoice is a draft. Approve it before printing." and Back to invoice | `screen-invoice-print`, `print-draft` |
 | Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; insert or update `money_settings` | `screen-money-settings` |
-| Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing for a tech | `job-invoice`, `make-invoice` |
+| Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
 
 Screenshot tests: a block mailed to shell for `apps/web/tests/screens.spec.ts` (2026-12-09), 48
 new images; not run on this branch (routes not wired here).
@@ -146,3 +152,12 @@ new images; not run on this branch (routes not wired here).
   approved invoice with no payment on it; drafting from another business's job says "That job isn't in this
   business." (migration `20261219120000_money_job_words.sql`; `rules.sql`'s check moved to match). Version 0.3.1.
   Approved by Derek 2026-12-19
+- 2026-12-19: Phase 5 slice 5.1 (tests `db/tests/billing.sql`, `tests/billing.test.ts`): invoices, lines,
+  payments and every changing function ask `foundation_caller_can('billing')` instead of the office check
+  (migration `20261219200000_money_billing_permission.sql`). An office person switched off gets "You can't
+  work on invoices. Ask an admin to turn it on for you." (in `MESSAGES.billingOff`); a tech switched on can
+  bill. Money settings stay office only. The screens still go by role (`useIsOffice()`). Version 0.4.0
+- 2026-12-19: slice 5.1 screens (test `tests/billing_screens.test.ts`): the Invoices list, Invoice page
+  buttons, line, payment and print pages, and Make invoice on a job ask `foundation_caller_can('billing')`
+  (`useCanBill()`, role default until it answers). Someone without it sees no buttons and is told why
+  (`refusalWords`). Money settings stay office only. No database change

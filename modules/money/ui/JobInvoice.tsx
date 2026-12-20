@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Button } from "@/components/ui/button";
 import type { AppError } from "@/lib/errors";
-import { db, must, networkError, saveError, useBusiness, useIsOffice } from "./data";
+import { db, must, networkError, saveError, useBusiness, useCanBill } from "./data";
 import { InvoiceBadge } from "./parts";
 import { paths } from "./paths";
 import { dollars, invoiceTitle } from "./rules";
@@ -22,12 +22,12 @@ type JobInvoiceView = {
 
 /**
  * money's piece on jobs' Job page (SPEC "Screens": Job page piece; seam with jobs by mail
- * 2026-12-09): jobs places it as the side panel's "Invoice" fact, for the office only.
+ * 2026-12-09): jobs places it as the side panel's "Invoice" fact, for someone with billing (slice 5.1).
  *   - an invoice (not void): "Invoice 2326" (a draft: "Draft invoice"), linked; its badge; and
  *     what's still owing on an approved one;
  *   - no invoice, job done: "Make invoice" (money_draft_from_job), then the new draft opens;
  *   - no invoice, job not done: "—".
- * A neutral button, so the Job page's one main button stays jobs'. Nothing for a tech.
+ * A neutral button, so the Job page's one main button stays jobs'. Nothing for anyone without billing (useCanBill).
  */
 export function JobInvoice({
   jobId,
@@ -41,7 +41,7 @@ export function JobInvoice({
   /** jobs' quiet reload, called after a draft is made (before the draft opens). */
   onChanged?: () => void;
 }) {
-  const isOffice = useIsOffice();
+  const canBill = useCanBill();
   const business = useBusiness();
   const navigate = useNavigate();
   const [found, setFound] = useState<JobInvoiceView | null | undefined>(undefined);
@@ -63,10 +63,10 @@ export function JobInvoice({
     }
   }, [jobId, screen, business]);
   useEffect(() => {
-    if (isOffice) void load();
-  }, [isOffice, load]);
+    if (canBill) void load();
+  }, [canBill, load]);
 
-  if (!isOffice) return null;
+  if (!canBill) return null;
 
   const make = async () => {
     if (busy) return;

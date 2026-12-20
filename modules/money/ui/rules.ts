@@ -10,6 +10,7 @@ export const MESSAGES = {
   setUpTaxes: "Set up your labour rate and taxes first.",
   setUpNumbers: "Set up your invoice numbers first.",
   officeOnly: "Only the office can see invoices.",
+  billingOff: "You can't work on invoices. Ask an admin to turn it on for you.",
   notThisBusiness: "That invoice isn't in this business.",
   notThisJob: "That job isn't in this business.",
   locked: "An approved invoice can't be changed. Void it and make a new one.",
@@ -168,11 +169,25 @@ export function lineBlocked(status: string): string | null {
 }
 
 /**
- * What an invoice address says when nothing loads. The database shows a tech no invoices, so a
- * tech gets the reason (the same words as the invoice page), the office gets "couldn't find".
+ * What an invoice address says when nothing loads. The database shows someone without billing no
+ * invoices, so they get the reason (refusalWords); someone with billing gets "couldn't find".
  */
-export function notFoundWords(isOffice: boolean, officeWords: string): string {
-  return isOffice ? officeWords : MESSAGES.officeOnly;
+export function notFoundWords(canBill: boolean, officeWords: string, isOffice = false): string {
+  return canBill ? officeWords : refusalWords(isOffice);
+}
+
+/**
+ * Billing (slice 5.1): who may work on invoices is foundation_caller_can('billing'). Until the
+ * database answers, the screens use the role's built-in default (admin and office yes, tech no),
+ * so with no switches set they look as they did. The database decides every change anyway.
+ */
+export function roleCanBill(role: string | null): boolean {
+  return role === "owner" || role === "office";
+}
+
+/** Why someone can't work on invoices: an office person switched off, or anyone else. */
+export function refusalWords(isOffice: boolean): string {
+  return isOffice ? MESSAGES.billingOff : MESSAGES.officeOnly;
 }
 
 /**
