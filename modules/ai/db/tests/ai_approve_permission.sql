@@ -121,7 +121,7 @@ select is((select status from public.ai_approve_suggestion(pg_temp.id('sug2'))),
 select pg_temp.sign_out();
 select is(pg_temp.status('sug2'), 'approved', 'saved as approved');
 
-select is((select version from public.module_versions where module = 'ai'), '0.4.0', 'module_versions: ai 0.4.0 (slice 5.1)');
+select is((select version from public.module_versions where module = 'ai'), '0.5.0', 'module_versions: ai 0.5.0 (slice 5.2)');
 
 select * from finish();
 rollback;

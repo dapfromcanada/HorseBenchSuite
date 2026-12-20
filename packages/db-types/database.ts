@@ -2798,6 +2798,11 @@ isOneToOne: false
 "ai_suggest_context":
 { Args: { "days": number }; Returns: Json
                            },
+"ai_suggestion_warnings":
+{ Args: { "agent_log_id": string }; Returns: {
+              "suggestion_id": string,"warning": string
+            }[]
+                           },
 "ai_usage_by_person":
 { Args: Record<PropertyKey, never>; Returns: {
               "cost_cents": number,"full_name": string,"questions": number,"user_id": string
