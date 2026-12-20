@@ -75,7 +75,7 @@ with x as (
   select c.id, s.id, t.id, 'Marks test ' || g.k from public.customers c
   join public.customer_sites s on s.customer_id = c.id and s.name = 'Pump shop'
   join public.job_types t on t.name = 'Hydraulic pump rebuild'
-  cross join (values ('a'), ('b')) g (k)
+  cross join (values ('a'), ('b'), ('c'), ('d')) g (k)
   where c.name = 'Brant Valley Pumps' returning id, description)
 insert into t_jobs select right(description, 1), id from x;
 select pg_temp.sign_out();
@@ -122,6 +122,11 @@ select lives_ok(format('select pg_temp.assign(%L, %L, pg_temp.shop_today())', pg
                 'job a is scheduled for Tom today again');
 select lives_ok(format('select pg_temp.assign(%L, %L, pg_temp.shop_today())', pg_temp.j('b'), 'd1000000-0000-4000-8000-000000000005'),
                 'job b is scheduled for Tom today too');
+-- Slice 5.2 (warn, never block): c and d, for the certification warnings below.
+select lives_ok(format('select pg_temp.assign(%L, %L, pg_temp.shop_today())', pg_temp.j('c'), 'd1000000-0000-4000-8000-000000000005'),
+                'job c is scheduled for Tom today');
+select lives_ok(format('select pg_temp.assign(%L, %L, pg_temp.shop_today())', pg_temp.j('d'), 'd1000000-0000-4000-8000-000000000005'),
+                'job d is scheduled for Tom today');
 select throws_ok(pg_temp.done('a', 'pg_temp.shop_today()', 'null', 'null'),
                  '23514', 'Add the time worked.', 'no time worked is refused');
 select throws_ok(pg_temp.done('a', 'pg_temp.shop_today()', '-5', 'null'),
@@ -152,25 +157,29 @@ update public.person_certifications pc set expires_on = pg_temp.shop_today() - 1
 from public.certification_kinds k
 where k.id = pc.kind_id and k.name = 'Lockout/tagout' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom
-select throws_ok(pg_temp.done('a', 'pg_temp.shop_today()', '60', 'null'),
-                 '23514', format('Tom Kowalczyk''s Lockout/tagout expired on %s. This job can''t be marked done for that day.',
-                                 pg_temp.said(pg_temp.shop_today() - 1)),
-                 'Tom''s Lockout/tagout expired before the done date: refused, naming the cert and its date');
+-- Slice 5.2: certifications warn, never block (Derek 2026-12-19); the warning is saved with the job.
+select lives_ok(pg_temp.done('c', 'pg_temp.shop_today()', '60', 'null'),
+                'Tom''s Lockout/tagout expired before the done date: allowed (warn, never block)');
 select lives_ok(pg_temp.done('a', 'pg_temp.shop_today() - 1', '60', 'null'),
                 'yesterday (its last valid day) is fine');
 select pg_temp.sign_out();
+select is((select done_warnings from public.jobs where id = pg_temp.j('c')),
+          array[format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1))],
+          'job c: done, the warning names the cert and its date');
 select is((select done_on from public.jobs where id = pg_temp.j('a')), pg_temp.shop_today() - 1, 'job a done yesterday');
+select is((select done_warnings from public.jobs where id = pg_temp.j('a')), '{}'::text[], 'job a: no warning on its last valid day');
 
 -- Both of Tom's certs ended yesterday: every problem is named, in kind-name order.
 update public.person_certifications pc set expires_on = pg_temp.shop_today() - 1
 from public.certification_kinds k
 where k.id = pc.kind_id and k.name = 'Hydraulics repair' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
-select throws_ok(pg_temp.done('b', 'pg_temp.shop_today()', '60', 'null'),
-                 '23514', format('Tom Kowalczyk''s Hydraulics repair expired on %s and Lockout/tagout expired on %s. This job can''t be marked done for that day.',
-                                 pg_temp.said(pg_temp.shop_today() - 1), pg_temp.said(pg_temp.shop_today() - 1)),
-                 'two problems: both named in one message');
+select lives_ok(pg_temp.done('d', 'pg_temp.shop_today()', '60', 'null'), 'two problems: allowed (warn, never block)');
 select pg_temp.sign_out();
+select is((select done_warnings from public.jobs where id = pg_temp.j('d')),
+          array[format('Tom Kowalczyk''s Hydraulics repair expired on %s and Lockout/tagout expired on %s.',
+                       pg_temp.said(pg_temp.shop_today() - 1), pg_temp.said(pg_temp.shop_today() - 1))],
+          'two problems: both named in one warning');
 
 -- ---------------------------------------------------------------- done: what's saved
 

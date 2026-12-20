@@ -25,9 +25,11 @@ export type JobRow = {
   done_note: string | null;
   cancel_reason: string | null;
   created_at: string;
+  /** Slice 5.2: certification warnings saved by Mark done ([] when none). */
+  done_warnings: string[];
 };
 export const JOB_COLUMNS =
-  "id, number, customer_id, site_id, equipment_id, job_type_id, description, due_on, status, done_on, labour_minutes, done_note, cancel_reason, created_at";
+  "id, number, customer_id, site_id, equipment_id, job_type_id, description, due_on, status, done_on, labour_minutes, done_note, cancel_reason, created_at, done_warnings";
 
 export type JobTypeRow = { id: string; name: string; usual_labour_minutes: number | null; archived_at: string | null };
 export const JOB_TYPE_COLUMNS = "id, name, usual_labour_minutes, archived_at";
