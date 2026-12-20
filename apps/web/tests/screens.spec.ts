@@ -262,6 +262,35 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`cert-form-${scheme}.png`, { fullPage: true, mask: dates(page) });
     });
 
+    // People's slice 5.1 screens, as Dana (the admin): Tom's Person page with the admin's action
+    // buttons, its Permissions tab, and Invite person. Nothing is saved.
+    test(`person, an admin's buttons (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto(`/m/people/person/${TOM_ID}`);
+      await settle(page, "screen-person");
+      await expect(page.getByText("Lockout/tagout").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Change role" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`person-admin-${scheme}.png`, { fullPage: true, mask: dates(page) });
+    });
+
+    test(`person, the Permissions tab (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto(`/m/people/person/${TOM_ID}`);
+      await settle(page, "screen-person");
+      await page.getByRole("tab", { name: "Permissions" }).click();
+      await expect(page.getByRole("tab", { name: "Permissions" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("permission-row").first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`person-permissions-${scheme}.png`, { fullPage: true, mask: dates(page) });
+    });
+
+    test(`invite person (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/m/people/invite");
+      await settle(page, "screen-invite");
+      await expect(page.locator("#invite-email")).toBeVisible();
+      await expect(page).toHaveScreenshot(`invite-person-${scheme}.png`, { fullPage: true });
+    });
+
     test(`training matrix (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto("/m/people/matrix");
