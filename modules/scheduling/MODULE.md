@@ -6,7 +6,7 @@ on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move r
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
 schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule. Slice 5.2:
 crews per work order, and certifications warn, never block ·
-**Last verified against code:** scheduling/slice-5-2, 2026-12-20 (see the commit)
+**Last verified against code:** scheduling/slice-5-2-status, 2026-12-20 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -38,6 +38,7 @@ certification the work order needs, valid on that day.
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
 | `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
+| `jobs_work_order_status_follow(work_order_id)` | jobs | called by our trigger `scheduling_status_follow` after any change to `work_order_people`: work order 2 and up turns scheduled with a day and a supervisor, open without |
 | `work_orders` (row lock and read, inside scheduling's security definer functions), `work_order_certifications`, `work_order_v1`, `jobs_work_orders_on()` | jobs | slice 5.2: which work order, its day, what it needs; the Schedule list shows work orders when the setting is on |
 | `SuggestTechs` (`@modules/ai/ui/SuggestTechs`, a screen piece, not the database) | ai | the "Suggest techs" panel under the Schedule list's search row (office view); its approvals go through `scheduling_assign` as the person. Needs ai/suggest-q merged first |
 
@@ -151,3 +152,6 @@ migration's).
   `scheduling_work_order_people_v1`; Schedule list shows work orders when the setting is on; the form
   shows warnings after a save. Test `work_orders.sql`; `certs.sql` and `rules.sql` expect warnings
   instead of refusals (Derek approved warn-not-block)
+- 2026-12-20: slice 5.2 fix: trigger `scheduling_status_follow` on `work_order_people` calls
+  jobs' `jobs_work_order_status_follow`, so work order 2 and up is scheduled with a day and a supervisor
+  and open again when the supervisor is taken off. Test `work_order_status.sql`
