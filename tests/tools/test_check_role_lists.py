@@ -39,9 +39,9 @@ class FindingsTests(unittest.TestCase):
 
     def test_allowed_exception_needs_its_name_exactly(self) -> None:
         body = "u.role = 'tech' and u.status = 'active'"
-        self.assertEqual(c.findings([("function", "inventory_caller_sees_prices", body)]), [])
-        self.assertEqual(c.findings([("function", "inventory_caller_sees_prices2", body)]),
-                         [("function", "inventory_caller_sees_prices2")])
+        self.assertEqual(c.findings([("function", "inventory_techs_see_prices", body)]), [])
+        self.assertEqual(c.findings([("function", "inventory_techs_see_prices2", body)]),
+                         [("function", "inventory_techs_see_prices2")])
 
     def test_calling_the_shared_check_is_fine(self) -> None:
         rows = [("function", "jobs_can_edit", "select public.foundation_caller_is_office()"),

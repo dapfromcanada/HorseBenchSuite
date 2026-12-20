@@ -29,9 +29,10 @@ ROLE_LIST = re.compile(
 
 ALLOWED = {
     # The "Techs can see part prices" switch is about techs only, not an office list (Derek,
-    # 2026-12-10, modules/inventory/SPEC.md "Part prices and techs").
-    ("function", "inventory_caller_sees_prices"):
-        "tech-only prices switch (Derek 2026-12-10); office and admin use foundation_caller_is_office()",
+    # 2026-12-10, modules/inventory/SPEC.md "Part prices and techs"). Since slice 5.1 (2026-12-19) the
+    # switch is the techs' shop default for see_sale_prices, read in inventory_techs_see_prices.
+    ("function", "inventory_techs_see_prices"):
+        "tech-only prices switch (Derek 2026-12-10), now the techs' shop default for see_sale_prices (slice 5.1)",
 }
 
 QUERY = r"""
