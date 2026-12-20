@@ -137,6 +137,8 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
         if (error) throw error;
         const row = (Array.isArray(data) ? data[0] : data) as { status: string; message: string | null } | undefined;
         if (row?.status === "stale") setRowNote((n) => ({ ...n, [s.id]: SUGGEST_MESSAGES.stale }));
+        // Slice 5.2: certifications warn, never block. The database's warning shows on the row.
+        if (row?.status === "approved" && row.message) setRowNote((n) => ({ ...n, [s.id]: row.message as string }));
         if (row?.status === "approved") onChanged?.();
       } else {
         const { error } = await db().rpc("ai_skip_suggestion", { id: s.id });
@@ -159,7 +161,17 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
       if (error) throw error;
       const row = (Array.isArray(data) ? data[0] : data) as { scheduled: number; stale: number } | undefined;
       setNote(approveAllResult(row?.scheduled ?? 0, row?.stale ?? 0));
-      if ((row?.scheduled ?? 0) > 0) onChanged?.();
+      if ((row?.scheduled ?? 0) > 0) {
+        onChanged?.();
+        // Slice 5.2: each approved suggestion's warnings (certifications warn, never block).
+        const warned = await db().rpc("ai_suggestion_warnings", { agent_log_id: reply.agent_log_id });
+        if (warned.error) throw warned.error;
+        const notes: Record<string, string> = {};
+        for (const w of (warned.data ?? []) as { suggestion_id: string; warning: string }[]) {
+          notes[w.suggestion_id] = notes[w.suggestion_id] ? ` ` : w.warning;
+        }
+        setRowNote((n) => ({ ...n, ...notes }));
+      }
     } catch (e) {
       const msg = (e as { message?: string }).message ?? "";
       setFailed((Object.values(SUGGEST_MESSAGES) as string[]).includes(msg) ? msg : CANT_REACH_MESSAGE);

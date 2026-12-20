@@ -59,7 +59,7 @@ select ok((select proconfig @> array['statement_timeout=5s'] from pg_proc
           'ai_run_query has a 5 second limit');
 select is((select provolatile from pg_proc where oid = 'public.ai_run_query(uuid)'::regprocedure), 's'::"char",
           'ai_run_query is stable (the API runs it read-only)');
-select is((select version from public.module_versions where module = 'ai'), '0.4.0', 'module_versions: ai 0.4.0 (slice 5.1)');
+select is((select version from public.module_versions where module = 'ai'), '0.5.0', 'module_versions: ai 0.5.0 (slice 5.2)');
 
 -- ---------------------------------------------------------------- holding
 

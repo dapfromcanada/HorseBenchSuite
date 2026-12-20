@@ -71,7 +71,7 @@ select ok(has_function_privilege('authenticated', 'public.ai_approve_suggestion(
           and not has_function_privilege('anon', 'public.ai_approve_all(uuid)', 'execute')
           and not has_function_privilege('service_role', 'public.ai_approve_suggestion(uuid)', 'execute'),
           'approve, skip and approve all: signed-in people only (our side never approves)');
-select is((select version from public.module_versions where module = 'ai'), '0.4.0', 'module_versions: ai 0.4.0 (slice 5.1)');
+select is((select version from public.module_versions where module = 'ai'), '0.5.0', 'module_versions: ai 0.5.0 (slice 5.2)');
 
 -- ---------------------------------------------------------------- the context, as the person
 
@@ -345,7 +345,8 @@ select is((select (a.start_time, a.expected_minutes)::text from public.assignmen
           ('15:00:00', 60)::text, 'stale: the hand-made assignment is untouched');
 select is((select s.status from public.ai_suggestions s where s.id = pg_temp.id('sugB2')), 'stale', 'stale: logged');
 
--- Certification expired after the suggestion: scheduling_assign refuses; marked stale, nothing scheduled.
+-- Certification expired after the suggestion: certifications warn, never block (slice 5.2): approved,
+-- scheduled, and the approver gets scheduling's warning.
 -- (A fresh job C with a certified person; then that person's certifications end yesterday.)
 insert into pg_temp.t (name, id, day, j)
 select 'pickC', (jb ->> 'job_id')::uuid, (dy ->> 'day')::date, dy -> 'people' -> 0
@@ -365,13 +366,20 @@ update public.person_certifications pc set issued_on = least(pc.issued_on, publi
                                            expires_on = public.foundation_client_today(pg_temp.id('gr')) - 1
 where pc.user_id = (select (j ->> 'user_id')::uuid from pg_temp.t where name = 'pickC');
 select pg_temp.sign_in(pg_temp.id('priya'));
-select is((select r.status from public.ai_approve_suggestion(
+select is((select (r.status, r.message)::text from public.ai_approve_suggestion(
              (select s.id from public.ai_suggestions s where s.agent_log_id = pg_temp.id('press3'))) r),
-          'stale', 'approve: the certification expired meanwhile: stale');
+          ('approved', 'Warning: ' || public.scheduling_cert_sentence(
+             (select u.full_name from public.users u where u.id = (select (j ->> 'user_id')::uuid from pg_temp.t where name = 'pickC')),
+             (select (j ->> 'user_id')::uuid from pg_temp.t where name = 'pickC'),
+             (select array_agg(k.kind_id order by k.kind_id) from public.jobs x join public.job_type_certifications k on k.job_type_id = x.job_type_id
+               where x.id = pg_temp.id('pickC')),
+             (select day from pg_temp.t where name = 'pickC')))::text,
+          'approve: the certification expired meanwhile: approved, with scheduling''s warning');
 select pg_temp.sign_out();
-select ok(not exists (select 1 from public.assignments a where a.job_id = pg_temp.id('pickC')),
-          'approve: an uncertified person is never scheduled');
-select is((select x.status from public.jobs x where x.id = pg_temp.id('pickC')), 'open', 'approve: job C stays open');
+select ok(exists (select 1 from public.assignments a where a.job_id = pg_temp.id('pickC') and a.start_time = '08:00'
+                 and a.user_id = (select (j ->> 'user_id')::uuid from pg_temp.t where name = 'pickC')),
+          'approve: the person is scheduled anyway (warn, never block)');
+select is((select x.status from public.jobs x where x.id = pg_temp.id('pickC')), 'scheduled', 'approve: job C is scheduled');
 
 -- ---------------------------------------------------------------- approve all
 
@@ -404,10 +412,18 @@ select 'press4', s.agent_log_id, s.saved from pg_temp.save(pg_temp.id('gr'), pg_
   (select jsonb_agg(pg_temp.pick(name, '08:00')) from pg_temp.t where name like 'all%')) s;
 select is((select n from pg_temp.t where name = 'press4'), (select count(*)::integer from pg_temp.t where name like 'all%'),
           'fixture: every approve-all pick saved');
--- Another press, still proposed (job C again: saving doesn't check certifications; approval does).
+-- Another press, still proposed: a job none of the above use (job C is scheduled now, slice 5.2).
+insert into pg_temp.t (name, id, day, j)
+select 'pickE', (jb ->> 'job_id')::uuid, (dy ->> 'day')::date, dy -> 'people' -> 0
+from pg_temp.t c, jsonb_array_elements(c.j -> 'jobs') with ordinality jb(jb, jn),
+     jsonb_array_elements(jb -> 'days') with ordinality dy(dy, dn)
+where c.name = 'ctx' and jsonb_array_length(dy -> 'people') > 0 and (jb ->> 'expected_minutes')::integer <= 240
+  and (jb ->> 'job_id')::uuid not in (select x.id from pg_temp.t x where x.name in ('pickA', 'pickB', 'pickC') or x.name like 'all%')
+  and (dy ->> 'day')::date not in (select x.day from pg_temp.t x where x.day is not null)
+order by jn, dn limit 1;
 insert into pg_temp.t (name, id)
 select 'press5', s.agent_log_id from pg_temp.save(pg_temp.id('gr'), pg_temp.id('priya'),
-  jsonb_build_array(pg_temp.pick('pickC', '08:00'))) s;
+  jsonb_build_array(pg_temp.pick('pickE', '08:00'))) s;
 
 -- Meanwhile 1: job all1 scheduled by hand.
 select pg_temp.sign_in(pg_temp.id('priya'));
