@@ -11,12 +11,14 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { WorkOrderParts } from "@modules/inventory/ui";
 import {
   dateWords,
   db,
   JOB_COLUMNS,
   kindWords,
   loadAssignments,
+  loadModuleOn,
   loadNames,
   loadPersonNames,
   loadTimeLines,
@@ -56,7 +58,8 @@ import { MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WO
  * If it can't be read, work order 1 falls back to the job's assignment and the others show "—".
  * Slice 5.3: each work order shows "Out on Tom Kowalczyk's tablet" while it's out
  * (jobs_work_order_checkout_v1) and its time (applied check-in time, jobs_field_work_v1); the Work
- * order page has a Time tab (person, day, time; lines waiting for review are marked).
+ * order page has a Time tab (person, day, time; lines waiting for review are marked) and, with
+ * inventory on, a Parts tab (inventory's WorkOrderParts).
  */
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -241,23 +244,25 @@ type PageData = {
   assignment: AssignmentView | null | undefined;
   extras: Extras;
   people: Map<string, string>;
+  inventoryOn: boolean;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
-  const [j, list, names, assignments, on, extras] = await Promise.all([
+  const [j, list, names, assignments, on, extras, inventoryOn] = await Promise.all([
     db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
     loadWorkOrders(jobId),
     loadNames(),
     loadAssignments([jobId]),
     loadWorkOrdersOn(),
     loadExtras(jobId),
+    loadModuleOn("inventory"),
   ]);
   const job = must(j) as JobRow | null;
   const workOrder = list.find((w) => w.number === number);
   if (!job || !workOrder || !on) return null;
   const ids = [...new Set(extras.time.filter((t) => t.work_order_id === workOrder.id).map((t) => t.user_id))];
   const people = await loadPersonNames(ids);
-  return { job, workOrder, count: list.length, names, assignment: assignments ? (assignments.get(jobId) ?? null) : undefined, extras, people };
+  return { job, workOrder, count: list.length, names, assignment: assignments ? (assignments.get(jobId) ?? null) : undefined, extras, people, inventoryOn };
 }
 
 export function WorkOrderPage() {
@@ -270,7 +275,7 @@ export function WorkOrderPage() {
 }
 
 function WorkOrderView({ data, reload }: { data: PageData; reload: () => void }) {
-  const { job, workOrder: w, names, assignment, extras, people } = data;
+  const { job, workOrder: w, names, assignment, extras, people, inventoryOn } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const business = useBusiness();
@@ -366,6 +371,24 @@ function WorkOrderView({ data, reload }: { data: PageData; reload: () => void })
         tabs={[
           { id: "details", label: "Details", content: details },
           { id: "time", label: "Time", content: <TimeList lines={lines} people={people} /> },
+          ...(inventoryOn
+            ? [
+                {
+                  id: "parts",
+                  label: "Parts",
+                  content: (
+                    <WorkOrderParts
+                      workOrderId={w.id}
+                      workOrderNumber={w.number}
+                      jobNumber={job.number}
+                      status={w.status}
+                      outOn={extras.out?.get(w.id) ?? null}
+                      onChanged={reload}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       {asking === "cancel" ? (

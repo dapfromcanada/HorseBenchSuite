@@ -99,4 +99,10 @@ test("slice 5.3: a work order out on a tablet, then its time per person", async 
   await expect(page.getByTestId("work-order-time")).toContainText("Jordan Price");
   await expect(page.getByTestId("work-order-time")).toContainText("30 min");
   await shot(page, "work-order-time");
+
+  // Parts is on for Grand River: the Work order page has inventory's Parts tab.
+  await page.getByRole("tab", { name: "Parts" }).click();
+  await expect(page.getByRole("tab", { name: "Parts" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).not.toContainText("Loading", { timeout: 15_000 });
+  await shot(page, "work-order-parts");
 });

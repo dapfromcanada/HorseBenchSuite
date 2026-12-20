@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.8.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-3`, from main afe065b (2026-12-20)
+**Version:** 0.8.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-3`, from main afe065b, with inventory's 1388719 (2026-12-20)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -173,7 +173,8 @@ With the setting off the Job page is as before and the work order addresses say 
 find that work order." `WorkOrders.tsx`. Supervisor, crew and warnings come from scheduling's
 `scheduling_work_order_v1`. Slice 5.3: the tab adds a Time column (applied time) and "Out on Aaron
 Little's tablet" under the status while a work order is out; the work order page adds a Tablet fact
-while it's out and a **Time** tab (person, day, time; "Needs review" on lines waiting).
+while it's out, a **Time** tab (person, day, time; "Needs review" on lines waiting) and, with
+inventory on, a **Parts** tab (inventory's `WorkOrderParts`).
 
 ## Open requests
 
@@ -200,7 +201,7 @@ while it's out and a **Time** tab (person, day, time; "Needs review" on lines wa
 | mail | jobs → shell | List headings stop 32 px below the scroll edge (AppFrame `main` padding vs ListTable's sticky `top-0`); check in `tests/e2e/jobs-explore.spec.ts` | sent 2026-12-12 |
 | mail | shell → jobs | E5: a My jobs link on the Jobs list's error page | built 2026-12-17; words wait for Derek's OK |
 | mail | jobs → overseer | Derek's OK for the exploratory pass words (24 h, checked in, pager) | sent 2026-12-12 |
-| mail | jobs → inventory | Slice 5.3: `inventory_packet_work_order_parts(work_order_id)` and `inventory_apply_work_order_checkin(checkin_id, work_order_id, lines, outcome)` (proposed names) | sent 2026-12-20 |
+| mail | jobs ↔ inventory | Slice 5.3: `inventory_packet_work_order_parts(work_order_id)`, `inventory_apply_work_order_checkin(checkin_id, work_order_id, lines, outcome)`, `WorkOrderParts`; jobs offers `jobs_work_order_out_message` | agreed 2026-12-20; inventory 1388719 merged here |
 | mail | jobs → scheduling, shell | Slice 5.3: what they call and read (recall per work order, Out badge, tablet, setting, known-answer steps) | sent 2026-12-20 |
 
 ## Known limits
@@ -216,9 +217,9 @@ while it's out and a **Time** tab (person, day, time; "Needs review" on lines wa
 - Work orders: the job's status moves work order 1 (scheduled, open) and all unfinished ones (done,
   cancelled). Work order 2 and up is scheduled with a day and a supervisor, open without (jobs'
   trigger on the day, scheduling's on `work_order_people`).
-- Slice 5.3 parts: until inventory's per-work-order functions land, a work order 2 and up has no
-  `parts` in its packet and a check-in of it with parts lines needs review (lines kept); work order 1
-  uses the job-wide calls. The calls switch over by themselves once inventory's functions exist.
+- Slice 5.3 parts: jobs calls inventory's per-work-order functions only when they exist
+  (to_regprocedure). On this branch they do (inventory 1388719 merged). Without them, a work order 2
+  and up has no `parts` and its parts lines need review; work order 1 uses the job-wide calls.
 - Slice 5.3: `jobs_mark_done` (the office's form) still sets `labour_minutes` to what's typed; only
   the check-in that finishes the job's last work order adds up all the time.
 
@@ -256,4 +257,4 @@ while it's out and a **Time** tab (person, day, time; "Needs review" on lines wa
 - 2026-12-20: slice 5.2, certifications warn, never block (Derek 2026-12-19; overseer's cert-warn mail): `jobs_mark_scheduled`, `jobs_check_out` and `jobs_mark_done` no longer refuse a certification problem; still refused: nobody assigned, a turned-off person, and everything else as before. Check-out puts the warning in the packet (`warnings`), Mark done saves it in the new `jobs.done_warnings`; the tablet and the done Job page show it in a yellow box (`WarningBox` in parts.tsx). `jobs_check_in` unchanged. Migration `20261220120000_jobs_cert_warnings.sql`, 0.7.1; tests `cert_warnings.sql` (new), `marks.sql`, `checkout.sql` changed, `jobs-cert-warnings.spec.ts` (new).
 - 2026-12-20: slice 5.2, check-in warns too (overseer's checkin mail): a certification problem on the done day no longer makes a check-in needs review; it's kept in the new `job_checkins.warnings` and, when applied, in `jobs.done_warnings`; the answer has `warnings` only when there is one. Field work tab shows it. Migration `20261220123000_jobs_checkin_cert_warning.sql`, 0.7.2; tests `checkin_warnings.sql` (new), `checkin.sql` (job d) changed.
 - 2026-12-20: slice 5.2 fix (overseer's wo-status mail): work order 2 and up is scheduled when it has a day and a supervisor, open again when either goes (work order 1 still follows its job; done and cancelled never move). New `jobs_work_order_status_follow` (our side; scheduling's `work_order_people` trigger calls it) and trigger `jobs_status_follows_day`. Migration `20261220150000_jobs_work_order_status.sql`, 0.7.3; tests `work_order_status.sql` (new), `setup.sql` version line.
-- 2026-12-20: Phase 5 slice 5.3 (Derek approved): field work per work order. `job_checkouts.work_order_id`, `job_time_entries.work_order_id` and `entered_by` (existing rows: work order 1, their own person), `jobs_settings.time_per_person_on`; one out check-out per work order; `jobs_check_out_work_order` (supervisor only), `jobs_mark_work_order_recalled`, out means frozen per work order; `jobs_check_in` per work order with time per person (someone not on it: needs review), the job done when all its work orders are (labour = all applied time); `jobs_check_out`, `jobs_mark_recalled`, `jobs_checkout_v1` keep today's answers (work order 1); views `jobs_work_order_checkout_v1`, `jobs_my_work_order_checkout_state_v1`, `work_order_id`/`entered_by` at the end of `jobs_field_work_v1`; Work orders tab and page use scheduling's `scheduling_work_order_v1`, show Out and Time. Migration `20261220170000_jobs_field_work_per_work_order.sql`, 0.8.0; tests `work_order_field_work.sql` (new), `jobs-work-order-field-work.spec.ts` (new), `setup.sql` version line.
+- 2026-12-20: Phase 5 slice 5.3 (Derek approved): field work per work order. `job_checkouts.work_order_id`, `job_time_entries.work_order_id` and `entered_by` (existing rows: work order 1, their own person), `jobs_settings.time_per_person_on`; one out check-out per work order; `jobs_check_out_work_order` (supervisor only), `jobs_mark_work_order_recalled`, out means frozen per work order; `jobs_check_in` per work order with time per person (someone not on it: needs review), the job done when all its work orders are (labour = all applied time); `jobs_check_out`, `jobs_mark_recalled`, `jobs_checkout_v1` keep today's answers (work order 1); views `jobs_work_order_checkout_v1`, `jobs_my_work_order_checkout_state_v1`, `work_order_id`/`entered_by` at the end of `jobs_field_work_v1`; Work orders tab and page use scheduling's `scheduling_work_order_v1`, show Out and Time. Migration `20261220170000_jobs_field_work_per_work_order.sql`, 0.8.0; tests `work_order_field_work.sql` (new), `jobs-work-order-field-work.spec.ts` (new), `setup.sql` version line. Then inventory's 1388719 merged: the Work order page's Parts tab, and `work_order_parts.sql` (new) runs the packet and check-in through inventory's real per-work-order calls.
