@@ -139,13 +139,14 @@ export async function loadLocations(): Promise<Location[]> {
 }
 
 export const JOB_PART_COLUMNS =
-  "job_id, move_id, kind, item_id, part_number, name, unit, qty, price_cents, currency, location_id, location_name, checkin_id, needs_review, at";
+  "job_id, move_id, kind, item_id, part_number, name, unit, qty, price_cents, currency, location_id, location_name, checkin_id, needs_review, at, work_order_id";
 
 /** A job's parts moves (inventory_job_parts_v1), or every job's moves of one part. */
-export async function loadJobMoves(by: { jobId?: string; itemId?: string }): Promise<JobMove[]> {
+export async function loadJobMoves(by: { jobId?: string; itemId?: string; workOrderId?: string }): Promise<JobMove[]> {
   let q = db().from("inventory_job_parts_v1").select(JOB_PART_COLUMNS).order("at");
   if (by.jobId) q = q.eq("job_id", by.jobId);
   if (by.itemId) q = q.eq("item_id", by.itemId);
+  if (by.workOrderId) q = q.eq("work_order_id", by.workOrderId);
   return ((must(await q) ?? []) as JobMove[]).map((m) => ({ ...m, qty: Number(m.qty) }));
 }
 

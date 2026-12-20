@@ -519,14 +519,14 @@ isOneToOne: false
                   ]
                 },"inventory_moves": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null
+                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty": number,"reason"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty": number,"reason"?: string | null,"work_order_id"?: string | null
                   }
                   Update: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty"?: number,"reason"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty"?: number,"reason"?: string | null,"work_order_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -588,6 +588,24 @@ isOneToOne: false
       columns: ["location_id"]
 isOneToOne: false
       referencedRelation: "inventory_locations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -2084,7 +2102,7 @@ isOneToOne: false
                   ]
                 },"inventory_job_parts_v1": {
                   Row: {
-                    "at": string,"checkin_id": string | null,"currency": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"location_name": string | null,"move_id": string,"name": string,"needs_review": boolean,"part_number": string,"price_cents": number | null,"qty": number,"unit": string
+                    "at": string,"checkin_id": string | null,"currency": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"location_name": string | null,"move_id": string,"name": string,"needs_review": boolean,"part_number": string,"price_cents": number | null,"qty": number,"unit": string,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2124,11 +2142,29 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "inventory_locations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
     }
                   ]
                 },"inventory_move_v1": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null
+                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2173,6 +2209,24 @@ isOneToOne: false
       columns: ["location_id"]
 isOneToOne: false
       referencedRelation: "inventory_locations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_moves_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -3196,8 +3250,14 @@ isOneToOne: false
 "inventory_allocate":
 { Args: { "item_id": string,"job_id": string,"location_id": string,"qty": number }; Returns: string
                            },
+"inventory_allocate_work_order":
+{ Args: { "item_id": string,"location_id": string,"qty": number,"work_order_id": string }; Returns: string
+                           },
 "inventory_apply_checkin":
 { Args: { "checkin_id": string,"job_id": string,"lines": Json,"outcome": string }; Returns: undefined
+                           },
+"inventory_apply_work_order_checkin":
+{ Args: { "checkin_id": string,"lines": Json,"outcome": string,"work_order_id": string }; Returns: undefined
                            },
 "inventory_caller_is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -3219,6 +3279,15 @@ isOneToOne: false
                            },
 "inventory_check_stock":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"inventory_checkin_start":
+{ Args: { "lines": Json,"outcome": string }; Returns: boolean
+                           },
+"inventory_checkin_work_order":
+{ Args: { "checkin_id": string,"job_id": string,"lines": Json,"me": string,"outcome": string,"work_order_id": string }; Returns: undefined
+                           },
+"inventory_first_work_order":
+{ Args: { "job_id": string }; Returns: string
                            },
 "inventory_import":
 { Args: { "rows": Json,"save": boolean }; Returns: {
@@ -3244,6 +3313,9 @@ isOneToOne: false
                            },
 "inventory_office_job":
 { Args: { "client_id": string,"job_id": string }; Returns: string
+                           },
+"inventory_office_work_order":
+{ Args: { "client_id": string,"work_order_id": string }; Returns: Record<string, unknown>
                            },
 "inventory_on_hand":
 { Args: { "client_id": string,"item_id": string,"location_id": string }; Returns: number
@@ -3274,6 +3346,12 @@ isOneToOne: false
 "inventory_packet_parts":
 { Args: { "job_id": string }; Returns: Json
                            },
+"inventory_packet_work_order_parts":
+{ Args: { "work_order_id": string }; Returns: Json
+                           },
+"inventory_parts_for_packet":
+{ Args: { "client_id": string,"work_order_id": string }; Returns: Json
+                           },
 "inventory_pick_location":
 { Args: { "client_id": string,"item_id": string,"job_id": string,"location_id": string }; Returns: string
                            },
@@ -3285,6 +3363,9 @@ isOneToOne: false
                            },
 "inventory_return":
 { Args: { "item_id": string,"job_id": string,"qty": number }; Returns: undefined
+                           },
+"inventory_return_work_order":
+{ Args: { "item_id": string,"qty": number,"work_order_id": string }; Returns: undefined
                            },
 "inventory_set_techs_see_prices":
 { Args: { "see": boolean }; Returns: boolean
@@ -3299,6 +3380,17 @@ isOneToOne: false
                            },
 "inventory_use":
 { Args: { "job_id": string,"lines": Json }; Returns: undefined
+                           },
+"inventory_use_work_order":
+{ Args: { "lines": Json,"work_order_id": string }; Returns: undefined
+                           },
+"inventory_work_order_allocation":
+{ Args: { "client_id": string,"item_id": string,"work_order_id": string }; Returns: {
+              "location_id": string,"qty": number
+            }[]
+                           },
+"inventory_work_order_job":
+{ Args: { "client_id": string,"work_order_id": string }; Returns: string
                            },
 "jobs_caller_can_book":
 { Args: Record<PropertyKey, never>; Returns: boolean

@@ -16,6 +16,8 @@ import { PartsSetup } from "./PartsSetup";
  *   PARTS_SETUP_ROUTE  "/m/inventory/setup", the setup step's screen
  *   JobPartsTab        the body of the "Parts" tab on jobs' Job page (agreed with jobs by mail,
  *                      2026-12-09); jobs shows the tab only when the module is on
+ *   WorkOrderParts     the Parts section of jobs' Work order page (slice 5.3): the work order's
+ *                      parts and "Put parts on this work order" (needs 'stock'); module on only
  *
  *   /m/inventory                  Parts (List page)
  *   /m/inventory/new              Add part (Form; admin, office)
@@ -40,6 +42,7 @@ export function InventoryRoutes() {
 
 export { PARTS_BASE, PARTS_SETUP_ROUTE, paths } from "./paths";
 export { JobPartsTab } from "./JobPartsTab";
+export { WorkOrderParts } from "./WorkOrderParts";
 export { PartsList } from "./PartsList";
 export { PartPage } from "./PartPage";
 export { PartForm } from "./PartForm";
