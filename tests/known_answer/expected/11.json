@@ -20,7 +20,7 @@
       {
         "number": 2,
         "title": "Inspect slab",
-        "status": "open",
+        "status": "scheduled",
         "day": "today+14",
         "supervisor": "Mei Chen",
         "crew": [],
@@ -29,7 +29,7 @@
       {
         "number": 3,
         "title": "Disconnect power",
-        "status": "open",
+        "status": "scheduled",
         "day": "today+14",
         "supervisor": "Jordan Price",
         "crew": [],
@@ -38,7 +38,7 @@
       {
         "number": 4,
         "title": "Rig and move",
-        "status": "open",
+        "status": "scheduled",
         "day": "today+14",
         "supervisor": "Aaron Little",
         "crew": [
@@ -51,7 +51,7 @@
       {
         "number": 5,
         "title": "Set, level, anchor",
-        "status": "open",
+        "status": "scheduled",
         "day": "today+14",
         "supervisor": "Aaron Little",
         "crew": [
