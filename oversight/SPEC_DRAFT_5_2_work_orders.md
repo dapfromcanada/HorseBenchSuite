@@ -75,6 +75,8 @@ on 2026-12-19. Each module lists its changed tests in its commit for the oversee
 
 ## Fake shop
 
+(Changed 2026-12-20 by the overseer: number 1050 is already a seed job, so the example is built by new known-answer steps through the app's own functions, not added to the seed; its number is whatever comes next. No seed count, screenshot or existing step changes.)
+
 Add the worked example's job, Acme's lathe move: job 1050, with five work orders. In 5.2 they're
 all "ours", because outside and client types come in 5.4. WO 4 "Rig and move" needs Rigging; its
 supervisor has none, and Tom has it, so there's no warning. WO 5 has a crew with no Rigging
