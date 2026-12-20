@@ -2779,7 +2779,16 @@ isOneToOne: false
 "inventory_use":
 { Args: { "job_id": string,"lines": Json }; Returns: undefined
                            },
+"jobs_caller_can_book":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "jobs_caller_can_change":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"jobs_caller_has_jobs":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"jobs_caller_is_office":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "jobs_cancel":
