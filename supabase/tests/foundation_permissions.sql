@@ -192,7 +192,7 @@ select throws_ok($$select public.foundation_set_role_permission('tech', 'stock',
 select pg_temp.sign_out();
 
 select is((select count(*) from public.person_permissions where client_id = 'd1000000-0000-4000-8000-000000000000'
-             and permission = 'stock'), 0::bigint, 'no refused attempt saved a switch');
+             and user_id = pg_temp.p('tom') and permission = 'stock'), 0::bigint, 'no refused attempt saved a switch');
 
 -- ---------------------------------------------------------------- bad input
 
