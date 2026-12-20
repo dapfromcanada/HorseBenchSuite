@@ -204,3 +204,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on 2026-12-20
 ("Approve 5.2"). It is part of this SPEC. This module's parts:
 - scheduling owns `work_order_people` (one supervisor at most, plus a crew). The certification check moves to the work order, across everyone assigned, and **warns, never blocks**, with today's words prefixed "Warning:". Old functions and views keep today's answers: `scheduling_assign` sets work order 1's supervisor, and `assignments` keeps being written for work order 1. Assigning asks 'schedule'. When work orders are on, the Schedule shows work orders. Tests that expect a refusal for a missing certification change to expect a warning, with `[test-change]` (Derek approved the rule change on 2026-12-19).
+
+## Slice 5.3: field work per work order (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 2026-12-20
+("Approve 5.3"). It is part of this SPEC. This module's parts:
+- scheduling shows the "Out" badge per work order and refuses moving or unscheduling a work order while it is out ("This work order is out on <name>'s tablet. Recall it first."). Another work order of the same job stays free to move.

@@ -182,3 +182,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Receiving, counting and putting parts on any job ask `foundation_caller_can('stock')`. Sale prices ask `see_sale_prices` and cost asks `see_cost`. The business's "Techs can see part prices" setting becomes the shop default for `see_sale_prices` for techs, with the same value. Its screen moves to Settings, Permissions, or links there. Admin-only price settings stay admin.
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+## Slice 5.3: field work per work order (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 2026-12-20
+("Approve 5.3"). It is part of this SPEC. This module's parts:
+- inventory adds `work_order_id` to `inventory_moves` (allocate, use, return; existing rows → the job's work order 1). Allocating names a work order of that job; the packet carries that work order's parts only; check-in uses and returns per work order, exactly once. The old job-level functions keep today's answers for work order 1. `inventory_job_parts_v1` still covers the whole job, so invoices read the same. Owns the Parts list and "Put parts on this work order" (needs 'stock') on the Work order page.

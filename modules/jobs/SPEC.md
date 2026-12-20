@@ -371,3 +371,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on 2026-12-20
 ("Approve 5.2"). It is part of this SPEC. This module's parts:
 - jobs owns `work_orders`, `work_order_certifications` and `jobs_settings` (`work_orders_on`, default on, admin only). It moves today's data (one work order per job, holding the job type's certifications), applies the rule that a job keeps at least one work order, and marks a job done when all its work orders are done or cancelled; a certification warning doesn't stop it. It owns the Job page's Work orders list and the Work order page. Adding and changing work orders asks 'jobs'.
+
+## Slice 5.3: field work per work order (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 2026-12-20
+("Approve 5.3"). It is part of this SPEC. This module's parts:
+- jobs adds `work_order_id` to `job_checkouts` and `job_time_entries` (existing rows → work order 1), `entered_by` on time entries, and `jobs_settings.time_per_person_on` (default on, admin only). Check-out, recall and check-in work per work order; only its supervisor takes it out; two work orders of one job can be out at once. `jobs_check_out(job_id, device_id)` keeps taking out work order 1 with today's answers. Time lines name a person on the work order (otherwise the check-in is saved as needs review); with the setting off, one total under the supervisor. Checking in done marks that work order done. `jobs_job_v1.labour_minutes` still sums the whole job. Owns the tablet's work-order packet, and the Time list on the Work order page.

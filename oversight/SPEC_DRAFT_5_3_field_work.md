@@ -1,6 +1,6 @@
 # Slice 5.3 spec draft: field work per work order
 
-**Draft for Derek, not approved.** Written by the overseer on 2026-12-20 from the approved Phase 5
+**Approved by Derek 2026-12-20 ("Approve 5.3").** Written by the overseer on 2026-12-20 from the approved Phase 5
 proposal (`oversight/PHASE5_PROPOSAL_2026-12-19.md`, slice 5.3), on top of slice 5.2 (merged
 2026-12-20). Nothing here is built. Once Derek approves it, it goes into the jobs, inventory,
 scheduling and shell SPECs with a dated line.
