@@ -53,7 +53,7 @@ The 365 seed jobs, the invoice numbers and every known-answer number stay the sa
 
 ## Screens
 
-- **Setup wizard (Derek, 2026-12-20):** a new shop answers a few plain questions while setting up, one per feature that can be off. 5.2 adds the first: "How do you plan your jobs?" with two answers, "One person per job" (work orders stay hidden) or "Work orders with crews". The answer can be changed later in Settings. Later slices add their own question (time tracking, quotes required, and so on). It joins the Setup list every module already uses (`foundation_register_setup_step`), and foundation keeps the answers.
+- **Work orders on or off (Derek, 2026-12-20):** a shop setting, **on by default**, so every shop in the database now uses work orders. Only an admin changes it, in Settings. The setup wizard that chooses it for a new shop is built at the very end of the project (docs/PLAN.md), not in 5.2.
 - **Job page:** with work orders **off**,
   the page looks exactly as today, and no screenshot changes. With it **on**, a "Work orders" list
   appears: number, title, day, supervisor, crew count, status and warnings. There's an "Add work
@@ -63,7 +63,7 @@ The 365 seed jobs, the invoice numbers and every known-answer number stay the sa
 - **Schedule:** shows work orders instead of jobs when the setting is on. Today's view is
   unchanged when it's off.
 - **Warnings** replace today's red refusal, with the same words, starting with "Warning:" and in
-  the warning colour. This changes existing screenshots and tests that show the refusal.
+  the warning colour. This changes existing screenshots and tests that show the refusal. With work orders on by default, the Job page and Schedule screenshots change too (new screens: Derek approves them).
 
 ## Tests that change (need Derek's OK, with `[test-change]`)
 
@@ -94,7 +94,7 @@ holder, so it shows the warning. The known-answer test adds one step for each.
 | # | Point | Suggested |
 | --- | --- | --- |
 | 1 | Does the supervisor count as holding a certification? | Yes, everyone assigned counts. The supervisor just doesn't *need* any |
-| 2 | "Work orders" setting | Chosen in the setup wizard (Derek, 2026-12-20). Grand River (fake shop) answers "Work orders with crews"; Other Shop answers "One person per job", so both ways stay tested |
+| 2 | "Work orders" setting | On by default for every shop now (Derek, 2026-12-20). Tests also turn it off for one shop, so the "off" screens stay tested; the setup wizard comes at the very end |
 | 3 | A crew member's own day | Same day as the work order for now; per-person days later |
 | 4 | Several days for one work order | Later; for now one day per work order (split it into two work orders) |
 | 5 | Can a tech see other work orders on the same job? | Names and status only, as in the proposal |
