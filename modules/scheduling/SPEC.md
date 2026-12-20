@@ -198,3 +198,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Assigning, moving and recalling ask `foundation_caller_can('schedule')` in the scheduling office check. The person check stays on the office check.
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+## Slice 5.2: work orders (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on 2026-12-20
+("Approve 5.2"). It is part of this SPEC. This module's parts:
+- scheduling owns `work_order_people` (one supervisor at most, plus a crew). The certification check moves to the work order, across everyone assigned, and **warns, never blocks**, with today's words prefixed "Warning:". Old functions and views keep today's answers: `scheduling_assign` sets work order 1's supervisor, and `assignments` keeps being written for work order 1. Assigning asks 'schedule'. When work orders are on, the Schedule shows work orders. Tests that expect a refusal for a missing certification change to expect a warning, with `[test-change]` (Derek approved the rule change on 2026-12-19).

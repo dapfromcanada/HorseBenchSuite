@@ -365,3 +365,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
 
 - Clarified 2026-12-19 (overseer, inside Derek's approved meaning of 'schedule': assign people, move and recall work): `jobs_mark_scheduled`, `jobs_mark_unscheduled` and `jobs_mark_recalled`, which scheduling calls when it assigns, moves or recalls, accept `foundation_caller_can('schedule')` **or** `foundation_caller_can('jobs')`. `jobs_cancel` stays on `jobs` only. Tests both ways for each.
+
+## Slice 5.2: work orders (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on 2026-12-20
+("Approve 5.2"). It is part of this SPEC. This module's parts:
+- jobs owns `work_orders`, `work_order_certifications` and `jobs_settings` (`work_orders_on`, default on, admin only). It moves today's data (one work order per job, holding the job type's certifications), applies the rule that a job keeps at least one work order, and marks a job done when all its work orders are done or cancelled; a certification warning doesn't stop it. It owns the Job page's Work orders list and the Work order page. Adding and changing work orders asks 'jobs'.

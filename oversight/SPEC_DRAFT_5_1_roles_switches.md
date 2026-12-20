@@ -82,7 +82,7 @@ permission, so a shop can never lock itself out.
 
 ## Fake shop
 
-Seed one switch so the known-answer test shows it working: Tom (tech) has `stock` on and
+Seed one switch so the known-answer test shows it working: Mei Chen (tech) has `stock` on and (changed from Tom by Derek 2026-12-20: Tom is in many older tests that assume no switches)
 receives a delivery. This adds one known-answer step, with a note saying why.
 
 ## Build order

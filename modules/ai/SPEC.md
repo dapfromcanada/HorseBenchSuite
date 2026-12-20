@@ -226,3 +226,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Approving and skipping suggestions ask `foundation_caller_can('ai_approve')`. Usage for everyone and AI settings stay admin only. The question-log read rule (own or office) stays on the office check.
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+## Slice 5.2: work orders (Derek approved 2026-12-20)
+
+The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on 2026-12-20
+("Approve 5.2"). It is part of this SPEC. This module's parts:
+- ai: 'Suggest techs' per work order, reading scheduling's new view. It can come later in 5.2, after scheduling.
