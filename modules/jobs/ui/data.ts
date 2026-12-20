@@ -333,6 +333,44 @@ export async function loadModuleOn(code: string): Promise<boolean> {
   return !error && data === true;
 }
 
+// ---------------------------------------------------------------- work orders (Phase 5, slice 5.2)
+
+/** work_order_v1: one row per work order (work order 1 shows its job's assignment day). */
+export type WorkOrderRow = {
+  id: string;
+  job_id: string;
+  job_number: number;
+  number: number;
+  title: string;
+  status: string;
+  work_on: string | null;
+  start_time: string | null;
+  expected_minutes: number | null;
+  notes: string | null;
+  required_kind_ids: string[];
+};
+const WORK_ORDER_COLUMNS = "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids";
+
+/** One job's work orders, in number order. */
+export async function loadWorkOrders(jobId: string): Promise<WorkOrderRow[]> {
+  return (must(await db().from("work_order_v1").select(WORK_ORDER_COLUMNS).eq("job_id", jobId).order("number")) ?? []) as WorkOrderRow[];
+}
+
+/**
+ * Is "Work orders" on for the signed-in person's business (jobs_work_orders_on; on by default)?
+ * Any failure reads as off: the Job page then looks as it did before work orders.
+ */
+export async function loadWorkOrdersOn(): Promise<boolean> {
+  const { data, error } = await db().rpc("jobs_work_orders_on");
+  return !error && data === true;
+}
+
+/** Certification names for a list of kind ids, sorted: "Forklift, Welding", or "None". */
+export function kindWords(names: Names, ids: string[]): string {
+  const words = ids.map((id) => names.kinds.find((k) => k.id === id)?.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
+  return words.length ? words.join(", ") : "None";
+}
+
 /** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
 export async function photoLink(path: string): Promise<string | null> {
   const { data, error } = await db().storage.from("job-photos").createSignedUrl(path, 3600);

@@ -14,6 +14,10 @@ export const paths = {
   job: (id: string) => `${JOBS_BASE}/job/${e(id)}`,
   editJob: (id: string) => `${JOBS_BASE}/job/${e(id)}/edit`,
   markDone: (id: string) => `${JOBS_BASE}/job/${e(id)}/done`,
+  /** Slice 5.2: a job's work orders, by number within the job. */
+  workOrder: (jobId: string, n: number) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/${n}`,
+  addWorkOrder: (jobId: string) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/new`,
+  editWorkOrder: (jobId: string, n: number) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/${n}/edit`,
   /** scheduling's Schedule form for one job, new or move (agreed by mail; scheduling owns the screen). */
   schedule: (id: string) => `/m/scheduling/job/${e(id)}`,
   types: JOB_TYPES_ROUTE,
