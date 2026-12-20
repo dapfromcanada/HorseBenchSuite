@@ -61,7 +61,7 @@ USE: dict[str, str] = {
     "9": "real",    # foundation, Phase 0; the job, schedule and invoice from Phase 4 (T1)
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
     "8s": "real",   # ai and scheduling, Phase 4 (T2): Suggest techs with the fake model
-    "7s": "real",   # foundation and inventory, Phase 5 slice 5.1 step 4: Tom's stock switch
+    "7s": "real",   # foundation and inventory, Phase 5 slice 5.1 step 4: Mei's stock switch
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -904,15 +904,17 @@ def real_check_in_parts(ctx: Context) -> dict:
     return {"parts_used": parts}
 
 
-# Phase 5 slice 5.1 step 4 (approved spec, Derek 2026-12-19, "Seed one switch"): the seed gives Tom
-# (tech) the 'stock' switch. He receives a delivery himself; Jordan (tech, no switch) is refused.
+# Phase 5 slice 5.1 step 4 (approved spec, Derek 2026-12-19, "Seed one switch"; Derek chose Mei
+# 2026-12-20): the seed gives Mei Chen (tech) the 'stock' switch. She receives a delivery herself;
+# Jordan (tech, no switch) is refused.
 
+MEI = "mei.chen@grandriver.test"
 JORDAN = "jordan.price@grandriver.test"
 RECEIVED = ("SK-220", 2)
 
 
 def real_receive_with_switch(ctx: Context) -> dict:
-    """Tom, signed in as himself, receives SK-220 x 2 into Shop the way the Part page does (an
+    """Mei, signed in as herself, receives SK-220 x 2 into Shop the way the Part page does (an
     inventory_moves receive row); Shop's on hand goes up by 2. Jordan, a tech without the switch,
     tries 1 and is refused with inventory's words; on hand doesn't move for it."""
     part, qty = RECEIVED
@@ -921,10 +923,11 @@ def real_receive_with_switch(ctx: Context) -> dict:
         raise StepFailed(f"expected one {part} in Shop, found {len(items)}")
     row = {"item_id": items[0]["id"], "kind": "receive", "qty": qty, "location_id": items[0]["location_id"]}
     before = on_hand(ctx)[part]
-    code, answer = tech(ctx).insert_only("inventory_moves", row)
+    mei = sign_in(ctx, MEI, ctx.password)
+    code, answer = mei.insert_only("inventory_moves", row)
     if code >= 300:
-        raise StepFailed(f"Tom's receive of {part} x {qty} gave HTTP {code}: {answer}")
-    after_tom = on_hand(ctx)[part]
+        raise StepFailed(f"Mei's receive of {part} x {qty} gave HTTP {code}: {answer}")
+    after_mei = on_hand(ctx)[part]
 
     jordan = sign_in(ctx, JORDAN, ctx.password)
     code, answer = jordan.insert_only("inventory_moves", dict(row, qty=1))
@@ -932,14 +935,14 @@ def real_receive_with_switch(ctx: Context) -> dict:
     words = answer.get("message") if isinstance(answer, dict) else str(answer)
     after_jordan = on_hand(ctx)[part]
     return {
-        "received_by": "Tom Kowalczyk",
+        "received_by": "Mei Chen",
         "received": {part: qty},
-        "stock_change": {part: whole(Decimal(str(after_tom)) - Decimal(str(before)))},
+        "stock_change": {part: whole(Decimal(str(after_mei)) - Decimal(str(before)))},
         "without_switch": {
             "tech": "Jordan Price",
             "blocked": refused,
             "message": words if refused else None,
-            "stock_change": {part: whole(Decimal(str(after_jordan)) - Decimal(str(after_tom)))},
+            "stock_change": {part: whole(Decimal(str(after_jordan)) - Decimal(str(after_mei)))},
         },
     }
 

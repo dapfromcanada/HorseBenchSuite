@@ -1,9 +1,9 @@
 {
   "step": "7s",
   "title": "Receive: a tech's stock switch",
-  "source": "tests/known_answer/SPEC.md, step 7s (new 2026-12-20, Phase 5 slice 5.1 step 4, approved spec Derek 2026-12-19)",
+  "source": "tests/known_answer/SPEC.md, step 7s (new 2026-12-20, Phase 5 slice 5.1 step 4, approved spec Derek 2026-12-19; Mei chosen 2026-12-20)",
   "answer": {
-    "received_by": "Tom Kowalczyk",
+    "received_by": "Mei Chen",
     "received": {
       "SK-220": 2
     },
