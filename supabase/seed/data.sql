@@ -14338,9 +14338,13 @@ insert into public.person_menu (client_id, user_id, module_code, shown) values
 -- Permissions (Phase 5 slice 5.1, foundation's note 2026-12-19): one person switch and one shop
 -- default per fake shop, for the isolation test. Each equals the built-in default (techs have no
 -- billing and no see_cost), so nobody can do anything more or less. Each row writes one audit row.
+-- Slice 5.1 step 4 (approved spec, Derek 2026-12-19, 'Seed one switch'; Derek chose Mei 2026-12-20):
+-- Mei Chen (tech) has 'stock' on, so she may receive and count stock; known-answer step 7s shows her
+-- receiving, and Jordan (no switch) refused. Otto's 'billing' row is the other shop's matching row.
 insert into public.person_permissions (client_id, user_id, permission, is_on) values
   ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000008', 'billing', false), -- Jordan (tech)
-  ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'billing', false); -- Otto (tech)
+  ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000002', 'billing', false), -- Otto (tech)
+  ('d1000000-0000-4000-8000-000000000000', 'd1000000-0000-4000-8000-000000000007', 'stock', true);    -- Mei (tech)
 insert into public.client_role_permissions (client_id, role, permission, is_on) values
   ('d1000000-0000-4000-8000-000000000000', 'tech', 'see_cost', false),   -- Grand River
   ('d2000000-0000-4000-8000-000000000000', 'tech', 'see_cost', false);   -- Other Shop
