@@ -71,7 +71,7 @@ select ok(has_function_privilege('authenticated', 'public.ai_approve_suggestion(
           and not has_function_privilege('anon', 'public.ai_approve_all(uuid)', 'execute')
           and not has_function_privilege('service_role', 'public.ai_approve_suggestion(uuid)', 'execute'),
           'approve, skip and approve all: signed-in people only (our side never approves)');
-select is((select version from public.module_versions where module = 'ai'), '0.3.1', 'module_versions: ai 0.3.1 (slice q)');
+select is((select version from public.module_versions where module = 'ai'), '0.4.0', 'module_versions: ai 0.4.0 (slice 5.1)');
 
 -- ---------------------------------------------------------------- the context, as the person
 

@@ -9,6 +9,8 @@ export const SUGGEST_MESSAGES = {
   stale: "This suggestion is out of date. Press Suggest techs again.",
   decided: "This suggestion was already decided.",
   office: "Only an admin or office staff can change the schedule.",
+  noApprove: "You can't approve AI suggestions. Ask an admin to turn it on for you.", // slice 5.1, waiting for the overseer's OK
+  noSchedule: "You can't change the schedule. Ask an admin to turn it on for you.", // slice 5.1, waiting for the overseer's OK
   person: "A person has to do this.",
   broken: "AI help isn't working right now. Try again later.",
   signIn: "Sign in to your business first.",

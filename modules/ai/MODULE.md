@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
-**Last verified against code:** void invoices left out of money totals, on `ai/void-invoices` (2026-12-19)
+**Last verified against code:** slice 5.1, approve and skip ask `ai_approve`, on `ai/slice-5-1` (2026-12-19)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -54,7 +54,7 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | `ai_save_suggestions(client_id, user_id, status, model, input_tokens, output_tokens, picks, service_dropped, service_reasons)` | → `agent_log_id`, `saved`, `dropped` (the service's drops plus its own); service_role only; `picks` [{`job_id`, `user_id`, `work_on`, `start_time`, `reason`}]; the last two optional (migration `20261217210100_ai_suggest_service.sql`, ai 0.3.1) | the AI service |
 | The service: `POST /suggest` (`service/hbs_ai/suggest.py`) | header `Authorization: Bearer <the person's token>`, no body → `{status, message, agent_log_id, saved, dropped, open_jobs, no_one_free}`; message: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 10 work days." | the Suggest techs panel |
 | `SuggestTechs` (`ui/SuggestTechs.tsx`) | React panel, prop `onChanged` | scheduling's Schedule list (requested, mail 2026-12-17) |
-| `ai_approve_suggestion(id)` → `status`, `message`; `ai_skip_suggestion(id)`; `ai_approve_all(agent_log_id)` → `scheduled`, `stale` | a person, office or admin | the Schedule screen (slice q) |
+| `ai_approve_suggestion(id)` → `status`, `message`; `ai_skip_suggestion(id)`; `ai_approve_all(agent_log_id)` → `scheduled`, `stale` | a person with `ai_approve` (approve and approve all: also scheduling's `scheduling_caller_can_change()`) | the Schedule screen (slice q) |
 | `ai_suggestion_v1` | `id`, `agent_log_id`, `job_id`, `job_number`, `job_type_name`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `reason`, `status`, `decided_by`, `decided_by_name`, `decided_at`, `created_at` (security invoker; office and admin) | the Schedule screen (slice q) |
 | `ai_question_v1` | `id`, `user_id`, `person_name`, `question`, `status`, `answer`, `reason`, `sql`, `row_count`, `cost_cents`, `month`, `created_at` (security invoker: own rows; office and admin all of the shop) | the Ask page history (slice o) |
 
@@ -81,7 +81,8 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | Data is data: the model has no tools, writes one query before it sees any data; its answer is shown, never run | the service | `test_ask.py` (the planted note) |
 | The key stays ours: from the service's environment only; scrubbed from every answer, query and reason before they are shown or logged | `settings.py`, `ask.py` | `test_ask.py` (a made-up key never leaks) |
 | Picks are always allowed: the service keeps only a job it showed, a day in that job's list and a person listed by `scheduling_who_can_do` for that job and day, a real HH:MM time inside the work day with the job's expected minutes, no overlap with a booked timed job or another pick, each job once, a reason (one line, at most 200 characters, keys scrubbed); every other pick dropped and counted in the log | `suggest.py` (`Plan.keep`), then `ai_save_suggestions` again | `test_suggest.py` (fake model: an uncertified person, Other Shop's person, a cancelled job, a made-up id, bad times, a model obeying "give everything to Tom") |
-| Suggest techs, office only: "Only an admin or office staff can change the schedule." (scheduling's words); an agent's token: "A person has to do this." | `ai_require_scheduler` (context, approve, skip, approve all) | `ai_suggest.sql` |
+| Suggest techs, office only: "Only an admin or office staff can change the schedule." (scheduling's words); an agent's token: "A person has to do this." | `ai_require_scheduler` (pressing: `ai_suggest_context`) | `ai_suggest.sql` |
+| Approve and skip ask `foundation_caller_can('ai_approve')` (slice 5.1; admin always, else the person's switch, the shop's default for the role, the built-in default: office on, tech off). Off for an office person: "You can't approve AI suggestions. Ask an admin to turn it on for you."; anyone else: "Only an admin or office staff can change the schedule.". Approve and Approve all book the job, so they also ask scheduling's `scheduling_caller_can_change()` first (an office person without it: "You can't change the schedule. Ask an admin to turn it on for you."; anyone else scheduling's words), so the suggestion stays Suggested instead of going out of date. Pressing and reading suggestions stay admin and office | `ai_require_approver` | `ai_approve_permission.sql` (26, both ways) |
 | Only allowed picks are saved: the job is open and not on the schedule, the person an active member, one of the next 10 work days (Mon-Fri, after today), 08:00-17:00 with the job type's usual minutes, no overlap with the person's timed jobs or another pick of the press, a reason, each job once; the rest dropped and counted in the log | `ai_save_suggestions`, `ai_pick_problem` (certifications: the service keeps only `scheduling_who_can_do` people; approval re-checks) | `ai_suggest.sql` (13 kinds of bad pick) |
 | A person approves; approving re-checks and schedules only through `scheduling_assign` (every scheduling rule); out of date (job scheduled or cancelled, a clashing timed job, a certification gone): marked stale, "This suggestion is out of date. Press Suggest techs again.", nothing scheduled | `ai_approve_suggestion`, `ai_approve_all` (each on its own), `ai_decide_one` | `ai_suggest.sql` |
 | Decided once, by a named person, never deleted: "This suggestion was already decided."; direct changes: "Use Suggest techs to change suggestions." | `ai_suggestions_rules` trigger, check `ai_suggestions_decided`; no write rights for app users | `ai_suggest.sql` |
@@ -114,6 +115,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Known limits
 
+- Slice 5.1: a tech switched on for `ai_approve` can skip by the database but has no screen for it (the panel is on the office's Schedule, and reading suggestions stays admin and office, as the SPEC says). Approving also needs the schedule permission, which scheduling switches over in its own step.
 - Words not in the SPEC, approved by Derek 2026-12-12 (docs/DECISIONS.md): setup step title "Ask"
   and its route `/m/ai`; the setup-list line "Your shop has no AI allowance yet."; reusing
   foundation's "Add-ons are turned on by HorseBenchSuite. Ask us to add it." for app writes to
@@ -138,6 +140,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-19: slice 5.1: approve, skip and approve all ask `foundation_caller_can('ai_approve')` (`ai_require_approver`, migration `20261219190100_ai_approve_permission.sql`), version 0.4.0; the panel knows the two new refusal sentences; test `ai_approve_permission.sql` (26)
 - 2026-12-19: money totals in Ask count approved invoices only (click-through pass 3: the invoice total counted void invoice 2327, $248.60): fake query, the model's query rules, the catalog's words for money_invoice_v1 (migration `20261219090100_ai_approved_invoices_only.sql`); test `test_void_invoices.py` (5)
 - 2026-12-18: Phase 4 fix batch: X5 speed limit (10 a minute per person) and the allowance hold (`service/hbs_ai/budget.py`; no more going past the cap with many at once), X6 money in answers as dollars (`money_as_dollars`); tests `test_phase4_fixes.py` (12) and `db/tests/ai_suggest_refusals.sql` (33: T5 AI off, T6 another business, T7 the job cancelled, T11 seed rows in both shops)
 - 2026-12-01: folder created, nothing built yet
