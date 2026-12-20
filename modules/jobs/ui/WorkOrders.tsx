@@ -31,7 +31,7 @@ import {
   type Names,
   type WorkOrderRow,
 } from "./data";
-import { Note, NotReady } from "./parts";
+import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
 
@@ -237,15 +237,7 @@ function WorkOrderView({ data, reload }: { data: PageData; reload: () => void })
 
   const details = (
     <div className="flex flex-col gap-4">
-      {warnings.length ? (
-        <div role="status" data-testid="work-order-warnings" className="flex flex-col gap-1 rounded-control bg-warning-bg p-4 text-body text-warning-text">
-          {warnings.map((m) => (
-            <p key={m} className="m-0">
-              {m}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      <WarningBox warnings={warnings} testId="work-order-warnings" />
       <p data-testid="work-order-notes" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {w.notes ?? "No notes."}
       </p>

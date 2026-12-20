@@ -11,7 +11,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, useOffline, type OfflineJob } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { dateWords, db, loadNames, must, saveError, useBusiness, useMyId } from "./data";
-import { Note } from "./parts";
+import { Note, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { TabletPartsTab } from "./TabletParts";
 import {
@@ -376,8 +376,11 @@ function TabletJobView({ job }: { job: OfflineJob }) {
   const machine = p.machine as { name?: string; serial?: string } | null;
   const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
+  // Slice 5.2: the packet's certification warnings (shell's packet type doesn't name the key yet).
+  const warnings = ((p as { warnings?: unknown }).warnings as string[] | undefined) ?? [];
   const details = (
     <div className="flex flex-col gap-4">
+      <WarningBox warnings={warnings} testId="tablet-warnings" />
       <p data-testid="tablet-description" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {p.description}
       </p>

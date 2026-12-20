@@ -1007,14 +1007,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
+                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2985,6 +2985,9 @@ isOneToOne: false
 "jobs_cancel_work_order":
 { Args: { "work_order_id": string }; Returns: undefined
                            },
+"jobs_cert_warning":
+{ Args: { "job_id": string,"on_day": string,"person_name": string }; Returns: string
+                           },
 "jobs_check_in":
 { Args: { "checkin": Json }; Returns: Json
                            },
@@ -3026,6 +3029,7 @@ isOneToOne: false
 "done_by": string | null,
 "done_note": string | null,
 "done_on": string | null,
+"done_warnings": (string)[],
 "due_on": string | null,
 "equipment_id": string | null,
 "id": string,

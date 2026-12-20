@@ -41,7 +41,7 @@ import {
   type WorkOrderRow,
 } from "./data";
 import { FieldWorkTab } from "./FieldWork";
-import { Note, NotReady } from "./parts";
+import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
 import { WorkOrdersTab } from "./WorkOrders";
@@ -184,6 +184,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
           {job.done_note ? ` ${job.done_note}` : ""}
         </Note>
       ) : null}
+      {job.status === "done" ? <WarningBox warnings={job.done_warnings ?? []} testId="job-done-warnings" /> : null}
       {job.status === "cancelled" ? (
         <Note testId="job-cancelled">Cancelled.{job.cancel_reason ? ` Reason: ${job.cancel_reason}` : ""}</Note>
       ) : null}
