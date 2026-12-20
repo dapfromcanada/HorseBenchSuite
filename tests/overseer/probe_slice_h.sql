@@ -91,10 +91,14 @@ insert into pj select 'c', pg_temp.new_job();
 insert into pj select 'd', pg_temp.new_job();
 insert into pj select 'e', pg_temp.new_job();
 
-select pg_temp.expect_refused('4a: refusal names Hydraulics repair and Lockout/tagout',
-  $q$do $d$ begin perform public.scheduling_assign((select id from pj where k='a'), 'd1000000-0000-4000-8000-000000000008', (select today+2 from ids)); exception when others then if sqlerrm like '%Jordan Price%Hydraulics repair%Lockout/tagout%' then raise exception 'ok: %', sqlerrm; else raise notice 'WRONG WORDS: %', sqlerrm; end if; end $d$$q$);
-select pg_temp.expect_refused('4b: Tom today+10 refused naming the expiry',
-  $q$do $d$ begin perform public.scheduling_assign((select id from pj where k='a'), 'd1000000-0000-4000-8000-000000000005', (select today+10 from ids)); exception when others then if sqlerrm like '%Tom Kowalczyk%Lockout/tagout expired on%' then raise exception 'ok: %', sqlerrm; else raise notice 'WRONG WORDS: %', sqlerrm; end if; end $d$$q$);
+-- Since slice 5.2 (certifications warn, never block: Derek 2026-12-19, slice 5.2 approved 2026-12-20)
+-- 4a and 4b save, and the live check names each problem.
+select public.scheduling_assign((select id from pj where k='a'), 'd1000000-0000-4000-8000-000000000008', (select today+2 from ids));
+select pg_temp.expect_rows('4a: Jordan saved; the check names Hydraulics repair and Lockout/tagout',
+  $q$select count(distinct kind_name) from public.scheduling_check_assignment((select id from pj where k='a'), (select today+2 from ids)) where person_name='Jordan Price' and kind_name in ('Hydraulics repair','Lockout/tagout')$q$, 2);
+select public.scheduling_assign((select id from pj where k='a'), 'd1000000-0000-4000-8000-000000000005', (select today+10 from ids));
+select pg_temp.expect_rows('4b: Tom today+10 saved; the check names the expired Lockout/tagout',
+  $q$select count(*) from public.scheduling_check_assignment((select id from pj where k='a'), (select today+10 from ids)) where person_name='Tom Kowalczyk' and kind_name='Lockout/tagout' and problem='expired'$q$, 1);
 select public.scheduling_assign((select id from pj where k='a'), 'd1000000-0000-4000-8000-000000000005', (select today+7 from ids));
 select pg_temp.expect_text('Tom today+7 (last valid day) allowed, job scheduled', $q$select (select status from public.jobs where id=(select id from pj where k='a')) || ':' || (select work_on - (select today from ids) from public.assignments where job_id=(select id from pj where k='a'))$q$, 'scheduled:7');
 select pg_temp.expect_refused('Past day refused', $q$select public.scheduling_assign((select id from pj where k='b'), 'd1000000-0000-4000-8000-000000000005', (select today-1 from ids))$q$);
