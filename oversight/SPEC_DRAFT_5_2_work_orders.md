@@ -1,6 +1,6 @@
 # Slice 5.2 spec draft: work orders, crews, certifications that warn
 
-Draft for Derek, written by the overseer on 2026-12-20 from the approved Phase 5 proposal
+**Approved by Derek 2026-12-20 ("Approve 5.2").** Written by the overseer on 2026-12-20 from the approved Phase 5 proposal
 (`oversight/PHASE5_PROPOSAL_2026-12-19.md`, slice 5.2). Nothing here is built yet. When Derek
 approves it, it goes into the jobs, scheduling, people, shell and ai SPECs with a dated line.
 
@@ -24,6 +24,7 @@ approves it, it goes into the jobs, scheduling, people, shell and ai SPECs with 
 | Table | Owner | Columns |
 | --- | --- | --- |
 | `work_orders` | jobs | `id`, `client_id`, `job_id`, `number` within the job (1, 2, 3...), `title`, `status` (`open`, `scheduled`, `done`, `cancelled`), `work_on` date, `start_time`, `expected_minutes`, `notes`, `created_by`, `created_at`. Client data, protected, audited |
+| `jobs_settings` | jobs | `client_id` (one row; no row = defaults), `work_orders_on` (default on; only an admin changes it) |
 | `work_order_certifications` | jobs | `work_order_id`, `kind_id` → people's `certification_kinds`; unique pair |
 | `work_order_people` | scheduling | `work_order_id`, `user_id`, `role` (`supervisor` or `crew`), `assigned_by`, `assigned_at`; one supervisor at most per work order; a person once per work order |
 
