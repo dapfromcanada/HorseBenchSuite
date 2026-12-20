@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.7.2 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-2`, from main 1503a8a (2026-12-20)
+**Version:** 0.7.3 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-2`, from main 1503a8a, with scheduling's 4b432cc and shell's 0fe33df (2026-12-20)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -77,9 +77,10 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `work_order_v1` | One row per work order: `id`, `job_id`, `job_number`, `number`, `title`, `status`, `work_on`, `start_time`, `expected_minutes` (work order 1: its job's assignment's while it has one, else its own), `notes`, `required_kind_ids` uuid[], `job_type_id`, `customer_id`, `site_id`, `created_at` | scheduling, ai (slice 5.2); the Work order screens |
 | `jobs_save_work_order(work_order_id, job_id, title, work_on, start_time, expected_minutes, notes, kind_ids)` | a work order and its whole certification list, all or nothing (kind_ids null = leave as is; a new one starts with its job type's) | the Work order form |
 | `jobs_mark_work_order_done(work_order_id)`, `jobs_cancel_work_order(work_order_id)` | open or scheduled → done; open → cancelled. Never the job's last unfinished one (the job's Mark done or Cancel job does that) | the Work order page |
+| `jobs_work_order_status_follow(work_order_id)` | work order 2 and up: open → scheduled with a day and a supervisor, back to open when either goes; nothing for work order 1 (follows its job), done or cancelled. Our side only; jobs' trigger calls it when the day changes | scheduling's trigger on `work_order_people` (requested 2026-12-20) |
 | `jobs_work_orders_on()`, `jobs_set_work_orders_on(is_on)` | the business's "Work orders" setting (no row = on); setting it: admin only | the Job page; shell's Settings (slice 5.2 step 5) |
 
-Module row `jobs` (core); `module_versions` jobs `0.7.2` (slice 5.2 check-in warns too, migration `20261220123000_jobs_checkin_cert_warning.sql`; 0.7.1 slice 5.2 certifications warn, migration `20261220120000_jobs_cert_warnings.sql`; 0.7.0 slice 5.2 work orders, migration `20261220101500_jobs_work_orders.sql`; after 0.6.0, slice 5.1 permissions; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.7.3` (slice 5.2 work order status, migration `20261220150000_jobs_work_order_status.sql`; 0.7.2 slice 5.2 check-in warns too, migration `20261220123000_jobs_checkin_cert_warning.sql`; 0.7.1 slice 5.2 certifications warn, migration `20261220120000_jobs_cert_warnings.sql`; 0.7.0 slice 5.2 work orders, migration `20261220101500_jobs_work_orders.sql`; after 0.6.0, slice 5.1 permissions; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -206,7 +207,9 @@ find that work order." `WorkOrders.tsx`.
 - Work orders until scheduling's step 2: work order 1 is the job's assignment (its day, start time
   and expected time, supervisor and warnings come from it); other work orders have no people, and
   nobody has a crew yet (scheduling's `work_order_people`). The job's status moves work order 1
-  (scheduled, open) and all unfinished ones (done, cancelled).
+  (scheduled, open) and all unfinished ones (done, cancelled). Work order 2 and up is scheduled with a
+  day and a supervisor, open without; until scheduling's trigger calls `jobs_work_order_status_follow`,
+  only a day change moves it (a supervisor change waits for the next day change).
 
 ## Changes
 
@@ -241,3 +244,4 @@ find that work order." `WorkOrders.tsx`.
 - 2026-12-20: Phase 5 slice 5.2 step 1 (Derek approved): work orders. Tables `work_orders`, `work_order_certifications`, `jobs_settings` (client data, protected, audited); every job gets work order 1 (titled after its type, its status, its type's certifications); the data move `jobs_move_to_work_orders()` (assignment's day copied); a job keeps at least one; numbers and status only from the database; the done rule (a job is marked done only when at most one work order is unfinished; Mark done finishes it); cancelling a job cancels its unfinished ones; 'jobs' to add or change; the setting (on by default, admin only); `work_order_v1`; `jobs_save_work_order`, `jobs_mark_work_order_done`, `jobs_cancel_work_order`; the Job page's Work orders tab, the Work order page and form; tests `work_orders.sql` (79), `work_orders.test.ts`, `jobs-work-orders.spec.ts`; version 0.7.0
 - 2026-12-20: slice 5.2, certifications warn, never block (Derek 2026-12-19; overseer's cert-warn mail): `jobs_mark_scheduled`, `jobs_check_out` and `jobs_mark_done` no longer refuse a certification problem; still refused: nobody assigned, a turned-off person, and everything else as before. Check-out puts the warning in the packet (`warnings`), Mark done saves it in the new `jobs.done_warnings`; the tablet and the done Job page show it in a yellow box (`WarningBox` in parts.tsx). `jobs_check_in` unchanged. Migration `20261220120000_jobs_cert_warnings.sql`, 0.7.1; tests `cert_warnings.sql` (new), `marks.sql`, `checkout.sql` changed, `jobs-cert-warnings.spec.ts` (new).
 - 2026-12-20: slice 5.2, check-in warns too (overseer's checkin mail): a certification problem on the done day no longer makes a check-in needs review; it's kept in the new `job_checkins.warnings` and, when applied, in `jobs.done_warnings`; the answer has `warnings` only when there is one. Field work tab shows it. Migration `20261220123000_jobs_checkin_cert_warning.sql`, 0.7.2; tests `checkin_warnings.sql` (new), `checkin.sql` (job d) changed.
+- 2026-12-20: slice 5.2 fix (overseer's wo-status mail): work order 2 and up is scheduled when it has a day and a supervisor, open again when either goes (work order 1 still follows its job; done and cancelled never move). New `jobs_work_order_status_follow` (our side; scheduling's `work_order_people` trigger calls it) and trigger `jobs_status_follows_day`. Migration `20261220150000_jobs_work_order_status.sql`, 0.7.3; tests `work_order_status.sql` (new), `setup.sql` version line.

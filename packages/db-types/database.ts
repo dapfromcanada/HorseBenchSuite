@@ -3252,6 +3252,9 @@ isOneToOne: false
               "done": boolean,"missing": (string)[]
             }[]
                            },
+"jobs_work_order_status_follow":
+{ Args: { "work_order_id": string }; Returns: undefined
+                           },
 "jobs_work_order_status_for":
 { Args: { "job_status": string }; Returns: string
                            },
