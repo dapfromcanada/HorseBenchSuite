@@ -53,7 +53,8 @@ The 365 seed jobs, the invoice numbers and every known-answer number stay the sa
 
 ## Screens
 
-- **Job page:** with the shop's "Work orders" setting **off** (the default for existing shops),
+- **Setup wizard (Derek, 2026-12-20):** a new shop answers a few plain questions while setting up, one per feature that can be off. 5.2 adds the first: "How do you plan your jobs?" with two answers, "One person per job" (work orders stay hidden) or "Work orders with crews". The answer can be changed later in Settings. Later slices add their own question (time tracking, quotes required, and so on). It joins the Setup list every module already uses (`foundation_register_setup_step`), and foundation keeps the answers.
+- **Job page:** with work orders **off**,
   the page looks exactly as today, and no screenshot changes. With it **on**, a "Work orders" list
   appears: number, title, day, supervisor, crew count, status and warnings. There's an "Add work
   order" button (needs 'jobs').
@@ -93,7 +94,7 @@ holder, so it shows the warning. The known-answer test adds one step for each.
 | # | Point | Suggested |
 | --- | --- | --- |
 | 1 | Does the supervisor count as holding a certification? | Yes, everyone assigned counts. The supervisor just doesn't *need* any |
-| 2 | "Work orders" setting for existing shops | Off by default, so nothing changes on screen; the fake shop turns it on |
+| 2 | "Work orders" setting | Chosen in the setup wizard (Derek, 2026-12-20). Grand River (fake shop) answers "Work orders with crews"; Other Shop answers "One person per job", so both ways stay tested |
 | 3 | A crew member's own day | Same day as the work order for now; per-person days later |
 | 4 | Several days for one work order | Later; for now one day per work order (split it into two work orders) |
 | 5 | Can a tech see other work orders on the same job? | Names and status only, as in the proposal |
