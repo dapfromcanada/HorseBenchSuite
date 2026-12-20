@@ -1,24 +1,28 @@
 # MODULE: scheduling
 
-**Version:** 0.4.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.5.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
-schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule ·
-**Last verified against code:** scheduling/slice-5-1, 2026-12-19 (see the commit)
-**Owner of:** `assignments` · **Depends on:** foundation, people, jobs, customers
+schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule. Slice 5.2:
+crews per work order, and certifications warn, never block ·
+**Last verified against code:** scheduling/slice-5-2, 2026-12-20 (see the commit)
+**Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 
 ## What it does, in one sentence
 
-The office assigns a job to one person on a day; the database refuses it, naming every problem,
-unless that person is active and holds every certification the job type needs, valid on that day.
+The office puts people on work orders (one supervisor, a crew; work order 1 is the job's
+assignment to one person on a day); the database refuses another business, a turned-off person,
+a past day or a job out on a tablet, and warns, naming every problem, when nobody on it holds a
+certification the work order needs, valid on that day.
 
 ## Tables it owns
 
 | Table | What one row is | Key columns |
 | --- | --- | --- |
+| `work_order_people` | One person on one work order (client data, `foundation_protect_table`, audited) | `work_order_id` → jobs' `work_orders` (on delete cascade); `user_id` → `users`; `role` supervisor or crew; one supervisor at most (partial unique index); a person once per work order; `assigned_by`, `assigned_at`. Work order 1's supervisor follows `assignments` (trigger `scheduling_work_order_one`) |
 | `assignments` | One job given to one person on one day (client data, `foundation_protect_table`, audited) | `job_id` unique (one per job) → `jobs`; `user_id` → `users`; `work_on` date; `start_time` time (null ok); `expected_minutes` ≥ 0 (null = not given, never a guess); `assigned_by` (null = our side) |
 
 ## What it reads from other modules
@@ -34,6 +38,7 @@ unless that person is active and holds every certification the job type needs, v
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
 | `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
+| `work_orders` (row lock and read, inside scheduling's security definer functions), `work_order_certifications`, `work_order_v1`, `jobs_work_orders_on()` | jobs | slice 5.2: which work order, its day, what it needs; the Schedule list shows work orders when the setting is on |
 | `SuggestTechs` (`@modules/ai/ui/SuggestTechs`, a screen piece, not the database) | ai | the "Suggest techs" panel under the Schedule list's search row (office view); its approvals go through `scheduling_assign` as the person. Needs ai/suggest-q merged first |
 
 ## What it offers other modules
@@ -48,13 +53,17 @@ unless that person is active and holds every certification the job type needs, v
 | `scheduling_recall(job_id, reason)` | admin / office; job `checked_out`; reason required; then `jobs_mark_recalled` (job back to scheduled, same person and day) | `RecallDialog` (on jobs' Job page) |
 | `scheduling_out_sentence(job_id)` | "This job is out on <name>'s tablet. Recall it first." or null | the three writers (internal helper) |
 | `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason` | Schedule form |
+| `scheduling_work_order_v1`, `scheduling_work_order_people_v1` (0.5.0) | per work order: jobs' `work_order_v1` columns, then `job_status`, `job_type_id`, `job_type_name`, `customer_id`, `site_id`, `supervisor_id`, `supervisor_name`, `crew_ids`, `crew_names`, `warnings` text[] (each "Warning: ..."), `checked_out`, `checked_out_by`, `checked_out_by_name`; people: `work_order_id`, `user_id`, `person_name`, `role`, `assigned_by`, `assigned_at` | Schedule list and form; jobs, ai, the tablet (docs/DEPENDENCIES.md) |
+| `scheduling_set_supervisor(work_order_id, user_id)`, `scheduling_add_crew(work_order_id, user_id)`, `scheduling_remove_person(work_order_id, user_id)` → warnings text[] | 'schedule'; work order 1's supervisor moves the assignment (same day) or takes the job off the schedule | jobs' Work order page |
+| `scheduling_work_order_warnings(work_order_id)` | → text[]: the check across everyone on it | the view |
 | `scheduling_setup_status()` | (`done` true, `missing` `{}`); no row with nobody signed in. No setup step registered | — |
 
 ## Rules it enforces
 
 | Rule | Where (constraint, function, screen) | Test |
 | --- | --- | --- |
-| Certified on the work day, every problem named (missing grouped "missing A and B"; expired, not yet valid, archived each named) | `scheduling_assign` via `scheduling_cert_sentence`; form shows the refusal | `certs.sql` |
+| Certifications warn, never block (slice 5.2): per work order on its day, across everyone on it (the supervisor counts as a holder, needs none). One person: today's sentence with "Warning: " in front ("Warning: Jordan Price can't do this job on Dec 22, 2026: missing Hydraulics repair and Lockout/tagout."); several: "Warning: Nobody on this work order holds Hydraulics repair on Dec 22, 2026."; someone turned off later: "Warning: Jordan Price isn't an active member of this business." | `scheduling_work_order_warnings` (view `warnings`; the writers return it); `scheduling_assign` saves; the form shows the warnings in a yellow box | `certs.sql`, `work_orders.sql` |
+| Who is on a work order: one supervisor at most, a person once ("Tom Kowalczyk is already on this work order."), "This person isn't on this work order." when taking off someone who isn't; refused as the other writers: 'schedule', a person, this business, an active person, not a past day, not done or cancelled, not out on a tablet; app users never write the table ("Use Schedule to change the schedule.") | `scheduling_set_supervisor`, `_add_crew`, `_remove_person`; trigger `scheduling_rules`; unique indexes | `work_orders.sql` |
 | Active member of this business; another business's person never named | `scheduling_assign` | `certs.sql`, `rules.sql` |
 | Only open or scheduled jobs | `scheduling_assign` | `rules.sql` |
 | No past days, against `foundation_client_today()` (never `current_date`) | `scheduling_assign`; form `min` and check | `certs.sql` (time zone far from UTC), `rules.sql` |
@@ -72,8 +81,8 @@ unless that person is active and holds every certification the job type needs, v
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
-| Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
+| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). With work orders on (jobs' setting, the default): one row per work order with a day and someone on it (`scheduling_work_order_v1`): "Work order 1: Hydraulic pump rebuild" under the job, the supervisor and "Crew: ...", amber "Warning" badge and the warning sentences, "Warnings only" filter; person and My schedule match the supervisor or the crew. Off: as before. Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
+| Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). Saved with warnings: a yellow box, "Saved." and the warnings, "Back to job". A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
 | Recall dialog (jobs' Job page renders it behind its "Recall" button): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
 Routes (`index.tsx`, `SchedulingRoutes` under `/m/scheduling/*`): `/m/scheduling`,
@@ -134,3 +143,11 @@ migration's).
   switches set, same people, same answers. The screens' `useMe().canChange` asks the same
   permission (role default until it answers). Test `permissions.sql`: a tech with it on is allowed,
   an office person with it off is refused and nothing changes, the shop default, back to default
+- 2026-12-20: slice 5.2 step 2, 0.5.0: table `work_order_people` (supervisor and crew per
+  work order; the seed's and today's assignments become work order 1's supervisors, and a trigger keeps
+  it so); the certification check per work order across everyone on it warns, never blocks
+  (`scheduling_work_order_warnings`); `scheduling_assign` saves with a warning; writers
+  `scheduling_set_supervisor`, `_add_crew`, `_remove_person`; views `scheduling_work_order_v1`,
+  `scheduling_work_order_people_v1`; Schedule list shows work orders when the setting is on; the form
+  shows warnings after a save. Test `work_orders.sql`; `certs.sql` and `rules.sql` expect warnings
+  instead of refusals (Derek approved warn-not-block)

@@ -9,12 +9,36 @@ import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { SuggestTechs } from "@modules/ai/ui/SuggestTechs";
-import { ASSIGNMENT_COLUMNS, ASSIGNMENT_VIEW, db, loadPlaceNames, must, shopToday, useLoad, useMe, type AssignmentRow } from "./data";
+import {
+  ASSIGNMENT_COLUMNS,
+  ASSIGNMENT_VIEW,
+  db,
+  loadPlaceNames,
+  must,
+  shopToday,
+  useLoad,
+  useMe,
+  WORK_ORDER_COLUMNS,
+  WORK_ORDER_VIEW,
+  workOrdersOn,
+  type AssignmentRow,
+  type WorkOrderScheduleRow,
+} from "./data";
 import { schedulingPaths } from "./paths";
 import { addDays, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords } from "./rules";
 
-type Row = AssignmentRow & { customer: string; site: string };
-type Data = { today: string; rows: Row[] };
+/**
+ * One line on the schedule: a job's assignment (work orders off) or a work order (on, slice 5.2).
+ * people: everyone on it (the assigned person; or the supervisor and the crew).
+ */
+type Row = AssignmentRow & {
+  key: string;
+  customer: string;
+  site: string;
+  people: string[];
+  workOrder: { number: number; title: string; crew: string[] } | null;
+};
+type Data = { today: string; rows: Row[]; workOrders: boolean };
 
 /**
  * Schedule (SPEC "Screens": List page). Rows by day, today first; each row: day, time, person, job
@@ -35,17 +59,54 @@ export function ScheduleList() {
   const title = mine ? "My schedule" : "Schedule";
 
   const load = useCallback(async (): Promise<Data> => {
-    const [today, a, places] = await Promise.all([
-      shopToday(),
-      db().from(ASSIGNMENT_VIEW).select(ASSIGNMENT_COLUMNS).in("job_status", ["open", "scheduled", "checked_out", "done"]),
-      loadPlaceNames(),
-    ]);
+    const [today, on, places] = await Promise.all([shopToday(), workOrdersOn(), loadPlaceNames()]);
+    if (on) {
+      // Work orders on: one line per work order with a day and someone on it; warnings, never a refusal.
+      const w = await db()
+        .from(WORK_ORDER_VIEW)
+        .select(WORK_ORDER_COLUMNS)
+        .in("status", ["open", "scheduled", "done"])
+        .not("work_on", "is", null);
+      const rows = ((must(w) ?? []) as WorkOrderScheduleRow[])
+        .filter((r) => r.supervisor_id !== null || r.crew_ids.length > 0)
+        .map(
+          (r): Row => ({
+            key: r.work_order_id,
+            job_id: r.job_id,
+            user_id: r.supervisor_id ?? "",
+            person_name: r.supervisor_name ?? "",
+            work_on: r.work_on ?? "",
+            start_time: r.start_time,
+            expected_minutes: null,
+            problems: r.warnings,
+            job_number: r.job_number,
+            job_status: r.job_status,
+            job_type_id: "",
+            job_type_name: r.job_type_name,
+            usual_labour_minutes: null,
+            customer_id: r.customer_id,
+            site_id: r.site_id,
+            checked_out: r.checked_out,
+            checked_out_by: null,
+            checked_out_by_name: null,
+            customer: places.customers.get(r.customer_id) ?? "",
+            site: places.sites.get(r.site_id) ?? "",
+            people: [...(r.supervisor_id ? [r.supervisor_id] : []), ...r.crew_ids],
+            workOrder: { number: r.number, title: r.title, crew: r.crew_names.filter(Boolean) },
+          }),
+        );
+      return { today, rows, workOrders: true };
+    }
+    const a = await db().from(ASSIGNMENT_VIEW).select(ASSIGNMENT_COLUMNS).in("job_status", ["open", "scheduled", "checked_out", "done"]);
     const rows = ((must(a) ?? []) as AssignmentRow[]).map((r) => ({
       ...r,
+      key: r.job_id,
       customer: places.customers.get(r.customer_id) ?? "",
       site: places.sites.get(r.site_id) ?? "",
+      people: [r.user_id],
+      workOrder: null,
     }));
-    return { today, rows };
+    return { today, rows, workOrders: false };
   }, []);
   const { state, reload, refresh } = useLoad(load, "SCHEDULE-LIST", title, "We couldn't find the schedule.");
 
@@ -58,17 +119,19 @@ export function ScheduleList() {
     if (state.status !== "ready") return null;
     const start = from || state.data.today;
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const who = mine ? (me.userId ?? "-") : person;
     const rows = filterRows(state.data.rows, {
-      userId: mine ? (me.userId ?? "-") : person,
+      userId: "",
       from: start,
       to: addDays(start, 6),
       problemsOnly,
     }).filter((r) => {
+      if (who && !r.people.includes(who)) return false;
       const text = [String(r.job_number), r.customer, r.site, r.person_name ?? ""].join("\n").toLowerCase();
       return words.every((w) => text.includes(w));
     });
     const people = new Map<string, string>();
-    for (const r of state.data.rows) people.set(r.user_id, r.person_name ?? "");
+    for (const r of state.data.rows) if (r.user_id) people.set(r.user_id, r.person_name ?? "");
     return { start, groups: groupByDay(rows), count: rows.length, people: [...people].sort((a, b) => a[1].localeCompare(b[1])) };
   }, [state, from, search, person, problemsOnly, mine, me.userId]);
 
@@ -85,23 +148,48 @@ export function ScheduleList() {
     );
   }
 
+  const workOrders = state.data.workOrders;
   const badges = (r: Row) => {
     const s = STATUS_BADGE[r.job_status] ?? { tone: "danger" as const, label: r.job_status };
     return (
       <span className="flex flex-wrap gap-2">
         <StatusBadge tone={s.tone} label={s.label} testId={r.job_status === "checked_out" ? "schedule-out" : undefined} />
-        {r.problems.length ? <StatusBadge tone="danger" label="Problem" testId="schedule-problem" /> : null}
+        {r.problems.length ? (
+          workOrders ? (
+            <StatusBadge tone="todo" label="Warning" testId="schedule-warning" />
+          ) : (
+            <StatusBadge tone="danger" label="Problem" testId="schedule-problem" />
+          )
+        ) : null}
       </span>
     );
   };
   const link = (r: Row) => (
-    <Link to={schedulingPaths.job(r.job_id)} className="text-text underline underline-offset-4">
-      Job {r.job_number}
-    </Link>
+    <>
+      <Link to={schedulingPaths.job(r.job_id)} className="text-text underline underline-offset-4">
+        Job {r.job_number}
+      </Link>
+      {r.workOrder ? (
+        <span data-testid="schedule-work-order" className="block text-note text-text-muted">
+          Work order {r.workOrder.number}: {r.workOrder.title}
+        </span>
+      ) : null}
+    </>
   );
   const problemNote = (r: Row) =>
     r.problems.length ? (
-      <span className="block text-note text-danger-text">{r.problems.map(problemSentence).join(" ")}</span>
+      workOrders ? (
+        // Already full sentences, each starting "Warning: ".
+        <span data-testid="schedule-warning-text" className="block text-note text-warning-text">
+          {r.problems.join(" ")}
+        </span>
+      ) : (
+        <span className="block text-note text-danger-text">{r.problems.map(problemSentence).join(" ")}</span>
+      )
+    ) : null;
+  const crewNote = (r: Row) =>
+    r.workOrder && r.workOrder.crew.length ? (
+      <span className="block text-note text-text-muted">Crew: {r.workOrder.crew.join(", ")}</span>
     ) : null;
 
   const searchLabel = "Search by job number, customer, site or person";
@@ -118,7 +206,12 @@ export function ScheduleList() {
         />
       )}
       <Field id="schedule-from" label="Week from" type="date" value={view.start} onChange={(e) => setFrom(e.target.value)} />
-      <CheckboxField id="schedule-problems" label="Problems only" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
+      <CheckboxField
+        id="schedule-problems"
+        label={workOrders ? "Warnings only" : "Problems only"}
+        checked={problemsOnly}
+        onChange={(e) => setProblemsOnly(e.target.checked)}
+      />
     </>
   );
 
@@ -126,7 +219,9 @@ export function ScheduleList() {
     view.count === 0 ? (
       <p data-testid="schedule-empty" className="m-0 text-body text-text-muted">
         {problemsOnly
-          ? "No problems in this week."
+          ? workOrders
+            ? "No warnings in this week."
+            : "No problems in this week."
           : mine
             ? "Nothing on your schedule this week."
             : "Nothing scheduled this week. Open a job and choose Schedule."}
@@ -160,11 +255,12 @@ export function ScheduleList() {
         <ListTable head={["Day", "Time", "Person", "Job", "Customer", "Site", "Job type", "Status"]}>
           {view.groups.flatMap((g) =>
             g.rows.map((r) => (
-              <tr key={r.job_id} data-testid="schedule-row">
+              <tr key={r.key} data-testid="schedule-row">
                 <ListCell>{dayHeading(g.day)}</ListCell>
                 <ListCell>{timeWords(r.start_time)}</ListCell>
                 <ListCell>
                   {r.person_name}
+                  {crewNote(r)}
                   {problemNote(r)}
                 </ListCell>
                 <ListCell>{link(r)}</ListCell>
@@ -182,7 +278,7 @@ export function ScheduleList() {
           {view.groups.flatMap((g) =>
             g.rows.map((r) => (
               <ListCard
-                key={r.job_id}
+                key={r.key}
                 testId="schedule-card"
                 title={link(r)}
                 badge={badges(r)}
@@ -191,6 +287,7 @@ export function ScheduleList() {
                     {[dayHeading(g.day), timeWords(r.start_time), mine ? "" : (r.person_name ?? ""), r.customer, r.job_type_name]
                       .filter(Boolean)
                       .join(" · ")}
+                    {crewNote(r)}
                     {problemNote(r)}
                   </>
                 }

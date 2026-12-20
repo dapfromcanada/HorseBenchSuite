@@ -137,6 +137,46 @@ export const ASSIGNMENT_VIEW = "scheduling_assignment_v2";
 export const ASSIGNMENT_COLUMNS =
   "job_id, user_id, person_name, work_on, start_time, expected_minutes, problems, job_number, job_status, job_type_id, job_type_name, usual_labour_minutes, customer_id, site_id, checked_out, checked_out_by, checked_out_by_name";
 
+/** One work order on the schedule (scheduling_work_order_v1, slice 5.2). */
+export type WorkOrderScheduleRow = {
+  work_order_id: string;
+  job_id: string;
+  job_number: number;
+  number: number;
+  title: string;
+  status: string;
+  work_on: string | null;
+  start_time: string | null;
+  job_status: string;
+  job_type_name: string;
+  customer_id: string;
+  site_id: string;
+  supervisor_id: string | null;
+  supervisor_name: string | null;
+  crew_ids: string[];
+  crew_names: string[];
+  warnings: string[];
+  checked_out: boolean;
+};
+export const WORK_ORDER_VIEW = "scheduling_work_order_v1";
+export const WORK_ORDER_COLUMNS =
+  "work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name, customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out";
+
+/** Is "Work orders" on for this business (jobs' setting; on by default)? */
+export async function workOrdersOn(): Promise<boolean> {
+  const r = await db().rpc("jobs_work_orders_on");
+  if (r.error) throw r.error;
+  return r.data !== false;
+}
+
+/** Work order 1's warnings for a job, after a save ('{}' = none). */
+export async function workOrderOneWarnings(jobId: string): Promise<string[]> {
+  const r = must(await db().from(WORK_ORDER_VIEW).select("warnings").eq("job_id", jobId).eq("number", 1).maybeSingle()) as {
+    warnings: string[];
+  } | null;
+  return r?.warnings ?? [];
+}
+
 export type PersonOption = { user_id: string; person_name: string; role: string; can_do: boolean; reason: string | null };
 
 /** Customer and site names, from customers' views. */

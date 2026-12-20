@@ -106,10 +106,8 @@ select throws_ok(format('select public.scheduling_cancel_job(%L, %L)', pg_temp.j
 select is(pg_temp.status('c'), 'scheduled', 'c is still scheduled');
 select lives_ok(format('select public.scheduling_recall(%L, %L)', pg_temp.j('d'), 'Customer moved the visit'), 'Tom, switch on: recalling works');
 select is(pg_temp.status('d'), 'scheduled', 'd is scheduled again');
--- The switch doesn't loosen the other rules: the certification check still blocks (Jordan has
--- none), and a past day is still refused.
-select throws_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)', pg_temp.j('e'), 'd1000000-0000-4000-8000-000000000008', pg_temp.today()),
-  '23514', null, 'Tom, switch on: the certification check still blocks');
+-- The switch doesn't loosen the other rules: a past day is still refused. (A missing
+-- certification warns, never blocks, since slice 5.2: certs.sql.)
 select throws_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)', pg_temp.j('e'), pg_temp.tom(), pg_temp.today() - 1),
   '23514', 'Choose today or a later day.', 'Tom, switch on: a past day is still refused');
 select is(pg_temp.status('e'), 'open', 'e is still open');
@@ -188,7 +186,7 @@ select lives_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)'
 select is(pg_temp.assigned('f'), pg_temp.tom()::text || ' ' || (pg_temp.today() + 1)::text, 'f moved to tomorrow');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.4.0', 'scheduling is version 0.4.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.5.0', 'scheduling is version 0.5.0');
 
 select * from finish();
 rollback;
