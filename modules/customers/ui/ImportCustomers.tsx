@@ -12,10 +12,9 @@ import { Label } from "@/components/ui/label";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { readImportFile, TEMPLATES, type ImportKind } from "./csv";
-import { db, useBusiness, useCanChange } from "./data";
+import { db, useBusiness, useCanChange, useCantChangeWords } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { MESSAGES } from "./rules";
 
 const SCREEN = "Import customers";
 
@@ -53,6 +52,7 @@ function download(kind: ImportKind) {
  */
 export function ImportCustomers() {
   const canChange = useCanChange();
+  const cantChange = useCantChangeWords();
   const business = useBusiness();
   const navigate = useNavigate();
   const { layout } = useFrame();
@@ -64,7 +64,7 @@ export function ImportCustomers() {
   if (!canChange) {
     return (
       <FormPage title={SCREEN} testId="screen-import">
-        <FormMessage>{MESSAGES.changers} Ask your admin.</FormMessage>
+        <FormMessage>{cantChange}</FormMessage>
       </FormPage>
     );
   }

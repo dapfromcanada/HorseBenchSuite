@@ -153,3 +153,16 @@ test("a job row's date: done date, else due date, never for a cancelled job", as
   assert.equal(jobWhen({ status: "cancelled", due_on: "2026-12-20", done_on: null }), "");
   assert.equal(jobWhen({ status: "scheduled", due_on: null, done_on: null }), "");
 });
+// ------------------------------------------------------------------------------------- permissions (Phase 5 slice 5.1)
+
+test("who can't change customers is told the database's words", async () => {
+  const { cantChangeWords, isDatabaseMessage, SWITCHED_OFF } = await import("../ui/rules.ts");
+  assert.equal(SWITCHED_OFF, "You can't change customers. Ask an admin to turn it on for you.");
+  assert.equal(cantChangeWords("office"), SWITCHED_OFF);
+  assert.equal(cantChangeWords("tech"), "Only an admin or office staff can change customers. Ask your admin.");
+  assert.equal(cantChangeWords(null), "Only an admin or office staff can change customers. Ask your admin.");
+  assert.ok(isDatabaseMessage(SWITCHED_OFF), "a refused save shows the switch words, not \"couldn't save\"");
+  const sql = readFileSync(new URL("../db/migrations/20261219171600_customers_permission.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes("You can''t change customers. Ask an admin to turn it on for you."), "the database says the same words");
+  assert.ok(sql.includes("foundation_caller_can('customers')"), "and asks the customers permission");
+});

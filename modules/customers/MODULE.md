@@ -1,6 +1,6 @@
 # MODULE: customers
 
-**Version:** 0.2.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/c2-person`
+**Version:** 0.3.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/slice-5-1`
 **Owner of:** `customers`, `customer_sites`, `customer_equipment` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -27,7 +27,7 @@ All client data: `foundation_protect_table`, `foundation_audit()` (every change 
 | `foundation_current_client_id()`, `foundation_protect_table`, `foundation_audit()` | foundation | the wall, audit |
 | `foundation_provinces()` | foundation | the 13 province codes (site addresses) |
 | `foundation_register_module`, `foundation_register_setup_step` | foundation | module row (core), setup step "Customers" |
-| `users` (own row, through its row rules) | foundation | who may change: `foundation_caller_is_office()` (active Admin or office, active business) |
+| `foundation_caller_can('customers')` | foundation | who may change: the person's switch, else the shop's default for their role, else Admin and office yes, tech no (Phase 5 slice 5.1). The screens ask it too, to show or hide buttons |
 | `foundation_caller_is_person()` | foundation | every change needs a person, not an agent (audit C2) |
 | Any table with a foreign key to our rows (found from the catalog) | jobs | "has jobs": refuse delete |
 | `jobs_job_v1` | jobs | open jobs per customer (`customers_open_jobs_v1`), the Jobs tabs on Customer, Site and Equipment |
@@ -62,7 +62,7 @@ functions); the screens check the same with the same words first.
 | Place fits; archived takes no new work; "Choose a customer." / "Choose a site." | `customers_check_place` | `db/tests/place.sql` |
 | "This has jobs, so it can't be deleted. Archive it instead." | delete triggers, `customers_delete` | rules.sql (a stand-in table, and a no-jobs customer the test makes, since every seeded one has jobs) |
 | "A person has to do this." (a token with the `hbs_agent` mark): every add, change, archive, delete and import (preview too) of customers, sites and equipment; reading stays allowed | `customers_require_changer()`, checked first | `db/tests/person_check.sql` |
-| "Only an admin or office staff can change customers." | every trigger and function | rules.sql, import.sql |
+| "You can't change customers. Ask an admin to turn it on for you." (an office person with "customers" switched off); a tech switched on may change | `customers_require_changer()` through `customers_caller_can_change()` = `foundation_caller_can('customers')` | `db/tests/permission.sql`, `tests/rules.test.ts` |
 | "Equipment can only move between this customer's sites." | `customers_equipment_rules` | rules.sql |
 | "A site can't move to another customer." (SPEC "Sites stay with their customer", kept by Derek 2026-12-05) | `customers_sites_rules` | rules.sql ("a site can't move to another customer") |
 | "This record belongs to another business." | foundation's wall + parent checks in the triggers, `customers_check_place` | rules.sql, place.sql, foundation's isolation.sql |
@@ -111,3 +111,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-12: `customers_caller_can_change()` now calls `foundation_caller_is_office()` instead of its own role list (audit B7)
 - 2026-12-12: names at most 100 characters and a phone check (screens, tables, import preview); Add customer's error box says Customer: / Site:; long names wrap in the list, cards and links (exploratory pass E10, E14)
 - 2026-12-17: a person must make every change (`foundation_caller_is_person()` in `customers_require_changer()`, audit C2); version 0.2.0
+- 2026-12-19: who may change asks `foundation_caller_can('customers')` (Phase 5 slice 5.1); an office person switched off gets "You can't change customers. Ask an admin to turn it on for you."; screens show buttons by the same answer; version 0.3.0
