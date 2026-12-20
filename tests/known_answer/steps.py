@@ -61,6 +61,7 @@ USE: dict[str, str] = {
     "9": "real",    # foundation, Phase 0; the job, schedule and invoice from Phase 4 (T1)
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
     "8s": "real",   # ai and scheduling, Phase 4 (T2): Suggest techs with the fake model
+    "7s": "real",   # foundation and inventory, Phase 5 slice 5.1 step 4: Tom's stock switch
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -898,6 +899,46 @@ def real_check_in_parts(ctx: Context) -> dict:
     return {"parts_used": parts}
 
 
+# Phase 5 slice 5.1 step 4 (approved spec, Derek 2026-12-19, "Seed one switch"): the seed gives Tom
+# (tech) the 'stock' switch. He receives a delivery himself; Jordan (tech, no switch) is refused.
+
+JORDAN = "jordan.price@grandriver.test"
+RECEIVED = ("SK-220", 2)
+
+
+def real_receive_with_switch(ctx: Context) -> dict:
+    """Tom, signed in as himself, receives SK-220 x 2 into Shop the way the Part page does (an
+    inventory_moves receive row); Shop's on hand goes up by 2. Jordan, a tech without the switch,
+    tries 1 and is refused with inventory's words; on hand doesn't move for it."""
+    part, qty = RECEIVED
+    items = office(ctx).get(f"inventory_item_v1?select=id,location_id&part_number=eq.{part}&location_name=eq.Shop")
+    if len(items) != 1:
+        raise StepFailed(f"expected one {part} in Shop, found {len(items)}")
+    row = {"item_id": items[0]["id"], "kind": "receive", "qty": qty, "location_id": items[0]["location_id"]}
+    before = on_hand(ctx)[part]
+    code, answer = tech(ctx).insert("inventory_moves", row)
+    if code >= 300:
+        raise StepFailed(f"Tom's receive of {part} x {qty} gave HTTP {code}: {answer}")
+    after_tom = on_hand(ctx)[part]
+
+    jordan = sign_in(ctx, JORDAN, ctx.password)
+    code, answer = jordan.insert("inventory_moves", dict(row, qty=1))
+    refused = code >= 300
+    words = answer.get("message") if isinstance(answer, dict) else str(answer)
+    after_jordan = on_hand(ctx)[part]
+    return {
+        "received_by": "Tom Kowalczyk",
+        "received": {part: qty},
+        "stock_change": {part: whole(Decimal(str(after_tom)) - Decimal(str(before)))},
+        "without_switch": {
+            "tech": "Jordan Price",
+            "blocked": refused,
+            "message": words if refused else None,
+            "stock_change": {part: whole(Decimal(str(after_jordan)) - Decimal(str(after_tom)))},
+        },
+    }
+
+
 def real_invoice(ctx: Context) -> dict:
     """The office makes the invoice from the finished job (money_draft_from_job) and approves it
     (money_approve, a person): its lines, totals and number as money worked them out."""
@@ -1086,6 +1127,7 @@ STEPS: list[Step] = [
     Step("6p", "Work offline: parts", stub_work_offline_parts, real_work_offline_parts),
     Step("7", "Check in", stub_check_in, real_check_in),
     Step("7p", "Check in: parts", stub_check_in_parts, real_check_in_parts),
+    Step("7s", "Receive: a tech's stock switch", stub_unused, real_receive_with_switch, blocking=True),
     Step("8", "Invoice", stub_invoice, real_invoice),
     Step("8s", "Suggest techs", stub_unused, real_suggest_techs, blocking=True),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),

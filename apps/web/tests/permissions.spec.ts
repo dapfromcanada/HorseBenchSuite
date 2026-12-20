@@ -5,7 +5,8 @@ import { api, PEOPLE, resetDatabase, testPassword, tokenFor } from "./local";
  * Settings, Permissions (Phase 5 slice 5.1; foundation's screen on the shell route
  * /settings/permissions, reached from a "Permissions" link on Setup; overseer 2026-12-19).
  * 1. Dana (admin): Setup's Permissions link opens the screen; she sets Tech / stock to On, saves,
- *    sees "Saved.", and Tom (a tech) then gets true from foundation_caller_can('stock'), where he
+ *    sees "Saved.", and Jordan (a tech with no stock switch of his own; Tom has one in the seed since
+ *    slice 5.1 step 4) then gets true from foundation_caller_can('stock'), where he
  *    got false before.
  * 2. Priya (office): no Permissions link on Setup, and the address shows only the admin sentence.
  * 3. The menu follows 'billing': Tom with billing on sees Money and opens Invoices; Priya with
@@ -15,6 +16,7 @@ import { api, PEOPLE, resetDatabase, testPassword, tokenFor } from "./local";
 
 const TOM = "tom.kowalczyk@grandriver.test";
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
+const JORDAN = "jordan.price@grandriver.test";
 const PRIYA_ID = "d1000000-0000-4000-8000-000000000002";
 
 test.beforeAll(() => resetDatabase());
@@ -53,8 +55,8 @@ async function can(email: string, permission: string): Promise<unknown> {
   return r.body;
 }
 
-test("Dana turns on stock for techs from Setup, Permissions; Tom then can", async ({ browser }) => {
-  expect(await can(TOM, "stock"), "a tech has no stock by default").toBe(false);
+test("Dana turns on stock for techs from Setup, Permissions; Jordan then can", async ({ browser }) => {
+  expect(await can(JORDAN, "stock"), "a tech has no stock by default").toBe(false);
 
   const page = await signedIn(browser, PEOPLE.dana.email);
   await page.goto("/setup");
@@ -69,7 +71,7 @@ test("Dana turns on stock for techs from Setup, Permissions; Tom then can", asyn
   await expect(screen).toContainText("Saved.");
   await expect(page.locator("#perm-stock-tech")).toHaveValue("on");
 
-  expect(await can(TOM, "stock"), "Tom after the shop default is On").toBe(true);
+  expect(await can(JORDAN, "stock"), "Jordan after the shop default is On").toBe(true);
   await page.context().close();
 });
 
