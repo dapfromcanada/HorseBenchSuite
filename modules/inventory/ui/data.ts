@@ -28,6 +28,36 @@ export function useMe(): { userId: string | null; canChange: boolean; isAdmin: b
 }
 
 /**
+ * May the signed-in person receive, count and put parts on jobs (foundation_caller_can('stock'),
+ * slice 5.1)? Starts from the role (admin or office: the built-in default), then asks the
+ * database once. The database checks it again on every save.
+ */
+export function useCanStock(): boolean {
+  const { state } = useSession();
+  const signedIn = state.status === "signed-in";
+  const role = signedIn ? state.me.role : null;
+  const userId = signedIn ? state.me.userId : null;
+  const [can, setCan] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    setCan(null);
+    if (!userId) return;
+    void (async () => {
+      try {
+        const { data, error } = await db().rpc("foundation_caller_can", { permission: "stock" });
+        if (live && !error && typeof data === "boolean") setCan(data);
+      } catch {
+        // Not reached: keep the role's answer; the database still decides on save.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  return can ?? (role === "owner" || role === "office");
+}
+
+/**
  * A refused save in the words the person sees: the database's own sentence when it is one of
  * ours, otherwise "We couldn't save the <what>. Try again." with the database's code to copy.
  */

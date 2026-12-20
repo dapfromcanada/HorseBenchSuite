@@ -2696,6 +2696,9 @@ isOneToOne: false
 "inventory_check_qty":
 { Args: { "i": Omit<Database["public"]['Tables']["inventory_items"]['Row'], Database["public"]['Tables']["inventory_items"]['ComputedFields']>,"qty": number }; Returns: undefined
                            },
+"inventory_check_stock":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "inventory_import":
 { Args: { "rows": Json,"save": boolean }; Returns: {
               "line": number,"name": string,"part_number": string,"problems": (string)[]
