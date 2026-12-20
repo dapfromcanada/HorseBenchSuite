@@ -3,7 +3,7 @@
 Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
 **blocked**. Every change gets the date and one line of why.
 
-**Last updated:** 2026-12-20 (rough progress, overseer's estimate [inference]: about 63% of the whole plan. Phases 0 to 4 done. Phase 5 slice 5.1 (roles and switches) done and merged (overseer runs 47 and 48: pgTAP 4378, Playwright 365, probes 327, known answer 17/0). Slice 5.2 (work orders) approved 2026-12-20: jobs, scheduling and ai built on their branches; shell making the 42 changed screenshots for Derek and the known-answer example. Setup wizard added to the end of the plan. Phase 4 Fable audit waits for Derek; go-live not started)
+**Last updated:** 2026-12-20 (rough progress, overseer's estimate [inference]: about 66% of the whole plan. Phases 0 to 4 done. Phase 5 slices 5.1 (roles and switches) and 5.2 (work orders: day, supervisor and crew per work order; certifications warn, never block) done and merged (overseer run 49: pgTAP 4774, Playwright 377, known answer 20/0, probes 0 failed; 52 screenshots Derek approved). Next: draft the slice 5.3 spec (field work per work order). Setup wizard at the end of the plan. Phase 4 Fable audit waits for Derek; go-live not started)
 
 ## Rules to go over with Derek after the Phase 4 testing
 
