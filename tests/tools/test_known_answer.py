@@ -175,11 +175,12 @@ class ChainTests(unittest.TestCase):
         # real (the seed's invoice numbers, Derek 2026-12-09): every step real, nothing a stub.
         # Slice (o): step 10 "Ask", real from the start (ai's SPEC "Tests", 2026-12-12): 15 checks.
         # Phase 4 T2: step 8s "Suggest techs", real from the start (Derek 2026-12-18): 16 checks.
+        # Phase 5 slice 5.1 step 4: step 7s "Receive: a tech's stock switch", real from the start: 17.
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (0, "pass"))
-        self.assertEqual(result["counts"], {"checks": 16, "failed": 0, "real": 16, "stub": 0})
-        self.assertEqual(result["summary"], "16 checks, 0 failed; 16 real, 0 stub; exit 0 (all real)")
+        self.assertEqual(result["counts"], {"checks": 17, "failed": 0, "real": 17, "stub": 0})
+        self.assertEqual(result["summary"], "17 checks, 0 failed; 17 real, 0 stub; exit 0 (all real)")
         self.assertEqual(result["warnings"], [])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
         self.assertEqual(by_step["4a"], "PASS")
@@ -287,7 +288,8 @@ class CompareTests(unittest.TestCase):
                 self.assertFalse({"parts_allocated", "stock_change", "parts_used"} & set(main_),
                                  "parts belong to the p step")
         ids = [s.id for s in steps.STEPS]
-        self.assertEqual(ids[ids.index("5"):ids.index("8")], ["5", "5p", "6", "6p", "7", "7p"])
+        # 7s (slice 5.1 step 4) follows 7p and isn't part of the split: stop at 7p.
+        self.assertEqual(ids[ids.index("5"):ids.index("7p") + 1], ["5", "5p", "6", "6p", "7", "7p"])
 
     def test_invoice_rounds_half_up(self) -> None:
         self.assertEqual(steps.cents(steps.Decimal("6324.5")), 6325)
@@ -296,8 +298,9 @@ class CompareTests(unittest.TestCase):
     def test_phase_3_uses_every_step_real(self) -> None:
         # Slice (j): 5, 6, 7 real. Slice (k): the parts halves (inventory) and the invoice (money).
         # Slice (o): 10, Ask (ai). Phase 4 T2: 8s, Suggest techs (ai and scheduling).
+        # Phase 5 slice 5.1 step 4: 7s, a tech's stock switch (foundation and inventory).
         self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"),
-                         ["1", "10", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p", "7", "7p", "8", "8s", "9"])
+                         ["1", "10", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p", "7", "7p", "7s", "8", "8s", "9"])
         self.assertEqual(set(steps.USE), {s.id for s in steps.STEPS})
 
 
