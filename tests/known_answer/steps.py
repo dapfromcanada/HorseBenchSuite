@@ -61,6 +61,7 @@ USE: dict[str, str] = {
     "9": "real",    # foundation, Phase 0; the job, schedule and invoice from Phase 4 (T1)
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
     "8s": "real",   # ai and scheduling, Phase 4 (T2): Suggest techs with the fake model
+    "7s": "real",   # foundation and inventory, Phase 5 slice 5.1 step 4: Mei's stock switch
     "11": "real",   # jobs and scheduling, Phase 5 slice 5.2: Acme's lathe move, five work orders
     "11a": "real",  # scheduling, slice 5.2: WO 4, a crew member holds Rigging: no warning
     "11b": "real",  # scheduling, slice 5.2: WO 5, nobody holds Rigging: the warning
@@ -304,12 +305,17 @@ class Session:
             except ValueError:
                 return exc.code, raw.decode("utf-8", "replace")
 
-    def write(self, method: str, path: str, body: dict) -> tuple[int, object]:
+    def insert_only(self, path: str, body: dict) -> tuple[int, object]:
+        """A POST that asks nothing back (supabase-js .insert() with no .select()), as the Part
+        page's Receive does: a tech may add a stock move without reading the moves table."""
+        return self.write("POST", path, body, prefer="return=minimal")
+
+    def write(self, method: str, path: str, body: dict, prefer: str = "return=representation") -> tuple[int, object]:
         require_local(self.api)
         req = urllib.request.Request(
             f"{self.api}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
             headers={"apikey": self.key, "Authorization": f"Bearer {self.token}",
-                     "Content-Type": "application/json", "Prefer": "return=representation"})
+                     "Content-Type": "application/json", "Prefer": prefer})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return resp.status, json.loads(resp.read() or b"null")
@@ -917,6 +923,49 @@ def real_check_in_parts(ctx: Context) -> dict:
     return {"parts_used": parts}
 
 
+# Phase 5 slice 5.1 step 4 (approved spec, Derek 2026-12-19, "Seed one switch"; Derek chose Mei
+# 2026-12-20): the seed gives Mei Chen (tech) the 'stock' switch. She receives a delivery herself;
+# Jordan (tech, no switch) is refused.
+
+MEI = "mei.chen@grandriver.test"
+JORDAN = "jordan.price@grandriver.test"
+RECEIVED = ("SK-220", 2)
+
+
+def real_receive_with_switch(ctx: Context) -> dict:
+    """Mei, signed in as herself, receives SK-220 x 2 into Shop the way the Part page does (an
+    inventory_moves receive row); Shop's on hand goes up by 2. Jordan, a tech without the switch,
+    tries 1 and is refused with inventory's words; on hand doesn't move for it."""
+    part, qty = RECEIVED
+    items = office(ctx).get(f"inventory_item_v1?select=id,location_id&part_number=eq.{part}&location_name=eq.Shop")
+    if len(items) != 1:
+        raise StepFailed(f"expected one {part} in Shop, found {len(items)}")
+    row = {"item_id": items[0]["id"], "kind": "receive", "qty": qty, "location_id": items[0]["location_id"]}
+    before = on_hand(ctx)[part]
+    mei = sign_in(ctx, MEI, ctx.password)
+    code, answer = mei.insert_only("inventory_moves", row)
+    if code >= 300:
+        raise StepFailed(f"Mei's receive of {part} x {qty} gave HTTP {code}: {answer}")
+    after_mei = on_hand(ctx)[part]
+
+    jordan = sign_in(ctx, JORDAN, ctx.password)
+    code, answer = jordan.insert_only("inventory_moves", dict(row, qty=1))
+    refused = code >= 300
+    words = answer.get("message") if isinstance(answer, dict) else str(answer)
+    after_jordan = on_hand(ctx)[part]
+    return {
+        "received_by": "Mei Chen",
+        "received": {part: qty},
+        "stock_change": {part: whole(Decimal(str(after_mei)) - Decimal(str(before)))},
+        "without_switch": {
+            "tech": "Jordan Price",
+            "blocked": refused,
+            "message": words if refused else None,
+            "stock_change": {part: whole(Decimal(str(after_jordan)) - Decimal(str(after_mei)))},
+        },
+    }
+
+
 def real_invoice(ctx: Context) -> dict:
     """The office makes the invoice from the finished job (money_draft_from_job) and approves it
     (money_approve, a person): its lines, totals and number as money worked them out."""
@@ -1244,6 +1293,7 @@ STEPS: list[Step] = [
     Step("6p", "Work offline: parts", stub_work_offline_parts, real_work_offline_parts),
     Step("7", "Check in", stub_check_in, real_check_in),
     Step("7p", "Check in: parts", stub_check_in_parts, real_check_in_parts),
+    Step("7s", "Receive: a tech's stock switch", stub_unused, real_receive_with_switch, blocking=True),
     Step("8", "Invoice", stub_invoice, real_invoice),
     Step("8s", "Suggest techs", stub_unused, real_suggest_techs, blocking=True),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),

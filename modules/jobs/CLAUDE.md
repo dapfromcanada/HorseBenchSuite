@@ -24,5 +24,5 @@
 
 ## Module-specific rules
 
-- A job can't be checked out to a tech without the certifications its job type requires.
+- Certifications warn, never block (slice 5.2, Derek 2026-12-19 and 2026-12-20): a job can be scheduled, checked out and marked done when someone lacks a certification the work needs; the warning shows and is kept. Still refused: nobody assigned, a turned-off person.
 - Work that syncs after a recall is kept and flagged, never thrown away (pending Derek's final decision).
