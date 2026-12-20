@@ -124,10 +124,10 @@ select throws_ok(pg_temp.assign(pg_temp.gr_job(1344), null, pg_temp.today()), '2
   'Choose a person.', 'no person is refused');
 select throws_ok(pg_temp.assign(pg_temp.gr_job(1344), pg_temp.aaron(), pg_temp.today(), -5), '23514',
   'The expected time can''t be less than 0.', 'negative expected time is refused');
--- Every problem in one message.
+-- Every problem in one message. A missing certification is no longer one of them (slice 5.2: it
+-- warns, never blocks); the refusals still come in one go.
 select throws_ok(pg_temp.assign(pg_temp.gr_job(1344), pg_temp.jordan(), pg_temp.today() - 1, -5), '23514',
-  format('Choose today or a later day. The expected time can''t be less than 0. Jordan Price can''t do this job on %s: missing Manual machining.',
-         to_char(pg_temp.today() - 1, 'Mon FMDD, YYYY')),
+  'Choose today or a later day. The expected time can''t be less than 0.',
   'every problem is listed in one go');
 select is((select count(*) from public.assignments where job_id = pg_temp.gr_job(1344)), 0::bigint, 'nothing saved for 1344');
 select lives_ok(pg_temp.assign(pg_temp.gr_job(1344), pg_temp.aaron(), pg_temp.today(), 0), 'today, with 0 minutes, is fine');
@@ -219,7 +219,7 @@ select results_eq('select done, missing from public.scheduling_setup_status()', 
 select pg_temp.sign_out();
 select is_empty('select * from public.scheduling_setup_status()', 'setup: no row with nobody signed in');
 -- The module's current version: 0.2.0 since Phase 2 (SPEC "Phase 2", Done when, approved 2026-12-07).
-select is((select version from public.module_versions where module = 'scheduling'), '0.4.0', 'scheduling is version 0.4.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.5.0', 'scheduling is version 0.5.0');
 
 select * from finish();
 rollback;

@@ -19,12 +19,13 @@ import { ModulePage } from "@/pages/ModulePage";
 import { SetPassword } from "@/pages/SetPassword";
 import { SetupList } from "@/pages/SetupList";
 import { SignIn } from "@/pages/SignIn";
+import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrdersSetting";
 
 /**
  * Routing. Signed out: Sign in, Forgot password, Set password (an expired link lands here
  * signed out). Signed in: Home, Setup (admin), Business details (foundation's screen, the
  * route its setup step names), Settings, Permissions (foundation's screen, admin only; Phase 5
- * slice 5.1), a page per module that is on, and Set password (a working
+ * slice 5.1), Work orders (the shop setting, admin only; slice 5.2), a page per module that is on, and Set password (a working
  * invite or reset link signs the person in first). There is no "Create account" route anywhere (only approved accounts).
  *
  * Module screens come from each module's `ui/` (@modules/<name>/ui), signed in only, and only
@@ -131,6 +132,8 @@ export function App() {
         />
         {/* Settings, Permissions (Phase 5 slice 5.1): foundation's screen, admin only by itself; the database is the real lock. */}
         <Route path={ROLE_PERMISSIONS_ROUTE} element={<RolePermissions />} />
+        {/* Settings, Work orders (Phase 5 slice 5.2): admin only by itself; jobs_set_work_orders_on is the real lock. */}
+        <Route path={WORK_ORDERS_SETTING_ROUTE} element={<WorkOrdersSetting />} />
         <Route
           path="/m/people/*"
           element={

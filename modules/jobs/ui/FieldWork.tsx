@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { dateWords, db, photoLink, saveError, useBusiness, type CheckinRow, type FieldItem } from "./data";
-import { Note } from "./parts";
+import { Note, WarningBox } from "./parts";
 import { minutesToWords, todayIn } from "./rules";
 
 /**
@@ -55,6 +55,7 @@ export function FieldWorkTab({
               <li key={p}>{p}</li>
             ))}
           </ul>
+          <WarningBox warnings={c.warnings ?? []} testId="field-work-warnings" />
           {c.reviewed_at ? (
             <Note testId="field-work-reviewed">
               Reviewed on {day(c.reviewed_at)}.{c.review_note ? ` Note: ${c.review_note}` : ""}

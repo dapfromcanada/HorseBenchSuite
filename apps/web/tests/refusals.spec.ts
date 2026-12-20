@@ -6,8 +6,10 @@ import { api, GRAND_RIVER_ID, PEOPLE, resetDatabase, testPassword } from "./loca
  * through the screens a person uses.
  * 1. Ask when the shop has used this month's AI allowance: refused with ai's sentence, and no
  *    answer is shown.
- * 2. Mark done when the assigned person's certification has expired by the done day: refused, the
- *    message names the expired certification, and the job stays scheduled.
+ * 2. Mark done when the assigned person's certification has expired by the done day. Slice 5.2
+ *    (certifications warn, never block; Derek 2026-12-19, 5.2 approved 2026-12-20): no longer a
+ *    refusal. The job is saved as done, and the Job page shows the warning naming the expired
+ *    certification in the yellow box.
  * Changes the database (an allowance, a certification's expiry): resets before and after.
  */
 
@@ -47,7 +49,7 @@ test("T10: Ask is refused once the shop has used this month's AI allowance", asy
   await page.context().close();
 });
 
-test("T10: Mark done is refused when the assigned person's certification has expired", async ({ browser }) => {
+test("T10: Mark done is saved with a warning when the assigned person's certification has expired", async ({ browser }) => {
   // Job 1355 is scheduled to Aaron. Each certification its job type needs is made to expire
   // yesterday (the shop's date), as if it ran out after the job was scheduled.
   const [job] = await service<{ id: string; job_type_id: string }[]>(
@@ -72,9 +74,10 @@ test("T10: Mark done is refused when the assigned person's certification has exp
   await page.getByTestId("screen-mark-done").waitFor();
   await page.getByLabel("Time worked: hours").fill("1");
   await page.getByRole("button", { name: "Mark done", exact: true }).click();
-  await expect(page.getByTestId("error-message")).toContainText("expired on");
-  await expect(page.getByTestId("screen-mark-done")).toBeVisible();
+  await expect(page.getByTestId("job-done")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("job-done-warnings")).toContainText(/Warning: Aaron Little's .+ expired on/);
+  await expect(page.getByTestId("error-message")).toHaveCount(0);
   const [after] = await service<{ status: string }[]>(`/rest/v1/jobs?select=status&id=eq.${job.id}`);
-  expect(after.status).toBe("scheduled");
+  expect(after.status).toBe("done");
   await page.context().close();
 });

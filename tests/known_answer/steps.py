@@ -62,6 +62,9 @@ USE: dict[str, str] = {
     "10": "real",   # ai, Phase 4 slice (o): the fake model (no AI key, no network)
     "8s": "real",   # ai and scheduling, Phase 4 (T2): Suggest techs with the fake model
     "7s": "real",   # foundation and inventory, Phase 5 slice 5.1 step 4: Mei's stock switch
+    "11": "real",   # jobs and scheduling, Phase 5 slice 5.2: Acme's lathe move, five work orders
+    "11a": "real",  # scheduling, slice 5.2: WO 4, a crew member holds Rigging: no warning
+    "11b": "real",  # scheduling, slice 5.2: WO 5, nobody holds Rigging: the warning
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -629,8 +632,10 @@ def relative(text: str, today: date) -> str:
 
 def real_try_schedule(ctx: Context, who: str, offset: int) -> dict:
     """The Schedule form's save: scheduling_assign for the job, the person and today + offset.
-    A refusal's message must name every missing certification (and an expiry date, for one that
-    expired): the answer lists what the MESSAGE names, so a vague message fails the step."""
+    Slice 5.2 (certifications warn, never block; Derek 2026-12-19, 5.2 approved 2026-12-20): a
+    certification problem saves, and work order 1 carries the warning. A warning (as a refusal
+    did) must name every missing certification and an expiry date for one that expired: the
+    answer lists what the WARNING names, so a vague one fails the step. No warning, no key."""
     priya = office(ctx)
     job_id = ctx.data.get("job_id")
     if not job_id:
@@ -645,16 +650,30 @@ def real_try_schedule(ctx: Context, who: str, offset: int) -> dict:
     if code < 300:
         placed = priya.get(f"scheduling_assignment_v1?select=person_name,work_on&job_id=eq.{job_id}")
         row = one(placed, "the job's assignment")
-        return {"blocked": False, "status": job["status"], "assigned_to": row["person_name"],
-                "day": day((date.fromisoformat(row["work_on"]) - today).days)}
+        out_ok: dict = {"blocked": False, "status": job["status"], "assigned_to": row["person_name"],
+                        "day": day((date.fromisoformat(row["work_on"]) - today).days)}
+        wo = one(priya.get(f"scheduling_work_order_v1?select=warnings&job_id=eq.{job_id}&number=eq.1"),
+                 "the job's work order 1")
+        warnings = wo.get("warnings") or []
+        if warnings:
+            out_ok["warning"] = cert_message_facts(ctx, who, " ".join(warnings), today)
+            if not all(w.startswith("Warning: ") for w in warnings):
+                out_ok["warning"]["starts"] = f"not with 'Warning: ': {warnings}"
+        return out_ok
     message = body.get("message", "") if isinstance(body, dict) else str(body)
     if code == 404 or (isinstance(body, dict) and body.get("code") in ("PGRST202", "42883")):
         # A missing function is not a refusal: never let it pass as "blocked".
         raise StepFailed(f"scheduling_assign isn't there (HTTP {code}): {message}")
     if job["status"] != "open":
         raise StepFailed(f"refused ({message!r}) but the job is now {job['status']}")
+    return {"blocked": True, **cert_message_facts(ctx, who, message, today)}
+
+
+def cert_message_facts(ctx: Context, who: str, message: str, today: date) -> dict:
+    """What a certification message names: the tech, the day, each missing certification, and
+    the expiry date of one that expired (all relative to the shop's today)."""
     needs = ctx.data.get("needs", [])
-    out: dict = {"blocked": True, "tech": who if who in message else f"not named: {message}",
+    out: dict = {"tech": who if who in message else f"not named: {message}",
                  "day": relative(re.search(MESSAGE_DATE, message).group(0), today)
                  if re.search(MESSAGE_DATE, message) else f"no day in: {message}",
                  "missing": sorted(n for n in needs if n in message)}
@@ -1105,6 +1124,145 @@ def real_suggest_techs(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Steps 11, 11a, 11b (Phase 5 slice 5.2, work orders): Acme's lathe move, the worked example of
+# oversight/PHASE5_PROPOSAL_2026-12-19.md, built in the run itself through the app's own calls
+# (the overseer, 2026-12-20: not in the seed, so no seed count, image or earlier answer changes).
+# Dana (admin) adds the Rigging certification kind and records Tom's; Priya (office) adds the
+# customer, site, lathe, job type and job, its five work orders and their people. All five are
+# "ours" in 5.2. WO 4 needs Rigging: supervisor Aaron (none), crew Tom (holds it): no warning.
+# WO 5 needs Rigging: supervisor Aaron, crew Jordan (neither holds it): the warning. Every work
+# order is on a day more than a week out, so the week's schedule is as before.
+# ---------------------------------------------------------------------------------------------
+
+LATHE_DAY = 14  # today + 14: more than a week out
+LATHE = {
+    "customer": "Acme Fixtures Ltd.", "site": "Bay 4 plant", "street": "75 Dunbar Rd",
+    "city": "Cambridge", "province": "ON", "postal_code": "N1R 5S6",
+    "equipment": "CNC lathe L-3", "job_type": "Machine move", "kind": "Rigging",
+}
+# (title, needs Rigging, supervisor, crew). Work order 1 is the job's own: retitled, and its day
+# and supervisor come from the job's schedule (scheduling_assign), as the Work order form does.
+LATHE_WORK_ORDERS = [
+    ("Cut, dig out, pour slab", False, "Marcus Bell", []),
+    ("Inspect slab", False, "Mei Chen", []),
+    ("Disconnect power", False, "Jordan Price", []),
+    ("Rig and move", True, "Aaron Little", ["Tom Kowalczyk"]),
+    ("Set, level, anchor", True, "Aaron Little", ["Jordan Price"]),
+]
+
+
+def must(code: int, body: object, what: str) -> object:
+    if code >= 300:
+        message = body.get("message", body) if isinstance(body, dict) else body
+        raise StepFailed(f"{what} gave HTTP {code}: {message}")
+    return body
+
+
+def person_id(s: Session, name: str) -> str:
+    return one(s.get(f"users?select=id,full_name&full_name={eq(name)}"), name)["id"]
+
+
+def real_lathe_move(ctx: Context) -> dict:
+    today = shop_today()
+    work_on = (today + timedelta(days=LATHE_DAY)).isoformat()
+    dana = sign_in(ctx, GR_OWNER, ctx.password)
+    priya = office(ctx)
+
+    # Dana: the Rigging kind (people's Certifications screen) and Tom's (Add certification).
+    kind = must(*dana.insert("certification_kinds?select=id,name", {"name": LATHE["kind"], "notes": None}),
+                "adding the Rigging certification")[0]
+    tom_id = person_id(dana, "Tom Kowalczyk")
+    must(*dana.insert("person_certifications?select=id", {
+        "user_id": tom_id, "kind_id": kind["id"], "issued_on": (today - timedelta(days=30)).isoformat(),
+        "expires_on": (today + timedelta(days=365)).isoformat(), "note": None}), "Tom's Rigging")
+
+    # Priya: customer and site (customers_add_customer, as Add customer does), the lathe, the job type.
+    cust_id = must(*priya.rpc("customers_add_customer", {
+        "name": LATHE["customer"], "contact_name": None, "phone": None, "email": None, "notes": None,
+        "site_name": LATHE["site"], "street": LATHE["street"], "city": LATHE["city"],
+        "province": LATHE["province"], "postal_code": LATHE["postal_code"], "site_notes": None}),
+        "adding Acme")
+    site = one(priya.get(f"customer_sites?select=id&customer_id=eq.{cust_id}"), "Acme's site")
+    equip = must(*priya.insert("customer_equipment?select=id", {
+        "site_id": site["id"], "name": LATHE["equipment"]}), "adding the lathe")[0]
+    must(*priya.rpc("jobs_save_job_type", {"job_type_id": None, "name": LATHE["job_type"],
+                                           "usual_labour_minutes": 480, "kind_ids": []}),
+         "adding the job type")
+    jtype = one(priya.get(f"job_types?select=id&name={eq(LATHE['job_type'])}"), "the job type")
+    made = must(*priya.insert("jobs?select=id,number", {
+        "customer_id": cust_id, "site_id": site["id"], "equipment_id": equip["id"],
+        "job_type_id": jtype["id"], "description": f"{LATHE['job_type']}: {LATHE['equipment']}"}),
+        "adding the job")[0]
+    job_id = made["id"]
+    ctx.data["lathe_job"] = job_id
+
+    # Work order 1 came with the job; 2 to 5 are added. Each saved as the Work order form does.
+    first = one(priya.get(f"work_order_v1?select=id&job_id=eq.{job_id}&number=eq.1"), "work order 1")
+    ids: list[str] = []
+    for n, (title, rigging, _sup, _crew) in enumerate(LATHE_WORK_ORDERS, start=1):
+        wo_id = must(*priya.rpc("jobs_save_work_order", {
+            "work_order_id": first["id"] if n == 1 else None, "job_id": job_id, "title": title,
+            "work_on": None if n == 1 else work_on, "start_time": None if n == 1 else "08:00",
+            "expected_minutes": None if n == 1 else 240, "notes": None,
+            "kind_ids": [kind["id"]] if rigging else []}), f"saving work order {n}")
+        ids.append(str(wo_id))
+    # People: work order 1 through the job's schedule; the others by their own writers.
+    for n, (title, _rigging, sup, crew) in enumerate(LATHE_WORK_ORDERS, start=1):
+        if n == 1:
+            must(*priya.rpc("scheduling_assign", {"job_id": job_id, "user_id": person_id(priya, sup),
+                                                  "work_on": work_on, "start_time": None,
+                                                  "expected_minutes": None}), "scheduling work order 1")
+        else:
+            must(*priya.rpc("scheduling_set_supervisor", {"work_order_id": ids[n - 1],
+                                                          "user_id": person_id(priya, sup)}),
+                 f"work order {n}'s supervisor")
+        for name in crew:
+            must(*priya.rpc("scheduling_add_crew", {"work_order_id": ids[n - 1],
+                                                    "user_id": person_id(priya, name)}),
+                 f"work order {n}'s crew")
+
+    rows = priya.get(f"scheduling_work_order_v1?select=number,title,status,work_on,supervisor_name,"
+                     f"crew_names,required_kind_ids&job_id=eq.{job_id}&order=number")
+    job_no = one(priya.get(f"jobs_job_v1?select=number,status&id=eq.{job_id}"), "the job")
+    return {
+        "customer": LATHE["customer"], "job_type": LATHE["job_type"], "job status": job_no["status"],
+        # Read back, never hard-coded: the next number after step 3's job.
+        "job number is the next one": job_no["number"] == ctx.data.get("job", {}).get("job_number", -1) + 1,
+        "work orders": [
+            {"number": r["number"], "title": r["title"], "status": r["status"],
+             "day": day((date.fromisoformat(r["work_on"]) - today).days) if r["work_on"] else None,
+             "supervisor": r["supervisor_name"], "crew": r["crew_names"],
+             "needs": ["Rigging"] if kind["id"] in (r["required_kind_ids"] or []) else []}
+            for r in rows],
+    }
+
+
+def lathe_work_order(ctx: Context, number: int) -> dict:
+    job_id = ctx.data.get("lathe_job")
+    if not job_id:
+        raise StepFailed("step 11 made no lathe move job")
+    today = shop_today()
+    priya = office(ctx)
+    r = one(priya.get(f"scheduling_work_order_v1?select=title,supervisor_name,crew_names,warnings"
+                      f"&job_id=eq.{job_id}&number=eq.{number}"), f"work order {number}")
+    out: dict = {"title": r["title"], "saved": True, "supervisor": r["supervisor_name"],
+                 "crew": r["crew_names"], "warnings": len(r["warnings"] or [])}
+    for w in r["warnings"] or []:
+        m = re.fullmatch(rf"Warning: Nobody on this work order holds (.+) on ({MESSAGE_DATE})\.", w)
+        out["warning"] = ({"nobody holds": m.group(1), "day": relative(m.group(2), today)} if m
+                          else f"not as expected: {w}")
+    return out
+
+
+def real_lathe_wo4(ctx: Context) -> dict:
+    return lathe_work_order(ctx, 4)
+
+
+def real_lathe_wo5(ctx: Context) -> dict:
+    return lathe_work_order(ctx, 5)
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -1140,6 +1298,9 @@ STEPS: list[Step] = [
     Step("8s", "Suggest techs", stub_unused, real_suggest_techs, blocking=True),
     Step("9", "Isolation spot-check", stub_unused, real_isolation, blocking=True),
     Step("10", "Ask", stub_unused, real_ask),
+    Step("11", "Lathe move: five work orders", stub_unused, real_lathe_move),
+    Step("11a", "Lathe move: WO 4, Tom holds Rigging", stub_unused, real_lathe_wo4),
+    Step("11b", "Lathe move: WO 5, nobody holds Rigging", stub_unused, real_lathe_wo5, blocking=True),
 ]
 
 

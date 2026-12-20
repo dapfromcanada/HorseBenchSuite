@@ -40,13 +40,15 @@ with x as (
   select c.id, s.id, t.id, 'Checkout test ' || g.k from public.customers c
   join public.customer_sites s on s.customer_id = c.id and s.name = 'Pump shop'
   join public.job_types t on t.name = 'Hydraulic pump rebuild'
-  cross join (values ('a'), ('b'), ('o')) g (k)
+  cross join (values ('a'), ('b'), ('o'), ('w')) g (k)
   where c.name = 'Brant Valley Pumps' returning id, description)
 insert into t_jobs select right(description, 1), id from x;
 select lives_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)', pg_temp.j('a'),
                        'd1000000-0000-4000-8000-000000000005', pg_temp.shop_today()), 'job a scheduled for Tom today');
 select lives_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)', pg_temp.j('b'),
                        'd1000000-0000-4000-8000-000000000005', pg_temp.shop_today() + 5), 'job b scheduled for Tom on today + 5');
+select lives_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)', pg_temp.j('w'),
+                       'd1000000-0000-4000-8000-000000000005', pg_temp.shop_today() + 5), 'job w scheduled for Tom on today + 5 (slice 5.2)');
 select pg_temp.sign_out();
 
 create function pg_temp.out_sql(k text, device text) returns text language sql as $$
@@ -79,10 +81,14 @@ update public.person_certifications pc set expires_on = pg_temp.shop_today() + 3
 from public.certification_kinds k
 where k.id = pc.kind_id and k.name = 'Lockout/tagout' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
-select throws_ok(pg_temp.out_sql('b', 'tab-1'), '23514',
-                 format('Tom Kowalczyk can''t do this job on %s: Lockout/tagout expired on %s.',
-                        pg_temp.said(pg_temp.shop_today() + 5), pg_temp.said(pg_temp.shop_today() + 3)),
-                 'a cert that lapses before the job''s day: refused with scheduling''s sentence');
+-- Slice 5.2: certifications warn, never block (Derek 2026-12-19); the warning goes in the packet.
+create temp table packet_w (p jsonb);
+grant select, insert on packet_w to public;
+select lives_ok(format('insert into packet_w select public.jobs_check_out(%L, %L)', pg_temp.j('w'), 'tab-w'),
+                'a cert that lapses before the job''s day: allowed (warn, never block)');
+select is((select p->'warnings' from packet_w),
+          jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() + 3))),
+          'the packet carries the warning, naming the cert and its date');
 select is((select status from public.jobs where id = pg_temp.j('b')), 'scheduled', 'job b is still scheduled');
 
 -- ---------------------------------------------------------------- Tom takes job a out

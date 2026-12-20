@@ -1,0 +1,14 @@
+{
+  "step": "11a",
+  "title": "Lathe move: WO 4, Tom holds Rigging",
+  "source": "oversight/SPEC_DRAFT_5_2_work_orders.md \"Fake shop\" (Acme's lathe move, built in the run: the overseer 2026-12-20)",
+  "answer": {
+    "title": "Rig and move",
+    "saved": true,
+    "supervisor": "Aaron Little",
+    "crew": [
+      "Tom Kowalczyk"
+    ],
+    "warnings": 0
+  }
+}

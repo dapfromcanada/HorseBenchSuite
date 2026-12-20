@@ -1,0 +1,66 @@
+{
+  "step": "11",
+  "title": "Lathe move: five work orders",
+  "source": "oversight/SPEC_DRAFT_5_2_work_orders.md \"Fake shop\" (Acme's lathe move, built in the run: the overseer 2026-12-20); work orders 2-5 stay open with a day and people (asked of the overseer 2026-12-20)",
+  "answer": {
+    "customer": "Acme Fixtures Ltd.",
+    "job_type": "Machine move",
+    "job status": "scheduled",
+    "job number is the next one": true,
+    "work orders": [
+      {
+        "number": 1,
+        "title": "Cut, dig out, pour slab",
+        "status": "scheduled",
+        "day": "today+14",
+        "supervisor": "Marcus Bell",
+        "crew": [],
+        "needs": []
+      },
+      {
+        "number": 2,
+        "title": "Inspect slab",
+        "status": "scheduled",
+        "day": "today+14",
+        "supervisor": "Mei Chen",
+        "crew": [],
+        "needs": []
+      },
+      {
+        "number": 3,
+        "title": "Disconnect power",
+        "status": "scheduled",
+        "day": "today+14",
+        "supervisor": "Jordan Price",
+        "crew": [],
+        "needs": []
+      },
+      {
+        "number": 4,
+        "title": "Rig and move",
+        "status": "scheduled",
+        "day": "today+14",
+        "supervisor": "Aaron Little",
+        "crew": [
+          "Tom Kowalczyk"
+        ],
+        "needs": [
+          "Rigging"
+        ]
+      },
+      {
+        "number": 5,
+        "title": "Set, level, anchor",
+        "status": "scheduled",
+        "day": "today+14",
+        "supervisor": "Aaron Little",
+        "crew": [
+          "Jordan Price"
+        ],
+        "needs": [
+          "Rigging"
+        ]
+      }
+    ]
+  }
+}

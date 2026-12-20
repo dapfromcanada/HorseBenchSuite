@@ -619,14 +619,14 @@ isOneToOne: false
                   ]
                 },"job_checkins": {
                   Row: {
-                    "checkout_id": string,"client_id": string,"done_on": string | null,"id": string,"outcome": string,"parts_used": NonNullable<Json>,"problems": (string)[],"received_at": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null
+                    "checkout_id": string,"client_id": string,"done_on": string | null,"id": string,"outcome": string,"parts_used": NonNullable<Json>,"problems": (string)[],"received_at": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"warnings": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkout_id": string,"client_id": string,"done_on"?: string | null,"id": string,"outcome": string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
+                    "checkout_id": string,"client_id": string,"done_on"?: string | null,"id": string,"outcome": string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"warnings"?: (string)[]
                   }
                   Update: {
-                    "checkout_id"?: string,"client_id"?: string,"done_on"?: string | null,"id"?: string,"outcome"?: string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null
+                    "checkout_id"?: string,"client_id"?: string,"done_on"?: string | null,"id"?: string,"outcome"?: string,"parts_used"?: NonNullable<Json>,"problems"?: (string)[],"received_at"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"warnings"?: (string)[]
                   }
                   Relationships: [
                     {
@@ -1007,14 +1007,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
+                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1100,6 +1100,32 @@ isOneToOne: false
       columns: ["site_id"]
 isOneToOne: false
       referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jobs_settings": {
+                  Row: {
+                    "client_id": string,"id": string,"updated_at": string,"work_orders_on": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"id"?: string,"updated_at"?: string,"work_orders_on"?: boolean
+                  }
+                  Update: {
+                    "client_id"?: string,"id"?: string,"updated_at"?: string,"work_orders_on"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "jobs_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_settings_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
     }
                   ]
@@ -1579,6 +1605,168 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "roles"
       referencedColumns: ["code"]
+    }
+                  ]
+                },"work_order_certifications": {
+                  Row: {
+                    "client_id": string,"created_at": string,"id": string,"kind_id": string,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"id"?: string,"kind_id": string,"work_order_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"id"?: string,"kind_id"?: string,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_certifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "certification_kinds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_certifications_kind_id_fkey"
+      columns: ["kind_id"]
+isOneToOne: false
+      referencedRelation: "people_certification_kind_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_certifications_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "work_order_certifications_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_certifications_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_order_people": {
+                  Row: {
+                    "assigned_at": string,"assigned_by": string | null,"client_id": string,"id": string,"role": string,"user_id": string,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_at"?: string,"assigned_by"?: string | null,"client_id": string,"id"?: string,"role": string,"user_id": string,"work_order_id": string
+                  }
+                  Update: {
+                    "assigned_at"?: string,"assigned_by"?: string | null,"client_id"?: string,"id"?: string,"role"?: string,"user_id"?: string,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_people_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_orders": {
+                  Row: {
+                    "client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"work_on": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"work_on"?: string | null
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"work_on"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
     }
                   ]
                 }
@@ -2322,6 +2510,180 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"scheduling_work_order_people_v1": {
+                  Row: {
+                    "assigned_at": string,"assigned_by": string | null,"person_name": string | null,"role": string,"user_id": string,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"scheduling_work_order_v1": {
+                  Row: {
+                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"crew_ids": (string)[] | null,"crew_names": (string)[] | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"supervisor_id": string | null,"supervisor_name": string | null,"title": string,"warnings": (string)[] | null,"work_on": string | null,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["checked_out_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["checked_out_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "job_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_type_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["supervisor_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["supervisor_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_order_v1": {
+                  Row: {
+                    "created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"work_on": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "job_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_type_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
@@ -2800,6 +3162,12 @@ isOneToOne: false
 "jobs_cancel":
 { Args: { "job_id": string,"reason": string }; Returns: undefined
                            },
+"jobs_cancel_work_order":
+{ Args: { "work_order_id": string }; Returns: undefined
+                           },
+"jobs_cert_warning":
+{ Args: { "job_id": string,"on_day": string,"person_name": string }; Returns: string
+                           },
 "jobs_check_in":
 { Args: { "checkin": Json }; Returns: Json
                            },
@@ -2824,6 +3192,12 @@ isOneToOne: false
 "jobs_mark_unscheduled":
 { Args: { "job_id": string }; Returns: undefined
                            },
+"jobs_mark_work_order_done":
+{ Args: { "work_order_id": string }; Returns: undefined
+                           },
+"jobs_move_to_work_orders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "jobs_open_or_scheduled":
 { Args: { "job_id": string }; Returns: {
               "cancel_reason": string | null,
@@ -2835,6 +3209,7 @@ isOneToOne: false
 "done_by": string | null,
 "done_note": string | null,
 "done_on": string | null,
+"done_warnings": (string)[],
 "due_on": string | null,
 "equipment_id": string | null,
 "id": string,
@@ -2866,10 +3241,25 @@ isOneToOne: false
 "jobs_save_job_type":
 { Args: { "job_type_id": string,"kind_ids": (string)[],"name": string,"usual_labour_minutes": number }; Returns: string
                            },
+"jobs_save_work_order":
+{ Args: { "expected_minutes": number,"job_id": string,"kind_ids": (string)[],"notes": string,"start_time": string,"title": string,"work_on": string,"work_order_id": string }; Returns: string
+                           },
+"jobs_set_work_orders_on":
+{ Args: { "is_on": boolean }; Returns: undefined
+                           },
 "jobs_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"jobs_work_order_status_follow":
+{ Args: { "work_order_id": string }; Returns: undefined
+                           },
+"jobs_work_order_status_for":
+{ Args: { "job_status": string }; Returns: string
+                           },
+"jobs_work_orders_on":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "money_add_line":
 { Args: { "description": string,"invoice_id": string,"kind": string,"part_number": string,"qty": number,"unit_price_cents": number }; Returns: string
@@ -3001,6 +3391,9 @@ isOneToOne: false
               "done": boolean,"missing": (string)[]
             }[]
                            },
+"scheduling_add_crew":
+{ Args: { "user_id": string,"work_order_id": string }; Returns: (string)[]
+                           },
 "scheduling_and_list":
 { Args: { "items": (string)[] }; Returns: string
                            },
@@ -3040,8 +3433,30 @@ isOneToOne: false
               "can_do": boolean,"person_name": string,"reason": string,"role": string,"user_id": string
             }[]
                            },
+"scheduling_person_for_work_order":
+{ Args: { "user_id": string }; Returns: {
+              "client_id": string,
+"created_at": string,
+"email": string,
+"full_name": string,
+"id": string,
+"role": string,
+"status": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "users"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "scheduling_recall":
 { Args: { "job_id": string,"reason": string }; Returns: undefined
+                           },
+"scheduling_remove_person":
+{ Args: { "user_id": string,"work_order_id": string }; Returns: (string)[]
+                           },
+"scheduling_set_supervisor":
+{ Args: { "user_id": string,"work_order_id": string }; Returns: (string)[]
                            },
 "scheduling_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3055,6 +3470,31 @@ isOneToOne: false
 { Args: { "job_id": string,"on_day": string }; Returns: {
               "person_name": string,"role": string,"user_id": string
             }[]
+                           },
+"scheduling_work_order_for_change":
+{ Args: { "work_order_id": string }; Returns: {
+              "client_id": string,
+"created_at": string,
+"created_by": string | null,
+"expected_minutes": number | null,
+"id": string,
+"job_id": string,
+"notes": string | null,
+"number": number,
+"start_time": string | null,
+"status": string,
+"title": string,
+"updated_at": string,
+"work_on": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "work_orders"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"scheduling_work_order_warnings":
+{ Args: { "work_order_id": string }; Returns: (string)[]
                            }
           }
           Enums: {

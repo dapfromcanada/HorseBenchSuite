@@ -6,7 +6,20 @@ import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { ASSIGNMENT_COLUMNS, ASSIGNMENT_VIEW, db, must, saveError, shopToday, useAskBeforeLeaving, useLoad, useMe, type AssignmentRow, type PersonOption } from "./data";
+import {
+  ASSIGNMENT_COLUMNS,
+  ASSIGNMENT_VIEW,
+  db,
+  must,
+  saveError,
+  shopToday,
+  useAskBeforeLeaving,
+  useLoad,
+  useMe,
+  workOrderOneWarnings,
+  type AssignmentRow,
+  type PersonOption,
+} from "./data";
 import { schedulingPaths } from "./paths";
 import { checkSchedule, MESSAGES, minutesToWords, outSentence, problemList, readHoursMinutes, type ScheduleFields } from "./rules";
 
@@ -20,7 +33,8 @@ type Data = { job: Job; usual: number | null; current: AssignmentRow | null; tod
  * shop's date), start time (optional), expected time (optional; shows the job type's usual time,
  * never saved as a guess). Save runs the full check in the database (scheduling_assign) and shows
  * any refusal, word for word, in the error box. An assigned job opens with its assignment: saving
- * moves it.
+ * moves it. A certification problem doesn't refuse (slice 5.2): the save goes through, and the
+ * warnings ("Warning: ...", the database's words) show in a yellow box with "Back to job".
  */
 export function ScheduleForm() {
   const { jobId = "" } = useParams();
@@ -85,6 +99,7 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
   const [people, setPeople] = useState<PersonOption[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  const [warnings, setWarnings] = useState<string[] | null>(null);
   const problems = checkSchedule(form, today);
   const dirty = (Object.keys(form) as (keyof ScheduleFields)[]).some((k) => form[k] !== initial[k]);
   useAskBeforeLeaving(dirty);
@@ -152,6 +167,12 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
         setError(saveError(r.error, "schedule", "SCHEDULE-SAVE", title, business));
         return;
       }
+      // Saved. Warnings (a certification nobody on it holds that day) show here, never a refusal.
+      const w = await workOrderOneWarnings(job.id);
+      if (w.length) {
+        setWarnings(w);
+        return;
+      }
       void navigate(schedulingPaths.job(job.id));
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, "SCHEDULE-SAVE-NETWORK", title, business));
@@ -159,6 +180,25 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
       setBusy(false);
     }
   };
+
+  if (warnings) {
+    return (
+      <FormPage
+        title={title}
+        testId={testId}
+        actions={<Button onClick={() => void navigate(schedulingPaths.job(job.id))}>Back to job {job.number}</Button>}
+      >
+        <div data-testid="schedule-warnings" role="status" className="rounded-control bg-warning-bg p-4 text-body text-warning-text">
+          <p className="m-0 font-semibold">Saved.</p>
+          {warnings.map((w) => (
+            <p key={w} className="m-0">
+              {w}
+            </p>
+          ))}
+        </div>
+      </FormPage>
+    );
+  }
 
   return (
     <FormPage

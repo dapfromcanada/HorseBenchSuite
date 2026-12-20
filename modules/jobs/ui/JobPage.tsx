@@ -21,6 +21,8 @@ import {
   loadFieldWork,
   loadNames,
   loadTimeZone,
+  loadWorkOrders,
+  loadWorkOrdersOn,
   must,
   requiredWords,
   saveError,
@@ -36,11 +38,13 @@ import {
   type FieldItem,
   type JobRow,
   type Names,
+  type WorkOrderRow,
 } from "./data";
 import { FieldWorkTab } from "./FieldWork";
-import { Note, NotReady } from "./parts";
+import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
+import { WorkOrdersTab } from "./WorkOrders";
 
 /** assignment and checkout: undefined = the view couldn't be read; null = none. */
 type Data = {
@@ -54,6 +58,8 @@ type Data = {
   /** Phase 3: inventory's Parts tab and money's Invoice piece show only when their module is on. */
   partsOn: boolean;
   moneyOn: boolean;
+  /** Slice 5.2: the job's work orders, or null while the business's "Work orders" setting is off. */
+  workOrders: WorkOrderRow[] | null;
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -77,7 +83,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn] = await Promise.all([
+    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn, workOrdersOn] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadNames(),
       loadAssignments([jobId]),
@@ -86,6 +92,7 @@ export function JobPage() {
       loadTimeZone(),
       loadModuleOn("inventory"),
       loadModuleOn("money"),
+      loadWorkOrdersOn(),
     ]);
     const job = must(j) as JobRow | null;
     if (!job) return null;
@@ -99,6 +106,7 @@ export function JobPage() {
       timeZone,
       partsOn,
       moneyOn,
+      workOrders: workOrdersOn ? await loadWorkOrders(job.id) : null,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -176,6 +184,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
           {job.done_note ? ` ${job.done_note}` : ""}
         </Note>
       ) : null}
+      {job.status === "done" ? <WarningBox warnings={job.done_warnings ?? []} testId="job-done-warnings" /> : null}
       {job.status === "cancelled" ? (
         <Note testId="job-cancelled">Cancelled.{job.cancel_reason ? ` Reason: ${job.cancel_reason}` : ""}</Note>
       ) : null}
@@ -279,6 +288,10 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
         ]}
         tabs={[
           { id: "details", label: "Details", content: details },
+          // Slice 5.2: only while "Work orders" is on; off, the page is as before.
+          ...(data.workOrders
+            ? [{ id: "work-orders", label: "Work orders", content: <WorkOrdersTab job={job} workOrders={data.workOrders} assignment={assignment} /> }]
+            : []),
           {
             id: "field-work",
             label: "Field work",

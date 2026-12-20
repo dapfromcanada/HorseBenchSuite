@@ -1,14 +1,19 @@
 {
   "step": "4a",
   "title": "Schedule: no certs",
-  "source": "tests/known_answer/SPEC.md, step 4a",
+  "source": "tests/known_answer/SPEC.md, step 4a; slice 5.2: certifications warn, never block (Derek 2026-12-19)",
   "answer": {
-    "blocked": true,
-    "tech": "Jordan Price",
+    "blocked": false,
+    "status": "scheduled",
+    "assigned_to": "Jordan Price",
     "day": "today+2",
-    "missing": [
-      "Hydraulics repair",
-      "Lockout/tagout"
-    ]
+    "warning": {
+      "tech": "Jordan Price",
+      "day": "today+2",
+      "missing": [
+        "Hydraulics repair",
+        "Lockout/tagout"
+      ]
+    }
   }
 }

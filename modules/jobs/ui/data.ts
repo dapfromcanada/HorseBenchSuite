@@ -25,9 +25,11 @@ export type JobRow = {
   done_note: string | null;
   cancel_reason: string | null;
   created_at: string;
+  /** Slice 5.2: certification warnings saved by Mark done ([] when none). */
+  done_warnings: string[];
 };
 export const JOB_COLUMNS =
-  "id, number, customer_id, site_id, equipment_id, job_type_id, description, due_on, status, done_on, labour_minutes, done_note, cancel_reason, created_at";
+  "id, number, customer_id, site_id, equipment_id, job_type_id, description, due_on, status, done_on, labour_minutes, done_note, cancel_reason, created_at, done_warnings";
 
 export type JobTypeRow = { id: string; name: string; usual_labour_minutes: number | null; archived_at: string | null };
 export const JOB_TYPE_COLUMNS = "id, name, usual_labour_minutes, archived_at";
@@ -280,13 +282,15 @@ export type CheckinRow = {
   id: string;
   outcome: "applied" | "needs_review";
   problems: string[];
+  /** Slice 5.2: certification warnings kept with the check-in ([] when none). */
+  warnings: string[];
   done_on: string | null;
   received_at: string;
   reviewed_at: string | null;
   review_note: string | null;
   job_checkouts: { job_id: string; user_id: string };
 };
-const CHECKIN_COLUMNS = "id, outcome, problems, done_on, received_at, reviewed_at, review_note, job_checkouts!inner(job_id, user_id)";
+const CHECKIN_COLUMNS = "id, outcome, problems, warnings, done_on, received_at, reviewed_at, review_note, job_checkouts!inner(job_id, user_id)";
 
 /** Who has which job out. null when the view can't be read: the screens then say nothing rather than a wrong "not out". */
 export async function loadCheckouts(jobIds?: string[]): Promise<Map<string, CheckoutView> | null> {
@@ -331,6 +335,44 @@ export async function loadTimeZone(): Promise<string> {
 export async function loadModuleOn(code: string): Promise<boolean> {
   const { data, error } = await db().rpc("foundation_module_is_on", { module: code });
   return !error && data === true;
+}
+
+// ---------------------------------------------------------------- work orders (Phase 5, slice 5.2)
+
+/** work_order_v1: one row per work order (work order 1 shows its job's assignment day). */
+export type WorkOrderRow = {
+  id: string;
+  job_id: string;
+  job_number: number;
+  number: number;
+  title: string;
+  status: string;
+  work_on: string | null;
+  start_time: string | null;
+  expected_minutes: number | null;
+  notes: string | null;
+  required_kind_ids: string[];
+};
+const WORK_ORDER_COLUMNS = "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids";
+
+/** One job's work orders, in number order. */
+export async function loadWorkOrders(jobId: string): Promise<WorkOrderRow[]> {
+  return (must(await db().from("work_order_v1").select(WORK_ORDER_COLUMNS).eq("job_id", jobId).order("number")) ?? []) as WorkOrderRow[];
+}
+
+/**
+ * Is "Work orders" on for the signed-in person's business (jobs_work_orders_on; on by default)?
+ * Any failure reads as off: the Job page then looks as it did before work orders.
+ */
+export async function loadWorkOrdersOn(): Promise<boolean> {
+  const { data, error } = await db().rpc("jobs_work_orders_on");
+  return !error && data === true;
+}
+
+/** Certification names for a list of kind ids, sorted: "Forklift, Welding", or "None". */
+export function kindWords(names: Names, ids: string[]): string {
+  const words = ids.map((id) => names.kinds.find((k) => k.id === id)?.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
+  return words.length ? words.join(", ") : "None";
 }
 
 /** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
