@@ -1,16 +1,21 @@
 {
   "step": "4b",
   "title": "Schedule: cert expired by then",
-  "source": "tests/known_answer/SPEC.md, step 4b; Tom's Lockout/tagout expires at today+7 (seed)",
+  "source": "tests/known_answer/SPEC.md, step 4b; Tom's Lockout/tagout expires at today+7 (seed); slice 5.2: certifications warn, never block (Derek 2026-12-19)",
   "answer": {
-    "blocked": true,
-    "tech": "Tom Kowalczyk",
+    "blocked": false,
+    "status": "scheduled",
+    "assigned_to": "Tom Kowalczyk",
     "day": "today+10",
-    "missing": [
-      "Lockout/tagout"
-    ],
-    "expires": {
-      "Lockout/tagout": "today+7"
+    "warning": {
+      "tech": "Tom Kowalczyk",
+      "day": "today+10",
+      "missing": [
+        "Lockout/tagout"
+      ],
+      "expires": {
+        "Lockout/tagout": "today+7"
+      }
     }
   }
 }

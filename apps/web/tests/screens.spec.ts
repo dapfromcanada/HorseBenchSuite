@@ -4,7 +4,8 @@
  * Training matrix, and customers' Customers, Customer (Paris Plains Dairy), Add customer and
  * Import customers with a bad row, and jobs' Jobs (the first screen: a year of jobs), Job (1341,
  * open), Add job, Job types and Add job type (as Priya, office), scheduling's Schedule (Priya),
- * My schedule (Aaron, a tech), Schedule a job refused (Jordan for 1341) and jobs' Mark done (1355), in
+ * My schedule (Aaron, a tech), Schedule a job saved with a warning (Jordan for 1341, taken off
+ * again after) and jobs' Mark done (1355), in
  * light and dark, on the desktop, tablet and phone projects. Each compares to its approved
  * image in screens.spec.ts-snapshots/. A difference fails. Update images only on purpose.
  * ai's Ask and Usage (slice o, Derek 2026-12-17) are taken as Dana with the AI service's test copy
@@ -230,6 +231,17 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`settings-permissions-${scheme}.png`, { fullPage: true });
     });
 
+    // Settings, Work orders (Phase 5 slice 5.2): the shell's screen, as Dana; on by default.
+    test(`work orders setting (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/setup");
+      await settle(page, "screen-setup");
+      await page.getByTestId("setup-work-orders-link").click();
+      await settle(page, "screen-work-orders-setting");
+      await expect(page.getByLabel("Use work orders")).toBeChecked();
+      await expect(page).toHaveScreenshot(`work-orders-setting-${scheme}.png`, { fullPage: true });
+    });
+
     test(`business details (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.dana.email);
       await page.goto("/setup/business-details");
@@ -395,18 +407,30 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`my-schedule-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
     });
 
-    test(`schedule a job, refused (${scheme})`, async ({ page }) => {
+    test(`schedule a job, saved with a warning (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
-      await page.goto(`/m/scheduling/job/${await jobId(1341)}`);
+      const job = await jobId(1341);
+      await page.goto(`/m/scheduling/job/${job}`);
       await settle(page, "screen-schedule-form");
-      // Job 1341 needs Manual machining; Jordan Price has no certifications: refused, word for word.
+      // Job 1341 needs Manual machining; Jordan Price has no certifications. Slice 5.2
+      // (certifications warn, never block): it saves, and the warning says it word for word.
       await page.locator("#schedule-day").fill(shopDay(2));
       await page.locator("#schedule-everyone").check();
       await page.locator("#schedule-person").selectOption(JORDAN_ID);
-      await page.getByRole("button", { name: "Save schedule" }).click();
-      await expect(page.getByTestId("error-message")).toContainText("Jordan Price can't do this job on");
-      await expect(page.getByTestId("error-message")).toContainText("missing Manual machining");
-      await expect(page).toHaveScreenshot(`schedule-form-refused-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      try {
+        await page.getByRole("button", { name: "Save schedule" }).click();
+        const warnings = page.getByTestId("schedule-warnings");
+        await expect(warnings).toContainText("Saved.");
+        await expect(warnings).toContainText("Warning: Jordan Price can't do this job on");
+        await expect(warnings).toContainText("missing Manual machining");
+        await expect(page.getByTestId("error-message")).toHaveCount(0);
+        await expect(page).toHaveScreenshot(`schedule-form-warning-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      } finally {
+        // Job 1341 is open in the seed: take it off the schedule again, so later tests see today's data.
+        const token = await tokenFor(PEOPLE.priya.email, testPassword());
+        const r = await api("/rest/v1/rpc/scheduling_unassign", { method: "POST", bearer: token, body: { job_id: job } });
+        expect([200, 204], JSON.stringify(r.body)).toContain(r.status);
+      }
     });
 
     test(`mark done (${scheme})`, async ({ page }) => {

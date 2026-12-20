@@ -1,0 +1,18 @@
+{
+  "step": "11b",
+  "title": "Lathe move: WO 5, nobody holds Rigging",
+  "source": "oversight/SPEC_DRAFT_5_2_work_orders.md \"Fake shop\" (Acme's lathe move, built in the run: the overseer 2026-12-20)",
+  "answer": {
+    "title": "Set, level, anchor",
+    "saved": true,
+    "supervisor": "Aaron Little",
+    "crew": [
+      "Jordan Price"
+    ],
+    "warnings": 1,
+    "warning": {
+      "nobody holds": "Rigging",
+      "day": "today+14"
+    }
+  }
+}

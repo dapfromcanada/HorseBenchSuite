@@ -4,6 +4,7 @@ import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components/app/ListPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { WORK_ORDERS_SETTING_ROUTE } from "@/pages/WorkOrdersSetting";
 import type { SetupStep } from "@/lib/session";
 
 const TITLE = "Setup";
@@ -27,7 +28,8 @@ function whatsMissing(step: SetupStep, all: readonly SetupStep[]): string {
  * the values later. Each button opens the module's own setup screen (setup_steps.screen).
  * List page layout: a table on desktop, cards on touch. Under the steps, a "Permissions" link to
  * Settings, Permissions (Phase 5 slice 5.1; the overseer chose a link here over a menu item until
- * Settings has more than one page, 2026-12-19).
+ * Settings has more than one page, 2026-12-19), and a "Work orders" link to the shop's work orders
+ * setting (Phase 5 slice 5.2, admin only).
  */
 export function SetupList({ steps, isAdmin }: { steps: readonly SetupStep[]; isAdmin: boolean }) {
   const navigate = useNavigate();
@@ -61,9 +63,12 @@ export function SetupList({ steps, isAdmin }: { steps: readonly SetupStep[]; isA
       intro="Finish each step in order. Required steps must be done before the business is set up."
       empty={steps.length === 0 ? <FormMessage>{SETUP_EMPTY}</FormMessage> : undefined}
       footer={
-        <p className="m-0 text-body">
+        <p className="m-0 flex flex-wrap gap-6 text-body">
           <Link to={ROLE_PERMISSIONS_ROUTE} className="text-text underline underline-offset-4" data-testid="setup-permissions-link">
             Permissions
+          </Link>
+          <Link to={WORK_ORDERS_SETTING_ROUTE} className="text-text underline underline-offset-4" data-testid="setup-work-orders-link">
+            Work orders
           </Link>
         </p>
       }
