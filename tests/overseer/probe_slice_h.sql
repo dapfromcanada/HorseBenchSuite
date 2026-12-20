@@ -124,22 +124,23 @@ select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-0000000
 select pg_temp.expect_rows('Live: view shows a problem for Tom on today+7', $q$select count(*) from public.scheduling_assignment_v1 where job_id=(select id from pj where k='a') and cardinality(problems) > 0$q$, 1);
 select pg_temp.expect_rows('Live: check_assignment names the expired cert', $q$select count(*) from public.scheduling_check_assignment((select id from pj where k='a'), (select today+7 from ids)) where problem='expired' and kind_name='Lockout/tagout'$q$, 1);
 reset role;
--- Expired yesterday: marking job b (Tom, today) done must be refused naming it.
+-- Expired yesterday: marking job b (Tom, today) done is allowed since slice 5.2 (certifications
+-- warn, never block: Derek 2026-12-19, slice 5.2 approved 2026-12-20), and the warning naming
+-- the expired cert is saved on the job.
 update public.person_certifications set expires_on = (select today-1 from ids) where id = (select tom_lot from ids);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
-select pg_temp.expect_refused('Mark done refused when the cert expired before done day',
-  $q$do $d$ begin perform public.jobs_mark_done((select id from pj where k='b'), (select today from ids), 60, 'x'); exception when others then if sqlerrm like '%Lockout/tagout expired on%' then raise exception 'ok: %', sqlerrm; else raise notice 'WRONG WORDS: %', sqlerrm; end if; end $d$$q$);
-select pg_temp.expect_text('Job b still scheduled after the refusal', $q$select status from public.jobs where id=(select id from pj where k='b')$q$, 'scheduled');
+select public.jobs_mark_done((select id from pj where k='b'), (select today from ids), 60, 'probe');
+select pg_temp.expect_text('Mark done with an expired cert: done, done_by Tom',
+  $q$select status || ':' || done_by::text from public.jobs where id=(select id from pj where k='b')$q$, 'done:d1000000-0000-4000-8000-000000000005');
+select pg_temp.expect_rows('Mark done saved the warning naming the expired cert',
+  $q$select count(*) from public.jobs where id=(select id from pj where k='b') and array_to_string(done_warnings, ' ') like '%Lockout/tagout expired on%'$q$, 1);
 reset role;
--- Restore, then mark done works.
+-- Restore: the live problem goes away.
 update public.person_certifications set expires_on = (select today+7 from ids) where id = (select tom_lot from ids);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 select pg_temp.expect_rows('Live: problem gone after restore', $q$select count(*) from public.scheduling_check_assignment((select id from pj where k='a'), (select today+7 from ids))$q$, 0);
-select public.jobs_mark_done((select id from pj where k='b'), (select today from ids), 60, 'probe');
-select pg_temp.expect_text('Mark done today with a valid cert: done, done_by Tom',
-  $q$select status || ':' || done_by::text from public.jobs where id=(select id from pj where k='b')$q$, 'done:d1000000-0000-4000-8000-000000000005');
 select pg_temp.expect_refused('Done job cannot be taken off the schedule', $q$select public.scheduling_unassign((select id from pj where k='b'))$q$);
 -- Unassign and cancel.
 select public.scheduling_assign((select id from pj where k='d'), 'd1000000-0000-4000-8000-000000000005', (select today+2 from ids));
