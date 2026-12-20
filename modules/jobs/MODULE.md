@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.6.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-1`, from main 08b17e3 (2026-12-19)
+**Version:** 0.7.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-2`, from main 1503a8a (2026-12-20)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -24,6 +24,9 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `job_type_certifications` | One certification a job type needs | `job_type_id`, `kind_id` → people's `certification_kinds`; unique pair |
 | `jobs` | One job | `number` (`unique (client_id, number)`, given by the database), `customer_id`, `site_id`, `equipment_id` (optional) → customers' tables; `job_type_id`; `description`; `due_on`; `status` (`open`, `scheduled`, `checked_out`, `done`, `cancelled`); `done_on`, `labour_minutes`, `done_note`, `done_by`, `cancel_reason`; `created_by` |
 | `job_numbers` | A business's next job number | `client_id` (one row), `next_number` ≥ 1 |
+| `work_orders` | One part of a job (slice 5.2) | `job_id`, `number` within the job (1, 2, 3..., given by the database), `title` (not blank), `status` (`open`, `scheduled`, `done`, `cancelled`; only through functions), `work_on`, `start_time`, `expected_minutes` (≥ 0), `notes` (trimmed, blank = null), `created_by`; `unique (job_id, number)` |
+| `work_order_certifications` | One certification a work order needs | `client_id`, `work_order_id`, `kind_id` → people's `certification_kinds`; unique pair |
+| `jobs_settings` | A business's jobs settings | `client_id` (one row; made with the business's first job type), `work_orders_on` (default on; only an admin changes it) |
 | `job_checkouts` | One job taken onto one tablet | `job_id`, `user_id`, `device_id`, `work_on`, `packet` jsonb (as sent), `state` (`out`, `checked_in`, `recalled`), `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`; one `out` row per job (partial unique index) |
 | `job_checkins` | One check-in from a tablet | `id` (made on the tablet: exactly once), `checkout_id`, `received_at`, `outcome` (`applied`, `needs_review`), `problems` text[], `done_on`, `reviewed_by`, `reviewed_at`, `review_note`, `parts_used` jsonb (Phase 3: the tablet's parts lines exactly as sent, an array, default `[]`; kept even when inventory refuses a line) |
 | `job_time_entries`, `job_notes`, `job_photos` | Work typed on the tablet | `id` (tablet), `job_id`, `checkin_id`, `user_id`; time: `work_on`, `minutes` > 0; note: `body` (not blank), `written_at`; photo: `storage_path` `<client_id>/<job_id>/<id>.jpg`, `taken_at`, `caption` |
@@ -71,8 +74,12 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_my_checkout_state_v1` | The signed-in person's own check-outs only: `checkout_id`, `job_id`, `state` (out, checked_in, recalled), `recalled_at`, `recall_reason`, `recalled_on` (the shop's date). Migration `20261209300200_jobs_my_checkout_state.sql` (agreed with shell 2026-12-07) | the tablet's sync (shell), to show a recall |
 | `jobs_review_field_work(checkin_id, note)` | marks a needs-review check-in reviewed; never changes the job | Job page (slice j) |
 | `jobs_mark_recalled(job_id, reason)` | out check-out → recalled; job checked_out → scheduled; assignment untouched | `scheduling_recall` only |
+| `work_order_v1` | One row per work order: `id`, `job_id`, `job_number`, `number`, `title`, `status`, `work_on`, `start_time`, `expected_minutes` (work order 1: its job's assignment's while it has one, else its own), `notes`, `required_kind_ids` uuid[], `job_type_id`, `customer_id`, `site_id`, `created_at` | scheduling, ai (slice 5.2); the Work order screens |
+| `jobs_save_work_order(work_order_id, job_id, title, work_on, start_time, expected_minutes, notes, kind_ids)` | a work order and its whole certification list, all or nothing (kind_ids null = leave as is; a new one starts with its job type's) | the Work order form |
+| `jobs_mark_work_order_done(work_order_id)`, `jobs_cancel_work_order(work_order_id)` | open or scheduled → done; open → cancelled. Never the job's last unfinished one (the job's Mark done or Cancel job does that) | the Work order page |
+| `jobs_work_orders_on()`, `jobs_set_work_orders_on(is_on)` | the business's "Work orders" setting (no row = on); setting it: admin only | the Job page; shell's Settings (slice 5.2 step 5) |
 
-Module row `jobs` (core); `module_versions` jobs `0.6.0` (slice 5.1 permissions, migration `20261219213100_jobs_permissions.sql`; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.7.0` (slice 5.2 work orders, migration `20261220101500_jobs_work_orders.sql`; after 0.6.0, slice 5.1 permissions; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -151,12 +158,23 @@ shell's offline store `@/lib/offline`, so they work with no signal; each shows t
 Checks and words shared with the Node tests: `ui/rules.ts` (`tests/rules.test.ts` also checks
 each message is word for word in the migration).
 
+Work orders (slice 5.2, while the business's "Work orders" setting is on, the default): the Job page
+gets a **Work orders** tab (No., Title, Day, Supervisor, Crew, Status, Warnings; "Add work order" with
+'jobs'), and each work order has its page, `/m/jobs/job/:jobId/work-orders/:number` (Job, Title,
+Certifications needed, Supervisor, Crew, Day, Expected time; notes; warnings in a yellow box;
+Cancel work order, Edit work order, Mark done with 'jobs'), and its form (`.../new`,
+`.../:number/edit`; work order 1's day and times aren't on it: they follow the job's schedule).
+With the setting off the Job page is as before and the work order addresses say "We couldn't
+find that work order." `WorkOrders.tsx`.
+
 ## Open requests
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
 | mail | jobs → shell | Wire `/m/jobs/*`; load `job_types.json` and `jobs.json` in the seed; screenshot tests | done: shell b7d03a1 (merged here) |
 | mail | jobs ↔ scheduling | The slice (h) seam (functions, view, check columns, form route) | agreed 2026-12-06 |
+| mail | jobs → shell | Slice 5.2: the "Work orders" setting in Settings (`jobs_set_work_orders_on`), job 1050's five work orders in the seed, the known-answer steps, the new screenshots (Job page Work orders tab) | sent 2026-12-20 |
+| mail | jobs → overseer | Slice 5.2: the existing Job page screenshots change with the new tab (setting on by default) | answered 2026-12-20: keep it on everywhere; they fail on jobs/slice-5-2 only; shell makes the new shots on top, the overseer merges both together |
 | mail | jobs → overseer | Version bump for slice (h) | done: 0.2.0 (overseer, 2026-12-06) |
 | mail | jobs ↔ scheduling | Phase 2 recall seam: `jobs_mark_recalled`, `jobs_checkout_v1` columns | agreed 2026-12-07 |
 | mail | jobs → foundation | Isolation: the five field-work tables and the `job-photos` folder | sent 2026-12-07 |
@@ -185,6 +203,10 @@ each message is word for word in the migration).
   Until scheduling is merged, the mark functions ran on those stand-ins, and the screens were
   tried by hand with the same stand-ins loaded (2026-12-06, 30 checks passed).
 - pgTAP tests use the seeded fake shop (shell's `job_types.json`, `jobs.json`); they need `npx supabase db reset` first. Dates count from the shop's own date (`pg_temp.shop_today()`, Grand River's time zone), as the seed does, not `current_date` (UTC), which is a day ahead from 7 PM to midnight in Toronto.
+- Work orders until scheduling's step 2: work order 1 is the job's assignment (its day, start time
+  and expected time, supervisor and warnings come from it); other work orders have no people, and
+  nobody has a crew yet (scheduling's `work_order_people`). The job's status moves work order 1
+  (scheduled, open) and all unfinished ones (done, cancelled).
 
 ## Changes
 
@@ -216,3 +238,4 @@ each message is word for word in the migration).
 - 2026-12-18: T12 (Derek approved): `marks.sql` no longer makes a stand-in for scheduling (`real_scheduling`, `jobs_test_assignments`, a stand-in `scheduling_check_assignment` and view); `pg_temp.assign`/`unassign` call `scheduling_assign`/`scheduling_unassign` directly. The same 33 checks with the same answers
 - 2026-12-19: click-through pass 3: (1) a tech reads only their own person row (own only, C3), so `scheduling_assignment_v1` gives a tech a null name and a false "not an active member" problem for anyone else; `loadAssignments` now passes each row through `readableAssignment` (`rules.ts`): no name -> "Someone else" and no problems (the Jobs list, Job page, Mark done); a person the reader can read keeps their name and real problems. (2) The tablet's old job page after a recalled job's work is sent says "Your work on job N was sent. The office will review it." (`checkInAnswerWords`, when the answer has jobs_check_in's recall problem); other answers keep `checkedInWords`. Tests: `tests/pass3.test.ts`, `tests/e2e/jobs-pass3.spec.ts`
 - 2026-12-19: Phase 5 slice 5.1 step 3 (Derek): jobs asks foundation's permissions. `jobs` for adding and changing jobs and job types, cancelling and marking someone else's job done; `see_others_time` for `jobs_own_time`; `schedule` or `jobs` for scheduling's three marks (mark scheduled, unscheduled, recalled; `jobs_caller_can_book()`); packets and Reviewed stay on the office check (new `jobs_caller_is_office()`); new refusal words for an office person switched off; screens: Add job, Edit, Cancel, Mark done and Job types follow `foundation_caller_can('jobs')` (`useCanChange`), Schedule, Move, Take off schedule and Recall follow `schedule` (`useCanSchedule`), Invoice, Parts and Reviewed stay by role (`useIsOffice`); tests `permissions.sql`, `jobs-permissions.spec.ts`; version 0.6.0
+- 2026-12-20: Phase 5 slice 5.2 step 1 (Derek approved): work orders. Tables `work_orders`, `work_order_certifications`, `jobs_settings` (client data, protected, audited); every job gets work order 1 (titled after its type, its status, its type's certifications); the data move `jobs_move_to_work_orders()` (assignment's day copied); a job keeps at least one; numbers and status only from the database; the done rule (a job is marked done only when at most one work order is unfinished; Mark done finishes it); cancelling a job cancels its unfinished ones; 'jobs' to add or change; the setting (on by default, admin only); `work_order_v1`; `jobs_save_work_order`, `jobs_mark_work_order_done`, `jobs_cancel_work_order`; the Job page's Work orders tab, the Work order page and form; tests `work_orders.sql` (79), `work_orders.test.ts`, `jobs-work-orders.spec.ts`; version 0.7.0

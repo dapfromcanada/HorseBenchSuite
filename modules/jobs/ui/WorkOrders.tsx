@@ -1,0 +1,502 @@
+import { useCallback, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { useFrame } from "@/components/app/AppFrame";
+import { CheckboxField } from "@/components/app/ChoiceFields";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { DetailPage } from "@/components/app/DetailPage";
+import { ErrorBox } from "@/components/app/ErrorBox";
+import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage";
+import { ListCard, ListCards, ListCell, ListTable } from "@/components/app/ListPage";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { makeError, type AppError } from "@/lib/errors";
+import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import {
+  dateWords,
+  db,
+  JOB_COLUMNS,
+  kindWords,
+  loadAssignments,
+  loadNames,
+  loadWorkOrders,
+  loadWorkOrdersOn,
+  must,
+  saveError,
+  useAskBeforeLeaving,
+  useBusiness,
+  useCanChange,
+  useLoad,
+  type AssignmentView,
+  type JobRow,
+  type Names,
+  type WorkOrderRow,
+} from "./data";
+import { Note, NotReady } from "./parts";
+import { paths } from "./paths";
+import { MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
+
+/**
+ * Work orders (Phase 5 slice 5.2, step 1; jobs SPEC "Slice 5.2"). Shown only while the business's
+ * "Work orders" setting is on (jobs_work_orders_on, on by default); with it off the Job page looks
+ * as it did before.
+ *
+ *   WorkOrdersTab   the Job page's "Work orders" tab: number, title, day, supervisor, crew, status
+ *                   and warnings; "Add work order" (needs 'jobs').
+ *   WorkOrderPage   /m/jobs/job/:jobId/work-orders/:number: what it needs, supervisor, crew, day and
+ *                   time, notes, warnings in a yellow box; Edit, Cancel work order, Mark done ('jobs').
+ *   WorkOrderForm   /m/jobs/job/:jobId/work-orders/new and .../:number/edit (jobs_save_work_order).
+ *
+ * Until scheduling's step 2 (work_order_people), the supervisor of work order 1 is the person
+ * assigned to the job, and its warnings are scheduling's problems for that assignment; the other
+ * work orders have no one yet, and nobody has a crew.
+ */
+
+const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
+
+/** "Dec 21, 2026 at 08:30", "Dec 21, 2026", or "—". */
+function dayWords(w: Pick<WorkOrderRow, "work_on" | "start_time">): string {
+  if (!w.work_on) return "—";
+  return w.start_time ? `${dateWords(w.work_on)} at ${w.start_time.slice(0, 5)}` : dateWords(w.work_on);
+}
+
+/** Work order 1's supervisor and warnings come from the job's assignment (until step 2). */
+function supervisorOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined): string {
+  return w.number === 1 && assignment ? assignment.person_name : "—";
+}
+function warningsOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined): string[] {
+  if (w.number !== 1 || !assignment || !(w.status === "open" || w.status === "scheduled")) return [];
+  return (assignment.problems ?? []).map((p) => `Warning: ${p}`);
+}
+
+// ---------------------------------------------------------------- the Job page's tab
+
+export function WorkOrdersTab({
+  job,
+  workOrders,
+  assignment,
+}: {
+  job: JobRow;
+  workOrders: WorkOrderRow[];
+  assignment: AssignmentView | null | undefined;
+}) {
+  const canChange = useCanChange();
+  const navigate = useNavigate();
+  const { layout } = useFrame();
+  const editable = job.status === "open" || job.status === "scheduled";
+  const open = (w: WorkOrderRow) => void navigate(paths.workOrder(job.id, w.number));
+
+  const rows =
+    layout === "touch" ? (
+      <ListCards>
+        {workOrders.map((w) => {
+          const b = workOrderBadge(w.status);
+          const warnings = warningsOf(w, assignment);
+          return (
+            <ListCard
+              key={w.id}
+              testId="work-order-row"
+              title={`${w.number}. ${w.title}`}
+              badge={<StatusBadge tone={b.tone} label={b.label} />}
+              facts={
+                <>
+                  {dayWords(w)}. Supervisor: {supervisorOf(w, assignment)}.
+                  {warnings.length ? (
+                    <>
+                      {" "}
+                      <StatusBadge tone="todo" label="Warning" />
+                    </>
+                  ) : null}
+                </>
+              }
+              actions={
+                <Button variant="neutral" onClick={() => open(w)}>
+                  Open
+                </Button>
+              }
+            />
+          );
+        })}
+      </ListCards>
+    ) : (
+      <ListTable head={["No.", "Title", "Day", "Supervisor", "Crew", "Status", "Warnings"]}>
+        {workOrders.map((w) => {
+          const b = workOrderBadge(w.status);
+          const warnings = warningsOf(w, assignment);
+          return (
+            <tr key={w.id} data-testid="work-order-row" className="cursor-pointer hover:bg-surface" onClick={() => open(w)}>
+              <ListCell>{w.number}</ListCell>
+              <ListCell>
+                <a
+                  href={paths.workOrder(job.id, w.number)}
+                  className="text-link underline"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    open(w);
+                  }}
+                >
+                  {w.title}
+                </a>
+              </ListCell>
+              <ListCell>{dayWords(w)}</ListCell>
+              <ListCell>{supervisorOf(w, assignment)}</ListCell>
+              <ListCell>None</ListCell>
+              <ListCell>
+                <StatusBadge tone={b.tone} label={b.label} />
+              </ListCell>
+              <ListCell>{warnings.length ? <StatusBadge tone="todo" label={warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`} /> : "—"}</ListCell>
+            </tr>
+          );
+        })}
+      </ListTable>
+    );
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="job-work-orders">
+      {canChange && editable ? (
+        <div className="flex justify-end">
+          <Button variant="main" onClick={() => void navigate(paths.addWorkOrder(job.id))}>
+            Add work order
+          </Button>
+        </div>
+      ) : null}
+      {rows}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the Work order page
+
+type PageData = {
+  job: JobRow;
+  workOrder: WorkOrderRow;
+  count: number;
+  names: Names;
+  assignment: AssignmentView | null | undefined;
+};
+
+async function loadOne(jobId: string, number: number): Promise<PageData | null> {
+  const [j, list, names, assignments, on] = await Promise.all([
+    db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
+    loadWorkOrders(jobId),
+    loadNames(),
+    loadAssignments([jobId]),
+    loadWorkOrdersOn(),
+  ]);
+  const job = must(j) as JobRow | null;
+  const workOrder = list.find((w) => w.number === number);
+  if (!job || !workOrder || !on) return null;
+  return { job, workOrder, count: list.length, names, assignment: assignments ? (assignments.get(jobId) ?? null) : undefined };
+}
+
+export function WorkOrderPage() {
+  const { jobId = "", number = "" } = useParams();
+  const n = Number(number);
+  const load = useCallback(() => loadOne(jobId, n), [jobId, n]);
+  const { state, reload } = useLoad(load, "WORK-ORDER", "Work order", "We couldn't find that work order.");
+  if (state.status !== "ready") return <NotReady title="Work order" testId="screen-work-order" state={state} reload={() => void reload()} />;
+  return <WorkOrderView data={state.data} reload={() => void reload()} />;
+}
+
+function WorkOrderView({ data, reload }: { data: PageData; reload: () => void }) {
+  const { job, workOrder: w, names, assignment } = data;
+  const canChange = useCanChange();
+  const navigate = useNavigate();
+  const business = useBusiness();
+  const [asking, setAsking] = useState<null | "cancel" | "done">(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AppError | null>(null);
+
+  const title = `Job ${job.number}, ${workOrderName(w.number).toLowerCase()}`;
+  const b = workOrderBadge(w.status);
+  const editable = (w.status === "open" || w.status === "scheduled") && (job.status === "open" || job.status === "scheduled");
+  const warnings = warningsOf(w, assignment);
+
+  const run = async (what: "cancel" | "done") => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const code = what === "cancel" ? "WORK-ORDER-CANCEL" : "WORK-ORDER-DONE";
+    try {
+      const { error: e } = await db().rpc(what === "cancel" ? "jobs_cancel_work_order" : "jobs_mark_work_order_done", { work_order_id: w.id });
+      if (e) {
+        setError(saveError(e, "work order", code, title, business));
+        return;
+      }
+      setAsking(null);
+      reload();
+    } catch {
+      setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, title, business));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ask = (what: "cancel" | "done") => {
+    setError(null);
+    setAsking(what);
+  };
+
+  const details = (
+    <div className="flex flex-col gap-4">
+      {warnings.length ? (
+        <div role="status" data-testid="work-order-warnings" className="flex flex-col gap-1 rounded-control bg-warning-bg p-4 text-body text-warning-text">
+          {warnings.map((m) => (
+            <p key={m} className="m-0">
+              {m}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      <p data-testid="work-order-notes" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
+        {w.notes ?? "No notes."}
+      </p>
+    </div>
+  );
+
+  return (
+    <>
+      <DetailPage
+        title={title}
+        badge={<StatusBadge tone={b.tone} label={b.label} />}
+        testId="screen-work-order"
+        actions={
+          canChange && editable ? (
+            <>
+              <Button variant="neutral" onClick={() => ask("cancel")}>
+                Cancel work order
+              </Button>
+              <Button variant="neutral" onClick={() => void navigate(paths.editWorkOrder(job.id, w.number))}>
+                Edit work order
+              </Button>
+              <Button variant="main" onClick={() => ask("done")}>
+                Mark done
+              </Button>
+            </>
+          ) : null
+        }
+        facts={[
+          {
+            label: "Job",
+            value: (
+              <a
+                href={paths.job(job.id)}
+                className="text-link underline"
+                onClick={(e) => {
+                  e.preventDefault();
+                  void navigate(paths.job(job.id));
+                }}
+              >
+                Job {job.number}
+              </a>
+            ),
+          },
+          { label: "Title", value: w.title },
+          { label: "Certifications needed", value: kindWords(names, w.required_kind_ids) },
+          { label: "Supervisor", value: supervisorOf(w, assignment) },
+          { label: "Crew", value: "None" },
+          { label: "Day", value: dayWords(w) },
+          { label: "Expected time", value: dash(minutesToWords(w.expected_minutes)) },
+        ]}
+        tabs={[{ id: "details", label: "Details", content: details }]}
+      />
+      {asking === "cancel" ? (
+        <ConfirmDialog
+          title={`Cancel ${workOrderName(w.number).toLowerCase()}?`}
+          message={<span>It stays on the job, marked Cancelled. It can't be changed after this.</span>}
+          confirmLabel="Cancel work order"
+          cancelLabel="Keep work order"
+          busyLabel="Cancelling…"
+          busy={busy}
+          onConfirm={() => void run("cancel")}
+          onCancel={() => setAsking(null)}
+        >
+          {error ? <ErrorBox error={error} /> : null}
+        </ConfirmDialog>
+      ) : null}
+      {asking === "done" ? (
+        <ConfirmDialog
+          title={`Mark ${workOrderName(w.number).toLowerCase()} done?`}
+          message={<span>It can't be changed after this. The job's last open work order is finished with the job's own Mark done.</span>}
+          confirmLabel="Mark done"
+          cancelLabel="Not yet"
+          busyLabel="Saving…"
+          busy={busy}
+          onConfirm={() => void run("done")}
+          onCancel={() => setAsking(null)}
+        >
+          {error ? <ErrorBox error={error} /> : null}
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Add and Edit work order
+
+type FormData = { job: JobRow; workOrder: WorkOrderRow | null; names: Names };
+
+export function WorkOrderForm() {
+  const { jobId = "", number } = useParams();
+  const n = number ? Number(number) : null;
+  const title = n ? "Edit work order" : "Add work order";
+  const canChange = useCanChange();
+  const load = useCallback(async (): Promise<FormData | null> => {
+    const [j, list, names, on] = await Promise.all([
+      db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
+      loadWorkOrders(jobId),
+      loadNames(),
+      loadWorkOrdersOn(),
+    ]);
+    const job = must(j) as JobRow | null;
+    if (!job || !on) return null;
+    const workOrder = n ? (list.find((w) => w.number === n) ?? null) : null;
+    if (n && !workOrder) return null;
+    return { job, workOrder, names };
+  }, [jobId, n]);
+  const { state, reload } = useLoad(load, "WORK-ORDER-FORM", title, "We couldn't find that work order.");
+  if (!canChange) {
+    return (
+      <FormPage title={title} testId="screen-work-order-form">
+        <FormMessage>{MESSAGES.changers} Ask your admin.</FormMessage>
+      </FormPage>
+    );
+  }
+  if (state.status !== "ready") return <NotReady title={title} testId="screen-work-order-form" state={state} reload={() => void reload()} />;
+  return <WorkOrderFormView key={n ?? "new"} title={title} data={state.data} />;
+}
+
+function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
+  const { job, workOrder: w, names } = data;
+  const navigate = useNavigate();
+  const business = useBusiness();
+  const start = {
+    title: w?.title ?? "",
+    workOn: w?.work_on ?? "",
+    startTime: w?.start_time?.slice(0, 5) ?? "",
+    notes: w?.notes ?? "",
+    kinds: [...(w ? w.required_kind_ids : (names.required.get(job.job_type_id) ?? []))].sort(),
+    ...splitMinutes(w?.expected_minutes),
+  };
+  const [name, setName] = useState(start.title);
+  const [workOn, setWorkOn] = useState(start.workOn);
+  const [startTime, setStartTime] = useState(start.startTime);
+  const [notes, setNotes] = useState(start.notes);
+  const [kinds, setKinds] = useState<string[]>(start.kinds);
+  const [hours, setHours] = useState(start.hours);
+  const [minutes, setMinutes] = useState(start.minutes);
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AppError | null>(null);
+  const dirty =
+    name !== start.title || workOn !== start.workOn || startTime !== start.startTime || notes !== start.notes ||
+    hours !== start.hours || minutes !== start.minutes || [...kinds].sort().join() !== start.kinds.join();
+  useAskBeforeLeaving(dirty && !busy);
+
+  const first = w?.number === 1;
+  const titleProblem = name.trim() ? null : WORK_ORDER_WORDS.title;
+  const time = first ? { minutes: null, problem: null } : readHoursMinutes(hours, minutes);
+  const offered = names.kinds.filter((k) => !k.archived || kinds.includes(k.id));
+  const back = () => void navigate(w ? paths.workOrder(job.id, w.number) : paths.job(job.id));
+
+  const save = async () => {
+    if (busy) return;
+    setTouched(true);
+    setError(null);
+    const problems = [titleProblem, time.problem].filter((p): p is string => !!p);
+    if (problems.length) {
+      setError(makeError(`Fix these, then save again: ${problems.join(" ")}`, "WORK-ORDER-CHECK", title, business));
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: e } = await db().rpc("jobs_save_work_order", {
+        work_order_id: w?.id ?? null,
+        job_id: job.id,
+        title: name.trim(),
+        // Work order 1 follows the job's schedule (work_order_v1): its own day stays empty.
+        work_on: first ? null : workOn || null,
+        start_time: first ? null : startTime || null,
+        expected_minutes: first ? null : time.minutes,
+        notes: notes.trim() || null,
+        kind_ids: kinds,
+      });
+      if (e) {
+        setError(saveError(e, "work order", "WORK-ORDER-SAVE", title, business));
+        return;
+      }
+      back();
+    } catch {
+      setError(makeError(CANT_REACH_MESSAGE, "WORK-ORDER-SAVE-NETWORK", title, business));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormPage
+      title={w ? `Edit job ${job.number}, ${workOrderName(w.number).toLowerCase()}` : `Add a work order to job ${job.number}`}
+      testId="screen-work-order-form"
+      onSubmit={() => void save()}
+      actions={
+        <>
+          <Button variant="neutral" onClick={back} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="main" type="submit" form={FORM_ID} disabled={busy}>
+            {busy ? "Saving…" : "Save work order"}
+          </Button>
+        </>
+      }
+    >
+      {error ? <ErrorBox error={error} /> : null}
+      <Field
+        id="work-order-title"
+        label="Title"
+        hint="What this part of the job is, e.g. Rig and move."
+        value={name}
+        error={touched ? titleProblem : null}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => setTouched(true)}
+      />
+      <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="work-order-certifications">
+        <legend className="mb-2 text-body font-medium text-text">Certifications needed</legend>
+        {offered.length === 0 ? (
+          <Note>No certification types yet.</Note>
+        ) : (
+          offered.map((k) => (
+            <CheckboxField
+              key={k.id}
+              id={`wo-kind-${k.id}`}
+              label={k.archived ? `${k.name} (archived)` : k.name}
+              checked={kinds.includes(k.id)}
+              onChange={(e) => setKinds((list) => (e.target.checked ? [...list, k.id] : list.filter((x) => x !== k.id)))}
+            />
+          ))
+        )}
+        <Note>Starts with the job type's list. A missing certification shows as a warning; it never stops the work.</Note>
+      </fieldset>
+      {first ? (
+        <Note>Work order 1's day, start time and expected time come from the job's schedule.</Note>
+      ) : (
+        <>
+          <span className="flex flex-wrap gap-3">
+            <Field id="work-order-day" label="Day (optional)" type="date" value={workOn} onChange={(e) => setWorkOn(e.target.value)} />
+            <Field id="work-order-time" label="Start time (optional)" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          </span>
+          <span className="flex flex-wrap gap-3">
+            <Field
+              id="work-order-hours"
+              label="Expected time: hours"
+              inputMode="numeric"
+              value={hours}
+              error={touched ? time.problem : null}
+              onChange={(e) => setHours(e.target.value)}
+              onBlur={() => setTouched(true)}
+            />
+            <Field id="work-order-minutes" label="Minutes" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} onBlur={() => setTouched(true)} />
+          </span>
+        </>
+      )}
+      <Field id="work-order-notes" label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+    </FormPage>
+  );
+}

@@ -86,8 +86,47 @@ export function isDatabaseMessage(m: string): boolean {
     m === PART_WORDS.moreThan0 ||
     m === PART_WORDS.notThisBusiness ||
     m === PART_WORDS.turnedOff ||
-    /^.+ is counted in whole units\.$/.test(m)
+    /^.+ is counted in whole units\.$/.test(m) ||
+    // Slice 5.1 refusals and slice 5.2 work orders (the database's own words).
+    (Object.values(SWITCH_WORDS) as string[]).includes(m) ||
+    (Object.values(WORK_ORDER_WORDS) as string[]).includes(m) ||
+    /^Work order \d+, .+, isn't done yet\. Mark it done or cancel it first\.$/.test(m) ||
+    /^Work orders [\d, ]+ and \d+ aren't done yet\. Mark them done or cancel them first\.$/.test(m) ||
+    /^This work order already needs .+\.$/.test(m)
   );
+}
+
+/** Slice 5.1: an office person with a switch turned off (the database's words). */
+export const SWITCH_WORDS = {
+  jobsOff: "You can't change jobs. Ask an admin to turn it on for you.",
+  markOthersOff: "You can't mark other people's jobs done. Ask an admin to turn it on for you.",
+  scheduleOff: "You can't change the schedule. Ask an admin to turn it on for you.",
+} as const;
+
+/** Slice 5.2: work orders (the database's words, migration 20261220101500_jobs_work_orders.sql). */
+export const WORK_ORDER_WORDS = {
+  title: "Add a title.",
+  expected: "The expected time can't be less than 0.",
+  done: "This work order is done and can't be changed.",
+  cancelled: "This work order is cancelled and can't be changed.",
+  statusByFunction: "Use Mark done or Cancel to change a work order's status.",
+  numbersAutomatic: "Work order numbers are given automatically.",
+  removeOpenOnly: "Only an open work order can be removed. Cancel it instead.",
+  last: "This is the job's last work order. Cancel the job instead.",
+  lastOpenDone: "This is the job's last open work order. Use Mark done on the job.",
+  lastOpenCancel: "This is the job's last open work order. Cancel the job instead.",
+  scheduledCancel: "Take this work order off the schedule before cancelling it.",
+  settingAdmin: "You can't change the work orders setting. Only an admin can.",
+} as const;
+
+/** A work order's status badge: the same words and colours as a job's. */
+export function workOrderBadge(status: string): { tone: BadgeTone; label: string } {
+  return statusBadge(status);
+}
+
+/** "Work order 2" */
+export function workOrderName(n: number): string {
+  return `Work order ${n}`;
 }
 
 /** The Job page's line, "Out on Tom Kowalczyk's tablet since Dec 9, 2026" (SPEC "Screens (office)"). */
