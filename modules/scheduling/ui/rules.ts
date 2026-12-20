@@ -25,6 +25,9 @@ export const MESSAGES = {
   recallReason: "Say why you're recalling it.",
   // Outside audit C2 (migration 20261217120000_scheduling_person_check): an agent's token.
   agent: "A person has to do this.",
+  // Slice 5.1 (migration 20261219220000_scheduling_schedule_permission): an office person whose
+  // 'schedule' permission an admin switched off.
+  switchedOff: "You can't change the schedule. Ask an admin to turn it on for you.",
 } as const;
 
 // ---------------------------------------------------------------- recall (Phase 2)

@@ -16,12 +16,43 @@ export function db() {
   return client;
 }
 
-/** The signed-in person: id and whether they may change the schedule (Admin or office). */
-export function useMe(): { userId: string | null; canChange: boolean; business: string | null } {
+/** foundation_caller_can('schedule') answers, per signed-in person, asked once. */
+const scheduleAnswers = new Map<string, boolean>();
+
+/**
+ * The signed-in person: id and whether they may change the schedule: foundation_caller_can('schedule'),
+ * the same check the database makes. Until that answer arrives the role's built-in default stands
+ * (admin and office yes, tech no), so with no switches set nothing on screen moves.
+ */
+export function useMe(): { userId: string | null; canChange: boolean; switchedOff: boolean; business: string | null } {
   const { state } = useSession();
-  if (state.status !== "signed-in") return { userId: null, canChange: false, business: null };
-  const role = state.me.role;
-  return { userId: state.me.userId, canChange: role === "owner" || role === "office", business: state.me.businessName };
+  const userId = state.status === "signed-in" ? state.me.userId : null;
+  const role = state.status === "signed-in" ? state.me.role : null;
+  const [answer, setAnswer] = useState<boolean | undefined>(userId ? scheduleAnswers.get(userId) : undefined);
+  useEffect(() => {
+    if (!userId) return;
+    const known = scheduleAnswers.get(userId);
+    if (known !== undefined) {
+      setAnswer(known);
+      return;
+    }
+    let live = true;
+    const client = currentClient();
+    if (!client) return;
+    void client.rpc("foundation_caller_can", { permission: "schedule" }).then(({ data, error }) => {
+      if (error) return; // the role's default stands; the database checks again on save
+      scheduleAnswers.set(userId, data === true);
+      if (live) setAnswer(data === true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  if (state.status !== "signed-in") return { userId: null, canChange: false, switchedOff: false, business: null };
+  const office = role === "owner" || role === "office";
+  const canChange = answer ?? office;
+  // An office person an admin switched off gets the database's own words for it.
+  return { userId: state.me.userId, canChange, switchedOff: office && !canChange, business: state.me.businessName };
 }
 
 /**

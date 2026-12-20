@@ -47,7 +47,7 @@ export function ScheduleForm() {
   if (!me.canChange) {
     return (
       <FormPage title={title} testId={testId}>
-        <FormMessage>{MESSAGES.changers} Ask your admin.</FormMessage>
+        <FormMessage>{me.switchedOff ? MESSAGES.switchedOff : `${MESSAGES.changers} Ask your admin.`}</FormMessage>
       </FormPage>
     );
   }
