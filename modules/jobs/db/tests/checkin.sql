@@ -1,7 +1,7 @@
 -- Check-in (modules/jobs/SPEC.md Phase 2 "Tests": Check-in): applied (job done, minutes summed,
 -- note and photo once); the same check-in sent twice changes nothing; each needs-review case is
 -- saved with the job unchanged and the reason named (done day outside the check-out, before or
--- after; a failed certification check on the done day; recalled before it arrived); a missing photo
+-- after; recalled before it arrived; a certification problem is a warning, slice 5.2); a missing photo
 -- refuses the whole check-in; another business's (or person's) check-in is refused; the office's
 -- review never changes the job; the photo folder is behind the business wall.
 -- Phase 3 (slice k): parts in the packet (inventory on only) and parts used landing once with the
@@ -159,7 +159,9 @@ select is((select state from public.job_checkouts where id = pg_temp.co('e')), '
 select is((select count(*) from public.job_notes where job_id = pg_temp.j('e')), 1::bigint, 'the note is kept');
 select pg_temp.sign_out();
 
--- ---------------------------------------------------------------- needs review: not certified on the done day (d)
+-- ---------------------------------------------------------------- not certified on the done day (d): a warning
+-- Slice 5.2: certifications warn, never block (Derek 2026-12-19; overseer 2026-12-20): applied,
+-- the warning kept with the check-in and the job.
 
 -- Tom's Lockout/tagout now ended yesterday.
 update public.person_certifications pc set expires_on = pg_temp.shop_today() - 1
@@ -167,12 +169,13 @@ from public.certification_kinds k
 where k.id = pc.kind_id and k.name = 'Lockout/tagout' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
 select is((select public.jobs_check_in(pg_temp.body('d', 'c0000000-0000-4000-8000-00000000000d', pg_temp.shop_today(),
-                                                    array[100], null, null))->'problems'),
-          jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s. This job can''t be marked done for that day.',
-                                   pg_temp.said(pg_temp.shop_today() - 1))),
-          'not certified on the done day: needs review, with mark done''s sentence');
+                                                    array[100], null, null))),
+          jsonb_build_object('checkin_id', 'c0000000-0000-4000-8000-00000000000d', 'outcome', 'applied', 'problems', '[]'::jsonb,
+                             'warnings', jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s.',
+                                                                  pg_temp.said(pg_temp.shop_today() - 1)))),
+          'not certified on the done day: applied, with the warning (warn, never block)');
 select results_eq(format('select status, labour_minutes from public.jobs where id = %L', pg_temp.j('d')),
-                  $$values ('checked_out'::text, null::integer)$$, 'job d unchanged');
+                  $$values ('done'::text, 100)$$, 'job d done, 100 minutes');
 
 -- ---------------------------------------------------------------- someone else's work: refused
 

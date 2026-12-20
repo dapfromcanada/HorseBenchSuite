@@ -282,13 +282,15 @@ export type CheckinRow = {
   id: string;
   outcome: "applied" | "needs_review";
   problems: string[];
+  /** Slice 5.2: certification warnings kept with the check-in ([] when none). */
+  warnings: string[];
   done_on: string | null;
   received_at: string;
   reviewed_at: string | null;
   review_note: string | null;
   job_checkouts: { job_id: string; user_id: string };
 };
-const CHECKIN_COLUMNS = "id, outcome, problems, done_on, received_at, reviewed_at, review_note, job_checkouts!inner(job_id, user_id)";
+const CHECKIN_COLUMNS = "id, outcome, problems, warnings, done_on, received_at, reviewed_at, review_note, job_checkouts!inner(job_id, user_id)";
 
 /** Who has which job out. null when the view can't be read: the screens then say nothing rather than a wrong "not out". */
 export async function loadCheckouts(jobIds?: string[]): Promise<Map<string, CheckoutView> | null> {
