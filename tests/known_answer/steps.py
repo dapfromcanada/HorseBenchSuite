@@ -302,12 +302,17 @@ class Session:
             except ValueError:
                 return exc.code, raw.decode("utf-8", "replace")
 
-    def write(self, method: str, path: str, body: dict) -> tuple[int, object]:
+    def insert_only(self, path: str, body: dict) -> tuple[int, object]:
+        """A POST that asks nothing back (supabase-js .insert() with no .select()), as the Part
+        page's Receive does: a tech may add a stock move without reading the moves table."""
+        return self.write("POST", path, body, prefer="return=minimal")
+
+    def write(self, method: str, path: str, body: dict, prefer: str = "return=representation") -> tuple[int, object]:
         require_local(self.api)
         req = urllib.request.Request(
             f"{self.api}/rest/v1/{path}", data=json.dumps(body).encode(), method=method,
             headers={"apikey": self.key, "Authorization": f"Bearer {self.token}",
-                     "Content-Type": "application/json", "Prefer": "return=representation"})
+                     "Content-Type": "application/json", "Prefer": prefer})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return resp.status, json.loads(resp.read() or b"null")
@@ -916,13 +921,13 @@ def real_receive_with_switch(ctx: Context) -> dict:
         raise StepFailed(f"expected one {part} in Shop, found {len(items)}")
     row = {"item_id": items[0]["id"], "kind": "receive", "qty": qty, "location_id": items[0]["location_id"]}
     before = on_hand(ctx)[part]
-    code, answer = tech(ctx).insert("inventory_moves", row)
+    code, answer = tech(ctx).insert_only("inventory_moves", row)
     if code >= 300:
         raise StepFailed(f"Tom's receive of {part} x {qty} gave HTTP {code}: {answer}")
     after_tom = on_hand(ctx)[part]
 
     jordan = sign_in(ctx, JORDAN, ctx.password)
-    code, answer = jordan.insert("inventory_moves", dict(row, qty=1))
+    code, answer = jordan.insert_only("inventory_moves", dict(row, qty=1))
     refused = code >= 300
     words = answer.get("message") if isinstance(answer, dict) else str(answer)
     after_jordan = on_hand(ctx)[part]
