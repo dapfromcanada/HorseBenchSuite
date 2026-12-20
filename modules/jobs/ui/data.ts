@@ -369,6 +369,69 @@ export async function loadWorkOrdersOn(): Promise<boolean> {
   return !error && data === true;
 }
 
+/**
+ * scheduling_work_order_v1 (slice 5.2 step 2): who is on each work order, and its warnings (each
+ * already "Warning: ..."). By work order id. null when the view can't be read: the screens then
+ * fall back to work order 1's assignment.
+ */
+export type WorkOrderPeople = {
+  work_order_id: string;
+  supervisor_id: string | null;
+  supervisor_name: string | null;
+  crew_names: string[] | null;
+  warnings: string[] | null;
+};
+export async function loadWorkOrderPeople(jobId: string): Promise<Map<string, WorkOrderPeople> | null> {
+  const { data, error } = await db()
+    .from("scheduling_work_order_v1")
+    .select("work_order_id, supervisor_id, supervisor_name, crew_names, warnings")
+    .eq("job_id", jobId);
+  if (error) return null;
+  const map = new Map<string, WorkOrderPeople>();
+  for (const p of (data ?? []) as WorkOrderPeople[]) map.set(p.work_order_id, p);
+  return map;
+}
+
+/** Slice 5.3: who has which work order out (jobs_work_order_checkout_v1), by work order id. null when it can't be read. */
+export async function loadWorkOrderCheckouts(jobId: string): Promise<Map<string, string> | null> {
+  const { data, error } = await db().from("jobs_work_order_checkout_v1").select("work_order_id, person_name").eq("job_id", jobId);
+  if (error) return null;
+  const map = new Map<string, string>();
+  for (const c of (data ?? []) as { work_order_id: string; person_name: string | null }[]) map.set(c.work_order_id, c.person_name ?? "someone");
+  return map;
+}
+
+/** Slice 5.3: one time line from a check-in, with its work order (jobs_field_work_v1, kind 'time'). */
+export type TimeLine = {
+  item_id: string;
+  work_order_id: string;
+  user_id: string;
+  work_on: string | null;
+  minutes: number;
+  needs_review: boolean;
+};
+
+/** One job's time lines (a tech reads only their own: the row rules). */
+export async function loadTimeLines(jobId: string): Promise<TimeLine[]> {
+  return (must(
+    await db()
+      .from("jobs_field_work_v1")
+      .select("item_id, work_order_id, user_id, work_on, minutes, needs_review")
+      .eq("job_id", jobId)
+      .eq("kind", "time")
+      .order("work_on"),
+  ) ?? []) as TimeLine[];
+}
+
+/** People's names by id (foundation_user_v1: the office reads everyone in the business, a tech only themself). */
+export async function loadPersonNames(ids: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (!ids.length) return map;
+  const { data } = await db().from("foundation_user_v1").select("id, full_name").in("id", ids);
+  for (const u of (data ?? []) as { id: string; full_name: string }[]) map.set(u.id, u.full_name);
+  return map;
+}
+
 /** Certification names for a list of kind ids, sorted: "Forklift, Welding", or "None". */
 export function kindWords(names: Names, ids: string[]): string {
   const words = ids.map((id) => names.kinds.find((k) => k.id === id)?.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
