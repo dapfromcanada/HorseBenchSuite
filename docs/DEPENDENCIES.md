@@ -189,3 +189,14 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `ai_suggestion_warnings(agent_log_id)` | ai | Slice 5.2: (`suggestion_id`, `warning`) for each warning on the press's approved suggestions (scheduling's words, from `scheduling_work_order_warnings` on work order 1); security invoker: admin and office read, a tech none | the Schedule screen's Suggest techs panel, after Approve all |
 | `ai_suggestion_v1` | ai | `id`, `agent_log_id`, `job_id`, `job_number`, `job_type_name`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `reason`, `status`, `decided_by`, `decided_by_name`, `decided_at`, `created_at` (office and admin of the business; techs no rows) | the Schedule screen (slice q) |
 | `customers_add_customer(...)`, `customers_delete(what, id)`, `customers_import(rows, save)`, `customers_import_equipment(rows, save)` | customers | A new customer with its first site; delete with no job history; the CSV imports (preview, all or nothing) | customers' own screens only |
+
+## Slice 5.5: quotes and change orders (2026-12-21)
+
+| View, function or table | Owner | Read by |
+| --- | --- | --- |
+| `money_quote_v1`, `money_change_order_v1`, `money_job_agreed_v1`, `money_quotes_required()` | money | jobs (Job page quote number and agreed total, only with `quotes`; "From CO-n"; "New quote" when quotes are required), shell (routes, menu, seed checks) |
+| money_quotes, money_change_orders, money_quote_lines, money_planned_work_orders, money_quote_documents | money | money only; foundation's isolation test (seed rows are shell's) |
+| `jobs_make_job_from_quote`, `jobs_add_change_order_work_orders` | jobs | money only (execute revoked from app roles; money's definer functions call them) |
+| `jobs_job_type_v1`, `jobs_job_v1` (adds `quote_id`), `work_order_v1` (adds `change_order_id`), `jobs_work_orders_on()` | jobs | money (quote forms, make job) |
+| `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`, `customers_vendor_v1`, `customers_check_place`, `customers_check_vendor` | customers | money (quote customer, site, machine, outside-line vendor) |
+| `foundation_caller_can('quotes')`, `foundation_caller_can('approve_quotes')` | foundation | money |
