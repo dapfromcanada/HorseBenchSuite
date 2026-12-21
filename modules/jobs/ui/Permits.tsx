@@ -145,7 +145,7 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
 type FormData = { job: JobRow; workOrders: WorkOrderRow[]; permit: PermitRow | null };
 
 /** "350" or "350.5" or "350.50" -> 35050 cents; "" -> null; anything else -> undefined (a problem). */
-function readDollars(v: string): number | null | undefined {
+export function readDollars(v: string): number | null | undefined {
   const t = v.trim().replace(/^\$/, "").replace(/,/g, "");
   if (!t) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return undefined;

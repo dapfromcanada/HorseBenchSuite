@@ -2039,6 +2039,68 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_order_vendor_costs": {
+                  Row: {
+                    "client_id": string,"cost_cents": number,"updated_at": string,"updated_by": string | null,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"cost_cents": number,"updated_at"?: string,"updated_by"?: string | null,"work_order_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"cost_cents"?: number,"updated_at"?: string,"updated_by"?: string | null,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_order_vendor_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"work_order_waits_for": {
                   Row: {
                     "client_id": string,"created_at": string,"created_by": string | null,"id": string,"waits_for_id": string,"work_order_id": string
@@ -2127,14 +2189,14 @@ isOneToOne: false
                   ]
                 },"work_orders": {
                   Row: {
-                    "client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"work_on": string | null
+                    "client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"work_on"?: string | null
+                    "client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"work_on"?: string | null
+                    "client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Relationships: [
                     {
@@ -2172,6 +2234,18 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
       referencedColumns: ["id"]
     }
                   ]
@@ -3224,7 +3298,7 @@ isOneToOne: false
                   ]
                 },"work_order_v1": {
                   Row: {
-                    "created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"work_on": string | null
+                    "created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3275,6 +3349,18 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
       referencedColumns: ["id"]
     }
                   ]
@@ -3807,6 +3893,9 @@ isOneToOne: false
 "jobs_caller_is_office":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"jobs_caller_sees_cost":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "jobs_caller_sees_job_work":
 { Args: { "job_id": string }; Returns: boolean
                            },
@@ -3921,6 +4010,8 @@ isOneToOne: false
                            },
 "jobs_save_work_order_plan":
 { Args: { "expected_minutes": number,"job_id": string,"kind": string,"kind_ids": (string)[],"notes": string,"start_time": string,"title": string,"waits_for_ids": (string)[],"work_on": string,"work_order_id": string }; Returns: string
+                           } |
+{ Args: { "expected_minutes": number,"job_id": string,"kind": string,"kind_ids": (string)[],"notes": string,"start_time": string,"title": string,"vendor_cost_cents": number,"vendor_id": string,"vendor_quote_good_until": string,"waits_for_ids": (string)[],"work_on": string,"work_order_id": string }; Returns: string
                            },
 "jobs_set_time_per_person_on":
 { Args: { "is_on": boolean }; Returns: undefined
@@ -3930,6 +4021,12 @@ isOneToOne: false
                            },
 "jobs_set_work_order_kind":
 { Args: { "kind": string,"work_order_id": string }; Returns: undefined
+                           },
+"jobs_set_work_order_vendor":
+{ Args: { "good_until": string,"vendor_id": string,"work_order_id": string }; Returns: undefined
+                           },
+"jobs_set_work_order_vendor_cost":
+{ Args: { "cost_cents": number,"work_order_id": string }; Returns: undefined
                            },
 "jobs_set_work_orders_on":
 { Args: { "is_on": boolean }; Returns: undefined
@@ -4188,6 +4285,8 @@ isOneToOne: false
 "status": string,
 "title": string,
 "updated_at": string,
+"vendor_id": string | null,
+"vendor_quote_good_until": string | null,
 "work_on": string | null
             }
                           SetofOptions: {

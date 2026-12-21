@@ -13,6 +13,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { WorkOrderParts } from "@modules/inventory/ui";
 import { DocumentsTab } from "./Documents";
+import { centsWords, readDollars } from "./Permits";
 import {
   dateWords,
   db,
@@ -23,7 +24,10 @@ import {
   loadModuleOn,
   loadNames,
   loadPersonNames,
+  loadSeesCost,
   loadTimeLines,
+  loadVendorCost,
+  loadVendors,
   loadWaitsFor,
   loadWarnings,
   loadWorkOrderCheckouts,
@@ -36,6 +40,7 @@ import {
   useBusiness,
   useCanChange,
   useLoad,
+  type VendorOption,
   type AssignmentView,
   type DocumentRow,
   type JobRow,
@@ -47,7 +52,7 @@ import {
 } from "./data";
 import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
-import { KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
+import { DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
 
 /**
  * Work orders (Phase 5 slice 5.2, step 1; jobs SPEC "Slice 5.2"). Shown only while the business's
@@ -286,6 +291,9 @@ type PageData = {
   /** Slice 5.4: the job's work orders (for Waits for) and this work order's documents. */
   all: WorkOrderRow[];
   documents: DocumentRow[];
+  /** Slice 5.4: outside work's vendor name, and its cost (undefined: not allowed to see costs). */
+  vendorName: string | null;
+  vendorCost: number | null | undefined;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
@@ -302,6 +310,13 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
   const job = must(j) as JobRow | null;
   const workOrder = list.find((w) => w.number === number);
   if (!job || !workOrder || !on) return null;
+  let vendorName: string | null = null;
+  let vendorCost: number | null | undefined;
+  if (workOrder.kind === "outside") {
+    const [vendors, seesCost] = await Promise.all([loadVendors().catch(() => [] as VendorOption[]), loadSeesCost()]);
+    vendorName = vendors.find((v) => v.id === workOrder.vendor_id)?.name ?? null;
+    vendorCost = seesCost ? await loadVendorCost(workOrder.id) : undefined;
+  }
   const ids = [...new Set(extras.time.filter((t) => t.work_order_id === workOrder.id).map((t) => t.user_id))];
   const people = await loadPersonNames(ids);
   return {
@@ -315,6 +330,8 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     inventoryOn,
     all: list,
     documents: documents.filter((d) => d.work_order_id === workOrder.id || d.work_order_id === null),
+    vendorName,
+    vendorCost,
   };
 }
 
@@ -328,7 +345,7 @@ export function WorkOrderPage() {
 }
 
 function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () => void; refresh: () => void }) {
-  const { job, workOrder: w, names, assignment, extras, people, inventoryOn, all, documents } = data;
+  const { job, workOrder: w, names, assignment, extras, people, inventoryOn, all, documents, vendorName, vendorCost } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const business = useBusiness();
@@ -423,6 +440,15 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
                 { label: "Supervisor", value: supervisorOf(w, assignment, extras.people) },
                 { label: "Crew", value: crewOf(w, extras.people) },
               ]),
+          ...(w.kind === "outside"
+            ? [
+                { label: "Vendor", value: <span data-testid="work-order-vendor">{vendorName ?? "None yet"}</span> },
+                ...(vendorCost !== undefined
+                  ? [{ label: "Vendor cost", value: <span data-testid="work-order-vendor-cost">{vendorCost === null ? "—" : centsWords(vendorCost)}</span> }]
+                  : []),
+                { label: "Quote good until", value: w.vendor_quote_good_until ? dateWords(w.vendor_quote_good_until) : "—" },
+              ]
+            : []),
           { label: "Waits for", value: <span data-testid="work-order-waits-for">{waitsForWords(w, all, extras.waitsFor)}</span> },
           ...(outWords ? [{ label: "Tablet", value: <span data-testid="work-order-out">{outWords}</span> }] : []),
           { label: "Day", value: dayWords(w) },
@@ -536,7 +562,16 @@ function TimeList({ lines, people }: { lines: TimeLine[]; people: Map<string, st
 
 // ---------------------------------------------------------------- Add and Edit work order
 
-type FormData = { job: JobRow; workOrder: WorkOrderRow | null; names: Names; all: WorkOrderRow[]; waitsFor: string[] };
+type FormData = {
+  job: JobRow;
+  workOrder: WorkOrderRow | null;
+  names: Names;
+  all: WorkOrderRow[];
+  waitsFor: string[];
+  /** Slice 5.4: vendors to pick; the cost (undefined: not allowed to see costs). */
+  vendors: VendorOption[];
+  vendorCost: number | null | undefined;
+};
 
 export function WorkOrderForm() {
   const { jobId = "", number } = useParams();
@@ -554,8 +589,13 @@ export function WorkOrderForm() {
     if (!job || !on) return null;
     const workOrder = n ? (list.find((w) => w.number === n) ?? null) : null;
     if (n && !workOrder) return null;
-    const waits = workOrder ? ((await loadWaitsFor([workOrder.id])).get(workOrder.id) ?? []) : [];
-    return { job, workOrder, names, all: list, waitsFor: waits };
+    const [waits, vendors, seesCost] = await Promise.all([
+      workOrder ? loadWaitsFor([workOrder.id]).then((m) => m.get(workOrder.id) ?? []) : Promise.resolve([] as string[]),
+      loadVendors(),
+      loadSeesCost(),
+    ]);
+    const vendorCost = !seesCost ? undefined : workOrder ? await loadVendorCost(workOrder.id) : null;
+    return { job, workOrder, names, all: list, waitsFor: waits, vendors, vendorCost };
   }, [jobId, n]);
   const { state, reload } = useLoad(load, "WORK-ORDER-FORM", title, "We couldn't find that work order.");
   if (!canChange) {
@@ -582,7 +622,11 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
     notes: w?.notes ?? "",
     kinds: [...(w ? w.required_kind_ids : (names.required.get(job.job_type_id) ?? []))].sort(),
     ...splitMinutes(w?.expected_minutes),
+    vendor: w?.vendor_id ?? "",
+    cost: data.vendorCost === undefined || data.vendorCost === null ? "" : (data.vendorCost / 100).toFixed(2),
+    goodUntil: w?.vendor_quote_good_until ?? "",
   };
+  const seesCost = data.vendorCost !== undefined;
   const [name, setName] = useState(start.title);
   const [workOn, setWorkOn] = useState(start.workOn);
   const [startTime, setStartTime] = useState(start.startTime);
@@ -592,13 +636,17 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
   const [waits, setWaits] = useState<string[]>(start.waits);
   const [hours, setHours] = useState(start.hours);
   const [minutes, setMinutes] = useState(start.minutes);
+  const [vendor, setVendor] = useState(start.vendor);
+  const [cost, setCost] = useState(start.cost);
+  const [goodUntil, setGoodUntil] = useState(start.goodUntil);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const dirty =
     name !== start.title || workOn !== start.workOn || startTime !== start.startTime || notes !== start.notes ||
     hours !== start.hours || minutes !== start.minutes || [...kinds].sort().join() !== start.kinds.join() ||
-    kind !== start.kind || [...waits].sort().join() !== start.waits.join();
+    kind !== start.kind || [...waits].sort().join() !== start.waits.join() ||
+    vendor !== start.vendor || cost !== start.cost || goodUntil !== start.goodUntil;
   useAskBeforeLeaving(dirty && !busy);
 
   // Work order 1 of our own work follows the job's schedule; outside or client work has its own day.
@@ -607,13 +655,17 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
   const titleProblem = name.trim() ? null : WORK_ORDER_WORDS.title;
   const time = first ? { minutes: null, problem: null } : readHoursMinutes(hours, minutes);
   const offered = names.kinds.filter((k) => !k.archived || kinds.includes(k.id));
+  const outside = kind === "outside";
+  const vendors = data.vendors.filter((v) => !v.archived || v.id === start.vendor);
+  const cents = outside && seesCost ? readDollars(cost) : null;
+  const costProblem = cents === undefined ? DOCUMENT_WORDS.dollars : null;
   const back = () => void navigate(w ? paths.workOrder(job.id, w.number) : paths.job(job.id));
 
   const save = async () => {
     if (busy) return;
     setTouched(true);
     setError(null);
-    const problems = [titleProblem, time.problem].filter((p): p is string => !!p);
+    const problems = [titleProblem, time.problem, costProblem].filter((p): p is string => !!p);
     if (problems.length) {
       setError(makeError(`Fix these, then save again: ${problems.join(" ")}`, "WORK-ORDER-CHECK", title, business));
       return;
@@ -632,6 +684,10 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
         kind_ids: kinds,
         kind,
         waits_for_ids: waits,
+        vendor_id: outside ? vendor || null : null,
+        // Without see_cost nothing is sent, so the cost stays as it is.
+        vendor_cost_cents: outside && seesCost ? (cents ?? null) : null,
+        vendor_quote_good_until: outside ? goodUntil || null : null,
       });
       if (e) {
         setError(saveError(e, "work order", "WORK-ORDER-SAVE", title, business));
@@ -680,6 +736,33 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
         value={kind}
         onChange={(e) => setKind((e.target.value || "ours") as WorkOrderKind)}
       />
+      {outside ? (
+        <>
+          <SelectField
+            id="work-order-vendor"
+            label="Vendor"
+            hint="Who does this work. Vendors are kept in Settings, Vendors."
+            placeholder="Choose a vendor"
+            options={vendors.map((v) => ({ value: v.id, label: v.archived ? `${v.name} (archived)` : v.name }))}
+            value={vendor}
+            onChange={(e) => setVendor(e.target.value)}
+          />
+          <span className="flex flex-wrap gap-3">
+            {seesCost ? (
+              <Field
+                id="work-order-vendor-cost"
+                label="Vendor cost (optional)"
+                inputMode="decimal"
+                value={cost}
+                error={touched ? costProblem : null}
+                onChange={(e) => setCost(e.target.value)}
+                onBlur={() => setTouched(true)}
+              />
+            ) : null}
+            <Field id="work-order-good-until" label="Quote good until (optional)" type="date" value={goodUntil} onChange={(e) => setGoodUntil(e.target.value)} />
+          </span>
+        </>
+      ) : null}
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="work-order-certifications">
         <legend className="mb-2 text-body font-medium text-text">Certifications needed</legend>
         {offered.length === 0 ? (

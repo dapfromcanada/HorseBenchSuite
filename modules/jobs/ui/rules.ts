@@ -95,6 +95,8 @@ export function isDatabaseMessage(m: string): boolean {
     /^This work order already needs .+\.$/.test(m) ||
     // Slice 5.4: planning (the database's own words, migration 20261221100000_jobs_planning.sql).
     (Object.values(PLAN_WORDS) as string[]).includes(m) ||
+    // Slice 5.4 part 2: vendors (migration 20261221120000_jobs_vendors.sql; customers' check).
+    (Object.values(VENDOR_WORDS) as string[]).includes(m) ||
     /^WO \d+ already waits for WO \d+, so WO \d+ can't wait for WO \d+\.$/.test(m) ||
     /^WO \d+ already waits for WO \d+\.$/.test(m) ||
     /^.+ already covers WO \d+\.$/.test(m) ||
@@ -118,6 +120,13 @@ export const PLAN_WORDS = {
   documentKind: "Pick what kind of document this is.",
   documentFile: "Only PDF, JPG or PNG files can be added, up to 20 MB.",
   documentUpload: "The file didn't upload. Try again.",
+} as const;
+
+/** Slice 5.4 part 2: the vendor refusals the screens show as the database sends them. */
+export const VENDOR_WORDS = {
+  outsideOnly: "Only outside work orders have a vendor.",
+  seeCost: "You can't see costs. Ask an admin to turn it on for you.",
+  notThisBusiness: "That vendor isn't in your business.",
 } as const;
 
 /** Slice 5.4: the screens' own checks before they send anything. */

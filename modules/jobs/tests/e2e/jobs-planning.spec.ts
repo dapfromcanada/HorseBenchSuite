@@ -68,9 +68,17 @@ test("slice 5.4: kind, waits-for, permits, documents and warnings on the office 
   const job = (open.body as { id: string; number: number }[])[0];
   expect(job, JSON.stringify(open.body)).toBeTruthy();
 
+  // Part 2: outside work with no vendor warns too, so WO 2 gets its vendor here (vendors.sql and
+  // jobs-vendors.spec.ts check the vendor warnings).
+  const vendor = await api(`/rest/v1/vendors?select=id`, {
+    // As our side (local only): the vendors permission is foundation's, not merged here yet.
+    method: "POST", key: "service", body: { client_id: "d1000000-0000-4000-8000-000000000000", name: "Bayview Concrete", kind: "contractor" },
+  });
+  expect(vendor.status, JSON.stringify(vendor.body)).toBeLessThan(300);
   const wo2 = (await rpc(priya, "jobs_save_work_order_plan", {
     work_order_id: null, job_id: job.id, title: "Pour slab", work_on: inDays(5), start_time: null,
     expected_minutes: null, notes: null, kind_ids: [], kind: "outside", waits_for_ids: [],
+    vendor_id: (vendor.body as { id: string }[])[0].id, vendor_cost_cents: null, vendor_quote_good_until: null,
   })) as string;
   const wo3 = (await rpc(priya, "jobs_save_work_order_plan", {
     work_order_id: null, job_id: job.id, title: "Rig and move", work_on: inDays(7), start_time: null,

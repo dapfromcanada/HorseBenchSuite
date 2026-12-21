@@ -354,8 +354,12 @@ export type WorkOrderRow = {
   required_kind_ids: string[];
   /** Slice 5.4: ours (our crew, tablet, time), outside (a contractor) or client (the customer). */
   kind: WorkOrderKind;
+  /** Slice 5.4: outside work only. */
+  vendor_id: string | null;
+  vendor_quote_good_until: string | null;
 };
-const WORK_ORDER_COLUMNS = "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids, kind";
+const WORK_ORDER_COLUMNS =
+  "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids, kind, vendor_id, vendor_quote_good_until";
 
 export type WorkOrderKind = "ours" | "outside" | "client";
 
@@ -596,4 +600,27 @@ export async function loadPermits(jobId: string): Promise<PermitRow[]> {
 export async function photoLink(path: string): Promise<string | null> {
   const { data, error } = await db().storage.from("job-photos").createSignedUrl(path, 3600);
   return error ? null : data.signedUrl;
+}
+
+// ---------------------------------------------------------------- Slice 5.4: vendors (customers' list)
+
+export type VendorOption = { id: string; name: string; archived: boolean };
+
+/** The business's vendors, from customers' view (every app user reads names). */
+export async function loadVendors(): Promise<VendorOption[]> {
+  return (must(await db().from("customers_vendor_v1").select("id, name, archived").order("name")) ?? []) as VendorOption[];
+}
+
+/** Does the signed-in person see costs (see_cost)? false when it can't be asked. */
+export async function loadSeesCost(): Promise<boolean> {
+  const { data, error } = await db().rpc("jobs_caller_sees_cost");
+  return !error && data === true;
+}
+
+/** An outside work order's vendor cost in cents; null when none, or not allowed to see it. */
+export async function loadVendorCost(workOrderId: string): Promise<number | null> {
+  const row = must(await db().from("work_order_vendor_costs").select("cost_cents").eq("work_order_id", workOrderId).maybeSingle()) as
+    | { cost_cents: number }
+    | null;
+  return row ? row.cost_cents : null;
 }

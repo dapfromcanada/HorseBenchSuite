@@ -44,7 +44,7 @@ create function pg_temp.wo(n integer) returns uuid language sql as $$
   select w.id from public.work_orders w where w.job_id = pg_temp.job() and w.number = n $$;
 create function pg_temp.warns(n integer) returns text[] language sql as $$
   select coalesce(array_agg(x.message order by x.position), '{}') from public.jobs_work_order_warnings_v1 x
-  where x.work_order_id = pg_temp.wo(n) $$;
+  where x.work_order_id = pg_temp.wo(n) and x.kind <> 'vendor' $$;  -- vendor warnings: vendors.sql (part 2)
 
 -- ---------------------------------------------------------------- every existing work order is ours
 
