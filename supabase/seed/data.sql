@@ -14569,6 +14569,12 @@ declare
    "id": "d1000000-5400-4000-8000-000000000001",
    "kind": "instructions",
    "file_name": "Footing instructions.pdf"
+  },
+  "outside": {
+   "title": "Pour the footing",
+   "vendor": "Bayview Concrete",
+   "good_until_day": 60,
+   "cost_cents": 240000
   }
  },
  {
@@ -14591,6 +14597,12 @@ declare
    "id": "d2000000-5400-4000-8000-000000000001",
    "kind": "instructions",
    "file_name": "Visit notes.pdf"
+  },
+  "outside": {
+   "title": "Crane lift",
+   "vendor": "Harbour Rentals",
+   "good_until_day": 60,
+   "cost_cents": 85000
   }
  }
 ]$json$::jsonb;
@@ -14600,6 +14612,7 @@ declare
   tz  text;
   wo1 uuid;
   wo2 uuid;
+  wo3 uuid;
   pid uuid;
 begin
   for r in select jsonb_array_elements(src) loop
@@ -14634,6 +14647,22 @@ begin
     values ((r -> 'document' ->> 'id')::uuid, job.client_id, job.id, wo2, r -> 'document' ->> 'kind',
             r -> 'document' ->> 'file_name',
             format('%s/%s/%s.pdf', job.client_id, job.id, r -> 'document' ->> 'id'), who);
+
+    -- Part 2 (jobs' note 2026-12-21): an outside work order 3 with its vendor and quote good-until
+    -- day, then the vendor's cost (the work order must be outside before its cost row).
+    wo3 := null;
+    insert into public.work_orders (client_id, job_id, number, title, kind, vendor_id, vendor_quote_good_until,
+                                    created_by)
+    select job.client_id, job.id, 3, r -> 'outside' ->> 'title', 'outside', v.id,
+           (now() at time zone tz)::date + (r -> 'outside' ->> 'good_until_day')::int, who
+    from public.vendors v
+    where v.client_id = job.client_id and v.name = r -> 'outside' ->> 'vendor'
+    returning id into wo3;
+    if wo3 is null then
+      raise exception 'seed: vendor % not found for job %', r -> 'outside' ->> 'vendor', job.number;
+    end if;
+    insert into public.work_order_vendor_costs (work_order_id, client_id, cost_cents, updated_by)
+    values (wo3, job.client_id, (r -> 'outside' ->> 'cost_cents')::int, who);
   end loop;
 end
 $load$;
