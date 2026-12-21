@@ -23,6 +23,8 @@ export const paths = {
   permit: (jobId: string, permitId: string) => `${JOBS_BASE}/job/${e(jobId)}/permits/${e(permitId)}`,
   /** scheduling's Schedule form for one job, new or move (agreed by mail; scheduling owns the screen). */
   schedule: (id: string) => `/m/scheduling/job/${e(id)}`,
+  /** Slice 5.5: money's New quote form (money's screen; shell wires the route, money's proposal 2026-12-21). */
+  newQuote: "/m/money/quotes/new",
   types: JOB_TYPES_ROUTE,
   addType: `${JOB_TYPES_ROUTE}/new`,
   editType: (id: string) => `${JOB_TYPES_ROUTE}/${e(id)}`,

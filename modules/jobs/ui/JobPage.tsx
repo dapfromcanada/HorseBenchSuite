@@ -19,7 +19,9 @@ import {
   loadCheckouts,
   loadModuleOn,
   loadFieldWork,
+  loadJobAgreed,
   loadNames,
+  loadQuotesRequired,
   loadTimeZone,
   loadPermits,
   loadWorkOrders,
@@ -37,6 +39,7 @@ import {
   type CheckinRow,
   type CheckoutView,
   type FieldItem,
+  type JobAgreed,
   type JobRow,
   type Names,
   type PermitRow,
@@ -65,6 +68,8 @@ type Data = {
   workOrders: WorkOrderRow[] | null;
   /** Slice 5.4: the job's permits (work orders on; a tech sees only those of work orders they're on). */
   permits: PermitRow[];
+  /** Slice 5.5: the quote number and agreed total (money's; only with 'quotes' and Quotes required on), or null. */
+  agreed: JobAgreed | null;
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -82,13 +87,15 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
  *              the shop's date); the only button is Recall (asks with scheduling's words and a
  *              reason: scheduling's RecallDialog, which calls scheduling_recall). Everything else is frozen while out.
  * A tech sees the page read-only, plus Mark done on a job assigned to them.
+ * Slice 5.5: a job made from a quote shows "Quote Q-2031" and the agreed total ("Quoted $17,950 +
+ * CO-1 $3,200 = $21,150", money's words) to people with 'quotes' while Quotes required is on.
  * A red "Needs review" badge sits beside the status while a check-in from the tablet needs review;
  * the Field work tab (FieldWork.tsx) shows the reasons and the office's Reviewed.
  */
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn, workOrdersOn] = await Promise.all([
+    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn, workOrdersOn, quotesRequired, agreed] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadNames(),
       loadAssignments([jobId]),
@@ -98,6 +105,8 @@ export function JobPage() {
       loadModuleOn("inventory"),
       loadModuleOn("money"),
       loadWorkOrdersOn(),
+      loadQuotesRequired(),
+      loadJobAgreed(jobId),
     ]);
     const job = must(j) as JobRow | null;
     if (!job) return null;
@@ -113,6 +122,7 @@ export function JobPage() {
       moneyOn,
       workOrders: workOrdersOn ? await loadWorkOrders(job.id) : null,
       permits: workOrdersOn ? await loadPermits(job.id).catch(() => [] as PermitRow[]) : [],
+      agreed: quotesRequired ? agreed : null,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -262,6 +272,13 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
           { label: "Job type", value: dash(name(names.types, job.job_type_id)) },
           { label: "Certifications needed", value: requiredWords(names, job.job_type_id) },
           { label: "Due", value: dash(dateWords(job.due_on)) },
+          // Slice 5.5: a job made from a quote. money_job_agreed_v1 gives no rows without 'quotes'.
+          ...(data.agreed
+            ? [
+                { label: "Quote", value: <span data-testid="job-quote">{data.agreed.quote_number}</span> },
+                { label: "Agreed total", value: <span data-testid="job-agreed">{data.agreed.words}</span> },
+              ]
+            : []),
           ...(out && checkout
             ? [
                 {

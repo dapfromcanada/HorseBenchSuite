@@ -6,7 +6,7 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { dateWords, db, loadAssignments, loadNames, loadNeedsReview, must, useCanChange, useLoad, type AssignmentView } from "./data";
+import { dateWords, db, loadAssignments, loadNames, loadNeedsReview, loadQuotesRequired, must, useCanChange, useCanQuote, useLoad, type AssignmentView } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
 import { LIST_WORDS, matchesSearch, pageOf, pageWords, STATUS_BADGE, statusBadge, type JobStatus } from "./rules";
@@ -26,8 +26,11 @@ type Row = {
   assigned: AssignmentView | null;
 };
 
-/** needsReview: ids of jobs with field work still to review (the "Needs review" filter). */
-type Data = { rows: Row[]; scheduleLoaded: boolean; needsReview: Set<string> };
+/**
+ * needsReview: ids of jobs with field work still to review (the "Needs review" filter).
+ * quotesRequired (slice 5.5): money's "Quotes required"; on, "New quote" takes the place of "Add job".
+ */
+type Data = { rows: Row[]; scheduleLoaded: boolean; needsReview: Set<string>; quotesRequired: boolean };
 
 /** The filter's extra choice, after the statuses (SPEC Phase 2 "Screens (office)": filter "Needs review"). */
 const NEEDS_REVIEW = "needs_review";
@@ -35,13 +38,16 @@ const NEEDS_REVIEW = "needs_review";
 /**
  * Jobs (SPEC "Screens": List page). Number, status badge, customer, site, job type, due; newest
  * first. Search by number, customer or machine (name or serial); filter by status. "Add job" for
- * an Admin or office person; a tech sees the list read-only.
+ * an Admin or office person; a tech sees the list read-only. With "Quotes required" on (slice 5.5),
+ * "New quote" (money's form, for people with 'quotes') takes the place of "Add job": a new job
+ * comes from an accepted quote. The database still allows a job without one.
  *
  * "Assigned": person and day from scheduling_assignment_v1. If that view can't be read the column
  * isn't shown at all: an empty column would read as "nobody assigned", a wrong answer.
  */
 export function JobsList() {
   const canChange = useCanChange();
+  const canQuote = useCanQuote();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -49,11 +55,12 @@ export function JobsList() {
   const [page, setPage] = useState(0);
 
   const load = useCallback(async (): Promise<Data> => {
-    const [jobs, names, assignments, needsReview] = await Promise.all([
+    const [jobs, names, assignments, needsReview, quotesRequired] = await Promise.all([
       db().from("jobs").select("id, number, status, due_on, customer_id, site_id, equipment_id, job_type_id").order("number", { ascending: false }),
       loadNames(),
       loadAssignments(),
       loadNeedsReview(),
+      loadQuotesRequired(),
     ]);
     const rows = (must(jobs) ?? []) as {
       id: string;
@@ -81,7 +88,7 @@ export function JobsList() {
         assigned: assignments?.get(j.id) ?? null,
       };
     });
-    return { rows: out, scheduleLoaded: assignments !== null, needsReview };
+    return { rows: out, scheduleLoaded: assignments !== null, needsReview, quotesRequired };
   }, []);
   const { state, reload } = useLoad(load, "JOBS-LIST", SCREEN, "We couldn't find your jobs.");
 
@@ -103,7 +110,13 @@ export function JobsList() {
   const actions = (
     <>
       {myJobs}
-      {canChange ? (
+      {state.status === "ready" && state.data.quotesRequired ? (
+        canQuote ? (
+          <Button variant="main" data-testid="jobs-new-quote" onClick={() => void navigate(paths.newQuote)}>
+            New quote
+          </Button>
+        ) : null
+      ) : canChange ? (
         <Button variant="main" onClick={() => void navigate(paths.addJob)}>
           Add job
         </Button>
