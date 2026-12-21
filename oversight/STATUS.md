@@ -3,7 +3,7 @@
 Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
 **blocked**. Every change gets the date and one line of why.
 
-**Last updated:** 2026-12-20 (rough progress, overseer's estimate [inference]: about 66% of the whole plan. Phases 0 to 4 done. Phase 5 slices 5.1 (roles and switches) and 5.2 (work orders: day, supervisor and crew per work order; certifications warn, never block) done and merged (overseer run 49: pgTAP 4774, Playwright 377, known answer 20/0, probes 0 failed; 52 screenshots Derek approved). Next: draft the slice 5.3 spec (field work per work order). Setup wizard at the end of the plan. Phase 4 Fable audit waits for Derek; go-live not started)
+**Last updated:** 2026-12-21 (rough progress, overseer's estimate [inference]: about 70% of the whole plan. Phases 0 to 4 done. Phase 5 slices 5.1 (roles and switches), 5.2 (work orders: day, supervisor and crew; certifications warn, never block) and 5.3 (field work per work order: tablet takes out a work order, time and parts per work order, time per person) done and merged (overseer run 50: pgTAP 4938, Playwright 384, known answer 23/0, probes 0 failed; 19 screenshots Derek approved). Next: draft the slice 5.4 spec (outside and client work orders, vendors, permits, documents, waits-for, warnings). Setup wizard at the end of the plan. Phase 4 Fable audit waits for Derek; go-live not started)
 
 ## Rules to go over with Derek after the Phase 4 testing
 
