@@ -18,7 +18,12 @@ const TOM = { email: "tom.kowalczyk@grandriver.test", id: "d1000000-0000-4000-80
 const PRIYA = { email: "priya.raman@grandriver.test", id: "d1000000-0000-4000-8000-000000000002" };
 const DANA = "dana.whitfield@grandriver.test";
 
-test.beforeAll(() => resetDatabase());
+// Slice 5.5: Quotes required is on by default, which puts "New quote" in place of "Add job". These
+// tests are about "Add job", so Dana turns Quotes required off for Grand River first.
+test.beforeAll(async () => {
+  await resetDatabase();
+  await quotesRequiredOff();
+});
 test.afterAll(() => resetDatabase());
 
 /** The reset restarts the API: retry once on a dropped connection only. */
@@ -38,6 +43,16 @@ async function setSwitch(userId: string, permission: string, isOn: boolean) {
     body: { user_id: userId, permission, is_on: isOn },
   });
   expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+}
+
+async function quotesRequiredOff() {
+  const r = await api("/rest/v1/money_settings?client_id=eq.d1000000-0000-4000-8000-000000000000", {
+    method: "PATCH",
+    bearer: await token(DANA),
+    body: { quotes_required: false },
+  });
+  expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+  expect((r.body as unknown[]).length, "Grand River's money settings row").toBe(1);
 }
 
 async function signIn(page: Page, email: string) {
