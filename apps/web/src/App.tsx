@@ -1,5 +1,5 @@
 import { AiRoutes } from "@modules/ai/ui";
-import { CUSTOMERS_ROUTE, customersRoutes } from "@modules/customers/ui";
+import { CUSTOMERS_ROUTE, customersRoutes, VENDORS_ROUTE } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails, ROLE_PERMISSIONS_ROUTE, RolePermissions } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
@@ -13,10 +13,12 @@ import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { buildMenu, type MyModule } from "@/components/app/menu";
 import { getSnapshot, subscribe } from "@/lib/offline/store";
 import { setupUnfinished, useSession } from "@/lib/session";
+import { useSettingsOffer } from "@/lib/settings";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
 import { ModulePage } from "@/pages/ModulePage";
 import { SetPassword } from "@/pages/SetPassword";
+import { Settings, SETTINGS_ROUTE } from "@/pages/Settings";
 import { SetupList } from "@/pages/SetupList";
 import { SignIn } from "@/pages/SignIn";
 import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrdersSetting";
@@ -25,7 +27,8 @@ import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrders
  * Routing. Signed out: Sign in, Forgot password, Set password (an expired link lands here
  * signed out). Signed in: Home, Setup (admin), Business details (foundation's screen, the
  * route its setup step names), Settings, Permissions (foundation's screen, admin only; Phase 5
- * slice 5.1), Work orders (the shop setting, admin only; slice 5.2), a page per module that is on, and Set password (a working
+ * slice 5.1), Work orders (the shop setting, admin only; slice 5.2), Settings (slice 5.4: Vendors with
+ * `vendors`, Permissions and Work orders for an admin), a page per module that is on, and Set password (a working
  * invite or reset link signs the person in first). There is no "Create account" route anywhere (only approved accounts).
  *
  * Module screens come from each module's `ui/` (@modules/<name>/ui), signed in only, and only
@@ -81,10 +84,12 @@ export function App() {
   const location = useLocation();
   const deviceOnline = useSyncExternalStore(subscribe, () => getSnapshot().online);
   const offline = Boolean(signedIn?.offline) || !deviceOnline;
-  // The menu comes only from foundation_my_modules() (src/components/app/menu.ts).
+  // Settings (slice 5.4): an admin, or someone with `vendors` (lib/settings.ts).
+  const settings = useSettingsOffer(signedIn?.me.role);
+  // The modules' items come only from foundation_my_modules() (src/components/app/menu.ts).
   const menu = useMemo(
-    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES, signedIn?.me.role),
-    [signedIn?.modules, isAdmin, offline, signedIn?.me.role],
+    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES, signedIn?.me.role, settings.any),
+    [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any],
   );
 
   if (state.status === "loading") {
@@ -134,6 +139,8 @@ export function App() {
         <Route path={ROLE_PERMISSIONS_ROUTE} element={<RolePermissions />} />
         {/* Settings, Work orders (Phase 5 slice 5.2): admin only by itself; jobs_set_work_orders_on is the real lock. */}
         <Route path={WORK_ORDERS_SETTING_ROUTE} element={<WorkOrdersSetting />} />
+        {/* Settings (slice 5.4): the links this person may use; nobody with none of them gets it. */}
+        <Route path={SETTINGS_ROUTE} element={<Settings offer={settings} />} />
         <Route
           path="/m/people/*"
           element={
@@ -188,7 +195,8 @@ export function App() {
             path={r.path}
             element={
               <WhenOn modules={modules} code="customers">
-                {r.element}
+                {/* Settings, Vendors (slice 5.4): only with `vendors`; anyone else goes Home. */}
+                {r.path.startsWith(VENDORS_ROUTE) && !settings.mayVendors ? <Navigate to="/" replace /> : r.element}
               </WhenOn>
             }
           />

@@ -1,0 +1,37 @@
+{
+  "step": "13c",
+  "title": "Grinder move: WO 4 and WO 5 back done, the job is done",
+  "source": "oversight/SPEC_DRAFT_5_4_planning.md \"Fake shop\" (the grinder move, built in the run)",
+  "answer": {
+    "WO 4 back": {
+      "outcome": "applied",
+      "problems": []
+    },
+    "WO 5 packet warnings": [],
+    "WO 5 back": {
+      "outcome": "applied",
+      "problems": []
+    },
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "done",
+      "5": "done"
+    },
+    "job status": "done",
+    "labour_h": "10",
+    "labour is the sum of every time line": true,
+    "invoice labour_h": "10",
+    "invoice line kinds": [
+      "labour"
+    ],
+    "warnings": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": []
+    }
+  }
+}

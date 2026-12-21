@@ -1,17 +1,19 @@
 /**
- * The tablet's own storage (IndexedDB "hbs-offline"). Three stores:
+ * The tablet's own storage (IndexedDB "hbs-offline"). Four stores:
  *   jobs     one record per check-out on this device (key: checkoutId)
  *   photos   the shrunk JPEG of each photo (key: photo id), with its checkoutId
  *   answers  the server's answer to each check-in that landed (key: checkinId), no photos
+ *   documents (slice 5.4) each file in a packet's documents (key: <checkoutId>/<documentId>), with its
+ *            checkoutId, so the tablet opens it with no signal; deleted with its job
  *
  * Plain IndexedDB, no library. Every write that must happen together (the answer saved AND the
  * local copies deleted) is one transaction: either both happen or neither.
  */
 
 export const DB_NAME = "hbs-offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2: the documents store (slice 5.4); an older device adds it on open
 
-export type StoreName = "jobs" | "photos" | "answers";
+export type StoreName = "jobs" | "photos" | "answers" | "documents";
 
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -25,6 +27,9 @@ export function openDb(): Promise<IDBDatabase> {
         db.createObjectStore("photos", { keyPath: "id" }).createIndex("byCheckout", "checkoutId");
       }
       if (!db.objectStoreNames.contains("answers")) db.createObjectStore("answers", { keyPath: "checkinId" });
+      if (!db.objectStoreNames.contains("documents")) {
+        db.createObjectStore("documents", { keyPath: "key" }).createIndex("byCheckout", "checkoutId");
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => {
