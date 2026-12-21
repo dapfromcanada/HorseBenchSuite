@@ -3715,6 +3715,9 @@ isOneToOne: false
 "scheduling_recall":
 { Args: { "job_id": string,"reason": string }; Returns: undefined
                            },
+"scheduling_recall_work_order":
+{ Args: { "reason": string,"work_order_id": string }; Returns: undefined
+                           },
 "scheduling_remove_person":
 { Args: { "user_id": string,"work_order_id": string }; Returns: (string)[]
                            },

@@ -80,7 +80,8 @@ export function ScheduleList() {
             expected_minutes: null,
             problems: r.warnings,
             job_number: r.job_number,
-            job_status: r.job_status,
+            // The badge is this work order's own: Out while it's on a tablet (slice 5.3), else its status.
+            job_status: r.checked_out ? "checked_out" : r.status,
             job_type_id: "",
             job_type_name: r.job_type_name,
             usual_labour_minutes: null,

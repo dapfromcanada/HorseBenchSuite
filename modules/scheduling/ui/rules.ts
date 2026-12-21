@@ -43,6 +43,11 @@ export function recallQuestion(jobNumber: number, owner: string): string {
   return `Recall job ${jobNumber} from ${owner}'s tablet?`;
 }
 
+/** Recall one work order (slice 5.3): "Recall work order 2 of job 1356 from Tom Kowalczyk's tablet?". Work order 1 is the job. */
+export function recallWorkOrderQuestion(workOrderNumber: number, jobNumber: number, owner: string): string {
+  return workOrderNumber === 1 ? recallQuestion(jobNumber, owner) : `Recall work order ${workOrderNumber} of job ${jobNumber} from ${owner}'s tablet?`;
+}
+
 /** The recall reason, trimmed; the problem when it is blank (the database checks it again). */
 export function checkRecallReason(reason: string): { reason: string; problem: string | null } {
   const r = reason.trim();
