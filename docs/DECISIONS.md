@@ -159,3 +159,5 @@ with a new line that says what changed.
 - 2026-12-21: Overseer approved shell's change to tests/tools/test_make_seed_data_sql.py for slice 5.4: SECTIONS lists the new vendors and planning seed blocks; no expected value changes.
 
 - 2026-12-21: Scheduling version lines to 0.7.0 for slice 5.4 (six test lines), approved by the overseer under Derek's standing rule.
+
+- 2026-12-21: Slice 5.4, overseer: jobs keeps the vendor cost in its own table `work_order_vendor_costs` instead of a `work_orders.vendor_cost_cents` column, so the database itself hides it from people without `see_cost` (the spec's rule, enforced harder). Same behaviour on screen. Words approved: "Only outside work orders have a vendor." and "You can't see costs. Ask an admin to turn it on for you."
