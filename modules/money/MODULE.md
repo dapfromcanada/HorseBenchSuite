@@ -62,7 +62,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | billing | Invoice page (slice l) |
 | `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z") | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
 | `money_approve_quote(quote_id)`, `money_approve_change_order(id)` | approve_quotes, a person | Quote page |
-| `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | approve_quotes, a person | Quote page |
+| `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | quotes, a person | Quote page |
 | `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
@@ -89,7 +89,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | Totals never typed: line amount qty × price rounded half up; tax on the subtotal rounded half up | line and invoice rules | totals.sql |
 | A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
 | X2: the office can't set the next invoice number at or below the highest used (void ones count): "Invoice numbers already go up to N. Choose a number above N." (app writes only; our side isn't checked). E14's move-forward and `savedSettingsWords` stay as a backstop for our side | trigger `money_next_number` (before `money_rules`), `money_highest_number()` | phase4.sql, explore_fixes.sql, rules.sql, phase4.test.ts |
-| Quotes (5.5): without `quotes` "You can't work on quotes. Ask an admin to turn it on for you."; approving and answers need `approve_quotes` ("You can't approve quotes. …") and a person; an approved one is locked ("This quote was approved. Make a new version instead." / "This change order was approved. Make a new one instead."); approve needs customer, site and something priced; answer needs who, a date not in the future and how; Make job only once, on an accepted quote with a job type; change orders only on an open job; lines and work orders checked as invoice lines; good-until passed warns, never blocks | quote row rules, `money_approve_*`, `money_record_*`, `money_make_job` | quotes.sql, quotes.test.ts |
+| Quotes (5.5): without `quotes` "You can't work on quotes. Ask an admin to turn it on for you."; approving needs `approve_quotes` ("You can't approve quotes. …"); approving, answers and Make job need a person; an approved one is locked ("This quote was approved. Make a new version instead." / "This change order was approved. Make a new one instead."); approve needs customer, site and something priced; answer needs who, a date not in the future and how; Make job only once, on an accepted quote with a job type; change orders only on an open job; lines and work orders checked as invoice lines; good-until passed warns, never blocks | quote row rules, `money_approve_*`, `money_record_*`, `money_make_job` | quotes.sql, quotes.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
@@ -191,3 +191,6 @@ new images; not run on this branch (routes not wired here).
   and next quote number in settings, approve / answer / make job / copy functions, three views; screens
   (Quotes list, Quote and Change order pages, forms, print, `JobChangeOrders`, settings fields). Version 0.5.0
   (`setup.sql`'s version check moved to match)
+- 2026-12-21: slice 5.5 after merging jobs + foundation 5.5 (567349e) and main: the overseer's wording
+  ("Change the change order"), the "Work orders are turned off" and "This quote already has job n." refusals
+  shown as written; types regenerated

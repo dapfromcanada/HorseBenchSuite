@@ -72,12 +72,15 @@ export const QUOTE_MESSAGES = {
   otherVendor: "That vendor isn't in your business.",
   onlyFiles: "Only PDF, JPG or PNG files can be added, up to 20 MB.",
   fileFailed: "The file didn't upload. Try again.",
+  // jobs' sentences that Make job can bring back (DECISIONS 2026-12-21).
+  woOff: "Work orders are turned off. Turn them on in Settings to make more than one.",
 } as const;
 
 export function isQuoteMessage(m: string): boolean {
   return (
     (Object.values(QUOTE_MESSAGES) as string[]).includes(m) ||
     /^Q-\d+ already has job \d+\.$/.test(m) ||
+    /^This quote already has job \d+\.$/.test(m) ||
     /^Job \d+ is (done|cancelled)\. A change order can't be added\.$/.test(m) ||
     /^(Q|CO)-\d+ was good until \d{4}-\d\d-\d\d\.$/.test(m) ||
     /^.+ is archived\. Bring it back first\.$/.test(m) ||

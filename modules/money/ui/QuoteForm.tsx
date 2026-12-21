@@ -84,7 +84,7 @@ export function QuoteForm({ kind }: { kind: "quote" | "change_order" }) {
     const { lines } = await loadParts({ kind: "quote", id });
     return { kind, quote, line: lines[0] ?? null, customers, jobTypes };
   }, [kind, id, jobId]);
-  const title = kind === "quote" ? (id ? "Change quote" : "New quote") : id ? "Change change order" : "New change order";
+  const title = kind === "quote" ? (id ? "Change quote" : "New quote") : id ? "Change the change order" : "New change order";
   const { state, reload } = useLoad(load, kind === "quote" ? "QUOTE-FORM" : "CHANGE-ORDER-FORM", title, kind === "quote" ? "We couldn't find that quote." : "We couldn't find that change order.");
   if (!canQuote) {
     return (

@@ -61,6 +61,7 @@ test("search: number or customer or title", () => {
 test("the database's quote sentences are shown word for word", () => {
   for (const m of Object.values(QUOTE_MESSAGES)) assert.equal(isDatabaseMessage(m), true, m);
   assert.equal(isDatabaseMessage("Q-2031 already has job 1050."), true);
+  assert.equal(isDatabaseMessage("This quote already has job 1050."), true);
   assert.equal(isDatabaseMessage("Job 1050 is done. A change order can't be added."), true);
   assert.equal(isDatabaseMessage("Q-2031 was good until 2027-01-15."), true);
 });
