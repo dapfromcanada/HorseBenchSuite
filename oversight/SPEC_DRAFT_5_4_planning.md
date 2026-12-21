@@ -66,9 +66,9 @@ Every new table has `client_id` and row rules, and goes in the client isolation 
 | --- | --- | --- |
 | Adding and changing vendors needs `vendors`. Everyone in the shop can read vendor names; account number, payment terms and notes need `vendors` | customers | pgTAP both ways |
 | A vendor from another shop can't be picked ("That vendor isn't in your business.") | customers, jobs | pgTAP, isolation test |
-| Kind, vendor, vendor cost, waits-for, permits and documents are changed with `plan_work_orders` (5.2 permission) | jobs | pgTAP both ways |
+| Kind, vendor, vendor cost, waits-for, permits and documents are changed with `jobs` (the permission work orders use since 5.2) | jobs | pgTAP both ways |
 | Vendor cost is shown only to people with `see_cost` | jobs | pgTAP and screen test |
-| **Outside and client work orders** can't have crew, can't be taken out on a tablet and have no time lines ("Outside and client work orders aren't done on our tablets. Mark it done here."). The office marks them done with `plan_work_orders` | jobs, scheduling | pgTAP |
+| **Outside and client work orders** can't have crew, can't be taken out on a tablet and have no time lines ("Outside and client work orders aren't done on our tablets. Mark it done here."). The office marks them done with `jobs` | jobs, scheduling | pgTAP |
 | Changing an "ours" work order with crew to outside or client is refused until its crew is taken off ("Take the crew off this work order first.") | jobs | pgTAP |
 | **Waits-for:** both work orders are in the same job; a work order can't wait for itself, and loops are refused ("WO 2 already waits for WO 4, so WO 4 can't wait for WO 2."). These are bad data, so they're refused, not warned | jobs | pgTAP |
 | **Warning, not block:** taking out or marking done a work order whose waits-for work isn't done or cancelled is allowed and warns ("Waits for WO 2 Inspect slab, which isn't done yet.") | jobs | pgTAP both ways |
@@ -78,7 +78,7 @@ Every new table has `client_id` and row rules, and goes in the client isolation 
 | One view, `jobs_work_order_warnings_v1`, lists every warning per work order, with certification warnings from 5.2 included, so the job, schedule and tablet all show the same list | jobs, scheduling | pgTAP |
 | Documents: PDF, JPG or PNG only, up to 20 MB each, kept in the shop's own storage folder. Another shop can't read the file ("isolation test" covers storage) | jobs | pgTAP and storage test |
 | The tablet packet carries the work order's documents and warnings, so they can be opened offline | jobs, shell | pgTAP and screen test |
-| A tech sees documents and permits only for work orders they're on, unless they have `see_all_work_orders` (5.2 rule) | jobs | pgTAP |
+| A tech sees documents and permits only for work orders they're on, office and admin see them all (as work orders are seen today) | jobs | pgTAP |
 
 ## Screens
 
@@ -150,7 +150,9 @@ Derek's OK when the expected behaviour changes.
 | 1 | Who owns the Vendors table | customers (it already handles names, addresses, contacts and imports). The table stays separate from Customers |
 | 2 | Who changes vendors | A new `vendors` permission: admin and office on, tech off |
 | 3 | Can a warning be dismissed | No. A warning goes away when its cause is fixed, so it can't be ticked off and forgotten |
-| 4 | Outside and client work: who marks it done | The office, with `plan_work_orders`; no tablet |
+| 4 | Outside and client work: who marks it done | The office, with `jobs`; no tablet |
 | 5 | Document files | PDF, JPG or PNG, up to 20 MB each |
 | 6 | Signed sign-off sheets | For now, a photo of the signed sheet added as a "sign-off" document; signing on screen later |
 | 7 | Vendors when work orders are off | Hidden, since nothing uses them |
+
+Clarified 2026-12-21 (overseer, no change in who may do what): 5.2 built work orders on the `jobs` permission, not `plan_work_orders` or `see_all_work_orders`, which were never added. This spec now names `jobs`, which is on for admin and office and off for techs, the same people the draft meant.

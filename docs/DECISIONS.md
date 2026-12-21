@@ -151,3 +151,5 @@ with a new line that says what changed.
 - 2026-12-21: Slice 5.3 screenshots approved by Derek ("Approve them"): 14 changed (my-jobs x4, tablet-job x2, tablet-parts x2, work-orders-setting x6) plus 5 review shots (tablet-my-work, tablet-work-order-time, work-order-time, work-orders-out, work-order-parts).
 
 - 2026-12-21: Slice 5.4 spec approved by Derek ("Approve 5.4"): oversight/SPEC_DRAFT_5_4_planning.md, with its 7 small points as suggested (vendors owned by customers; new `vendors` permission; warnings can't be dismissed; office marks outside and client work done; PDF/JPG/PNG up to 20 MB; sign-off by photo for now; vendors hidden when work orders are off).
+
+- 2026-12-21: Overseer approved foundation's 5 test changes for slice 5.4 (permissions.sql 1, 69, 72, 74: the fixed list gains `vendors`; roles.sql 3: version 0.10.0). The approved 5.4 spec directly requires the new permission; version lines are under Derek's standing yes until 2027-01-18. Also clarified the 5.4 spec to name `jobs` instead of `plan_work_orders`/`see_all_work_orders`, which 5.2 never added; same people allowed.
