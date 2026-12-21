@@ -156,3 +156,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Every money table and function that asks the office check asks `foundation_caller_can('billing')` instead. Money settings stay on the office check, as today (corrected 2026-12-19 by the overseer: office people already change them and approved tests rely on it; making them admin only would be Derek's call).
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+## Slice 5.5: quotes and change orders (Derek approved 2026-12-21)
+
+The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026-12-21
+("Approve 5.5"), with the suggested small points. It is part of this SPEC. This module's parts:
+- money owns quotes, change orders, their lines, expected work orders and documents, the "Quotes required" setting and the next quote number, every rule in the spec's Rules table, the agreed-total view, the Quotes list, the Quote page, print and the Change orders tab piece. Invoices don't change in 5.5. Minor version bump.

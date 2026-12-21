@@ -1,6 +1,6 @@
 # Slice 5.5 spec draft: quotes and change orders
 
-**Draft, waiting for Derek.** Written by the overseer on 2026-12-21 from the approved Phase 5
+**Approved by Derek 2026-12-21 ("Approve 5.5"), with the suggested small points.** Written by the overseer on 2026-12-21 from the approved Phase 5
 proposal (`oversight/PHASE5_PROPOSAL_2026-12-19.md`, slice 5.5) and Derek's answers in
 `oversight/RULES_REVIEW_2026-12-19.md`. It builds on slices 5.1 to 5.4 (all merged, main
 f322f25). Nothing here is built. Once Derek approves it, it goes into the money, jobs,

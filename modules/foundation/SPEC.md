@@ -623,3 +623,9 @@ The Settings, Permissions screen is foundation's, on a shell route. Version: fou
 The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 2026-12-21
 ("Approve 5.4"). It is part of this SPEC. This module's parts:
 - foundation adds the `vendors` permission to the fixed list (admin on, office on, tech off), with its plain label, and the both-ways tests. Minor version bump.
+
+## Slice 5.5: quotes and change orders (Derek approved 2026-12-21)
+
+The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026-12-21
+("Approve 5.5"), with the suggested small points. It is part of this SPEC. This module's parts:
+- foundation adds the `quotes` permission ("Write quotes and change orders": admin on, office on, tech off) and `approve_quotes` ("Approve quotes to send": admin on, office off, tech off) to the fixed list, with the both-ways tests. Minor version bump.
