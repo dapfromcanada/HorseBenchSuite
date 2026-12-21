@@ -103,6 +103,16 @@ active. Contact HorseBenchSuite."
   sent by itself, dated today on the device, and lands as needs review (X4: it used to sit "not
   synced" for ever and block sign-out). It syncs on app open, when the signal comes back, after
   Finish, and every 30 s while anything waits; one sync at a time across tabs (Web Locks).
+- **Work orders on the tablet** (slice 5.3, Derek approved 2026-12-20): `takeOutWorkOrder(id)`
+  takes one work order out (`jobs_check_out_work_order`; only its supervisor can, and jobs' refusal
+  comes back word for word). It is kept by its check-out like a job, so time, parts, notes, photos,
+  finish and sync work the same; two work orders of one job can be out on two tablets. The packet
+  adds `work_order_id`, `work_order_number`, `work_order_title`, `work_order_notes`, `crew` (names
+  only), `time_per_person` and `warnings`. `addTime(id, minutes, workOn, userId)`: `userId` is who
+  the time is for (none = the supervisor; with "Time per person" off, send one line with none).
+  Someone not on the work order isn't refused here: jobs saves it as needs review. Recalls of a
+  work order are read from `jobs_my_work_order_checkout_state_v1`. `takeOut(jobId)` is unchanged
+  (work order 1).
 - **Sign-out is refused** while a job is still on the tablet or holds unanswered work
   (`signOutRefusal`, E13): a job still out: "1 job is still out on this tablet. Finish it in My
   jobs first."; finished work with no signal: "1 job isn't synced yet. Connect to the internet

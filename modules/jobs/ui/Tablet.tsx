@@ -8,9 +8,9 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
-import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, useOffline, type OfflineJob } from "@/lib/offline";
+import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, takeOutWorkOrder, useOffline, type OfflineJob } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { dateWords, db, loadNames, must, saveError, useBusiness, useMyId } from "./data";
+import { dateWords, db, loadNames, loadWorkOrdersOn, must, saveError, useBusiness, useMyId } from "./data";
 import { Note, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { TabletPartsTab } from "./TabletParts";
@@ -37,6 +37,12 @@ import {
  * lists the jobs scheduled for me that can be taken out (scheduling_assignment_v1).
  * Every field screen shows the offline banner at the top (GUI_Standards §10: "Field screens
  * always show sync status").
+ *
+ * Slice 5.3 (work orders on): My jobs lists my scheduled work orders, one row each ("Job 1361 ·
+ * WO 4 Rig and move · Supervisor", from scheduling_work_order_v1); only the supervisor sees Take out
+ * (takeOutWorkOrder). The work order screen adds the crew's names, and with "Time per person" on
+ * one Hours and Minutes row per person. Work order 1 is the job's own work: its screen keeps the
+ * job's words ("Finish job"), as jobs_check_out does. Work orders off: exactly as before.
  */
 
 /** The shop's time zone, saved when online so the tablet knows the shop's today with no signal. */
@@ -109,6 +115,18 @@ function localLine(j: OfflineJob): string | null {
 // ---------------------------------------------------------------- My jobs
 
 type Scheduled = { job_id: string; job_number: number; work_on: string; job_type_name: string | null; customer: string };
+/** Slice 5.3: one of my scheduled work orders (I'm its supervisor or on its crew). */
+type ScheduledWork = { work_order_id: string; job_id: string; job_number: number; number: number; title: string; work_on: string; customer: string; supervisor: boolean };
+
+/** "Job 1361 · WO 4 Rig and move" (no title: "Job 1361 · WO 4"). */
+export function workOrderLine(jobNumber: number, number: number, title: string | null | undefined): string {
+  return [`Job ${jobNumber}`, [`WO ${number}`, title?.trim()].filter(Boolean).join(" ")].join(" · ");
+}
+
+/** A packet from a work order 2 and up (work order 1 is the job's own work and keeps its words). */
+function isLaterWorkOrder(j: OfflineJob): boolean {
+  return !!j.packet.work_order_id && (j.packet.work_order_number ?? 1) > 1;
+}
 
 export function MyJobs() {
   const offline = useOffline();
@@ -117,6 +135,7 @@ export function MyJobs() {
   const navigate = useNavigate();
   const phone = isPhone();
   const [scheduled, setScheduled] = useState<Scheduled[] | null>(null);
+  const [work, setWork] = useState<ScheduledWork[] | null>(null);
   const [loadError, setLoadError] = useState<AppError | null>(null);
   const [taking, setTaking] = useState<string | null>(null);
   const [error, setError] = useState<AppError | null>(null);
@@ -124,11 +143,12 @@ export function MyJobs() {
   const load = useCallback(async () => {
     if (!offline.online || !myId) {
       setScheduled(null);
+      setWork(null);
       return;
     }
     setLoadError(null);
     try {
-      const [a, names, zone] = await Promise.all([
+      const [a, names, zone, workOrdersOn] = await Promise.all([
         db()
           .from("scheduling_assignment_v1")
           .select("job_id, job_number, work_on, job_type_name, customer_id, job_status, user_id")
@@ -137,9 +157,29 @@ export function MyJobs() {
           .order("work_on"),
         loadNames(),
         db().from("foundation_client_v1").select("time_zone").maybeSingle(),
+        loadWorkOrdersOn(),
       ]);
       const z = (must(zone) as { time_zone: string } | null)?.time_zone;
       if (z) saveZone(z);
+      const customer = (id: string) => names.customers.find((c) => c.id === id)?.name ?? "";
+      if (workOrdersOn) {
+        const w = await db()
+          .from("scheduling_work_order_v1")
+          .select("work_order_id, job_id, job_number, number, title, work_on, customer_id, supervisor_id, crew_ids, status, checked_out")
+          .eq("status", "scheduled")
+          .eq("checked_out", false)
+          .or(`supervisor_id.eq.${myId},crew_ids.cs.{${myId}}`)
+          .order("work_on")
+          .order("job_number")
+          .order("number");
+        const rows = (must(w) ?? []) as { work_order_id: string; job_id: string; job_number: number; number: number; title: string | null; work_on: string; customer_id: string; supervisor_id: string | null }[];
+        setWork(
+          rows.map((r) => ({ ...r, title: r.title ?? "", customer: customer(r.customer_id), supervisor: r.supervisor_id === myId })),
+        );
+        setScheduled([]);
+        return;
+      }
+      setWork(null);
       const rows = (must(a) ?? []) as { job_id: string; job_number: number; work_on: string; job_type_name: string | null; customer_id: string }[];
       setScheduled(
         rows.map((r) => ({ ...r, customer: names.customers.find((c) => c.id === r.customer_id)?.name ?? "" })),
@@ -154,13 +194,17 @@ export function MyJobs() {
 
   const out = new Set(offline.jobs.map((j) => j.packet.job_id));
   const ready = (scheduled ?? []).filter((s) => !out.has(s.job_id));
+  // Slice 5.3: a work order on this tablet (or work order 1 of a job taken out the old way) isn't offered again.
+  const outWork = new Set(offline.jobs.map((j) => j.packet.work_order_id).filter(Boolean));
+  const oldWay = new Set(offline.jobs.filter((j) => !j.packet.work_order_id).map((j) => j.packet.job_id));
+  const readyWork = (work ?? []).filter((w) => !outWork.has(w.work_order_id) && !(w.number === 1 && oldWay.has(w.job_id)));
 
-  const take = async (jobId: string) => {
+  const take = async (id: string, workOrder = false) => {
     if (taking) return;
-    setTaking(jobId);
+    setTaking(id);
     setError(null);
     try {
-      const j = await takeOut(jobId);
+      const j = workOrder ? await takeOutWorkOrder(id) : await takeOut(id);
       void navigate(paths.tabletJob(j.checkoutId));
     } catch (e) {
       // The store's OfflineError: the database's sentence and code, or code "NETWORK".
@@ -168,7 +212,7 @@ export function MyJobs() {
       setError(
         err.code === "NETWORK" || !err.message
           ? makeError(CANT_REACH_MESSAGE, "TAKE-OUT-NETWORK", "My jobs", business)
-          : saveError({ message: err.message, code: err.code }, "job", "TAKE-OUT", "My jobs", business),
+          : saveError({ message: err.message, code: err.code }, workOrder ? "work order" : "job", "TAKE-OUT", "My jobs", business),
       );
       void load();
     } finally {
@@ -178,8 +222,25 @@ export function MyJobs() {
 
   const tabletLink = (j: OfflineJob) => (
     <Link to={paths.tabletJob(j.checkoutId)} className="text-text underline underline-offset-4">
-      Job {j.packet.job_number}
+      {j.packet.work_order_id ? workOrderLine(j.packet.job_number, j.packet.work_order_number ?? 1, j.packet.work_order_title) : `Job ${j.packet.job_number}`}
     </Link>
+  );
+  const takeWorkButton = (w: ScheduledWork) =>
+    phone || !w.supervisor ? null : (
+      <Button variant="neutral" onClick={() => void take(w.work_order_id, true)} disabled={!!taking}>
+        {taking === w.work_order_id ? "Taking out…" : "Take out"}
+      </Button>
+    );
+  const workTitle = (w: ScheduledWork) => (
+    <span>
+      <Link to={paths.job(w.job_id)} className="text-text underline underline-offset-4">
+        Job {w.job_number}
+      </Link>
+      {" · "}
+      {workOrderLine(w.job_number, w.number, w.title).split(" · ").slice(1).join(" · ")}
+      {" · "}
+      {w.supervisor ? "Supervisor" : "Crew"}
+    </span>
   );
   const takeButton = (s: Scheduled) =>
     phone ? null : (
@@ -193,7 +254,7 @@ export function MyJobs() {
     </Link>
   );
   const facts = (customer: string | null, day: string) => [customer, dateWords(day)].filter(Boolean).join(" · ");
-  const nothing = offline.ready && offline.jobs.length === 0 && ready.length === 0;
+  const nothing = offline.ready && offline.jobs.length === 0 && ready.length === 0 && readyWork.length === 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -233,6 +294,17 @@ export function MyJobs() {
                 <ListCell>{takeButton(s)}</ListCell>
               </tr>
             ))}
+            {readyWork.map((w) => (
+              <tr key={w.work_order_id} data-testid="scheduled-job-row">
+                <ListCell>{workTitle(w)}</ListCell>
+                <ListCell>
+                  <StatusBadge tone="todo" label="Scheduled" />
+                </ListCell>
+                <ListCell>{w.customer}</ListCell>
+                <ListCell>{dateWords(w.work_on)}</ListCell>
+                <ListCell>{takeWorkButton(w)}</ListCell>
+              </tr>
+            ))}
           </ListTable>
         }
         cards={
@@ -254,6 +326,16 @@ export function MyJobs() {
                 badge={<StatusBadge tone="todo" label="Scheduled" />}
                 facts={facts(s.customer, s.work_on)}
                 actions={takeButton(s)}
+              />
+            ))}
+            {readyWork.map((w) => (
+              <ListCard
+                key={w.work_order_id}
+                testId="scheduled-job-card"
+                title={workTitle(w)}
+                badge={<StatusBadge tone="todo" label="Scheduled" />}
+                facts={facts(w.customer, w.work_on)}
+                actions={takeWorkButton(w)}
               />
             ))}
           </ListCards>
@@ -297,12 +379,21 @@ function TabletJobView({ job }: { job: OfflineJob }) {
   const p = job.packet;
   const offline = useOffline();
   const business = useBusiness();
-  const title = `Job ${p.job_number}`;
+  // Slice 5.3: a work order 2 and up has its own words; work order 1 is the job's own work.
+  const later = isLaterWorkOrder(job);
+  const woNumber = p.work_order_number ?? 1;
+  const title = later ? `Job ${p.job_number}, work order ${woNumber}` : `Job ${p.job_number}`;
+  const finishLabel = later ? "Finish work order" : "Finish job";
+  const crew = p.crew ?? [];
+  // One Hours and Minutes row per person ("Time per person" on and someone on the crew); else one row.
+  const people: { id: string; name: string }[] =
+    p.time_per_person && crew.length ? [{ id: job.userId, name: p.person_name }, ...crew.map((c) => ({ id: c.user_id, name: c.name }))] : [{ id: job.userId, name: p.person_name }];
+  const perPerson = people.length > 1;
+  const nameOf = (id: string | undefined) => (!id || id === job.userId ? p.person_name : (crew.find((c) => c.user_id === id)?.name ?? p.person_name));
   const locked = !!job.finished;
-  const [hours, setHours] = useState("");
-  const [minutes, setMinutes] = useState("");
+  const [boxes, setBoxes] = useState<Record<string, { h: string; m: string }>>({});
+  const [timeProblems, setTimeProblems] = useState<Record<string, string | null>>({});
   const [note, setNote] = useState("");
-  const [timeProblem, setTimeProblem] = useState<string | null>(null);
   const [noteProblem, setNoteProblem] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [doneOn, setDoneOn] = useState(shopToday());
@@ -326,21 +417,35 @@ function TabletJobView({ job }: { job: OfflineJob }) {
     }
   };
 
+  const box = (id: string) => boxes[id] ?? { h: "", m: "" };
+  const setBox = (id: string, part: "h" | "m", v: string) => setBoxes((b) => ({ ...b, [id]: { ...(b[id] ?? { h: "", m: "" }), [part]: v } }));
   const onAddTime = async () => {
-    const t = checkAddTime(hours, minutes);
-    setTimeProblem(t.problem);
-    if (t.problem || t.minutes === null) return;
-    const m = t.minutes;
-    // E3: at most 24 hours a day for the person, over every job on this tablet.
+    // Rows left blank are skipped; with every row blank the first row says why.
+    const filled = people.filter((x) => box(x.id).h.trim() || box(x.id).m.trim());
+    const rows = filled.length ? filled : people.slice(0, 1);
     const day = shopToday();
-    if (overDay(offline.jobs.filter((j) => j.userId === job.userId).flatMap((j) => j.timeEntries), day, m)) {
-      setTimeProblem(dayLimitWords(p.person_name, dateWords(day)));
-      return;
+    const problems: Record<string, string | null> = {};
+    const lines: { id: string; minutes: number }[] = [];
+    for (const x of rows) {
+      const t = checkAddTime(box(x.id).h, box(x.id).m);
+      if (t.problem || t.minutes === null) {
+        problems[x.id] = t.problem;
+        continue;
+      }
+      // E3: at most 24 hours a day for each person, over every job on this tablet.
+      const theirs = offline.jobs.flatMap((j) => j.timeEntries.filter((e) => (e.user_id ?? j.userId) === x.id));
+      if (overDay(theirs, day, t.minutes)) {
+        problems[x.id] = dayLimitWords(x.name, dateWords(day));
+        continue;
+      }
+      lines.push({ id: x.id, minutes: t.minutes });
     }
-    if (await guard("ADD-TIME", () => addTime(job.checkoutId, m, day))) {
-      setHours("");
-      setMinutes("");
-    }
+    setTimeProblems(problems);
+    if (Object.keys(problems).length) return;
+    const ok = await guard("ADD-TIME", async () => {
+      for (const l of lines) await addTime(job.checkoutId, l.minutes, day, perPerson && l.id !== job.userId ? l.id : null);
+    });
+    if (ok) setBoxes({});
   };
   const onAddNote = async () => {
     const problem = checkAddNote(note);
@@ -384,6 +489,11 @@ function TabletJobView({ job }: { job: OfflineJob }) {
       <p data-testid="tablet-description" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {p.description}
       </p>
+      {p.work_order_notes?.trim() ? (
+        <p data-testid="tablet-work-order-notes" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
+          {p.work_order_notes}
+        </p>
+      ) : null}
     </div>
   );
   const time = (
@@ -392,6 +502,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
         <ul className="m-0 flex flex-col gap-2 pl-6 text-body text-text">
           {job.timeEntries.map((t) => (
             <li key={t.id} data-testid="tablet-time">
+              {perPerson ? `${nameOf(t.user_id)}: ` : ""}
               {minutesToWords(t.minutes)} on {dateWords(t.work_on)}
             </li>
           ))}
@@ -401,10 +512,31 @@ function TabletJobView({ job }: { job: OfflineJob }) {
       )}
       {total ? <Note testId="tablet-time-total">Total: {minutesToWords(total)}</Note> : null}
       {locked ? null : (
-        <div className="flex flex-wrap items-end gap-3">
-          <Field id="time-hours" label="Hours" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} />
-          <Field id="time-minutes" label="Minutes" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} error={timeProblem} />
-          <Button variant="neutral" onClick={() => void onAddTime()} disabled={busy}>
+        <div className="flex flex-col gap-3">
+          {people.map((x, i) => {
+            // The first row keeps today's ids (time-hours, time-minutes); per person, each row is named.
+            const suffix = i === 0 ? "" : `-${i}`;
+            return (
+              <div key={x.id} data-testid="tablet-time-person" className="flex flex-wrap items-end gap-3">
+                <Field
+                  id={`time-hours${suffix}`}
+                  label={perPerson ? `${x.name} hours` : "Hours"}
+                  inputMode="numeric"
+                  value={box(x.id).h}
+                  onChange={(e) => setBox(x.id, "h", e.target.value)}
+                />
+                <Field
+                  id={`time-minutes${suffix}`}
+                  label={perPerson ? `${x.name} minutes` : "Minutes"}
+                  inputMode="numeric"
+                  value={box(x.id).m}
+                  onChange={(e) => setBox(x.id, "m", e.target.value)}
+                  error={timeProblems[x.id] ?? null}
+                />
+              </div>
+            );
+          })}
+          <Button variant="neutral" className="w-fit" onClick={() => void onAddTime()} disabled={busy}>
             Add time
           </Button>
         </div>
@@ -480,7 +612,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
         actions={
           locked ? null : (
             <Button variant="main" onClick={() => { setDoneOn(shopToday()); setDoneProblem(null); setFinishing(true); }} disabled={busy}>
-              Finish job
+              {finishLabel}
             </Button>
           )
         }
@@ -490,6 +622,12 @@ function TabletJobView({ job }: { job: OfflineJob }) {
           { label: "Site", value: dash([site?.name, site?.street, site?.city].filter(Boolean).join(", ")) },
           { label: "Machine", value: dash(machine ? [machine.name, machine.serial].filter(Boolean).join(", ") : null) },
           { label: "Job type", value: dash(p.job_type) },
+          ...(p.work_order_id
+            ? [
+                { label: "Work order", value: [`WO ${woNumber}`, p.work_order_title?.trim()].filter(Boolean).join(" ") },
+                { label: "Crew", value: crew.length ? crew.map((c) => c.name).join(", ") : "None" },
+              ]
+            : []),
           { label: "Certifications needed", value: p.certifications.length ? p.certifications.join(", ") : "None" },
           { label: "Day", value: dateWords(p.work_on) },
           { label: "Due", value: dash(dateWords(p.due_on)) },
@@ -510,11 +648,11 @@ function TabletJobView({ job }: { job: OfflineJob }) {
       />
       {finishing ? (
         <ConfirmDialog
-          title={`Finish job ${p.job_number}?`}
+          title={later ? `Finish work order ${woNumber} of job ${p.job_number}?` : `Finish job ${p.job_number}?`}
           message={
             <Field id="done-on" label="Done day" type="date" value={doneOn} max={shopToday()} onChange={(e) => setDoneOn(e.target.value)} error={doneProblem} />
           }
-          confirmLabel="Finish job"
+          confirmLabel={finishLabel}
           cancelLabel="Keep working"
           busyLabel="Saving…"
           busy={busy}

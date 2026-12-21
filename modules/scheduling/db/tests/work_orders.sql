@@ -210,8 +210,17 @@ select pg_temp.sign_in(pg_temp.tom());
 select public.jobs_check_out(pg_temp.v('job'), 'tab-work-order-people');
 select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.priya());
+-- Slice 5.3: work order 1 out (the job) leaves work order 2 free; work order 2 out is refused.
+select lives_ok(pg_temp.call('scheduling_add_crew', pg_temp.v('wo2'), pg_temp.aaron()),
+  'the job (work order 1) out on a tablet: work order 2 stays free');
+select lives_ok(pg_temp.call('scheduling_remove_person', pg_temp.v('wo2'), pg_temp.aaron()), 'and Aaron off again');
+select pg_temp.sign_out();
+select pg_temp.sign_in(pg_temp.tom());
+select public.jobs_check_out_work_order(pg_temp.v('wo2'), 'tab-work-order-two');
+select pg_temp.sign_out();
+select pg_temp.sign_in(pg_temp.priya());
 select throws_ok(pg_temp.call('scheduling_add_crew', pg_temp.v('wo2'), pg_temp.aaron()), '23514',
-  'This job is out on Tom Kowalczyk''s tablet. Recall it first.', 'the job out on a tablet: refused');
+  'This work order is out on Tom Kowalczyk''s tablet. Recall it first.', 'work order 2 itself out on a tablet: refused');
 select is(pg_temp.people(pg_temp.v('wo2')), 'supervisor:Tom Kowalczyk, crew:Jordan Price', 'after the refusals: work order 2 unchanged');
 -- Reading stays allowed for everyone in the business; a tech sees their own name.
 select pg_temp.sign_out();
@@ -222,7 +231,7 @@ select is((select cardinality(crew_ids) from public.scheduling_work_order_v1 whe
   'and its crew');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.5.0', 'scheduling is version 0.5.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.6.0', 'scheduling is version 0.6.0');
 
 select * from finish();
 rollback;

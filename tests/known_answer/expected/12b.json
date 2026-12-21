@@ -1,0 +1,34 @@
+{
+  "step": "12b",
+  "title": "Lathe move: WO 5 back done, the job is done",
+  "source": "oversight/SPEC_DRAFT_5_3_field_work.md \"Fake shop\" (the lathe move, continued in the run)",
+  "answer": {
+    "check-in": {
+      "outcome": "applied",
+      "problems": [],
+      "time": {
+        "Aaron Little": 240,
+        "Jordan Price": 240
+      },
+      "entered by the supervisor": true,
+      "lines": 2
+    },
+    "parts": {
+      "FST-ANCH-12": {
+        "allocate": 1,
+        "use": 1
+      }
+    },
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "done",
+      "5": "done"
+    },
+    "job status": "done",
+    "labour_h": "38",
+    "labour is the sum of every time line": true,
+    "invoice labour_h": "38"
+  }
+}

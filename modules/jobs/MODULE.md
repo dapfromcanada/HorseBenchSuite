@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.7.3 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-2`, from main 1503a8a, with scheduling's 4b432cc and shell's 0fe33df (2026-12-20)
+**Version:** 0.8.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-3-tablet`, from shell's b60bb9b (on jobs' abed88e) with scheduling's 4a486cc (2026-12-20)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -26,10 +26,10 @@ All client data: `foundation_protect_table`, `foundation_audit()` on every chang
 | `job_numbers` | A business's next job number | `client_id` (one row), `next_number` ≥ 1 |
 | `work_orders` | One part of a job (slice 5.2) | `job_id`, `number` within the job (1, 2, 3..., given by the database), `title` (not blank), `status` (`open`, `scheduled`, `done`, `cancelled`; only through functions), `work_on`, `start_time`, `expected_minutes` (≥ 0), `notes` (trimmed, blank = null), `created_by`; `unique (job_id, number)` |
 | `work_order_certifications` | One certification a work order needs | `client_id`, `work_order_id`, `kind_id` → people's `certification_kinds`; unique pair |
-| `jobs_settings` | A business's jobs settings | `client_id` (one row; made with the business's first job type), `work_orders_on` (default on; only an admin changes it) |
-| `job_checkouts` | One job taken onto one tablet | `job_id`, `user_id`, `device_id`, `work_on`, `packet` jsonb (as sent), `state` (`out`, `checked_in`, `recalled`), `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`; one `out` row per job (partial unique index) |
+| `jobs_settings` | A business's jobs settings | `client_id` (one row; made with the business's first job type), `work_orders_on` (default on; only an admin changes it), `time_per_person_on` (slice 5.3; default on; admin only) |
+| `job_checkouts` | One work order taken onto one tablet | `job_id`, `work_order_id` (slice 5.3; none given = work order 1), `user_id`, `device_id`, `work_on`, `packet` jsonb (as sent), `state` (`out`, `checked_in`, `recalled`), `checked_out_at`, `checked_in_at`, `recalled_at`, `recalled_by`, `recall_reason`; one `out` row per work order (partial unique index; was per job) |
 | `job_checkins` | One check-in from a tablet | `id` (made on the tablet: exactly once), `checkout_id`, `received_at`, `outcome` (`applied`, `needs_review`), `problems` text[], `warnings` text[] (slice 5.2: certification warnings, `{}` when none), `done_on`, `reviewed_by`, `reviewed_at`, `review_note`, `parts_used` jsonb (Phase 3: the tablet's parts lines exactly as sent, an array, default `[]`; kept even when inventory refuses a line) |
-| `job_time_entries`, `job_notes`, `job_photos` | Work typed on the tablet | `id` (tablet), `job_id`, `checkin_id`, `user_id`; time: `work_on`, `minutes` > 0; note: `body` (not blank), `written_at`; photo: `storage_path` `<client_id>/<job_id>/<id>.jpg`, `taken_at`, `caption` |
+| `job_time_entries`, `job_notes`, `job_photos` | Work typed on the tablet | `id` (tablet), `job_id`, `checkin_id`, `user_id`; time: `work_order_id` (slice 5.3), `user_id` the person it's for, `entered_by` (who typed it), `work_on`, `minutes` > 0; note: `body` (not blank), `written_at`; photo: `storage_path` `<client_id>/<job_id>/<id>.jpg`, `taken_at`, `caption` |
 
 App users read the five field-work tables (own business) but never write them: only jobs'
 functions do (trigger `jobs_rules`: "Field work is saved only by taking a job out and checking it
@@ -78,9 +78,13 @@ their business's folder (`storage.foldername(name)[1]`); no update or delete rul
 | `jobs_save_work_order(work_order_id, job_id, title, work_on, start_time, expected_minutes, notes, kind_ids)` | a work order and its whole certification list, all or nothing (kind_ids null = leave as is; a new one starts with its job type's) | the Work order form |
 | `jobs_mark_work_order_done(work_order_id)`, `jobs_cancel_work_order(work_order_id)` | open or scheduled → done; open → cancelled. Never the job's last unfinished one (the job's Mark done or Cancel job does that) | the Work order page |
 | `jobs_work_order_status_follow(work_order_id)` | work order 2 and up: open → scheduled with a day and a supervisor, back to open when either goes; nothing for work order 1 (follows its job), done or cancelled. Our side only; jobs' trigger calls it when the day changes | scheduling's trigger on `work_order_people` (requested 2026-12-20) |
+| `jobs_check_out_work_order(work_order_id, device_id)` | slice 5.3: takes out one work order, only for its supervisor; two of one job can be out at once; work order 1 out = the job checked_out. The packet adds `work_order_id`, `work_order_number`, `work_order_title`, `work_order_notes`, `crew` (user_id, name, role), `time_per_person`; `warnings` are scheduling's for the work order; `parts`: inventory's per work order once it exists (until then work order 1 only, the job's) | shell's tablet |
+| `jobs_mark_work_order_recalled(work_order_id, reason)`, `jobs_work_order_out_message(work_order_id)` | slice 5.3: recall one work order (work order 1: the job back to scheduled); "This work order is out on <name>'s tablet. Recall it first." | scheduling |
+| `jobs_work_order_checkout_v1`, `jobs_my_work_order_checkout_state_v1` | slice 5.3: who has which work order out; the tablet's own check-outs with their work order | scheduling, shell, the Work orders tab |
+| `jobs_time_per_person_on()`, `jobs_set_time_per_person_on(is_on)` | slice 5.3: "Time per person" (default on; admin only). Off: the packet says one total, saved under the supervisor | shell's Settings |
 | `jobs_work_orders_on()`, `jobs_set_work_orders_on(is_on)` | the business's "Work orders" setting (no row = on); setting it: admin only | the Job page; shell's Settings (slice 5.2 step 5) |
 
-Module row `jobs` (core); `module_versions` jobs `0.7.3` (slice 5.2 work order status, migration `20261220150000_jobs_work_order_status.sql`; 0.7.2 slice 5.2 check-in warns too, migration `20261220123000_jobs_checkin_cert_warning.sql`; 0.7.1 slice 5.2 certifications warn, migration `20261220120000_jobs_cert_warnings.sql`; 0.7.0 slice 5.2 work orders, migration `20261220101500_jobs_work_orders.sql`; after 0.6.0, slice 5.1 permissions; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
+Module row `jobs` (core); `module_versions` jobs `0.8.0` (slice 5.3 field work per work order, migration `20261220170000_jobs_field_work_per_work_order.sql`; 0.7.3 slice 5.2 work order status, migration `20261220150000_jobs_work_order_status.sql`; 0.7.2 slice 5.2 check-in warns too, migration `20261220123000_jobs_checkin_cert_warning.sql`; 0.7.1 slice 5.2 certifications warn, migration `20261220120000_jobs_cert_warnings.sql`; 0.7.0 slice 5.2 work orders, migration `20261220101500_jobs_work_orders.sql`; after 0.6.0, slice 5.1 permissions; after 0.5.1, time own only; 0.5.0, outside audit C2; 0.4.3, the exploratory pass fixes, came before it); setup step "Jobs" (required, after
 foundation and people, screen `/m/jobs/types`).
 
 ## Rules it enforces
@@ -154,6 +158,7 @@ shell's offline store `@/lib/offline`, so they work with no signal; each shows t
 | --- | --- | --- |
 | My jobs (`/m/jobs/tablet`): the jobs on this tablet (badge Out / Finished / Recalled with "Recalled by the office: <reason>" / Not synced with the server's sentence), then, online, the jobs scheduled for me with Take out (`scheduling_assignment_v1`). On a phone: no Take out, and the SPEC's "Use a tablet to take a job out. On a phone, mark it done online." | List | `Tablet.tsx` |
 | The job on the tablet (`/m/jobs/tablet/:checkoutId`): side panel from the packet (customer, contact, site, machine, job type, certifications needed, day, due); tabs Details, Time (hours, minutes, Add time; total), Notes (Add note), Photos (Take photo: camera or file); Finish job asks for the done day (the shop's today by default; time zone saved while online). After Finish, nothing more can be added; the store syncs. Add time refuses more than 24 hours on the shop's today for this person across the jobs on this tablet (the database's sentence, nothing added). Once checked in and gone from the tablet, the page says "Job 1354 was checked in." (or "... The office will review it."), from the store's answers. Long descriptions and notes wrap | Detail | `Tablet.tsx` |
+| Slice 5.3, work orders on (`Tablet.tsx`) | My jobs lists my scheduled work orders from `scheduling_work_order_v1` (I'm the supervisor or on the crew; not out), one row each: "Job 1361 · WO 4 Rig and move · Supervisor" or "· Crew"; only the supervisor gets Take out (`takeOutWorkOrder`). A work order on the tablet shows the same line. Its screen: work order 2 and up is titled "Job 1361, work order 4" and finishes with "Finish work order" ("Finish work order 4 of job 1361?"); work order 1 keeps the job's words. Side panel adds Work order (WO n title) and Crew (names only); Details adds the work order's notes; warnings in the yellow box as before. Time: with "Time per person" on and a crew, one Hours/Minutes row per person ("Aaron Little hours"), one Add time saves the filled rows (24 hours a day checked per person), lines show the person; otherwise one row as before. Work orders off: exactly as before. | `jobs-tablet-work-orders.spec.ts` |
 | The job on the tablet, **Parts** tab (Phase 3), only when the packet has `parts`: the parts on the job ("4 L on this job"), each with a "Used" box and Save (blank clears); then "Add part" (a "Part" select from the packet's list, a "Used" box). Checks as inventory: "Enter more than 0.", "SK-220 is counted in whole units.". Saved through shell's store (`setPartUsed`, `clearPartUsed`, `partsUsedOn`); after Finish read-only ("Used: 4 L") | Detail tab | `TabletParts.tsx`, rules in `rules.ts` |
 
 Checks and words shared with the Node tests: `ui/rules.ts` (`tests/rules.test.ts` also checks
@@ -166,7 +171,11 @@ Certifications needed, Supervisor, Crew, Day, Expected time; notes; warnings in 
 Cancel work order, Edit work order, Mark done with 'jobs'), and its form (`.../new`,
 `.../:number/edit`; work order 1's day and times aren't on it: they follow the job's schedule).
 With the setting off the Job page is as before and the work order addresses say "We couldn't
-find that work order." `WorkOrders.tsx`.
+find that work order." `WorkOrders.tsx`. Supervisor, crew and warnings come from scheduling's
+`scheduling_work_order_v1`. Slice 5.3: the tab adds a Time column (applied time) and "Out on Aaron
+Little's tablet" under the status while a work order is out; the work order page adds a Tablet fact
+while it's out, a **Time** tab (person, day, time; "Needs review" on lines waiting) and, with
+inventory on, a **Parts** tab (inventory's `WorkOrderParts`).
 
 ## Open requests
 
@@ -193,6 +202,8 @@ find that work order." `WorkOrders.tsx`.
 | mail | jobs → shell | List headings stop 32 px below the scroll edge (AppFrame `main` padding vs ListTable's sticky `top-0`); check in `tests/e2e/jobs-explore.spec.ts` | sent 2026-12-12 |
 | mail | shell → jobs | E5: a My jobs link on the Jobs list's error page | built 2026-12-17; words wait for Derek's OK |
 | mail | jobs → overseer | Derek's OK for the exploratory pass words (24 h, checked in, pager) | sent 2026-12-12 |
+| mail | jobs ↔ inventory | Slice 5.3: `inventory_packet_work_order_parts(work_order_id)`, `inventory_apply_work_order_checkin(checkin_id, work_order_id, lines, outcome)`, `WorkOrderParts`; jobs offers `jobs_work_order_out_message` | agreed 2026-12-20; inventory 1388719 merged here |
+| mail | jobs → scheduling, shell | Slice 5.3: what they call and read (recall per work order, Out badge, tablet, setting, known-answer steps) | sent 2026-12-20 |
 
 ## Known limits
 
@@ -204,12 +215,14 @@ find that work order." `WorkOrders.tsx`.
   Until scheduling is merged, the mark functions ran on those stand-ins, and the screens were
   tried by hand with the same stand-ins loaded (2026-12-06, 30 checks passed).
 - pgTAP tests use the seeded fake shop (shell's `job_types.json`, `jobs.json`); they need `npx supabase db reset` first. Dates count from the shop's own date (`pg_temp.shop_today()`, Grand River's time zone), as the seed does, not `current_date` (UTC), which is a day ahead from 7 PM to midnight in Toronto.
-- Work orders until scheduling's step 2: work order 1 is the job's assignment (its day, start time
-  and expected time, supervisor and warnings come from it); other work orders have no people, and
-  nobody has a crew yet (scheduling's `work_order_people`). The job's status moves work order 1
-  (scheduled, open) and all unfinished ones (done, cancelled). Work order 2 and up is scheduled with a
-  day and a supervisor, open without; until scheduling's trigger calls `jobs_work_order_status_follow`,
-  only a day change moves it (a supervisor change waits for the next day change).
+- Work orders: the job's status moves work order 1 (scheduled, open) and all unfinished ones (done,
+  cancelled). Work order 2 and up is scheduled with a day and a supervisor, open without (jobs'
+  trigger on the day, scheduling's on `work_order_people`).
+- Slice 5.3 parts: jobs calls inventory's per-work-order functions only when they exist
+  (to_regprocedure). On this branch they do (inventory 1388719 merged). Without them, a work order 2
+  and up has no `parts` and its parts lines need review; work order 1 uses the job-wide calls.
+- Slice 5.3: `jobs_mark_done` (the office's form) still sets `labour_minutes` to what's typed; only
+  the check-in that finishes the job's last work order adds up all the time.
 
 ## Changes
 
@@ -245,3 +258,5 @@ find that work order." `WorkOrders.tsx`.
 - 2026-12-20: slice 5.2, certifications warn, never block (Derek 2026-12-19; overseer's cert-warn mail): `jobs_mark_scheduled`, `jobs_check_out` and `jobs_mark_done` no longer refuse a certification problem; still refused: nobody assigned, a turned-off person, and everything else as before. Check-out puts the warning in the packet (`warnings`), Mark done saves it in the new `jobs.done_warnings`; the tablet and the done Job page show it in a yellow box (`WarningBox` in parts.tsx). `jobs_check_in` unchanged. Migration `20261220120000_jobs_cert_warnings.sql`, 0.7.1; tests `cert_warnings.sql` (new), `marks.sql`, `checkout.sql` changed, `jobs-cert-warnings.spec.ts` (new).
 - 2026-12-20: slice 5.2, check-in warns too (overseer's checkin mail): a certification problem on the done day no longer makes a check-in needs review; it's kept in the new `job_checkins.warnings` and, when applied, in `jobs.done_warnings`; the answer has `warnings` only when there is one. Field work tab shows it. Migration `20261220123000_jobs_checkin_cert_warning.sql`, 0.7.2; tests `checkin_warnings.sql` (new), `checkin.sql` (job d) changed.
 - 2026-12-20: slice 5.2 fix (overseer's wo-status mail): work order 2 and up is scheduled when it has a day and a supervisor, open again when either goes (work order 1 still follows its job; done and cancelled never move). New `jobs_work_order_status_follow` (our side; scheduling's `work_order_people` trigger calls it) and trigger `jobs_status_follows_day`. Migration `20261220150000_jobs_work_order_status.sql`, 0.7.3; tests `work_order_status.sql` (new), `setup.sql` version line.
+- 2026-12-20: Phase 5 slice 5.3 (Derek approved): field work per work order. `job_checkouts.work_order_id`, `job_time_entries.work_order_id` and `entered_by` (existing rows: work order 1, their own person), `jobs_settings.time_per_person_on`; one out check-out per work order; `jobs_check_out_work_order` (supervisor only), `jobs_mark_work_order_recalled`, out means frozen per work order; `jobs_check_in` per work order with time per person (someone not on it: needs review), the job done when all its work orders are (labour = all applied time); `jobs_check_out`, `jobs_mark_recalled`, `jobs_checkout_v1` keep today's answers (work order 1); views `jobs_work_order_checkout_v1`, `jobs_my_work_order_checkout_state_v1`, `work_order_id`/`entered_by` at the end of `jobs_field_work_v1`; Work orders tab and page use scheduling's `scheduling_work_order_v1`, show Out and Time. Migration `20261220170000_jobs_field_work_per_work_order.sql`, 0.8.0; tests `work_order_field_work.sql` (new), `jobs-work-order-field-work.spec.ts` (new), `setup.sql` version line. Then inventory's 1388719 merged: the Work order page's Parts tab, and `work_order_parts.sql` (new) runs the packet and check-in through inventory's real per-work-order calls.
+- 2026-12-20: Slice 5.3 tablet screens (overseer's task, on shell's offline store b60bb9b and scheduling's 4a486cc): My jobs per work order (supervisor or crew; only the supervisor takes it out), the work order screen (title, crew, notes, Finish work order for 2 and up), Time per person rows. Work orders off and work order 1 keep today's words. Test `jobs-tablet-work-orders.spec.ts` (new).

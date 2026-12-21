@@ -43,7 +43,23 @@ export type Packet = {
   checked_out_at: string;
   /** Only when the Parts add-on is on (inventory_packet_parts, slice (k)); absent otherwise. */
   parts?: PacketParts;
+  /**
+   * Slice 5.3 (jobs_check_out_work_order): the work order taken out, its crew (names only) and
+   * whether the shop takes time per person. Absent on a packet from before slice 5.3; jobs_check_out
+   * (work order 1, today's call) may carry them too.
+   */
+  work_order_id?: string;
+  work_order_number?: number;
+  work_order_title?: string;
+  work_order_notes?: string | null;
+  crew?: CrewMember[];
+  time_per_person?: boolean;
+  /** scheduling's sentences, already "Warning: ..." (they never stop the check-out). */
+  warnings?: string[];
 };
+
+/** Someone on the work order besides the supervisor (the packet's crew). */
+export type CrewMember = { user_id: string; name: string; role: string };
 
 /** A part on the job when it went out (qty in the part's unit). */
 export type AllocatedPart = { item_id: string; part_number: string; name: string; unit: string; qty: number };
@@ -54,7 +70,11 @@ export type PacketParts = { allocated: AllocatedPart[]; list: ListPart[] };
 /** A part used on the job: one line per part, its id made here and kept (jobs_check_in's parts_used). */
 export type PartUsed = { id: string; item_id: string; qty: number };
 
-export type TimeEntry = { id: string; work_on: string | null; minutes: number };
+/**
+ * Time worked. `user_id` (slice 5.3) is the person the time is for, the supervisor or someone on
+ * the crew; absent means the supervisor (jobs_check_in's rule), as every entry before slice 5.3.
+ */
+export type TimeEntry = { id: string; work_on: string | null; minutes: number; user_id?: string };
 export type Note = { id: string; body: string; written_at: string };
 export type PhotoInfo = { id: string; taken_at: string; caption: string | null };
 
@@ -323,12 +343,26 @@ function asOfflineError(e: unknown): OfflineError {
   return new OfflineError(typeof message === "string" ? message : String(e), typeof code === "string" ? code : "UNKNOWN");
 }
 
-/** Take a job out onto this tablet (jobs_check_out). The database's refusal comes back unchanged. */
+/** Take a job out onto this tablet (jobs_check_out: its work order 1). The database's refusal comes back unchanged. */
 export async function takeOut(jobId: string): Promise<OfflineJob> {
+  return keepPacket("jobs_check_out", { job_id: jobId, device_id: deviceId() });
+}
+
+/**
+ * Take one work order out onto this tablet (slice 5.3, jobs_check_out_work_order). Only its
+ * supervisor can; two work orders of one job can be out on two tablets at once. The database's
+ * refusal comes back unchanged ("Only the supervisor of this work order can take it out.", ...).
+ * Kept by its check-out like a job, so time, parts, notes, photos, finish and sync work the same.
+ */
+export async function takeOutWorkOrder(workOrderId: string): Promise<OfflineJob> {
+  return keepPacket("jobs_check_out_work_order", { work_order_id: workOrderId, device_id: deviceId() });
+}
+
+async function keepPacket(fn: string, args: Record<string, string>): Promise<OfflineJob> {
   if (!client || !me) throw new OfflineError("We can't reach the server. Check your connection and try again.", "NETWORK");
   let packet: Packet;
   try {
-    const { data, error } = await client.rpc("jobs_check_out", { job_id: jobId, device_id: deviceId() });
+    const { data, error } = await client.rpc(fn, args);
     if (error) throw error;
     packet = data as Packet;
   } catch (e) {
@@ -352,12 +386,18 @@ export async function takeOut(jobId: string): Promise<OfflineJob> {
   return job;
 }
 
-/** Time worked. `workOn` null means "the done day" (jobs_check_in uses the done day then). */
-export async function addTime(checkoutId: string, minutes: number, workOn: string | null = null): Promise<void> {
+/**
+ * Time worked. `workOn` null means "the done day" (jobs_check_in uses the done day then).
+ * `userId` (slice 5.3) is who the time is for; null means the supervisor (the one line to send when
+ * the packet says time_per_person is false). Someone not on the work order isn't refused here:
+ * jobs_check_in saves it as needs review with jobs' sentence, so the time is never lost.
+ */
+export async function addTime(checkoutId: string, minutes: number, workOn: string | null = null, userId: string | null = null): Promise<void> {
   const job = editable(checkoutId);
   // jobs_check_in would refuse the whole check-in for it; jobs' own sentence.
   if (!Number.isInteger(minutes) || minutes <= 0) throw new OfflineError(MESSAGES.minutesOver0, "OFFLINE-MINUTES");
-  await saveJob({ ...job, timeEntries: [...job.timeEntries, { id: crypto.randomUUID(), work_on: workOn, minutes }] });
+  const entry: TimeEntry = { id: crypto.randomUUID(), work_on: workOn, minutes, ...(userId ? { user_id: userId } : {}) };
+  await saveJob({ ...job, timeEntries: [...job.timeEntries, entry] });
 }
 
 /**
@@ -519,7 +559,13 @@ async function sendOne(job: OfflineJob): Promise<boolean> {
     user_id: job.userId,
     checkout_id: job.checkoutId,
     done_on: job.finished.doneOn,
-    time_entries: job.timeEntries.map((t) => (t.work_on ? t : { id: t.id, minutes: t.minutes })),
+    // A line without a day takes the done day; without a person, the supervisor (jobs_check_in).
+    time_entries: job.timeEntries.map((t) => ({
+      id: t.id,
+      minutes: t.minutes,
+      ...(t.work_on ? { work_on: t.work_on } : {}),
+      ...(t.user_id ? { user_id: t.user_id } : {}),
+    })),
     notes: job.notes,
     photos: job.photos,
     // Only with the add-on on (jobs_check_in passes them to inventory in its one transaction).
@@ -576,16 +622,24 @@ async function checkRecalls(): Promise<void> {
   const db = client;
   const open = allJobs.filter((j) => j.userId === me && !j.recalled);
   if (!db || open.length === 0) return;
-  const { data, error } = await db
-    .from(RECALL_VIEW)
-    .select("checkout_id, state, recalled_on, recall_reason")
-    .in(
-      "checkout_id",
-      open.map((j) => j.checkoutId),
-    );
-  if (error || !data) return;
+  // A work order taken out by itself (slice 5.3) is read from jobs' per-work-order view; a job
+  // taken out with jobs_check_out from today's view, exactly as before.
+  const byView = new Map<string, string[]>();
+  for (const j of open) {
+    const view = j.packet.work_order_id ? WORK_ORDER_RECALL_VIEW : RECALL_VIEW;
+    byView.set(view, [...(byView.get(view) ?? []), j.checkoutId]);
+  }
+  const rows: { checkout_id: string; state: string; recalled_on: string | null; recall_reason: string | null }[] = [];
+  let read = false;
+  for (const [view, ids] of byView) {
+    const { data, error } = await db.from(view).select("checkout_id, state, recalled_on, recall_reason").in("checkout_id", ids);
+    if (error || !data) continue;
+    read = true;
+    rows.push(...(data as typeof rows));
+  }
+  if (!read) return;
   lastSync = new Date().toISOString();
-  for (const row of data as { checkout_id: string; state: string; recalled_on: string | null; recall_reason: string | null }[]) {
+  for (const row of rows) {
     if (row.state !== "recalled") continue;
     const job = allJobs.find((j) => j.checkoutId === row.checkout_id);
     if (!job) continue;
@@ -616,6 +670,8 @@ function deviceToday(): string {
 
 /** jobs' view of the signed-in person's own check-outs and their state (name agreed by mail). */
 export const RECALL_VIEW = "jobs_my_checkout_state_v1";
+/** The same per work order (slice 5.3, jobs' mail 2026-12-20): for packets with a work_order_id. */
+export const WORK_ORDER_RECALL_VIEW = "jobs_my_work_order_checkout_state_v1";
 
 /**
  * At sign-out (only allowed when nothing holds work): forget the answers kept for the screen and

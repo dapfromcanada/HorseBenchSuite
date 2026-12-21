@@ -1,0 +1,15 @@
+{
+  "step": "12",
+  "title": "Lathe move: work orders 1 to 3 finished",
+  "source": "oversight/SPEC_DRAFT_5_3_field_work.md \"Fake shop\" (the lathe move, continued in the run)",
+  "answer": {
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "scheduled",
+      "5": "scheduled"
+    },
+    "job status": "scheduled"
+  }
+}

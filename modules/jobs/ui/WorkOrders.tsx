@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useFrame } from "@/components/app/AppFrame";
 import { CheckboxField } from "@/components/app/ChoiceFields";
@@ -11,13 +11,19 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { WorkOrderParts } from "@modules/inventory/ui";
 import {
   dateWords,
   db,
   JOB_COLUMNS,
   kindWords,
   loadAssignments,
+  loadModuleOn,
   loadNames,
+  loadPersonNames,
+  loadTimeLines,
+  loadWorkOrderCheckouts,
+  loadWorkOrderPeople,
   loadWorkOrders,
   loadWorkOrdersOn,
   must,
@@ -29,6 +35,8 @@ import {
   type AssignmentView,
   type JobRow,
   type Names,
+  type TimeLine,
+  type WorkOrderPeople,
   type WorkOrderRow,
 } from "./data";
 import { Note, NotReady, WarningBox } from "./parts";
@@ -46,9 +54,12 @@ import { MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WO
  *                   time, notes, warnings in a yellow box; Edit, Cancel work order, Mark done ('jobs').
  *   WorkOrderForm   /m/jobs/job/:jobId/work-orders/new and .../:number/edit (jobs_save_work_order).
  *
- * Until scheduling's step 2 (work_order_people), the supervisor of work order 1 is the person
- * assigned to the job, and its warnings are scheduling's problems for that assignment; the other
- * work orders have no one yet, and nobody has a crew.
+ * Supervisor, crew and warnings come from scheduling's scheduling_work_order_v1 (slice 5.2 step 2).
+ * If it can't be read, work order 1 falls back to the job's assignment and the others show "—".
+ * Slice 5.3: each work order shows "Out on Tom Kowalczyk's tablet" while it's out
+ * (jobs_work_order_checkout_v1) and its time (applied check-in time, jobs_field_work_v1); the Work
+ * order page has a Time tab (person, day, time; lines waiting for review are marked) and, with
+ * inventory on, a Parts tab (inventory's WorkOrderParts).
  */
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -59,13 +70,62 @@ function dayWords(w: Pick<WorkOrderRow, "work_on" | "start_time">): string {
   return w.start_time ? `${dateWords(w.work_on)} at ${w.start_time.slice(0, 5)}` : dateWords(w.work_on);
 }
 
-/** Work order 1's supervisor and warnings come from the job's assignment (until step 2). */
-function supervisorOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined): string {
+type People = Map<string, WorkOrderPeople> | null;
+
+function supervisorOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined, people: People): string {
+  const p = people?.get(w.id);
+  if (p) return dash(p.supervisor_name);
   return w.number === 1 && assignment ? assignment.person_name : "—";
 }
-function warningsOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined): string[] {
-  if (w.number !== 1 || !assignment || !(w.status === "open" || w.status === "scheduled")) return [];
-  return (assignment.problems ?? []).map((p) => `Warning: ${p}`);
+function crewOf(w: WorkOrderRow, people: People): string {
+  const names = people?.get(w.id)?.crew_names ?? [];
+  return names.length ? names.join(", ") : "None";
+}
+function warningsOf(w: WorkOrderRow, assignment: AssignmentView | null | undefined, people: People): string[] {
+  if (!(w.status === "open" || w.status === "scheduled")) return [];
+  const p = people?.get(w.id);
+  if (p) return p.warnings ?? [];
+  if (w.number !== 1 || !assignment) return [];
+  return (assignment.problems ?? []).map((x) => `Warning: ${x}`);
+}
+/** Applied time on a work order, in words, or "—". */
+function timeOf(w: WorkOrderRow, time: TimeLine[]): string {
+  const total = time.filter((t) => t.work_order_id === w.id && !t.needs_review).reduce((s, t) => s + t.minutes, 0);
+  return total ? minutesToWords(total) : "—";
+}
+/** "Out on Tom Kowalczyk's tablet", or null. */
+function outOf(w: WorkOrderRow, out: Map<string, string> | null): string | null {
+  const who = out?.get(w.id);
+  return who ? `Out on ${who}'s tablet` : null;
+}
+
+type Extras = { people: People; out: Map<string, string> | null; time: TimeLine[] };
+
+async function loadExtras(jobId: string): Promise<Extras> {
+  const [people, out, time] = await Promise.all([
+    loadWorkOrderPeople(jobId),
+    loadWorkOrderCheckouts(jobId),
+    loadTimeLines(jobId).catch(() => [] as TimeLine[]),
+  ]);
+  return { people, out, time };
+}
+
+/** The tab's extras (who, out, time); nothing until they arrive, never a wrong "not out". */
+function useExtras(jobId: string): Extras {
+  const [x, setX] = useState<Extras>({ people: null, out: null, time: [] });
+  useEffect(() => {
+    let live = true;
+    loadExtras(jobId).then(
+      (v) => {
+        if (live) setX(v);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [jobId]);
+  return x;
 }
 
 // ---------------------------------------------------------------- the Job page's tab
@@ -84,13 +144,15 @@ export function WorkOrdersTab({
   const { layout } = useFrame();
   const editable = job.status === "open" || job.status === "scheduled";
   const open = (w: WorkOrderRow) => void navigate(paths.workOrder(job.id, w.number));
+  const { people, out, time } = useExtras(job.id);
 
   const rows =
     layout === "touch" ? (
       <ListCards>
         {workOrders.map((w) => {
           const b = workOrderBadge(w.status);
-          const warnings = warningsOf(w, assignment);
+          const warnings = warningsOf(w, assignment, people);
+          const outWords = outOf(w, out);
           return (
             <ListCard
               key={w.id}
@@ -99,7 +161,8 @@ export function WorkOrdersTab({
               badge={<StatusBadge tone={b.tone} label={b.label} />}
               facts={
                 <>
-                  {dayWords(w)}. Supervisor: {supervisorOf(w, assignment)}.
+                  {dayWords(w)}. Supervisor: {supervisorOf(w, assignment, people)}. Time: {timeOf(w, time)}.
+                  {outWords ? <span data-testid="work-order-out"> {outWords}.</span> : null}
                   {warnings.length ? (
                     <>
                       {" "}
@@ -118,10 +181,11 @@ export function WorkOrdersTab({
         })}
       </ListCards>
     ) : (
-      <ListTable head={["No.", "Title", "Day", "Supervisor", "Crew", "Status", "Warnings"]}>
+      <ListTable head={["No.", "Title", "Day", "Supervisor", "Crew", "Time", "Status", "Warnings"]}>
         {workOrders.map((w) => {
           const b = workOrderBadge(w.status);
-          const warnings = warningsOf(w, assignment);
+          const warnings = warningsOf(w, assignment, people);
+          const outWords = outOf(w, out);
           return (
             <tr key={w.id} data-testid="work-order-row" className="cursor-pointer hover:bg-surface" onClick={() => open(w)}>
               <ListCell>{w.number}</ListCell>
@@ -138,10 +202,16 @@ export function WorkOrdersTab({
                 </a>
               </ListCell>
               <ListCell>{dayWords(w)}</ListCell>
-              <ListCell>{supervisorOf(w, assignment)}</ListCell>
-              <ListCell>None</ListCell>
+              <ListCell>{supervisorOf(w, assignment, people)}</ListCell>
+              <ListCell>{crewOf(w, people)}</ListCell>
+              <ListCell>{timeOf(w, time)}</ListCell>
               <ListCell>
                 <StatusBadge tone={b.tone} label={b.label} />
+                {outWords ? (
+                  <span data-testid="work-order-out" className="mt-1 block text-small text-muted">
+                    {outWords}
+                  </span>
+                ) : null}
               </ListCell>
               <ListCell>{warnings.length ? <StatusBadge tone="todo" label={warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`} /> : "—"}</ListCell>
             </tr>
@@ -172,20 +242,27 @@ type PageData = {
   count: number;
   names: Names;
   assignment: AssignmentView | null | undefined;
+  extras: Extras;
+  people: Map<string, string>;
+  inventoryOn: boolean;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
-  const [j, list, names, assignments, on] = await Promise.all([
+  const [j, list, names, assignments, on, extras, inventoryOn] = await Promise.all([
     db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
     loadWorkOrders(jobId),
     loadNames(),
     loadAssignments([jobId]),
     loadWorkOrdersOn(),
+    loadExtras(jobId),
+    loadModuleOn("inventory"),
   ]);
   const job = must(j) as JobRow | null;
   const workOrder = list.find((w) => w.number === number);
   if (!job || !workOrder || !on) return null;
-  return { job, workOrder, count: list.length, names, assignment: assignments ? (assignments.get(jobId) ?? null) : undefined };
+  const ids = [...new Set(extras.time.filter((t) => t.work_order_id === workOrder.id).map((t) => t.user_id))];
+  const people = await loadPersonNames(ids);
+  return { job, workOrder, count: list.length, names, assignment: assignments ? (assignments.get(jobId) ?? null) : undefined, extras, people, inventoryOn };
 }
 
 export function WorkOrderPage() {
@@ -198,7 +275,7 @@ export function WorkOrderPage() {
 }
 
 function WorkOrderView({ data, reload }: { data: PageData; reload: () => void }) {
-  const { job, workOrder: w, names, assignment } = data;
+  const { job, workOrder: w, names, assignment, extras, people, inventoryOn } = data;
   const canChange = useCanChange();
   const navigate = useNavigate();
   const business = useBusiness();
@@ -209,7 +286,9 @@ function WorkOrderView({ data, reload }: { data: PageData; reload: () => void })
   const title = `Job ${job.number}, ${workOrderName(w.number).toLowerCase()}`;
   const b = workOrderBadge(w.status);
   const editable = (w.status === "open" || w.status === "scheduled") && (job.status === "open" || job.status === "scheduled");
-  const warnings = warningsOf(w, assignment);
+  const warnings = warningsOf(w, assignment, extras.people);
+  const outWords = outOf(w, extras.out);
+  const lines = extras.time.filter((t) => t.work_order_id === w.id);
 
   const run = async (what: "cancel" | "done") => {
     if (busy) return;
@@ -283,12 +362,34 @@ function WorkOrderView({ data, reload }: { data: PageData; reload: () => void })
           },
           { label: "Title", value: w.title },
           { label: "Certifications needed", value: kindWords(names, w.required_kind_ids) },
-          { label: "Supervisor", value: supervisorOf(w, assignment) },
-          { label: "Crew", value: "None" },
+          { label: "Supervisor", value: supervisorOf(w, assignment, extras.people) },
+          { label: "Crew", value: crewOf(w, extras.people) },
+          ...(outWords ? [{ label: "Tablet", value: <span data-testid="work-order-out">{outWords}</span> }] : []),
           { label: "Day", value: dayWords(w) },
           { label: "Expected time", value: dash(minutesToWords(w.expected_minutes)) },
         ]}
-        tabs={[{ id: "details", label: "Details", content: details }]}
+        tabs={[
+          { id: "details", label: "Details", content: details },
+          { id: "time", label: "Time", content: <TimeList lines={lines} people={people} /> },
+          ...(inventoryOn
+            ? [
+                {
+                  id: "parts",
+                  label: "Parts",
+                  content: (
+                    <WorkOrderParts
+                      workOrderId={w.id}
+                      workOrderNumber={w.number}
+                      jobNumber={job.number}
+                      status={w.status}
+                      outOn={extras.out?.get(w.id) ?? null}
+                      onChanged={reload}
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ]}
       />
       {asking === "cancel" ? (
         <ConfirmDialog
@@ -319,6 +420,52 @@ function WorkOrderView({ data, reload }: { data: PageData; reload: () => void })
         </ConfirmDialog>
       ) : null}
     </>
+  );
+}
+
+/** The Work order page's Time tab: one row per line from the tablet (person, day, time). */
+function TimeList({ lines, people }: { lines: TimeLine[]; people: Map<string, string> }) {
+  const { layout } = useFrame();
+  if (!lines.length) {
+    return (
+      <p data-testid="work-order-time" className="m-0 text-body text-muted">
+        No time yet.
+      </p>
+    );
+  }
+  const who = (t: TimeLine) => people.get(t.user_id) ?? "Someone";
+  const review = (t: TimeLine) => (t.needs_review ? <StatusBadge tone="todo" label="Needs review" /> : null);
+  return (
+    <div data-testid="work-order-time">
+      {layout === "touch" ? (
+        <ListCards>
+          {lines.map((t) => (
+            <ListCard
+              key={t.item_id}
+              testId="work-order-time-row"
+              title={who(t)}
+              badge={review(t)}
+              facts={
+                <>
+                  {t.work_on ? dateWords(t.work_on) : "—"}. {minutesToWords(t.minutes)}.
+                </>
+              }
+            />
+          ))}
+        </ListCards>
+      ) : (
+        <ListTable head={["Person", "Day", "Time", ""]}>
+          {lines.map((t) => (
+            <tr key={t.item_id} data-testid="work-order-time-row">
+              <ListCell>{who(t)}</ListCell>
+              <ListCell>{t.work_on ? dateWords(t.work_on) : "—"}</ListCell>
+              <ListCell>{minutesToWords(t.minutes)}</ListCell>
+              <ListCell>{review(t)}</ListCell>
+            </tr>
+          ))}
+        </ListTable>
+      )}
+    </div>
   );
 }
 

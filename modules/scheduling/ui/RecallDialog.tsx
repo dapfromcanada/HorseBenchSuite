@@ -5,7 +5,7 @@ import { Field } from "@/components/app/FormPage";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, saveError, useMe } from "./data";
-import { checkRecallReason, recallQuestion } from "./rules";
+import { checkRecallReason, recallWorkOrderQuestion } from "./rules";
 
 /**
  * Recall (SPEC Phase 2 "Screens"): scheduling's piece of jobs' Job page, shown there when the job
@@ -14,11 +14,14 @@ import { checkRecallReason, recallQuestion } from "./rules";
  * A blank reason is refused here ("Say why you're recalling it.") and again by the database.
  * Recall runs scheduling_recall: the job goes back to scheduled, same person and day, and the
  * tablet is told at its next sync. Any refusal shows in the error box and the dialog stays open.
+ * Slice 5.3: given a work order, it recalls that one work order (scheduling_recall_work_order):
+ * "Recall work order 2 of job 1356 from Tom Kowalczyk's tablet?". Without one, as before.
  */
 export function RecallDialog({
   jobId,
   jobNumber,
   outOn,
+  workOrder,
   onRecalled,
   onClose,
 }: {
@@ -26,6 +29,8 @@ export function RecallDialog({
   jobNumber: number;
   /** Whose tablet: jobs_checkout_v1.person_name. */
   outOn: string;
+  /** Slice 5.3: recall this work order only (work order 1 is the job). Leave out for the job. */
+  workOrder?: { id: string; number: number };
   onRecalled: () => void;
   onClose: () => void;
 }) {
@@ -33,7 +38,7 @@ export function RecallDialog({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
-  const title = recallQuestion(jobNumber, outOn);
+  const title = recallWorkOrderQuestion(workOrder?.number ?? 1, jobNumber, outOn);
 
   const recall = async () => {
     if (busy) return;
@@ -45,7 +50,9 @@ export function RecallDialog({
     }
     setBusy(true);
     try {
-      const { error: e } = await db().rpc("scheduling_recall", { job_id: jobId, reason: r.reason });
+      const { error: e } = workOrder
+        ? await db().rpc("scheduling_recall_work_order", { work_order_id: workOrder.id, reason: r.reason })
+        : await db().rpc("scheduling_recall", { job_id: jobId, reason: r.reason });
       if (e) {
         setError(saveError(e, "recall", "RECALL", title, business));
         return;

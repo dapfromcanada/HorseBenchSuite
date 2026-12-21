@@ -147,3 +147,5 @@ with a new line that says what changed.
 - 2026-12-20: overseer approved scheduling's slice 5.3 words (wording rule): "Recall work order <n> of job <number> from <name>'s tablet?" and the per-work-order "Out" badge (4a486cc).
 - 2026-12-20: overseer approved shell's slice 5.3 setting words (wording rule): "Time per person" and "With time per person on, the supervisor's tablet asks for each person's time. Off, it asks for one total for the work order." (b60bb9b). Shell keeps no version number; apps/web/README.md is enough.
 - 2026-12-20: overseer approved jobs' slice 5.3 tablet words (wording rule, 8f14137): the list keeps its title "My jobs" (the spec said "My work"; one title for both modes is clearer), rows "Job <n> · WO <k> <title> · Supervisor/Crew", "Job <n>, work order <k>", "Finish work order", "Add time".
+
+- 2026-12-21: Slice 5.3 screenshots approved by Derek ("Approve them"): 14 changed (my-jobs x4, tablet-job x2, tablet-parts x2, work-orders-setting x6) plus 5 review shots (tablet-my-work, tablet-work-order-time, work-order-time, work-orders-out, work-order-parts).

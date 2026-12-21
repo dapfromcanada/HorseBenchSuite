@@ -31,6 +31,12 @@ const SENTENCES = [
   /^.+ has history\. Archive it instead\.$/,
   // Phase 4 wording (migration 20261218200100_inventory_phase4_words.sql, Derek X9).
   /^There's already a location called .+\.$/,
+  // Slice 5.3 (migration 20261220173000_inventory_work_orders.sql).
+  /^Only \S+ of .+ (is|are) on this work order\.$/,
+  /^This work order is (done|cancelled)\. Parts can't be added now\.$/,
+  /^That work order isn't on this job\.$/,
+  // jobs' per-work-order "out means frozen" sentence (jobs_work_order_out_message), sent by inventory's functions.
+  /^This work order is out on .+'s tablet\. Recall it first\.$/,
   /^.+ is archived\. Bring it back first\.$/,
   // jobs' "out means frozen" sentence (jobs_out_message), sent by inventory's functions.
   /^This job is out on .+'s tablet\. Recall it first\.$/,
@@ -69,6 +75,9 @@ export const SCREEN_WORDS = {
   noMatch: "No parts match.",
   noLocations: "No stock locations yet. Add one to start.",
   noJobParts: "No parts on this job yet.",
+  // Slice 5.3, the Work order page (sent to the overseer for approval).
+  noWorkOrderParts: "No parts on this work order yet.",
+  putParts: "Put parts on this work order",
   reviewLines: "Kept from a check-in that needs review. No stock moved for these.",
   noHistory: "No stock moves yet.",
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
@@ -348,6 +357,8 @@ export type JobMove = {
   checkin_id: string | null;
   needs_review: boolean;
   at: string;
+  /** The work order the move is on (slice 5.3); null only for a move of a job with none. */
+  work_order_id?: string | null;
 };
 
 export type JobPart = {
@@ -390,6 +401,12 @@ export function jobParts(moves: readonly JobMove[]): { parts: JobPart[]; review:
   for (const p of parts) p.holding = Math.round((p.allocated - p.used - p.returned) * 1000) / 1000;
   review.sort((a, b) => a.part_number.localeCompare(b.part_number));
   return { parts: parts.sort((a, b) => a.partNumber.localeCompare(b.partNumber)), review };
+}
+
+/** Does the Work order page offer "Put parts on this work order" (slice 5.3)? Stock, not out on a
+ * tablet, and the work order still open or scheduled. The database checks every rule again. */
+export function workOrderPartsButton(woStatus: string, canStock: boolean, out: boolean): boolean {
+  return canStock && !out && (woStatus === "open" || woStatus === "scheduled");
 }
 
 /** Which buttons the Job page's Parts tab offers (the database checks every rule again). */
