@@ -34,9 +34,10 @@ def embedded(sql: str) -> list[object]:
 
 
 # data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
-# allocations and money settings; parts must load before the field work's packets).
-SECTIONS = ("settings", "certs", "customers", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money", "invoices")
+# allocations and money settings; parts must load before the field work's packets). Slice 5.4 added
+# vendors after customers and the planning rows last (after the Suggest techs presses).
+SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
+            "field", "money", "invoices", "planning")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -91,6 +92,37 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({k for a in assign for k in a}, set(gen.ASSIGNMENT_KEYS))
         assert isinstance(field, list)
         self.assertEqual({k for r in field for k in r}, set(gen.FIELD_WORK_KEYS))
+
+    def test_vendors_both_shops_stored_columns_only(self) -> None:
+        # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.
+        vendors = sections(gen.render())["vendors"]
+        assert isinstance(vendors, list)
+        self.assertEqual({k for v in vendors for k in v}, set(gen.VENDOR_KEYS))
+        self.assertEqual(sorted((v["client_id"][:2], v["name"], v["kind"]) for v in vendors),
+                         [("d1", "Bayview Concrete", "contractor"), ("d1", "Lift-Rite Cranes", "rental"),
+                          ("d1", "Northline Engineering", "engineer"), ("d2", "Harbour Rentals", "rental")])
+        self.assertTrue(any(v["account_number"] and v["payment_terms"] for v in vendors if v["client_id"][:2] == "d1"))
+
+    def test_planning_on_open_unassigned_jobs_loaded_last(self) -> None:
+        # Slice 5.4 (jobs' note 2026-12-21): one row per shop, on an open job with no assignment,
+        # a fixed document id in that shop's id range; loaded after everything else.
+        sql = gen.render()
+        plan = sections(sql)["planning"]
+        assert isinstance(plan, list)
+        jobs = {(j["client_id"], j["number"]): j for j in gen.jobs()}
+        assigned = {(a["client_id"], a["number"]) for a in gen.assignments()}
+        self.assertEqual(sorted(p["client_id"][:2] for p in plan), ["d1", "d2"])
+        for p in plan:
+            with self.subTest(shop=p["client_id"][:2]):
+                key = (p["client_id"], p["job_number"])
+                self.assertEqual(jobs[key]["status"], "open")
+                self.assertNotIn(key, assigned)
+                self.assertEqual(p["permit"]["status"], "approved")
+                self.assertLess(p["permit"]["valid_from_day"], 0)
+                self.assertGreater(p["permit"]["valid_to_day"], 0)
+                self.assertTrue(p["document"]["id"].startswith(p["client_id"][:8]))
+                self.assertRegex(p["document"]["file_name"], r"\.pdf$")
+        self.assertGreater(sql.rindex("work_order_documents"), sql.rindex("seed_suggestions"))
 
     def test_field_work_matches_the_jobs(self) -> None:
         # Slice (i): jobs' five field-work tables, both shops (isolation needs rows in each).

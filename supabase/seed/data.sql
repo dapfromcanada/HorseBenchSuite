@@ -440,6 +440,77 @@ begin
 end
 $load$;
 
+-- vendors.json (slice 5.4, Derek 2026-12-21; customers' note 2026-12-21): the outside companies a
+-- work order can name, 3 at Grand River and 1 at Other Shop.
+insert into public.vendors (client_id, name, kind, contact_name, phone, email, street, city, province,
+                            postal_code, account_number, payment_terms, notes)
+select (r ->> 'client_id')::uuid, r ->> 'name', r ->> 'kind', r ->> 'contact_name', r ->> 'phone', r ->> 'email',
+       r ->> 'street', r ->> 'city', r ->> 'province', r ->> 'postal_code', r ->> 'account_number',
+       r ->> 'payment_terms', r ->> 'notes'
+from jsonb_array_elements($json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "name": "Bayview Concrete",
+  "kind": "contractor",
+  "contact_name": "Gord Lessard",
+  "phone": "519-555-0141",
+  "email": "gord@bayviewconcrete.test",
+  "street": "212 Speedvale Ave W",
+  "city": "Guelph",
+  "province": "ON",
+  "postal_code": "N1H 1C4",
+  "account_number": "BC-2210",
+  "payment_terms": "Net 30",
+  "notes": null
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "name": "Lift-Rite Cranes",
+  "kind": "rental",
+  "contact_name": "Dee Mahon",
+  "phone": "905-555-0152",
+  "email": "dispatch@liftritecranes.test",
+  "street": "8 Industrial Pkwy",
+  "city": "Hamilton",
+  "province": "ON",
+  "postal_code": "L8E 2Y3",
+  "account_number": "LR-0088",
+  "payment_terms": "Net 15",
+  "notes": null
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "name": "Northline Engineering",
+  "kind": "engineer",
+  "contact_name": "Ravi Patel",
+  "phone": "519-555-0163",
+  "email": "ravi@northlineeng.test",
+  "street": "55 King St N",
+  "city": "Waterloo",
+  "province": "ON",
+  "postal_code": "N2J 2X2",
+  "account_number": null,
+  "payment_terms": null,
+  "notes": null
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "name": "Harbour Rentals",
+  "kind": "rental",
+  "contact_name": null,
+  "phone": null,
+  "email": null,
+  "street": null,
+  "city": null,
+  "province": null,
+  "postal_code": null,
+  "account_number": "HR-1",
+  "payment_terms": "Net 30",
+  "notes": null
+ }
+]$json$::jsonb) r
+order by r ->> 'client_id', r ->> 'name';
+
 -- ---------------------------------------------------------------------------- jobs
 -- job_types.json: each type, then one certification row per name in "requires".
 do $load$
@@ -14467,3 +14538,102 @@ join public.jobs j on j.id = co.job_id
 where co.client_id = 'd1000000-0000-4000-8000-000000000000' and j.status = 'done'
 order by j.number desc
 limit 1;
+
+-- ---------------------------------------------------------------------------- planning (jobs)
+-- planning.json (slice 5.4, Derek 2026-12-21; jobs' note 2026-12-21): per business, on one open,
+-- unassigned job, a work order 2 (no day, no people) that waits for work order 1, an approved
+-- permit valid a year either side tied to work order 2, and an instructions document on work order
+-- 2. Nothing here warns. Loaded last, after the Suggest techs presses, so they see the jobs as
+-- before. By the business's office person, else its owner. The document's file is put in storage
+-- by tools/seed_photo_files.py; our side skips jobs' "file must be there" check.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1347,
+  "work_order": {
+   "title": "Set the new footing",
+   "notes": null
+  },
+  "permit": {
+   "kind": "Building permit",
+   "issued_by": "City of Guelph",
+   "number": "BP-2026-0412",
+   "cost_cents": 18500,
+   "status": "approved",
+   "valid_from_day": -30,
+   "valid_to_day": 335
+  },
+  "document": {
+   "id": "d1000000-5400-4000-8000-000000000001",
+   "kind": "instructions",
+   "file_name": "Footing instructions.pdf"
+  }
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "job_number": 1005,
+  "work_order": {
+   "title": "Second visit",
+   "notes": null
+  },
+  "permit": {
+   "kind": "Electrical permit",
+   "issued_by": "ESA",
+   "number": "OS-1",
+   "cost_cents": null,
+   "status": "approved",
+   "valid_from_day": -30,
+   "valid_to_day": 335
+  },
+  "document": {
+   "id": "d2000000-5400-4000-8000-000000000001",
+   "kind": "instructions",
+   "file_name": "Visit notes.pdf"
+  }
+ }
+]$json$::jsonb;
+  r   jsonb;
+  job public.jobs%rowtype;
+  who uuid;
+  tz  text;
+  wo1 uuid;
+  wo2 uuid;
+  pid uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    select * into job from public.jobs j
+     where j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'job_number')::int;
+    select cl.time_zone into tz from public.clients cl where cl.id = job.client_id;
+    select u.id into who from public.users u where u.client_id = job.client_id and u.role in ('office', 'owner')
+      order by (u.role = 'office') desc, u.id limit 1;
+    select w.id into wo1 from public.work_orders w where w.job_id = job.id and w.number = 1;
+    if wo1 is null then
+      raise exception 'seed: job % has no work order 1', job.number;
+    end if;
+
+    insert into public.work_orders (client_id, job_id, number, title, notes, created_by)
+    values (job.client_id, job.id, 2, r -> 'work_order' ->> 'title', r -> 'work_order' ->> 'notes', who)
+    returning id into wo2;
+    insert into public.work_order_waits_for (client_id, work_order_id, waits_for_id, created_by)
+    values (job.client_id, wo2, wo1, who);
+
+    insert into public.job_permits (client_id, job_id, kind, issued_by, number, cost_cents, status,
+                                    valid_from, valid_to, created_by)
+    values (job.client_id, job.id, r -> 'permit' ->> 'kind', r -> 'permit' ->> 'issued_by',
+            r -> 'permit' ->> 'number', (r -> 'permit' ->> 'cost_cents')::int, r -> 'permit' ->> 'status',
+            (now() at time zone tz)::date + (r -> 'permit' ->> 'valid_from_day')::int,
+            (now() at time zone tz)::date + (r -> 'permit' ->> 'valid_to_day')::int, who)
+    returning id into pid;
+    insert into public.job_permit_work_orders (client_id, permit_id, work_order_id)
+    values (job.client_id, pid, wo2);
+
+    insert into public.work_order_documents (id, client_id, job_id, work_order_id, kind, file_name,
+                                             storage_path, uploaded_by)
+    values ((r -> 'document' ->> 'id')::uuid, job.client_id, job.id, wo2, r -> 'document' ->> 'kind',
+            r -> 'document' ->> 'file_name',
+            format('%s/%s/%s.pdf', job.client_id, job.id, r -> 'document' ->> 'id'), who);
+  end loop;
+end
+$load$;

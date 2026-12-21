@@ -52,7 +52,7 @@ PEOPLE = {  # email: (client, full name, role)
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
 ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
-              "parts.json", "jobs.json"]
+              "parts.json", "jobs.json", "vendors.json", "planning.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -294,6 +294,7 @@ def check_database(c: Checks) -> None:
     check_money(c, api, _anon)
     check_ai(c)
     check_permissions(c)
+    check_vendors_and_planning(c)
     check_directory(c, api, _anon)
 
 
@@ -909,6 +910,61 @@ def check_permissions(c: Checks) -> None:
     got = {tuple(r[1:5]) for r in role}
     c.that(len(role) == len(ROLE_PERMISSIONS) and got == ROLE_PERMISSIONS,
            f"database: client_role_permissions should be {sorted(ROLE_PERMISSIONS)}, are {sorted(got)}")
+
+
+# Slice 5.4, Derek 2026-12-21: new vendors table (customers' note 2026-12-21): Grand River's 3 spec
+# vendors and 1 at Other Shop, as vendors.json has them. Jobs' planning tables (jobs' note
+# 2026-12-21): per shop, on planning.json's open job, a work order 2 waiting for work order 1, one
+# permit tied to work order 2 and one document on it, its file path <client_id>/<job_id>/<id>.pdf.
+VENDORS = {GR: 3, OS: 1}
+PLANNING_TABLES = ("work_order_waits_for", "job_permits", "job_permit_work_orders", "work_order_documents")
+
+
+def check_vendors_and_planning(c: Checks) -> None:
+    counts = " union all ".join(
+        f"select 'count', '{t}', client_id::text, count(*)::text from public.{t} group by client_id"
+        for t in PLANNING_TABLES)
+    rows = local_sql(
+        "select 'vendor', client_id::text, name, kind, coalesce(account_number, ''),"
+        " coalesce(payment_terms, ''), (archived_at is null)::text from public.vendors;\n"
+        + counts + ";\n"
+        "select 'wait', w.client_id::text, j.number::text, a.number::text, b.number::text, j.status"
+        " from public.work_order_waits_for w join public.work_orders a on a.id = w.work_order_id"
+        " join public.work_orders b on b.id = w.waits_for_id join public.jobs j on j.id = a.job_id"
+        " where b.job_id = a.job_id;\n"
+        "select 'permit', p.client_id::text, j.number::text, p.kind, p.status, wo.number::text"
+        " from public.job_permits p join public.jobs j on j.id = p.job_id"
+        " join public.job_permit_work_orders pw on pw.permit_id = p.id"
+        " join public.work_orders wo on wo.id = pw.work_order_id and wo.job_id = p.job_id;\n"
+        "select 'doc', d.client_id::text, j.number::text, coalesce(wo.number::text, ''), d.id::text, d.kind,"
+        " d.file_name, (d.storage_path = format('%s/%s/%s.pdf', d.client_id, d.job_id, d.id))::text"
+        " from public.work_order_documents d join public.jobs j on j.id = d.job_id"
+        " left join public.work_orders wo on wo.id = d.work_order_id;\n")
+    want_v = {(v["client_id"], v["name"], v["kind"], v["account_number"] or "", v["payment_terms"] or "", "true")
+              for v in make_seed_data_sql.vendors()}
+    got_v = [tuple(r[1:]) for r in rows if r[0] == "vendor"]
+    for cid, n in VENDORS.items():
+        have = sum(r[0] == cid for r in got_v)
+        c.that(have == n, f"database: {cid} should have {n} vendors, has {have}")
+    c.that(set(got_v) == want_v, f"database: vendors don't match vendors.json ({sorted(set(got_v) ^ want_v)})")
+
+    have = {(r[1], r[2]): int(r[3]) for r in rows if r[0] == "count"}
+    plan = make_seed_data_sql.planning()
+    for p in plan:
+        cid, job = p["client_id"], str(p["job_number"])
+        got = tuple(have.get((t, cid), 0) for t in PLANNING_TABLES)
+        c.that(got == (1, 1, 1, 1), f"database: {cid} should have 1 waits-for, permit, permit link and "
+               f"document, has {got}")
+        c.that([tuple(r[1:]) for r in rows if r[0] == "wait" and r[1] == cid] == [(cid, job, "2", "1", "open")],
+               f"database: {cid}'s job {job} work order 2 should wait for work order 1 (job open)")
+        c.that([tuple(r[1:]) for r in rows if r[0] == "permit" and r[1] == cid] ==
+               [(cid, job, p["permit"]["kind"], p["permit"]["status"], "2")],
+               f"database: {cid}'s {p['permit']['kind']} should be on job {job}, tied to work order 2")
+        d = p["document"]
+        c.that([tuple(r[1:]) for r in rows if r[0] == "doc" and r[1] == cid] ==
+               [(cid, job, "2", d["id"], d["kind"], d["file_name"], "true")],
+               f"database: {cid}'s document {d['file_name']} should be on job {job} work order 2 at "
+               "<client_id>/<job_id>/<id>.pdf")
 
 
 def check_ai(c: Checks) -> None:
