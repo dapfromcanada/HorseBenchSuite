@@ -14666,3 +14666,373 @@ begin
   end loop;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- quotes (money)
+-- quotes.json (slice 5.5, Derek 2026-12-21; money's note 2026-12-21), in file order (numbers from
+-- 1001 per business): each quote as a draft with its expected work orders and lines (the total
+-- follows the lines), then approved, then the customer's answer, all by the business's owner (who
+-- has `approve_quotes`), written on our side as money's functions leave them. No quote is made into
+-- a job: every seed job keeps a blank quote (slice 5.5 spec; jobs' tests), and job counts and
+-- numbers don't change. Then its document row (the file isn't in storage) and its change order
+-- CO-1 on the open job the file names, with its own expected work order and line, approved, not
+-- answered, so the job's work orders don't change either.
+do $load$
+declare
+  src  jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "customer": "Paris Plains Dairy",
+  "site": "Main barn",
+  "equipment": null,
+  "job_type": null,
+  "title": "Replace the barn cleaner chain",
+  "style": "full",
+  "hourly_rate_cents": null,
+  "estimate_cents": null,
+  "good_until_day": 30,
+  "notes": null,
+  "status": "draft",
+  "answer": null,
+  "planned": [],
+  "lines": [
+   {
+    "kind": "labour",
+    "description": "Remove and fit the chain",
+    "qty": 8,
+    "unit_price_cents": 9500,
+    "vendor": null,
+    "planned": null
+   },
+   {
+    "kind": "material",
+    "description": "Barn cleaner chain, 120 m",
+    "qty": 1,
+    "unit_price_cents": 404000,
+    "vendor": null,
+    "planned": null
+   }
+  ],
+  "document": null,
+  "change_order": null,
+  "position": 0
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "customer": "Brant Valley Pumps",
+  "site": "Pump shop",
+  "equipment": null,
+  "job_type": "Hydraulic pump rebuild",
+  "title": "Rebuild two hydraulic pumps",
+  "style": "time_and_materials",
+  "hourly_rate_cents": 9500,
+  "estimate_cents": 240000,
+  "good_until_day": 14,
+  "notes": "Parts at our price list.",
+  "status": "approved",
+  "answer": null,
+  "planned": [],
+  "lines": [],
+  "document": null,
+  "change_order": null,
+  "position": 1
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "customer": "Cambridge Conveyor Co.",
+  "site": "Plant 1",
+  "equipment": null,
+  "job_type": "Conveyor belt replacement",
+  "title": "Conveyor belt replacement, line 2",
+  "style": "full",
+  "hourly_rate_cents": null,
+  "estimate_cents": null,
+  "good_until_day": 10,
+  "notes": null,
+  "status": "declined",
+  "answer": {
+   "by_name": "Raj Sandhu",
+   "day": -5,
+   "how": "phone"
+  },
+  "planned": [],
+  "lines": [
+   {
+    "kind": "labour",
+    "description": "Remove and fit the belt",
+    "qty": 16,
+    "unit_price_cents": 9500,
+    "vendor": null,
+    "planned": null
+   },
+   {
+    "kind": "material",
+    "description": "Belt, 900 mm x 60 m",
+    "qty": 1,
+    "unit_price_cents": 385000,
+    "vendor": null,
+    "planned": null
+   }
+  ],
+  "document": null,
+  "change_order": null,
+  "position": 2
+ },
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "customer": "Fergus Feed & Grain",
+  "site": "Mill",
+  "equipment": "Hammer mill",
+  "job_type": "Equipment move",
+  "title": "Move the hammer mill to the new floor",
+  "style": "full",
+  "hourly_rate_cents": null,
+  "estimate_cents": null,
+  "good_until_day": null,
+  "notes": null,
+  "status": "accepted",
+  "answer": {
+   "by_name": "Linda McTavish",
+   "day": -18,
+   "how": "signed"
+  },
+  "planned": [
+   {
+    "title": "Rig and move the mill",
+    "kind": "ours",
+    "vendor": null
+   },
+   {
+    "title": "Pour the new pad",
+    "kind": "outside",
+    "vendor": "Bayview Concrete"
+   }
+  ],
+  "lines": [
+   {
+    "kind": "labour",
+    "description": "Rig and move the mill",
+    "qty": 24,
+    "unit_price_cents": 9500,
+    "vendor": null,
+    "planned": 1
+   },
+   {
+    "kind": "outside",
+    "description": "Pour the new pad",
+    "qty": 1,
+    "unit_price_cents": 650000,
+    "vendor": "Bayview Concrete",
+    "planned": 2
+   },
+   {
+    "kind": "permit",
+    "description": "Building permit",
+    "qty": 1,
+    "unit_price_cents": 25000,
+    "vendor": null,
+    "planned": null
+   }
+  ],
+  "document": {
+   "id": "a5500000-0000-4000-8000-000000000001",
+   "file_name": "Signed quote.pdf"
+  },
+  "change_order": {
+   "job_number": 1347,
+   "title": "Deeper anchors",
+   "reason": "The new floor needs deeper anchor bolts.",
+   "status": "approved",
+   "planned": [
+    {
+     "title": "Set the deeper anchors",
+     "kind": "ours",
+     "vendor": null
+    }
+   ],
+   "lines": [
+    {
+     "kind": "material",
+     "description": "Anchor bolts, 24 in",
+     "qty": 1,
+     "unit_price_cents": 45000,
+     "vendor": null,
+     "planned": 1
+    }
+   ]
+  },
+  "position": 3
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "customer": "Sample Farms Ltd.",
+  "site": "Yard",
+  "equipment": "Water pump",
+  "job_type": "General repair",
+  "title": "Water pump repair",
+  "style": "one_line",
+  "hourly_rate_cents": null,
+  "estimate_cents": null,
+  "good_until_day": null,
+  "notes": null,
+  "status": "accepted",
+  "answer": {
+   "by_name": "Sam Sample",
+   "day": -2,
+   "how": "email"
+  },
+  "planned": [
+   {
+    "title": "Repair the pump",
+    "kind": "ours",
+    "vendor": null
+   }
+  ],
+  "lines": [
+   {
+    "kind": "other",
+    "description": "Water pump repair",
+    "qty": 1,
+    "unit_price_cents": 120000,
+    "vendor": null,
+    "planned": 1
+   }
+  ],
+  "document": {
+   "id": "a5500000-0000-4000-8000-000000000002",
+   "file_name": "Signed quote.pdf"
+  },
+  "change_order": {
+   "job_number": 1005,
+   "title": "Float switch",
+   "reason": "The float switch is worn out.",
+   "status": "approved",
+   "planned": [
+    {
+     "title": "Replace the float switch",
+     "kind": "ours",
+     "vendor": null
+    }
+   ],
+   "lines": [
+    {
+     "kind": "material",
+     "description": "Float switch",
+     "qty": 1,
+     "unit_price_cents": 8500,
+     "vendor": null,
+     "planned": 1
+    }
+   ]
+  },
+  "position": 4
+ }
+]$json$::jsonb;
+  r    jsonb;
+  co   jsonb;
+  item jsonb;
+  n    bigint;
+  who  uuid;
+  tz   text;
+  cust uuid;
+  site uuid;
+  qid  uuid;
+  cid  uuid;
+  jid  uuid;
+  pid  uuid;
+  pids uuid[];
+begin
+  for r in select x from jsonb_array_elements(src) x order by (x ->> 'position')::int loop
+    select u.id into who from public.users u
+     where u.client_id = (r ->> 'client_id')::uuid and u.role = 'owner' order by u.id limit 1;
+    select cl.time_zone into tz from public.clients cl where cl.id = (r ->> 'client_id')::uuid;
+    select c.id into cust from public.customers c
+     where c.client_id = (r ->> 'client_id')::uuid and c.name = r ->> 'customer';
+    select s.id into site from public.customer_sites s where s.customer_id = cust and s.name = r ->> 'site';
+    if who is null or cust is null or site is null then
+      raise exception 'seed: quote % has no owner, customer or site', r ->> 'title';
+    end if;
+
+    insert into public.money_quotes (client_id, customer_id, site_id, equipment_id, job_type_id, title, style,
+                                     hourly_rate_cents, estimate_cents, good_until, notes, created_by)
+    values ((r ->> 'client_id')::uuid, cust, site,
+            (select e.id from public.customer_equipment e where e.site_id = site and e.name = r ->> 'equipment'),
+            (select t.id from public.job_types t
+              where t.client_id = (r ->> 'client_id')::uuid and t.name = r ->> 'job_type'),
+            r ->> 'title', r ->> 'style', (r ->> 'hourly_rate_cents')::int, (r ->> 'estimate_cents')::int,
+            (now() at time zone tz)::date + (r ->> 'good_until_day')::int, r ->> 'notes', who)
+    returning id into qid;
+
+    pids := '{}';
+    for item, n in select x, o from jsonb_array_elements(r -> 'planned') with ordinality as p(x, o) loop
+      insert into public.money_planned_work_orders (client_id, quote_id, title, kind, vendor_id, position)
+      values ((r ->> 'client_id')::uuid, qid, item ->> 'title', item ->> 'kind',
+              (select v.id from public.vendors v
+                where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'), n)
+      returning id into pid;
+      pids := pids || pid;
+    end loop;
+    for item, n in select x, o from jsonb_array_elements(r -> 'lines') with ordinality as l(x, o) loop
+      insert into public.money_quote_lines (client_id, quote_id, kind, description, qty, unit_price_cents,
+                                            vendor_id, planned_work_order_id, position)
+      values ((r ->> 'client_id')::uuid, qid, item ->> 'kind', item ->> 'description', (item ->> 'qty')::numeric,
+              (item ->> 'unit_price_cents')::int,
+              (select v.id from public.vendors v
+                where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'),
+              pids[(item ->> 'planned')::int], n);
+    end loop;
+
+    if r ->> 'status' <> 'draft' then
+      update public.money_quotes q set status = 'approved', approved_by = who, approved_at = now() where q.id = qid;
+    end if;
+    if r -> 'answer' <> 'null'::jsonb then
+      update public.money_quotes q
+         set status = r ->> 'status', answer_by_name = r -> 'answer' ->> 'by_name',
+             answered_on = (now() at time zone tz)::date + (r -> 'answer' ->> 'day')::int,
+             answer_how = r -> 'answer' ->> 'how', recorded_by = who, recorded_at = now()
+       where q.id = qid;
+    end if;
+
+    if r -> 'document' <> 'null'::jsonb then
+      insert into public.money_quote_documents (id, client_id, quote_id, file_name, storage_path, uploaded_by)
+      values ((r -> 'document' ->> 'id')::uuid, (r ->> 'client_id')::uuid, qid, r -> 'document' ->> 'file_name',
+              format('%s/%s/%s.pdf', r ->> 'client_id', qid, r -> 'document' ->> 'id'), who);
+    end if;
+
+    co := r -> 'change_order';
+    if co <> 'null'::jsonb then
+      select j.id into jid from public.jobs j
+       where j.client_id = (r ->> 'client_id')::uuid and j.number = (co ->> 'job_number')::int
+         and j.status not in ('done', 'cancelled');
+      if jid is null then
+        raise exception 'seed: open job % not found for change order %', co ->> 'job_number', co ->> 'title';
+      end if;
+      insert into public.money_change_orders (client_id, job_id, title, reason, created_by)
+      values ((r ->> 'client_id')::uuid, jid, co ->> 'title', co ->> 'reason', who)
+      returning id into cid;
+      pids := '{}';
+      for item, n in select x, o from jsonb_array_elements(co -> 'planned') with ordinality as p(x, o) loop
+        insert into public.money_planned_work_orders (client_id, change_order_id, title, kind, vendor_id, position)
+        values ((r ->> 'client_id')::uuid, cid, item ->> 'title', item ->> 'kind',
+                (select v.id from public.vendors v
+                  where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'), n)
+        returning id into pid;
+        pids := pids || pid;
+      end loop;
+      for item, n in select x, o from jsonb_array_elements(co -> 'lines') with ordinality as l(x, o) loop
+        insert into public.money_quote_lines (client_id, change_order_id, kind, description, qty, unit_price_cents,
+                                              vendor_id, planned_work_order_id, position)
+        values ((r ->> 'client_id')::uuid, cid, item ->> 'kind', item ->> 'description', (item ->> 'qty')::numeric,
+                (item ->> 'unit_price_cents')::int,
+                (select v.id from public.vendors v
+                  where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'),
+                pids[(item ->> 'planned')::int], n);
+      end loop;
+      if co ->> 'status' <> 'draft' then
+        update public.money_change_orders o set status = 'approved', approved_by = who, approved_at = now()
+         where o.id = cid;
+      end if;
+    end if;
+    jid := null;
+  end loop;
+end
+$load$;

@@ -35,9 +35,10 @@ def embedded(sql: str) -> list[object]:
 
 # data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
 # allocations and money settings; parts must load before the field work's packets). Slice 5.4 added
-# vendors after customers and the planning rows last (after the Suggest techs presses).
+# vendors after customers and the planning rows last (after the Suggest techs presses). Slice 5.5
+# added the quotes after the planning rows.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money", "invoices", "planning")
+            "field", "money", "invoices", "planning", "quotes")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -92,6 +93,31 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual({k for a in assign for k in a}, set(gen.ASSIGNMENT_KEYS))
         assert isinstance(field, list)
         self.assertEqual({k for r in field for k in r}, set(gen.FIELD_WORK_KEYS))
+
+    def test_quotes_both_shops_names_not_keys(self) -> None:
+        # Slice 5.5 (money's note 2026-12-21): Grand River a draft, an approved, a declined and an
+        # accepted quote; Other Shop 1 accepted. Keys become names; no quote names a job (every seed
+        # job keeps a blank quote); each accepted quote has a document and CO-1 on an open job.
+        quotes = sections(gen.render())["quotes"]
+        assert isinstance(quotes, list)
+        self.assertEqual([(q["client_id"][:2], q["status"]) for q in quotes],
+                         [("d1", "draft"), ("d1", "approved"), ("d1", "declined"), ("d1", "accepted"), ("d2", "accepted")])
+        self.assertEqual([q["position"] for q in quotes], list(range(len(quotes))))
+        names = {c["name"] for c in gen.load("customers")}
+        self.assertTrue(all(q["customer"] in names for q in quotes))
+        self.assertTrue(all("job_number" not in q for q in quotes))
+        jobs = {(j["client_id"], j["number"]): j["status"] for j in gen.load("jobs")}
+        for q in quotes:
+            accepted = q["status"] == "accepted"
+            self.assertEqual(bool(q["document"]), accepted)
+            self.assertEqual(bool(q["change_order"]), accepted)
+            if accepted:
+                self.assertEqual(jobs[(q["client_id"], q["change_order"]["job_number"])], "open")
+        vendors = {(v["client_id"], v["name"]) for v in gen.vendors()}
+        for q in quotes:
+            for item in q["planned"] + q["lines"]:
+                if item["vendor"]:
+                    self.assertIn((q["client_id"], item["vendor"]), vendors)
 
     def test_vendors_both_shops_stored_columns_only(self) -> None:
         # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.

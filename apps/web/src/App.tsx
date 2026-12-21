@@ -3,16 +3,18 @@ import { CUSTOMERS_ROUTE, customersRoutes, VENDORS_ROUTE } from "@modules/custom
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails, ROLE_PERMISSIONS_ROUTE, RolePermissions } from "@modules/foundation/ui";
 import { InventoryRoutes } from "@modules/inventory/ui";
 import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
-import { MoneyRoutes } from "@modules/money/ui";
+import { MONEY_QUOTES_ROUTE, MONEY_SETTINGS_ROUTE, MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
+import { FileText } from "lucide-react";
 import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
-import { buildMenu, type MyModule } from "@/components/app/menu";
+import { buildMenu, type MenuItem, type MyModule } from "@/components/app/menu";
 import { getSnapshot, subscribe } from "@/lib/offline/store";
 import { setupUnfinished, useSession } from "@/lib/session";
+import { useQuotesOffer } from "@/lib/quotes";
 import { useSettingsOffer } from "@/lib/settings";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
@@ -72,6 +74,9 @@ function afterSignIn(search: string): string {
   return from;
 }
 
+/** Money -> Quotes (slice 5.5), right under Money in the menu. */
+const QUOTES_ITEM: MenuItem = { label: "Quotes", to: MONEY_QUOTES_ROUTE, icon: FileText };
+
 /** A module's screens, only while it is on for this business. */
 function WhenOn({ modules, code, children }: { modules: readonly MyModule[]; code: string; children: ReactNode }) {
   return modules.some((m) => m.code === code) ? children : <Navigate to="/" replace />;
@@ -86,10 +91,21 @@ export function App() {
   const offline = Boolean(signedIn?.offline) || !deviceOnline;
   // Settings (slice 5.4): an admin, or someone with `vendors` (lib/settings.ts).
   const settings = useSettingsOffer(signedIn?.me.role);
+  // Money -> Quotes (slice 5.5): `quotes` and "Quotes required" (lib/quotes.ts); asked again on
+  // leaving Money settings, where "Quotes required" is changed. Quote pages need a connection.
+  const quotes = useQuotesOffer(signedIn?.me.role, location.pathname === MONEY_SETTINGS_ROUTE);
   // The modules' items come only from foundation_my_modules() (src/components/app/menu.ts).
   const menu = useMemo(
-    () => buildMenu(signedIn?.modules ?? [], isAdmin, offline ? OFFLINE_HOMES : MODULE_HOMES, signedIn?.me.role, settings.any),
-    [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any],
+    () =>
+      buildMenu(
+        signedIn?.modules ?? [],
+        isAdmin,
+        offline ? OFFLINE_HOMES : MODULE_HOMES,
+        signedIn?.me.role,
+        settings.any,
+        quotes && !offline ? { money: [QUOTES_ITEM] } : {},
+      ),
+    [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes],
   );
 
   if (state.status === "loading") {

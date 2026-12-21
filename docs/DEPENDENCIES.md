@@ -194,8 +194,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 
 | View, function or table | Owner | Read by |
 | --- | --- | --- |
-| `money_quote_v1`, `money_change_order_v1`, `money_job_agreed_v1`, `money_quotes_required()` | money | jobs (Job page quote number and agreed total, only with `quotes`; "From CO-n"; "New quote" when quotes are required), shell (routes, menu, seed checks) |
-| money_quotes, money_change_orders, money_quote_lines, money_planned_work_orders, money_quote_documents | money | money only; foundation's isolation test (seed rows are shell's) |
+| `money_quote_v1`, `money_change_order_v1`, `money_job_agreed_v1`, `money_quotes_required()` | money | jobs (Job page quote number and agreed total, only with `quotes`; "From CO-n"; "New quote" when quotes are required), shell (routes; the menu's Money -> Quotes asks `money_quotes_required()` and `foundation_caller_can('quotes')`, `apps/web/src/lib/quotes.ts`; `tests/known_answer` steps 14 to 14c read the three views as Priya, Tom and Olive) |
+| money_quotes, money_change_orders, money_quote_lines, money_planned_work_orders, money_quote_documents | money | money only; foundation's isolation test (seed rows are shell's: `supabase/seed/data/quotes.json`, written as our side, checked by `tools/check_seed.py`); `tests/known_answer` steps 14 to 14c write them the screens' way (Priya, through the row rules and money's functions) and Olive reads them (none seen); `money_settings.quotes_required` is turned off and back on by shell's Playwright tests that still test Add job (service key, local only) |
 | `jobs_make_job_from_quote`, `jobs_add_change_order_work_orders` | jobs | money only (execute revoked from app roles; money's definer functions call them) |
 | `jobs_job_type_v1`, `jobs_job_v1` (adds `quote_id`), `work_order_v1` (adds `change_order_id`), `jobs_work_orders_on()` | jobs | money (quote forms, make job) |
 | `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`, `customers_vendor_v1`, `customers_check_place`, `customers_check_vendor` | customers | money (quote customer, site, machine, outside-line vendor) |

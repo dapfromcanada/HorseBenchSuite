@@ -1,0 +1,59 @@
+{
+  "step": "14a",
+  "title": "Quote Q-2031: Make job gives one job and its 5 work orders",
+  "source": "oversight/SPEC_DRAFT_5_5_quotes.md \"Fake shop\" (Acme's quote Q-2031, built in the run)",
+  "answer": {
+    "job status": "open",
+    "job description": "Move a CNC lathe to Bay 4 and pour a new slab",
+    "job is tied to the quote": true,
+    "quote shows the job": true,
+    "work orders": [
+      {
+        "number": 1,
+        "title": "Cut, dig out, pour slab",
+        "kind": "outside",
+        "status": "open",
+        "day": null,
+        "vendor": "Bayview Concrete",
+        "from": null
+      },
+      {
+        "number": 2,
+        "title": "Inspect slab",
+        "kind": "outside",
+        "status": "open",
+        "day": null,
+        "vendor": "Northline Engineering",
+        "from": null
+      },
+      {
+        "number": 3,
+        "title": "Disconnect power",
+        "kind": "client",
+        "status": "open",
+        "day": null,
+        "vendor": null,
+        "from": null
+      },
+      {
+        "number": 4,
+        "title": "Rig and move",
+        "kind": "ours",
+        "status": "open",
+        "day": null,
+        "vendor": null,
+        "from": null
+      },
+      {
+        "number": 5,
+        "title": "Set, level, anchor",
+        "kind": "ours",
+        "status": "open",
+        "day": null,
+        "vendor": null,
+        "from": null
+      }
+    ],
+    "second Make job": "Q-2031 already has job <job>."
+  }
+}

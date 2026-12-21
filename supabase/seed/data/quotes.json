@@ -1,0 +1,130 @@
+{
+  "about": "Slice 5.5 (Derek 2026-12-21; money's note 2026-12-21): quotes and change orders. Grand River: a draft, an approved, a declined and an accepted quote; the accepted one has a signed-quote document and is not made into a job yet (every seed job keeps a blank quote: slice 5.5 spec, jobs' tests). Change order CO-1 (approved) is on open job 1347. Other Shop: 1 accepted quote with a document, and CO-1 on open job 1005, for the isolation test. Numbers come in file order from 1001. Places, job types and vendors by key or name; days are offsets from the seed day.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "customer": "paris-plains-dairy",
+      "site": "paris-plains-dairy/main-barn",
+      "equipment": null,
+      "job_type": null,
+      "title": "Replace the barn cleaner chain",
+      "style": "full",
+      "hourly_rate_cents": null,
+      "estimate_cents": null,
+      "good_until_day": 30,
+      "notes": null,
+      "status": "draft",
+      "answer": null,
+      "planned": [],
+      "lines": [
+        {"kind": "labour", "description": "Remove and fit the chain", "qty": 8, "unit_price_cents": 9500, "vendor": null, "planned": null},
+        {"kind": "material", "description": "Barn cleaner chain, 120 m", "qty": 1, "unit_price_cents": 404000, "vendor": null, "planned": null}
+      ],
+      "document": null,
+      "change_order": null
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "customer": "brant-valley-pumps",
+      "site": "brant-valley-pumps/pump-shop",
+      "equipment": null,
+      "job_type": "hydraulic-pump-rebuild",
+      "title": "Rebuild two hydraulic pumps",
+      "style": "time_and_materials",
+      "hourly_rate_cents": 9500,
+      "estimate_cents": 240000,
+      "good_until_day": 14,
+      "notes": "Parts at our price list.",
+      "status": "approved",
+      "answer": null,
+      "planned": [],
+      "lines": [],
+      "document": null,
+      "change_order": null
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "customer": "cambridge-conveyor",
+      "site": "cambridge-conveyor/plant-1",
+      "equipment": null,
+      "job_type": "conveyor-belt-replace",
+      "title": "Conveyor belt replacement, line 2",
+      "style": "full",
+      "hourly_rate_cents": null,
+      "estimate_cents": null,
+      "good_until_day": 10,
+      "notes": null,
+      "status": "declined",
+      "answer": {"by_name": "Raj Sandhu", "day": -5, "how": "phone"},
+      "planned": [],
+      "lines": [
+        {"kind": "labour", "description": "Remove and fit the belt", "qty": 16, "unit_price_cents": 9500, "vendor": null, "planned": null},
+        {"kind": "material", "description": "Belt, 900 mm x 60 m", "qty": 1, "unit_price_cents": 385000, "vendor": null, "planned": null}
+      ],
+      "document": null,
+      "change_order": null
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "customer": "fergus-feed-grain",
+      "site": "fergus-feed-grain/mill",
+      "equipment": "fergus-feed-grain/hammer-mill",
+      "job_type": "equipment-move",
+      "title": "Move the hammer mill to the new floor",
+      "style": "full",
+      "hourly_rate_cents": null,
+      "estimate_cents": null,
+      "good_until_day": null,
+      "notes": null,
+      "status": "accepted",
+      "answer": {"by_name": "Linda McTavish", "day": -18, "how": "signed"},
+      "planned": [
+        {"title": "Rig and move the mill", "kind": "ours", "vendor": null},
+        {"title": "Pour the new pad", "kind": "outside", "vendor": "Bayview Concrete"}
+      ],
+      "lines": [
+        {"kind": "labour", "description": "Rig and move the mill", "qty": 24, "unit_price_cents": 9500, "vendor": null, "planned": 1},
+        {"kind": "outside", "description": "Pour the new pad", "qty": 1, "unit_price_cents": 650000, "vendor": "Bayview Concrete", "planned": 2},
+        {"kind": "permit", "description": "Building permit", "qty": 1, "unit_price_cents": 25000, "vendor": null, "planned": null}
+      ],
+      "document": {"id": "a5500000-0000-4000-8000-000000000001", "file_name": "Signed quote.pdf"},
+      "change_order": {
+        "job_number": 1347,
+        "title": "Deeper anchors",
+        "reason": "The new floor needs deeper anchor bolts.",
+        "status": "approved",
+        "planned": [{"title": "Set the deeper anchors", "kind": "ours", "vendor": null}],
+        "lines": [{"kind": "material", "description": "Anchor bolts, 24 in", "qty": 1, "unit_price_cents": 45000, "vendor": null, "planned": 1}]
+      }
+    },
+    {
+      "client_id": "d2000000-0000-4000-8000-000000000000",
+      "customer": "sample-farms",
+      "site": "sample-farms/yard",
+      "equipment": "sample-farms/water-pump",
+      "job_type": "general-repair",
+      "title": "Water pump repair",
+      "style": "one_line",
+      "hourly_rate_cents": null,
+      "estimate_cents": null,
+      "good_until_day": null,
+      "notes": null,
+      "status": "accepted",
+      "answer": {"by_name": "Sam Sample", "day": -2, "how": "email"},
+      "planned": [{"title": "Repair the pump", "kind": "ours", "vendor": null}],
+      "lines": [
+        {"kind": "other", "description": "Water pump repair", "qty": 1, "unit_price_cents": 120000, "vendor": null, "planned": 1}
+      ],
+      "document": {"id": "a5500000-0000-4000-8000-000000000002", "file_name": "Signed quote.pdf"},
+      "change_order": {
+        "job_number": 1005,
+        "title": "Float switch",
+        "reason": "The float switch is worn out.",
+        "status": "approved",
+        "planned": [{"title": "Replace the float switch", "kind": "ours", "vendor": null}],
+        "lines": [{"kind": "material", "description": "Float switch", "qty": 1, "unit_price_cents": 8500, "vendor": null, "planned": 1}]
+      }
+    }
+  ]
+}

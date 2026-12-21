@@ -1,9 +1,9 @@
 import { Ellipsis } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useLayout, useLeftHanded, type Layout } from "@/lib/device";
 import { cn } from "@/lib/cn";
-import { BOTTOM_BAR_MAX, type MenuItem } from "./menu";
+import { BOTTOM_BAR_MAX, hereItem, isUnder, type MenuItem } from "./menu";
 
 /**
  * The frame around every screen (GUI_Standards.md §4, §6).
@@ -42,12 +42,28 @@ export function TopBar({ user }: { user: FrameUser }) {
   );
 }
 
+export { isUnder };
+
 /**
- * An item is "where you are" on its own page and on every page under it (/m/people/person/x is
- * still People; /setup/business-details is still Setup). Home ("/") only on itself.
+ * One menu link. Exactly one item is "where you are": the closest one (menu.ts hereItem), so
+ * /m/money/quotes/x marks Quotes and not Money too (slice 5.5).
  */
-export function isUnder(pathname: string, to: string): boolean {
-  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+function MenuLink({
+  item: { label, to, icon: Icon },
+  here,
+  className,
+}: {
+  item: MenuItem;
+  here: string | undefined;
+  className: (active: boolean) => string;
+}) {
+  const active = to === here;
+  return (
+    <Link to={to} aria-current={active ? "page" : undefined} className={className(active)}>
+      <Icon aria-hidden="true" className="size-4" />
+      {label}
+    </Link>
+  );
 }
 
 function itemClass(active: boolean): string {
@@ -58,15 +74,13 @@ function itemClass(active: boolean): string {
 }
 
 export function SideMenu({ items }: { items: MenuItem[] }) {
+  const here = hereItem(items, useLocation().pathname);
   return (
     <nav aria-label="Menu" className="w-menu shrink-0 print:hidden border-r border-border bg-surface p-3">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {items.map(({ label, to, icon: Icon }) => (
-          <li key={to}>
-            <NavLink to={to} end={to === "/"} className={({ isActive }) => itemClass(isActive)}>
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </NavLink>
+        {items.map((item) => (
+          <li key={item.to}>
+            <MenuLink item={item} here={here} className={itemClass} />
           </li>
         ))}
       </ul>
@@ -91,30 +105,25 @@ export function BottomBar({ items }: { items: MenuItem[] }) {
   const rest = more ? items.slice(BOTTOM_BAR_MAX - 1) : [];
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const inRest = rest.some((r) => isUnder(pathname, r.to));
+  const here = hereItem(items, pathname);
+  const inRest = rest.some((r) => r.to === here);
   // Going somewhere closes the "More" list.
   useEffect(() => setOpen(false), [pathname]);
   return (
     <nav aria-label="Menu" className="print:hidden border-t border-border bg-surface px-2 py-1">
       {open ? (
         <ul id="menu-more" data-testid="menu-more" className="m-0 flex list-none flex-col gap-1 border-b border-border p-0 pb-1">
-          {rest.map(({ label, to, icon: Icon }) => (
-            <li key={to}>
-              <NavLink to={to} end={to === "/"} className={({ isActive }) => itemClass(isActive)}>
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </NavLink>
+          {rest.map((item) => (
+            <li key={item.to}>
+              <MenuLink item={item} here={here} className={itemClass} />
             </li>
           ))}
         </ul>
       ) : null}
       <ul className="m-0 flex list-none justify-around gap-1 p-0">
-        {shown.map(({ label, to, icon: Icon }) => (
-          <li key={to} className="flex-1">
-            <NavLink to={to} end={to === "/"} className={({ isActive }) => barItemClass(isActive)}>
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </NavLink>
+        {shown.map((item) => (
+          <li key={item.to} className="flex-1">
+            <MenuLink item={item} here={here} className={barItemClass} />
           </li>
         ))}
         {more ? (

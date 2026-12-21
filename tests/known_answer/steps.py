@@ -72,6 +72,10 @@ USE: dict[str, str] = {
     "13a": "real",  # jobs, slice 5.4: WO 4 out before what it waits for is done: warned
     "13b": "real",  # jobs, slice 5.4: the permit approved, WO 1 to 3 done: no warnings left
     "13c": "real",  # jobs and money, slice 5.4: the job done, labour unchanged by the vendor cost
+    "14": "real",   # money, slice 5.5: Q-2031 written, approved by Dana (not Priya), accepted
+    "14a": "real",  # money and jobs, slice 5.5: Make job, 5 work orders in order
+    "14b": "real",  # money and jobs, slice 5.5: CO-1 accepted, its work orders join, agreed $21,150
+    "14c": "real",  # money, slice 5.5: no invoice number moved; Other Shop sees none
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -1704,6 +1708,199 @@ def real_grinder_finish(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Steps 14 to 14c: Acme's quote Q-2031, its job and change order CO-1 (slice 5.5, Derek
+# 2026-12-21; oversight/SPEC_DRAFT_5_5_quotes.md "Fake shop"). Built in the run through the calls
+# money's screens make, on step 11's customer, site, machine and job type, with the seed's vendors.
+# Nothing before step 14 changes; the seed's quotes stay as they are.
+#   14  Dana sets the next quote number to 2031 (Money settings). Priya writes Q-2031, full style,
+#       its 5 expected work orders and 7 lines ($17,950). Priya can't approve it (no
+#       `approve_quotes`); Dana approves it; Tom sees no quote at all; Priya records it accepted,
+#       signed.
+#   14a Priya makes the job: one job, 5 open work orders with no day, in order, with their kinds
+#       and vendors; the quote shows the job; a second Make job is refused.
+#   14b Priya adds change order CO-1 "Mold found" ($3,200: Mold removal, outside; Rebuild wall,
+#       ours); Dana approves it; Priya records it accepted. Its 2 work orders join the job (open,
+#       "From CO-1"), and the job's agreed total is $21,150.
+#   14c No invoice number moved; Other Shop's Olive sees none of it (and can't make a job from it).
+# ---------------------------------------------------------------------------------------------
+
+QUOTE_NUMBER = 2031
+QUOTE = {"title": "Move a CNC lathe to Bay 4 and pour a new slab", "style": "full"}
+# (title, kind, vendor): the worked example's five work orders.
+QUOTE_WORK_ORDERS = [
+    ("Cut, dig out, pour slab", "outside", "Bayview Concrete"),
+    ("Inspect slab", "outside", "Northline Engineering"),
+    ("Disconnect power", "client", None),
+    ("Rig and move", "ours", None),
+    ("Set, level, anchor", "ours", None),
+]
+# (kind, description, qty, unit price in cents, vendor, expected work order 1-5 or None): $17,950.
+QUOTE_LINES = [
+    ("outside", "Cut, dig out, pour slab", 1, 908000, "Bayview Concrete", 1),
+    ("outside", "Inspect slab", 1, 45000, "Northline Engineering", 2),
+    ("labour", "Rig and move", 32, 11000, None, 4),
+    ("outside", "Crane, one day", 1, 250000, "Lift-Rite Cranes", 4),
+    ("labour", "Set, level, anchor", 16, 11000, None, 5),
+    ("material", "Anchor bolts and grout", 1, 32000, None, 5),
+    ("permit", "Building permit", 1, 32000, None, None),
+]
+CHANGE_ORDER = {"title": "Mold found", "reason": "Walls torn out: mold found, mold removers called in."}
+CHANGE_ORDER_WORK_ORDERS = [("Mold removal", "outside", None), ("Rebuild wall", "ours", None)]
+CHANGE_ORDER_LINES = [
+    ("outside", "Mold removal", 1, 232000, None, 1),
+    ("labour", "Rebuild wall", 8, 11000, None, 2),
+]
+OLIVE_TABLES = ["money_quotes", "money_quote_v1", "money_quote_lines", "money_planned_work_orders",
+                "money_change_orders", "money_change_order_v1", "money_job_agreed_v1", "money_quote_documents"]
+
+
+def quote_id(ctx: Context) -> str:
+    qid = ctx.data.get("quote")
+    if not qid:
+        raise StepFailed("step 14 wrote no quote")
+    return qid
+
+
+def quote_job(ctx: Context) -> str:
+    job_id = ctx.data.get("quote_job")
+    if not job_id:
+        raise StepFailed("step 14a made no job from the quote")
+    return job_id
+
+
+def add_quote_items(priya: Session, parent: str, parent_id: str, work_orders: list, lines: list,
+                    vendors: dict[str, str]) -> None:
+    """The expected work orders, then the lines tied to them, as the Quote page adds them."""
+    planned: list[str] = []
+    for n, (title, kind, vendor) in enumerate(work_orders, start=1):
+        if vendor and vendor not in vendors:
+            raise StepFailed(f"the seed has no vendor {vendor}")
+        planned.append(must(*priya.insert("money_planned_work_orders?select=id", {
+            parent: parent_id, "title": title, "kind": kind, "vendor_id": vendors.get(vendor) if vendor else None,
+            "position": n}), f"expected work order {n}")[0]["id"])
+    for n, (kind, desc, qty, price, vendor, wo) in enumerate(lines, start=1):
+        must(*priya.insert("money_quote_lines?select=id", {
+            parent: parent_id, "kind": kind, "description": desc, "qty": qty, "unit_price_cents": price,
+            "vendor_id": vendors.get(vendor) if vendor else None,
+            "planned_work_order_id": planned[wo - 1] if wo else None, "position": n}), f"line {n}")
+
+
+def quote_view(s: Session, ctx: Context) -> dict:
+    return one(s.get(f"money_quote_v1?select=label,status,style,total_cents,answer_by_name,answer_how,warning,"
+                     f"job_number&id=eq.{quote_id(ctx)}"), "the quote")
+
+
+def quote_job_work_orders(ctx: Context) -> list[dict]:
+    priya = office(ctx)
+    vendors = {r["id"]: r["name"] for r in priya.get("customers_vendor_v1?select=id,name")}
+    cos = {r["id"]: r["label"] for r in priya.get(f"money_change_order_v1?select=id,label&job_id=eq.{quote_job(ctx)}")}
+    rows = priya.get(f"work_order_v1?select=number,title,kind,status,work_on,vendor_id,change_order_id"
+                     f"&job_id=eq.{quote_job(ctx)}&order=number")
+    return [{"number": r["number"], "title": r["title"], "kind": r["kind"], "status": r["status"],
+             "day": r["work_on"], "vendor": vendors.get(r["vendor_id"]) if r["vendor_id"] else None,
+             "from": cos.get(r["change_order_id"]) if r["change_order_id"] else None} for r in rows]
+
+
+def real_quote(ctx: Context) -> dict:
+    dana = sign_in(ctx, GR_OWNER, ctx.password)
+    priya = office(ctx)
+    tom = sign_in(ctx, TOM, ctx.password)
+    settings = one(dana.get("money_settings?select=id,next_invoice_number"), "Grand River's money settings")
+    ctx.data["next_invoice_before"] = settings["next_invoice_number"]
+    must(*dana.patch(f"money_settings?id=eq.{settings['id']}", {"next_quote_number": QUOTE_NUMBER}),
+         "setting the next quote number")
+
+    cust = one(priya.get(f"customers?select=id&name={eq(LATHE['customer'])}"), "Acme")
+    site = one(priya.get(f"customer_sites?select=id&customer_id=eq.{cust['id']}&name={eq(LATHE['site'])}"), "Acme's site")
+    equip = one(priya.get(f"customer_equipment?select=id&site_id=eq.{site['id']}&name={eq(LATHE['equipment'])}"),
+                "the lathe")
+    jtype = one(priya.get(f"job_types?select=id&name={eq(LATHE['job_type'])}"), "the job type")
+    qid = must(*priya.insert("money_quotes?select=id", {
+        "customer_id": cust["id"], "site_id": site["id"], "equipment_id": equip["id"], "job_type_id": jtype["id"],
+        **QUOTE}), "writing the quote")[0]["id"]
+    ctx.data["quote"] = qid
+    vendors = {r["name"]: r["id"] for r in priya.get("customers_vendor_v1?select=id,name")}
+    add_quote_items(priya, "quote_id", qid, QUOTE_WORK_ORDERS, QUOTE_LINES, vendors)
+    draft = quote_view(priya, ctx)
+
+    priya_approves = refused(*priya.rpc("money_approve_quote", {"quote_id": qid}), "Priya approving the quote")
+    must(*dana.rpc("money_approve_quote", {"quote_id": qid}), "Dana approving the quote")
+    tom_sees = len(tom.get(f"money_quote_v1?select=id&id=eq.{qid}")) + len(tom.get(f"money_quote_lines?select=id&quote_id=eq.{qid}"))
+    must(*priya.rpc("money_record_quote_answer", {
+        "quote_id": qid, "accepted": True, "by_name": "Alex Moreau", "answered_on": shop_today().isoformat(),
+        "how": "signed"}), "recording the customer's answer")
+    q = quote_view(priya, ctx)
+    lines = priya.get(f"money_quote_lines?select=kind,amount_cents&quote_id=eq.{qid}&order=position")
+    return {
+        "draft": {"label": draft["label"], "status": draft["status"], "total_cents": draft["total_cents"]},
+        "line amounts": [r["amount_cents"] for r in lines],
+        "Priya approving": priya_approves,
+        "rows Tom sees": tom_sees,
+        "quote": {"label": q["label"], "status": q["status"], "style": q["style"], "total_cents": q["total_cents"],
+                  "answer": [q["answer_by_name"], q["answer_how"]], "warning": q["warning"], "job": q["job_number"]},
+    }
+
+
+def real_quote_make_job(ctx: Context) -> dict:
+    priya = office(ctx)
+    job_id = must(*priya.rpc("money_make_job", {"quote_id": quote_id(ctx)}), "making the job")
+    ctx.data["quote_job"] = str(job_id)
+    job = one(priya.get(f"jobs?select=number,status,quote_id,description&id=eq.{job_id}"), "the new job")
+    again = refused(*priya.rpc("money_make_job", {"quote_id": quote_id(ctx)}), "making a second job")
+    q = quote_view(priya, ctx)
+    return {
+        "job status": job["status"],
+        "job description": job["description"],
+        "job is tied to the quote": job["quote_id"] == quote_id(ctx),
+        "quote shows the job": q["job_number"] == job["number"],
+        "work orders": quote_job_work_orders(ctx),
+        "second Make job": again.replace(str(job["number"]), "<job>"),
+    }
+
+
+def real_quote_change_order(ctx: Context) -> dict:
+    dana = sign_in(ctx, GR_OWNER, ctx.password)
+    priya = office(ctx)
+    job_id = quote_job(ctx)
+    cid = must(*priya.insert("money_change_orders?select=id", {"job_id": job_id, **CHANGE_ORDER}),
+               "adding the change order")[0]["id"]
+    ctx.data["change_order"] = cid
+    add_quote_items(priya, "change_order_id", cid, CHANGE_ORDER_WORK_ORDERS, CHANGE_ORDER_LINES, {})
+    must(*dana.rpc("money_approve_change_order", {"change_order_id": cid}), "Dana approving the change order")
+    must(*priya.rpc("money_record_change_order_answer", {
+        "change_order_id": cid, "accepted": True, "by_name": "Alex Moreau", "answered_on": shop_today().isoformat(),
+        "how": "email"}), "recording the change order's answer")
+    co = one(priya.get(f"money_change_order_v1?select=label,title,status,total_cents&id=eq.{cid}"), "the change order")
+    agreed = one(priya.get(f"money_job_agreed_v1?select=quote_number,quote_total_cents,change_orders_cents,"
+                           f"agreed_cents,words&job_id=eq.{job_id}"), "the agreed total")
+    return {
+        "change order": co,
+        "work orders": quote_job_work_orders(ctx),
+        "agreed": agreed,
+    }
+
+
+def real_quote_isolation(ctx: Context) -> dict:
+    priya = office(ctx)
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    settings = one(priya.get("money_settings?select=next_invoice_number,next_quote_number"), "Grand River's money settings")
+    qid, cid, job_id = quote_id(ctx), ctx.data.get("change_order"), quote_job(ctx)
+    ids = {"money_quotes": f"id=eq.{qid}", "money_quote_v1": f"id=eq.{qid}", "money_quote_lines": f"quote_id=eq.{qid}",
+           "money_planned_work_orders": f"quote_id=eq.{qid}", "money_change_orders": f"id=eq.{cid}",
+           "money_change_order_v1": f"id=eq.{cid}", "money_job_agreed_v1": f"job_id=eq.{job_id}",
+           "money_quote_documents": f"quote_id=eq.{qid}"}
+    return {
+        "next invoice number unchanged": settings["next_invoice_number"] == ctx.data.get("next_invoice_before"),
+        "next quote number": settings["next_quote_number"],
+        "invoices on the quote's job": len(priya.get(f"money_invoices?select=id&job_id=eq.{job_id}")),
+        "rows Olive sees": {t: len(olive.get(f"{t}?select=*&{ids[t]}")) for t in OLIVE_TABLES},
+        "Olive's own quotes": len(olive.get("money_quote_v1?select=id")),
+        "Olive making a job from it": refused(*olive.rpc("money_make_job", {"quote_id": qid}),
+                                              "Olive making a job from Grand River's quote"),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -1751,6 +1948,12 @@ STEPS: list[Step] = [
          blocking=True),
     Step("13b", "Grinder move: permit approved, WO 1 to 3 done, the warnings gone", stub_unused, real_grinder_clear),
     Step("13c", "Grinder move: WO 4 and WO 5 back done, the job is done", stub_unused, real_grinder_finish),
+    Step("14", "Quote Q-2031: written, approved by Dana, accepted", stub_unused, real_quote, blocking=True),
+    Step("14a", "Quote Q-2031: Make job gives one job and its 5 work orders", stub_unused, real_quote_make_job,
+         blocking=True),
+    Step("14b", "Change order CO-1: Mold found, accepted, agreed total $21,150", stub_unused, real_quote_change_order),
+    Step("14c", "Quotes: no invoice number moved, Other Shop sees none", stub_unused, real_quote_isolation,
+         blocking=True),
 ]
 
 

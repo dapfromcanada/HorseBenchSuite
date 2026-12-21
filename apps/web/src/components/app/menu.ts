@@ -74,6 +74,9 @@ export function modulePath(code: string): string {
  * `homes` only says WHERE an item goes for a module whose list isn't at /m/<code> (customers'
  * list is /customers). It never adds or removes an item: a code in `homes` that isn't in
  * `modules` shows nothing.
+ *
+ * `under` (slice 5.5) adds items right after a module's own item, only while that module has an
+ * item: Money -> Quotes. A code in `under` whose module isn't in the menu adds nothing.
  */
 export function buildMenu(
   modules: readonly MyModule[],
@@ -81,13 +84,35 @@ export function buildMenu(
   homes: Readonly<Record<string, string>> = {},
   role?: string,
   settings = false,
+  under: Readonly<Record<string, readonly MenuItem[]>> = {},
 ): MenuItem[] {
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
-    ...menuModules(modules, role).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
+    ...menuModules(modules, role).flatMap((m) => [
+      { label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks },
+      ...(under[m.code] ?? []),
+    ]),
     ...(settings ? [SETTINGS_ITEM] : []),
   ];
+}
+
+/**
+ * An item is "where you are" on its own page and on every page under it (/m/people/person/x is
+ * still People; /setup/business-details is still Setup). Home ("/") only on itself.
+ */
+export function isUnder(pathname: string, to: string): boolean {
+  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+}
+
+/**
+ * The one item that is "where you are": the closest one (slice 5.5). /m/money/quotes/x is Quotes,
+ * not Money, though it's under both; /m/money/invoice/x is still Money. None: undefined.
+ */
+export function hereItem(items: readonly MenuItem[], pathname: string): string | undefined {
+  let best: string | undefined;
+  for (const { to } of items) if (isUnder(pathname, to) && (best === undefined || to.length > best.length)) best = to;
+  return best;
 }
 
 /** §6: at most 5 items on the bottom bar; the rest go under "More". */
