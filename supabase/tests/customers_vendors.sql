@@ -173,8 +173,16 @@ select lives_ok(format($$select public.customers_check_vendor('d2000000-0000-400
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');  -- Olive, Other Shop's Admin
 select is((select count(*) from public.vendors where name like '%Test%'), 1::bigint, 'Olive sees only her own vendor');
-select results_eq($$select account_number from public.customers_vendor_private()$$, $$values ('OS-ACCT-9'::text)$$,
-                  'and only her own account number');
+-- Narrowed to the test's own vendor (the seed gives Other Shop vendors of its own): she reads its
+-- account number, and every row she gets is her own business's, one per vendor she can see.
+select results_eq(format($$select account_number from public.customers_vendor_private() where id = %L$$, pg_temp.id('other shop')),
+                  $$values ('OS-ACCT-9'::text)$$, 'and reads her own vendor''s account number');
+select is_empty($$select p.id from public.customers_vendor_private() p
+                  where not exists (select 1 from public.vendors v where v.id = p.id
+                                    and v.client_id = 'd2000000-0000-4000-8000-000000000000')$$,
+                'and only her own business''s account numbers');
+select is((select count(*) from public.customers_vendor_private() where account_number = 'GR-ACCT-1'), 0::bigint,
+          'never Grand River''s');
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the `vendors` permission, both ways
