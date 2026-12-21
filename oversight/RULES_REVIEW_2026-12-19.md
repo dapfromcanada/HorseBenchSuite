@@ -280,3 +280,22 @@ date, and the app warns when it has passed. Still open: which module owns the Ve
 **Certifications warn, never block (Derek, 2026-12-19):** "the work order should state what certs and licenses are required but not blocked." His example: in Canada a forklift ticket can be out of date for about two years before it becomes a real issue. This changes the scheduling rule from Phase 1 (only a certified person can be scheduled or sign off) and the wording of the second "worst bug" in CLAUDE.md. Both change only when Derek approves the proposal.
 **Client wall:** Derek asked what it means. "Client" in this project is a shop that pays to use HorseBenchSuite, not his customers. Many shops share one database, and the wall stops one shop seeing another's data. Customers and vendors aren't users. Idea for later: let customers or vendors see a calendar or upload a quote.
 **Supervisor and crew (Derek, 2026-12-19):** a work order can have a supervisor who runs it, takes it out on the tablet and signs it off, and needs no certifications. Example: a supervisor with no tickets runs a crew of 20. Required certifications are checked across the crew. The app **warns only when nobody on the crew holds a needed certification**.
+
+---
+
+## Derek's answers to the questions still open, 2026-12-21 (rules-review session)
+
+Nine questions were still open after the 2026-12-19 talk (topic 4's five, and four left over).
+Nothing changes in code or SPEC until the Phase 5 proposal is approved.
+
+1. **Who may invite people and turn them off: admins only** (Derek, 2026-12-21: "admin"). A shop can have more than one admin today (`docs/DECISIONS.md:36`; `invite-user` takes the role `owner`, `modules/foundation/MODULE.md:88`; the only limit is at least one active admin, `modules/foundation/SPEC.md:201`) [confirmed].
+2. **Turning off a person who still has work scheduled: allow it and warn** (Derek, 2026-12-21: "allow it and warn"). The app does not refuse; the jobs that person was on show a warning.
+3. **Inviting past the plan's people limit: let it through and tell us** (Derek, 2026-12-21: "let it through and tell us"). The invite is not refused; our side is told so we can follow up on the plan. How we are told (backoffice) is still to be designed.
+4. **A turned-off person does not count toward the plan's limit** (Derek, 2026-12-21: "no, only people who can sign in count"). Their history stays.
+5. **A wrong sign-in email: the admin fixes it before the invite is accepted; after that, only our side** (Derek, 2026-12-21: "admin fixes it before the invite is accepted, then us"). Before: the admin cancels the invite and sends a new one to the right address. After the person has signed in, the 2026-12-02 rule stays (`modules/foundation/SPEC.md:203-204`).
+6. **One person on two work orders the same day: yes, warn only when the times overlap** (Derek, 2026-12-21: "yes, warn only when the times overlap"). The 24-hours-a-day limit on logged time per person is unchanged (`modules/jobs/MODULE.md:113`).
+7. **More parts than the shelf holds: let it through and flag "Count this part", everywhere** (Derek, 2026-12-21: "let it through and flag Count this part"). One rule for the office and the tablet. This changes today's online rule, which refuses with "Only 2 of SK-220 are in Shop." (`modules/inventory/SPEC.md:76`); the tablet already works this way (`modules/inventory/SPEC.md:83`). A rule change: it goes in the Phase 5 proposal, with inventory's SPEC and its `stock.sql` test changed only on Derek's approval.
+8. **Truck stock: yes, a truck is just another stock location** (Derek, 2026-12-21: "yes, a truck is just another stock location"). No separate feature. Stock is already kept by location (`modules/inventory/SPEC.md:21`); the new piece is moving stock from one location to another, which isn't built (the move kinds are receive, count, allocate, use, return: `modules/inventory/SPEC.md:49`) [confirmed].
+9. **A tech sees the names of people on other jobs: yes, names only** (Derek, 2026-12-21: "yes, names only"). Never email or phone; certifications and time entries stay own-only. This loosens audit C3 (2026-12-12, "own only") for the name alone, so it is a rule change: it goes in the Phase 5 proposal, and foundation's `own_only.sql` and the "Someone else" screens change only on Derek's approval.
+
+**All nine are answered.** Two of them change rules that are built and tested today (7 and 9), and 3 needs a way to tell our side; each belongs in the Phase 5 proposal before any SPEC or test changes.
