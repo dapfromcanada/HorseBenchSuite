@@ -8,6 +8,7 @@ import {
   quoteButtons,
   quoteLabel,
   changeOrderLabel,
+  openQuoteWords,
   STYLE_WORDS,
 } from "../ui/quoteRules.ts";
 
@@ -64,4 +65,10 @@ test("the database's quote sentences are shown word for word", () => {
   assert.equal(isDatabaseMessage("This quote already has job 1050."), true);
   assert.equal(isDatabaseMessage("Job 1050 is done. A change order can't be added."), true);
   assert.equal(isDatabaseMessage("Q-2031 was good until 2027-01-15."), true);
+});
+
+// Bug (jobs, 2026-12-21): the Job page's Change orders tab read "Open Q-Q-1001". money_job_agreed_v1's
+// quote_number is already the label.
+test("the Change orders tab links to the quote as Open Q-1001", () => {
+  assert.equal(openQuoteWords("Q-1001"), "Open Q-1001");
 });
