@@ -1209,14 +1209,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
+                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"quote_id": string | null,"site_id": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"quote_id"?: string | null,"site_id": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"quote_id"?: string | null,"site_id"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2189,14 +2189,14 @@ isOneToOne: false
                   ]
                 },"work_orders": {
                   Row: {
-                    "client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
+                    "change_order_id": string | null,"client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
+                    "change_order_id"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
+                    "change_order_id"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Relationships: [
                     {
@@ -2714,7 +2714,7 @@ isOneToOne: false
                   ]
                 },"jobs_job_v1": {
                   Row: {
-                    "created_at": string,"customer_id": string,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"job_type_name": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string
+                    "created_at": string,"customer_id": string,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"job_type_name": string,"labour_minutes": number | null,"number": number,"quote_id": string | null,"site_id": string,"status": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3310,7 +3310,7 @@ isOneToOne: false
                   ]
                 },"work_order_v1": {
                   Row: {
-                    "created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
+                    "change_order_id": string | null,"created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3893,6 +3893,12 @@ isOneToOne: false
 "inventory_work_order_job":
 { Args: { "client_id": string,"work_order_id": string }; Returns: string
                            },
+"jobs_add_change_order_work_orders":
+{ Args: { "change_order_id": string,"job_id": string,"work_orders": Json }; Returns: Json
+                           },
+"jobs_add_listed_work_orders":
+{ Args: { "change_order_id": string,"client_id": string,"job_id": string,"skip": number,"work_orders": Json }; Returns: Json
+                           },
 "jobs_caller_can_book":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -3944,6 +3950,9 @@ isOneToOne: false
 "jobs_document_file_exists":
 { Args: { "path": string }; Returns: boolean
                            },
+"jobs_make_job_from_quote":
+{ Args: { "customer_id": string,"description": string,"due_on": string,"equipment_id": string,"job_type_id": string,"quote_id": string,"site_id": string,"work_orders": Json }; Returns: Json
+                           },
 "jobs_mark_done":
 { Args: { "done_on": string,"job_id": string,"labour_minutes": number,"note": string }; Returns: undefined
                            },
@@ -3983,6 +3992,7 @@ isOneToOne: false
 "job_type_id": string,
 "labour_minutes": number | null,
 "number": number,
+"quote_id": string | null,
 "site_id": string,
 "status": string,
 "updated_at": string
@@ -4004,6 +4014,9 @@ isOneToOne: false
                            },
 "jobs_problem_words":
 { Args: { "expires_on": string,"kind_name": string,"problem": string,"valid_from": string }; Returns: string
+                           },
+"jobs_quote_caller":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "jobs_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -4284,7 +4297,8 @@ isOneToOne: false
                            },
 "scheduling_work_order_for_change":
 { Args: { "work_order_id": string }; Returns: {
-              "client_id": string,
+              "change_order_id": string | null,
+"client_id": string,
 "created_at": string,
 "created_by": string | null,
 "expected_minutes": number | null,

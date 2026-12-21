@@ -23,6 +23,7 @@ import {
   loadDocuments,
   loadModuleOn,
   loadNames,
+  loadChangeOrderLabel,
   loadPersonNames,
   loadSeesCost,
   loadTimeLines,
@@ -294,6 +295,8 @@ type PageData = {
   /** Slice 5.4: outside work's vendor name, and its cost (undefined: not allowed to see costs). */
   vendorName: string | null;
   vendorCost: number | null | undefined;
+  /** Slice 5.5: "CO-1" when a change order added it (money's; only with 'quotes'), else null. */
+  changeOrder: string | null;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
@@ -318,7 +321,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     vendorCost = seesCost ? await loadVendorCost(workOrder.id) : undefined;
   }
   const ids = [...new Set(extras.time.filter((t) => t.work_order_id === workOrder.id).map((t) => t.user_id))];
-  const people = await loadPersonNames(ids);
+  const [people, changeOrder] = await Promise.all([loadPersonNames(ids), loadChangeOrderLabel(workOrder.change_order_id)]);
   return {
     job,
     workOrder,
@@ -332,6 +335,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     documents: documents.filter((d) => d.work_order_id === workOrder.id || d.work_order_id === null),
     vendorName,
     vendorCost,
+    changeOrder,
   };
 }
 
@@ -432,6 +436,7 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
             ),
           },
           { label: "Title", value: w.title },
+          ...(data.changeOrder ? [{ label: "Added by", value: <span data-testid="work-order-change-order">From {data.changeOrder}</span> }] : []),
           { label: "Kind", value: <span data-testid="work-order-kind">{other ?? KIND_LABELS.ours}</span> },
           ...(other
             ? []
