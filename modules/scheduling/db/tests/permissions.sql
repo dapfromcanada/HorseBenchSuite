@@ -186,7 +186,7 @@ select lives_ok(format('select public.scheduling_assign(%L, %L, %L, null, null)'
 select is(pg_temp.assigned('f'), pg_temp.tom()::text || ' ' || (pg_temp.today() + 1)::text, 'f moved to tomorrow');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.6.0', 'scheduling is version 0.6.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.7.0', 'scheduling is version 0.7.0');
 
 select * from finish();
 rollback;

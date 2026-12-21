@@ -3218,7 +3218,7 @@ isOneToOne: false
                   ]
                 },"scheduling_work_order_v1": {
                   Row: {
-                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"crew_ids": (string)[] | null,"crew_names": (string)[] | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"supervisor_id": string | null,"supervisor_name": string | null,"title": string,"warnings": (string)[] | null,"work_on": string | null,"work_order_id": string
+                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"crew_ids": (string)[] | null,"crew_names": (string)[] | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"kind": string,"number": number,"planning_warnings": (string)[] | null,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"supervisor_id": string | null,"supervisor_name": string | null,"title": string,"vendor_id": string | null,"vendor_name": string | null,"warnings": (string)[] | null,"work_on": string | null,"work_order_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3293,6 +3293,18 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
       referencedColumns: ["id"]
     }
                   ]

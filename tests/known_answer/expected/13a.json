@@ -1,0 +1,36 @@
+{
+  "step": "13a",
+  "title": "Grinder move: WO 4 taken out early warns, WO 1 can't go out",
+  "source": "oversight/SPEC_DRAFT_5_4_planning.md \"Fake shop\" (the grinder move, built in the run)",
+  "answer": {
+    "packet": {
+      "work order": 4,
+      "title": "Rig and move",
+      "warnings": [
+        "Waits for WO 2 Inspect slab, which isn't done yet.",
+        "Waits for WO 3 Disconnect power, which isn't done yet."
+      ],
+      "documents": 0
+    },
+    "work orders": {
+      "1": "open",
+      "2": "open",
+      "3": "open",
+      "4": "scheduled",
+      "5": "scheduled"
+    },
+    "taking out WO 1": "Only a scheduled work order can be taken out.",
+    "warnings": {
+      "1": [
+        "Building permit isn't approved yet."
+      ],
+      "2": [],
+      "3": [],
+      "4": [
+        "Waits for WO 2 Inspect slab, which isn't done yet.",
+        "Waits for WO 3 Disconnect power, which isn't done yet."
+      ],
+      "5": []
+    }
+  }
+}

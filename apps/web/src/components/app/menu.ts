@@ -1,10 +1,11 @@
-import { Blocks, House, ListChecks, type LucideIcon } from "lucide-react";
+import { Blocks, House, ListChecks, Settings, type LucideIcon } from "lucide-react";
 
 /**
  * The menu: the same items, order and words on every device (GUI_Standards.md §6).
  *
  * Built after sign-in (modules/foundation/SPEC.md, "Screens" and "Menu per person", Derek
  * 2026-12-10): Home, then Setup for an admin, then ONE ITEM PER MODULE WHOSE `in_menu` IS TRUE,
+ * then Settings, last, for an admin or someone with `vendors` (slice 5.4: the caller passes `settings`),
  * straight from foundation_my_modules() (its `name` and its order: core first, then by name).
  * Never a fixed list of modules in the app, and no rule about roles here: the database decides
  * `in_menu` from permissions (Money follows 'billing', slice 5.1), the admin's choices for that
@@ -30,6 +31,8 @@ export type MyModule = { code: string; name: string; core: boolean; in_menu?: bo
 
 export const HOME_ITEM: MenuItem = { label: "Home", to: "/", icon: House };
 export const SETUP_ITEM: MenuItem = { label: "Setup", to: "/setup", icon: ListChecks };
+/** Slice 5.4 (overseer, 2026-12-21): last, for an admin or someone with `vendors` (lib/settings.ts). */
+export const SETTINGS_ITEM: MenuItem = { label: "Settings", to: "/settings", icon: Settings };
 
 /** The module that is always on but has no menu item and no page of its own. */
 export const BEHIND_THE_SCENES_MODULE = "foundation";
@@ -77,11 +80,13 @@ export function buildMenu(
   isAdmin: boolean,
   homes: Readonly<Record<string, string>> = {},
   role?: string,
+  settings = false,
 ): MenuItem[] {
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
     ...menuModules(modules, role).map((m) => ({ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks })),
+    ...(settings ? [SETTINGS_ITEM] : []),
   ];
 }
 

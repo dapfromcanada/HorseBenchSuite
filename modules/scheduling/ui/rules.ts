@@ -48,6 +48,26 @@ export function recallWorkOrderQuestion(workOrderNumber: number, jobNumber: numb
   return workOrderNumber === 1 ? recallQuestion(jobNumber, owner) : `Recall work order ${workOrderNumber} of job ${jobNumber} from ${owner}'s tablet?`;
 }
 
+/**
+ * Who does a work order, in the schedule's Person column (slice 5.4): ours is its supervisor;
+ * outside work is its vendor (blank until one is picked: jobs warns "Pick the vendor for this
+ * outside work."); client work is "Client".
+ */
+export function workOrderWho(kind: string, supervisor: string | null, vendor: string | null): string {
+  if (kind === "client") return "Client";
+  if (kind === "outside") return vendor ?? "";
+  return supervisor ?? "";
+}
+
+/**
+ * Every warning on a work order, in the schedule's words: the certification ones already start
+ * "Warning: " (scheduling's own), then jobs' other warnings (jobs_work_order_warnings_v1), each
+ * given the same "Warning: " in front. Warn, never block.
+ */
+export function allWarnings(certification: readonly string[], planning: readonly string[]): string[] {
+  return [...certification, ...planning.map((m) => `Warning: ${m}`)];
+}
+
 /** The recall reason, trimmed; the problem when it is blank (the database checks it again). */
 export function checkRecallReason(reason: string): { reason: string; problem: string | null } {
   const r = reason.trim();

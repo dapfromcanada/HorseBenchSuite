@@ -68,9 +68,9 @@ grant select (id, client_id, name, kind, contact_name, phone, email, street, cit
 
 -- Refusal words, in this order:
 --   1. a signed-in caller who isn't a person (agent mark): "A person has to do this."
---   2. without `vendors`: an office person switched off gets "You can't change vendors. Ask an
---      admin to turn it on for you."; anyone else (a tech by default, nobody signed in) gets
---      "Only an admin or office staff can change vendors."
+--   2. without `vendors` (anyone: a tech by default, an office person switched off, nobody signed
+--      in): "You can't change vendors. Ask an admin to turn it on for you." One sentence for all,
+--      since a tech can have it switched on (overseer, 2026-12-21).
 create function public.customers_require_vendor_changer()
 returns void
 language plpgsql
@@ -83,10 +83,7 @@ begin
     raise exception 'A person has to do this.' using errcode = '42501';
   end if;
   if current_user in ('anon', 'authenticated') and not public.foundation_caller_can('vendors') then
-    if public.foundation_caller_is_office() then
-      raise exception 'You can''t change vendors. Ask an admin to turn it on for you.' using errcode = '42501';
-    end if;
-    raise exception 'Only an admin or office staff can change vendors.' using errcode = '42501';
+    raise exception 'You can''t change vendors. Ask an admin to turn it on for you.' using errcode = '42501';
   end if;
 end
 $$;

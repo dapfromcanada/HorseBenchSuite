@@ -242,6 +242,24 @@ for (const scheme of SCHEMES) {
       await expect(page).toHaveScreenshot(`work-orders-setting-${scheme}.png`, { fullPage: true });
     });
 
+    // Settings (slice 5.4, the overseer's choice B): the links this person may use. Dana (admin):
+    // Vendors, Permissions, Work orders. Priya (office, `vendors`): Vendors only.
+    test(`settings admin (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto("/settings");
+      await settle(page, "screen-settings");
+      await expect(page.getByTestId("settings-work-orders-link")).toBeVisible();
+      await expect(page).toHaveScreenshot(`settings-admin-${scheme}.png`, { fullPage: true });
+    });
+
+    test(`settings office (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/settings");
+      await settle(page, "screen-settings");
+      await expect(page.getByTestId("settings-vendors-link")).toBeVisible();
+      await expect(page).toHaveScreenshot(`settings-office-${scheme}.png`, { fullPage: true });
+    });
+
     test(`business details (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.dana.email);
       await page.goto("/setup/business-details");

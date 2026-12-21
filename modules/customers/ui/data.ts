@@ -105,8 +105,7 @@ function useCan(permission: "customers" | "vendors"): boolean {
 
 /** The words for someone who can't change vendors (see vendorCantChangeWords). */
 export function useVendorCantChangeWords(): string {
-  const { state } = useSession();
-  return vendorCantChangeWords(state.status === "signed-in" ? state.me.role : null);
+  return vendorCantChangeWords();
 }
 
 /** The words for someone who can't change customers (see cantChangeWords). */
