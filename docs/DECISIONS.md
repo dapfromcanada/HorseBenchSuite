@@ -157,3 +157,5 @@ with a new line that says what changed.
 - 2026-12-21: Words approved by the overseer for slice 5.4: customers' vendor sentences and screen words (sentence "Only an admin or office staff can change vendors." dropped; "You can't change vendors. Ask an admin to turn it on for you." used for everyone), and jobs' planning words (permit starts-on, document needs signal, pick a file, dollar check, kind help). Version lines: customers 0.4.0, jobs 0.9.0 (standing rule).
 
 - 2026-12-21: Overseer approved shell's change to tests/tools/test_make_seed_data_sql.py for slice 5.4: SECTIONS lists the new vendors and planning seed blocks; no expected value changes.
+
+- 2026-12-21: Scheduling version lines to 0.7.0 for slice 5.4 (six test lines), approved by the overseer under Derek's standing rule.
