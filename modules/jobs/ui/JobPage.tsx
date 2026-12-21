@@ -21,6 +21,7 @@ import {
   loadFieldWork,
   loadNames,
   loadTimeZone,
+  loadPermits,
   loadWorkOrders,
   loadWorkOrdersOn,
   must,
@@ -38,12 +39,14 @@ import {
   type FieldItem,
   type JobRow,
   type Names,
+  type PermitRow,
   type WorkOrderRow,
 } from "./data";
 import { FieldWorkTab } from "./FieldWork";
 import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
+import { PermitsTab } from "./Permits";
 import { WorkOrdersTab } from "./WorkOrders";
 
 /** assignment and checkout: undefined = the view couldn't be read; null = none. */
@@ -60,6 +63,8 @@ type Data = {
   moneyOn: boolean;
   /** Slice 5.2: the job's work orders, or null while the business's "Work orders" setting is off. */
   workOrders: WorkOrderRow[] | null;
+  /** Slice 5.4: the job's permits (work orders on; a tech sees only those of work orders they're on). */
+  permits: PermitRow[];
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -107,6 +112,7 @@ export function JobPage() {
       partsOn,
       moneyOn,
       workOrders: workOrdersOn ? await loadWorkOrders(job.id) : null,
+      permits: workOrdersOn ? await loadPermits(job.id).catch(() => [] as PermitRow[]) : [],
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -290,7 +296,11 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
           { id: "details", label: "Details", content: details },
           // Slice 5.2: only while "Work orders" is on; off, the page is as before.
           ...(data.workOrders
-            ? [{ id: "work-orders", label: "Work orders", content: <WorkOrdersTab job={job} workOrders={data.workOrders} assignment={assignment} /> }]
+            ? [
+                { id: "work-orders", label: "Work orders", content: <WorkOrdersTab job={job} workOrders={data.workOrders} assignment={assignment} /> },
+                // Slice 5.4: permits, with the work orders that need each one.
+                { id: "permits", label: "Permits", content: <PermitsTab job={job} workOrders={data.workOrders} permits={data.permits} /> },
+              ]
             : []),
           {
             id: "field-work",

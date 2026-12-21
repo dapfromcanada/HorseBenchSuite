@@ -18,6 +18,9 @@ export const paths = {
   workOrder: (jobId: string, n: number) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/${n}`,
   addWorkOrder: (jobId: string) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/new`,
   editWorkOrder: (jobId: string, n: number) => `${JOBS_BASE}/job/${e(jobId)}/work-orders/${n}/edit`,
+  /** Slice 5.4: a job's permits. */
+  addPermit: (jobId: string) => `${JOBS_BASE}/job/${e(jobId)}/permits/new`,
+  permit: (jobId: string, permitId: string) => `${JOBS_BASE}/job/${e(jobId)}/permits/${e(permitId)}`,
   /** scheduling's Schedule form for one job, new or move (agreed by mail; scheduling owns the screen). */
   schedule: (id: string) => `/m/scheduling/job/${e(id)}`,
   types: JOB_TYPES_ROUTE,

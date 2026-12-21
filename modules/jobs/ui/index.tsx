@@ -4,6 +4,7 @@ import { JobPage } from "./JobPage";
 import { JobsList } from "./JobsList";
 import { MarkDone } from "./MarkDone";
 import { JobTypeForm, JobTypes } from "./JobTypes";
+import { PermitForm } from "./Permits";
 import { MyJobs, TabletJob } from "./Tablet";
 import { WorkOrderForm, WorkOrderPage } from "./WorkOrders";
 
@@ -25,6 +26,8 @@ import { WorkOrderForm, WorkOrderPage } from "./WorkOrders";
  *   /m/jobs/job/:jobId/work-orders/new          Add work order (Form; 'jobs'; slice 5.2, setting on)
  *   /m/jobs/job/:jobId/work-orders/:number      Work order (Detail page; setting on)
  *   /m/jobs/job/:jobId/work-orders/:number/edit Edit work order (Form; 'jobs')
+ *   /m/jobs/job/:jobId/permits/new              Add permit (Form; 'jobs'; slice 5.4, setting on)
+ *   /m/jobs/job/:jobId/permits/:permitId        Edit permit (Form; 'jobs')
  *   Schedule and Move go to scheduling's form, /m/scheduling/job/:jobId (scheduling's screen).
  *   /m/jobs/types                Job types (List page) + the first job number; the setup step's screen
  *   /m/jobs/types/new            Add job type (Form; admin, office)
@@ -45,6 +48,8 @@ export function JobsRoutes() {
       <Route path="job/:jobId/work-orders/new" element={<WorkOrderForm />} />
       <Route path="job/:jobId/work-orders/:number" element={<WorkOrderPage />} />
       <Route path="job/:jobId/work-orders/:number/edit" element={<WorkOrderForm />} />
+      <Route path="job/:jobId/permits/new" element={<PermitForm />} />
+      <Route path="job/:jobId/permits/:permitId" element={<PermitForm />} />
       <Route path="types" element={<JobTypes />} />
       <Route path="types/new" element={<JobTypeForm />} />
       <Route path="types/:typeId" element={<JobTypeForm />} />

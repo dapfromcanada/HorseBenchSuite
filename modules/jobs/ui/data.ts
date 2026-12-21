@@ -352,8 +352,12 @@ export type WorkOrderRow = {
   expected_minutes: number | null;
   notes: string | null;
   required_kind_ids: string[];
+  /** Slice 5.4: ours (our crew, tablet, time), outside (a contractor) or client (the customer). */
+  kind: WorkOrderKind;
 };
-const WORK_ORDER_COLUMNS = "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids";
+const WORK_ORDER_COLUMNS = "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids, kind";
+
+export type WorkOrderKind = "ours" | "outside" | "client";
 
 /** One job's work orders, in number order. */
 export async function loadWorkOrders(jobId: string): Promise<WorkOrderRow[]> {
@@ -436,6 +440,156 @@ export async function loadPersonNames(ids: string[]): Promise<Map<string, string
 export function kindWords(names: Names, ids: string[]): string {
   const words = ids.map((id) => names.kinds.find((k) => k.id === id)?.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
   return words.length ? words.join(", ") : "None";
+}
+
+// ---------------------------------------------------------------- planning (Phase 5, slice 5.4)
+
+/**
+ * jobs_work_order_warnings_v1: every warning per work order (certifications, waits-for, permits),
+ * in order, each with "Warning: " in front as the screens have always shown them. By work order
+ * id. null when the view can't be read: the screens then fall back to scheduling's warnings.
+ */
+export async function loadWarnings(jobId: string): Promise<Map<string, string[]> | null> {
+  const { data, error } = await db()
+    .from("jobs_work_order_warnings_v1")
+    .select("work_order_id, message, position")
+    .eq("job_id", jobId)
+    .order("number")
+    .order("position");
+  if (error) return null;
+  const map = new Map<string, string[]>();
+  for (const w of (data ?? []) as { work_order_id: string; message: string }[]) {
+    map.set(w.work_order_id, [...(map.get(w.work_order_id) ?? []), `Warning: ${w.message}`]);
+  }
+  return map;
+}
+
+/** Which work orders each one waits for (work_order_waits_for), by work order id. */
+export async function loadWaitsFor(workOrderIds: string[]): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (!workOrderIds.length) return map;
+  const rows = (must(await db().from("work_order_waits_for").select("work_order_id, waits_for_id").in("work_order_id", workOrderIds)) ?? []) as {
+    work_order_id: string;
+    waits_for_id: string;
+  }[];
+  for (const r of rows) map.set(r.work_order_id, [...(map.get(r.work_order_id) ?? []), r.waits_for_id]);
+  return map;
+}
+
+export type DocumentKind = "instructions" | "drawing" | "sign_off" | "vendor_quote" | "permit" | "other";
+export const DOCUMENT_KINDS: { id: DocumentKind; label: string }[] = [
+  { id: "instructions", label: "Instructions" },
+  { id: "drawing", label: "Drawing" },
+  { id: "sign_off", label: "Sign-off sheet" },
+  { id: "vendor_quote", label: "Vendor quote" },
+  { id: "permit", label: "Permit" },
+  { id: "other", label: "Other" },
+];
+export const documentKindLabel = (k: string) => DOCUMENT_KINDS.find((d) => d.id === k)?.label ?? "Other";
+
+/** work_order_documents: a file on a work order (or the whole job when work_order_id is null). */
+export type DocumentRow = {
+  id: string;
+  job_id: string;
+  work_order_id: string | null;
+  permit_id: string | null;
+  kind: DocumentKind;
+  file_name: string;
+  storage_path: string;
+  uploaded_at: string;
+};
+
+/** One job's documents a person may read (a tech: only work orders they're on), oldest first. */
+export async function loadDocuments(jobId: string): Promise<DocumentRow[]> {
+  return (must(
+    await db()
+      .from("work_order_documents")
+      .select("id, job_id, work_order_id, permit_id, kind, file_name, storage_path, uploaded_at")
+      .eq("job_id", jobId)
+      .order("uploaded_at"),
+  ) ?? []) as DocumentRow[];
+}
+
+/** The largest file the job-documents folder takes: 20 MB. */
+export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+const DOCUMENT_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
+
+/** The extension for a PDF, JPG or PNG file, or null for anything else (by type, then by name). */
+export function documentExtension(file: { type: string; name: string }): string | null {
+  const byType = DOCUMENT_TYPES[file.type];
+  if (byType) return byType;
+  const m = /\.(pdf|jpe?g|png)$/i.exec(file.name);
+  const ext = m?.[1]?.toLowerCase();
+  return ext ? (ext === "jpeg" ? "jpg" : ext) : null;
+}
+
+/** Puts a file in the business's folder for the job, then saves its row. Throws the server's error. */
+export async function addDocument(args: {
+  jobId: string;
+  workOrderId: string | null;
+  kind: DocumentKind;
+  file: File;
+}): Promise<void> {
+  const ext = documentExtension(args.file);
+  // The folder is the business's own: its id comes from the job row (the wall gives only ours).
+  const owner = must(await db().from("jobs").select("client_id").eq("id", args.jobId).maybeSingle()) as { client_id: string } | null;
+  if (!owner) throw new Error("This record belongs to another business.");
+  const path = `${owner.client_id}/${args.jobId}/${crypto.randomUUID()}.${ext ?? "bin"}`;
+  const type = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg";
+  const up = await db().storage.from("job-documents").upload(path, args.file, { contentType: type, upsert: false });
+  if (up.error) throw up.error;
+  const { error } = await db().from("work_order_documents").insert({
+    job_id: args.jobId,
+    work_order_id: args.workOrderId,
+    kind: args.kind,
+    file_name: args.file.name,
+    storage_path: path,
+  });
+  if (error) throw error;
+}
+
+/** A short-lived link to open a document (own business only; a tech only theirs). */
+export async function documentLink(path: string): Promise<string | null> {
+  const { data, error } = await db().storage.from("job-documents").createSignedUrl(path, 3600);
+  return error ? null : data.signedUrl;
+}
+
+export type PermitStatus = "needed" | "applied" | "approved";
+export const PERMIT_STATUSES: { id: PermitStatus; label: string }[] = [
+  { id: "needed", label: "Needed" },
+  { id: "applied", label: "Applied" },
+  { id: "approved", label: "Approved" },
+];
+
+/** job_permits, with the work orders that need each one. */
+export type PermitRow = {
+  id: string;
+  job_id: string;
+  kind: string;
+  issued_by: string | null;
+  number: string | null;
+  cost_cents: number | null;
+  status: PermitStatus;
+  valid_from: string | null;
+  valid_to: string | null;
+  notes: string | null;
+  work_order_ids: string[];
+};
+
+/** One job's permits a person may read (a tech: only those of work orders they're on). */
+export async function loadPermits(jobId: string): Promise<PermitRow[]> {
+  const rows = (must(
+    await db()
+      .from("job_permits")
+      .select("id, job_id, kind, issued_by, number, cost_cents, status, valid_from, valid_to, notes")
+      .eq("job_id", jobId)
+      .order("created_at"),
+  ) ?? []) as Omit<PermitRow, "work_order_ids">[];
+  if (!rows.length) return [];
+  const links = (must(
+    await db().from("job_permit_work_orders").select("permit_id, work_order_id").in("permit_id", rows.map((r) => r.id)),
+  ) ?? []) as { permit_id: string; work_order_id: string }[];
+  return rows.map((r) => ({ ...r, work_order_ids: links.filter((l) => l.permit_id === r.id).map((l) => l.work_order_id) }));
 }
 
 /** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
