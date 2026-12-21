@@ -1,6 +1,6 @@
 # MODULE: jobs
 
-**Version:** 0.10.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-5`, from main 0c129d0 (2026-12-21)
+**Version:** 0.10.0 · **Status:** Phases 1 and 2 built and merged; Phase 3 slice (k) merged; slice (l) (tablet Parts tab, Job page pieces) built on `jobs/phase3` · **Last verified against code:** branch `jobs/slice-5-5`, from main 0c129d0 with foundation's 45960c6 merged (2026-12-21)
 **Owner of:** `job_types`, `job_type_certifications`, `jobs`, `job_numbers`, `job_checkouts`, `job_checkins`, `job_time_entries`, `job_notes`, `job_photos`, storage bucket `job-photos` · **Depends on:** foundation, customers, people, scheduling
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
