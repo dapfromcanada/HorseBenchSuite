@@ -9,7 +9,10 @@ reset and the full suite do):
     python tools/seed_photo_files.py --json    the same, JSON summary only (CONTRACTS.md section 6)
 
 Each file goes to bucket job-photos at the row's storage_path (<client_id>/<job_id>/<id>.jpg), the
-same small JPEG for each. A file already there counts as done. The service key is read from
+same small JPEG for each. Slice 5.4: each seeded work_order_documents row (planning.json) gets a
+one-page blank PDF in bucket job-documents at its storage_path (<client_id>/<job_id>/<id>.pdf),
+so the documents open on the screens and the bucket test can read them. A file already there
+counts as done. The service key is read from
 `npx supabase status -o json` at run time and never stored. It refuses (exit 3, having done
 nothing) unless the API address is 127.0.0.1 or localhost.
 
@@ -40,6 +43,16 @@ PHOTO = base64.b64decode(
     "Z2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq"
     "8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDEooor9dPyQ//Z")
 
+DOC_BUCKET = "job-documents"
+# A one-page blank PDF (slice 5.4's seeded work order documents).
+DOCUMENT = (
+    b"%PDF-1.4\n"
+    b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+    b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+    b"trailer<</Root 1 0 R>>\n"
+    b"%%EOF\n")
+
 
 def request(method: str, url: str, service: str, data: bytes | None = None,
             content_type: str | None = None) -> tuple[int, bytes]:
@@ -59,30 +72,42 @@ def already_there(code: int, body: bytes) -> bool:
     return code in (400, 409) and ("already exists" in text or "duplicate" in text)
 
 
-def run(api_url: str | None) -> tuple[int, str, dict, list[str]]:
-    if api_url is not None:
-        require_local(api_url)  # before reading anything else
-    api, _anon, service = api_url_and_keys(api_url)
-    paths = [r[0] for r in local_sql("select storage_path from public.job_photos order by storage_path;")]
-    problems: list[str] = []
+def upload_all(api: str, service: str, bucket: str, paths: list[str], data: bytes, content_type: str,
+               problems: list[str]) -> tuple[int, int]:
+    """Upload `data` to every path (a file already there counts as done), then read the first back."""
     uploaded = present = 0
     for path in paths:
-        code, body = request("POST", f"{api}/storage/v1/object/{BUCKET}/{path}", service, PHOTO, "image/jpeg")
+        code, body = request("POST", f"{api}/storage/v1/object/{bucket}/{path}", service, data, content_type)
         if code < 300:
             uploaded += 1
         elif already_there(code, body):
             present += 1
         else:
             problems.append(f"{path}: upload gave HTTP {code}: {body[:120]!r}")
-    # Proof: read the first one back.
     if paths and not problems:
-        code, body = request("GET", f"{api}/storage/v1/object/{BUCKET}/{paths[0]}", service)
-        if code != 200 or body != PHOTO:
+        code, body = request("GET", f"{api}/storage/v1/object/{bucket}/{paths[0]}", service)
+        if code != 200 or body != data:
             problems.append(f"{paths[0]}: reading it back gave HTTP {code}")
-    counts = {"rows": len(paths), "uploaded": uploaded, "already_there": present}
+    return uploaded, present
+
+
+def run(api_url: str | None) -> tuple[int, str, dict, list[str]]:
+    if api_url is not None:
+        require_local(api_url)  # before reading anything else
+    api, _anon, service = api_url_and_keys(api_url)
+    paths = [r[0] for r in local_sql("select storage_path from public.job_photos order by storage_path;")]
+    problems: list[str] = []
+    uploaded, present = upload_all(api, service, BUCKET, paths, PHOTO, "image/jpeg", problems)
+    # Slice 5.4: the seeded work order documents (planning.json), one small PDF each.
+    docs = [r[0] for r in local_sql(
+        "select storage_path from public.work_order_documents order by storage_path;")]
+    d_up, d_present = upload_all(api, service, DOC_BUCKET, docs, DOCUMENT, "application/pdf", problems)
+    counts = {"rows": len(paths), "uploaded": uploaded, "already_there": present,
+              "documents": len(docs), "documents_uploaded": d_up, "documents_already_there": d_present}
     if problems:
         return 2, f"{len(problems)} problem(s)", counts, problems
-    return 0, f"{len(paths)} seeded photos have files ({uploaded} uploaded, {present} already there)", counts, []
+    return 0, (f"{len(paths)} seeded photos have files ({uploaded} uploaded, {present} already there); "
+               f"{len(docs)} seeded documents have files ({d_up} uploaded, {d_present} already there)"), counts, []
 
 
 def main(argv: list[str] | None = None) -> int:
