@@ -87,8 +87,9 @@ select results_eq(
     ('see_cost',        'See part cost',                                                  true, false),
     ('see_others_time', 'Read other people''s time entries',                              true, false),
     ('see_sale_prices', 'See part sale prices',                                           true, false),
-    ('stock',           'Receive stock, count stock, put parts on any job',               true, false)$$,
-  'foundation_permissions holds the fixed 10, with their labels and built-in office and tech defaults');
+    ('stock',           'Receive stock, count stock, put parts on any job',               true, false),
+    ('vendors',         'Add and change vendors',                                         true, false)$$,
+  'foundation_permissions holds the fixed 11, with their labels and built-in office and tech defaults');
 
 select ok(not has_table_privilege(r, 'public.foundation_permissions', 'INSERT, UPDATE, DELETE, TRUNCATE'),
           format('%s can''t change the permission list (migrations only)', r))
@@ -323,7 +324,7 @@ select pg_temp.as_dana($$select public.foundation_set_role_permission('tech', 'c
 select pg_temp.sign_in(pg_temp.p('dana'));
 select results_eq(
   format($$select permission, role_default, choice, allowed, changeable from public.foundation_person_permissions(%L)$$, pg_temp.p('tom')),
-  $$values ('customers', true, null::boolean, true, true), ('jobs', false, true, true, true),
+  $$values ('customers', true, null::boolean, true, true), ('vendors', false, null, false, true), ('jobs', false, true, true, true),
            ('schedule', false, null, false, true), ('stock', false, null, false, true),
            ('billing', false, null, false, true), ('certifications', false, null, false, true),
            ('see_others_time', false, null, false, true), ('see_sale_prices', false, null, false, true),
@@ -338,14 +339,14 @@ select is((select label from public.foundation_person_permissions(pg_temp.p('tom
 select pg_temp.sign_out();
 
 select pg_temp.sign_in(pg_temp.p('tom'));
-select is((select count(*) from public.foundation_person_permissions(pg_temp.p('tom'))), 10::bigint,
+select is((select count(*) from public.foundation_person_permissions(pg_temp.p('tom'))), 11::bigint,
           'Tom reads his own list');
 select throws_ok(format($$select * from public.foundation_person_permissions(%L)$$, pg_temp.p('marcus')),
                  '42501', 'Only an admin or the office can see other people''s permissions.',
                  'Tom can''t read Marcus''s list');
 select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.p('priya'));
-select is((select count(*) from public.foundation_person_permissions(pg_temp.p('tom'))), 10::bigint,
+select is((select count(*) from public.foundation_person_permissions(pg_temp.p('tom'))), 11::bigint,
           'Priya (office) reads Tom''s list (read only)');
 select pg_temp.sign_out();
 
