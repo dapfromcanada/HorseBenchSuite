@@ -1,0 +1,59 @@
+{
+  "step": "12a",
+  "title": "Lathe move: WO 4 and WO 5 out at once, WO 4 back done",
+  "source": "oversight/SPEC_DRAFT_5_3_field_work.md \"Fake shop\" (the lathe move, continued in the run)",
+  "answer": {
+    "out at once": [
+      {
+        "work order": 4,
+        "tablet of": "Aaron Little",
+        "device": "known-answer-tablet-wo4"
+      },
+      {
+        "work order": 5,
+        "tablet of": "Aaron Little",
+        "device": "known-answer-tablet-wo5"
+      }
+    ],
+    "packet": {
+      "work order": 4,
+      "title": "Rig and move",
+      "supervisor": "Aaron Little",
+      "crew": [
+        "Marcus Bell",
+        "Mei Chen",
+        "Tom Kowalczyk"
+      ],
+      "time per person": true,
+      "warnings": 0,
+      "skates": 2
+    },
+    "check-in": {
+      "outcome": "applied",
+      "problems": [],
+      "time": {
+        "Aaron Little": 480,
+        "Marcus Bell": 420,
+        "Mei Chen": 420,
+        "Tom Kowalczyk": 480
+      },
+      "entered by the supervisor": true,
+      "lines": 4
+    },
+    "parts": {
+      "SKT-10T": {
+        "allocate": 2,
+        "return": 1,
+        "use": 1
+      }
+    },
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "done",
+      "5": "scheduled"
+    },
+    "job status": "scheduled"
+  }
+}

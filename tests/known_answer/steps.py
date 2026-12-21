@@ -65,6 +65,9 @@ USE: dict[str, str] = {
     "11": "real",   # jobs and scheduling, Phase 5 slice 5.2: Acme's lathe move, five work orders
     "11a": "real",  # scheduling, slice 5.2: WO 4, a crew member holds Rigging: no warning
     "11b": "real",  # scheduling, slice 5.2: WO 5, nobody holds Rigging: the warning
+    "12": "real",   # jobs, slice 5.3: work orders 1 to 3 finished by the office
+    "12a": "real",  # jobs and inventory, slice 5.3: WO 4 and WO 5 out at once, WO 4 back done
+    "12b": "real",  # jobs, inventory and money, slice 5.3: WO 5 back done, the job done, labour summed
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -1263,6 +1266,184 @@ def real_lathe_wo5(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.3 (Derek approved 2026-12-20, oversight/SPEC_DRAFT_5_3_field_work.md "Fake
+# shop"): the lathe move's field work, per work order. Steps 12 to 12b continue steps 11 to 11b.
+# The tablet's calls are made the way the offline app makes them (apps/web/src/lib/offline:
+# jobs_check_out_work_order, then one jobs_check_in per work order); the device itself is proved
+# by apps/web/tests/offline-work-orders.spec.ts.
+#   12  The office finishes work orders 1 to 3 (jobs_mark_work_order_done), as jobs says to: the
+#       check-in that finishes the last work order then turns the job done.
+#   12a Priya adds two more riggers to WO 4, a new part (machine skates, received into Shop) and
+#       puts 2 skates on WO 4. Aaron, the supervisor of WO 4 and WO 5, takes both out on two
+#       tablets at once. WO 4 comes back done: time for him and his three riggers, 1 skate used,
+#       the other back on the shelf. The job isn't done yet (WO 5 is out).
+#   12b WO 5 comes back done: time for Aaron and Jordan, one box of anchors used. The job turns
+#       done, its labour is the sum of every time line, and the draft invoice's labour says the same.
+# Nothing in the seed changes: the skate part is added here, like the lathe move itself.
+# ---------------------------------------------------------------------------------------------
+
+AARON = "aaron.little@grandriver.test"
+LATHE_RIGGERS = ["Mei Chen", "Marcus Bell"]  # added to WO 4's crew in 12a (Tom is on it from 11)
+SKATE = {"part_number": "SKT-10T", "name": "Machine skate, 10 t", "category": "rigging", "unit": "each",
+         "cost_cents": 18500, "price_cents": 29500, "barcode": None, "reorder_level": 0}
+SKATES_IN = 2   # received into Shop, then put on WO 4
+SKATES_USED = 1
+ANCHORS = ("FST-ANCH-12", 1)  # a seed part (Wedge anchor 1/2 in, box of 25): used on WO 5
+# Minutes per person, per work order: 1800 on WO 4, 480 on WO 5, 2280 (38 h) in all.
+LATHE_TIME = {
+    4: {"Aaron Little": 480, "Tom Kowalczyk": 480, "Mei Chen": 420, "Marcus Bell": 420},
+    5: {"Aaron Little": 240, "Jordan Price": 240},
+}
+
+
+def lathe_job(ctx: Context) -> str:
+    job_id = ctx.data.get("lathe_job")
+    if not job_id:
+        raise StepFailed("step 11 made no lathe move job")
+    return job_id
+
+
+def lathe_wo_id(ctx: Context, number: int) -> str:
+    return one(office(ctx).get(f"work_order_v1?select=id&job_id=eq.{lathe_job(ctx)}&number=eq.{number}"),
+               f"work order {number}")["id"]
+
+
+def lathe_statuses(ctx: Context) -> dict:
+    rows = office(ctx).get(f"work_order_v1?select=number,status&job_id=eq.{lathe_job(ctx)}&order=number")
+    return {str(r["number"]): r["status"] for r in rows}
+
+
+def names_by_id(ctx: Context) -> dict[str, str]:
+    return {r["id"]: r["full_name"] for r in office(ctx).get("users?select=id,full_name")}
+
+
+def real_lathe_finish_1_to_3(ctx: Context) -> dict:
+    priya = office(ctx)
+    for n in (1, 2, 3):
+        must(*priya.rpc("jobs_mark_work_order_done", {"work_order_id": lathe_wo_id(ctx, n)}),
+             f"marking work order {n} done")
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{lathe_job(ctx)}"), "the lathe job")
+    return {"work orders": lathe_statuses(ctx), "job status": job["status"]}
+
+
+def lathe_check_in(ctx: Context, number: int, parts_used: list[dict]) -> dict:
+    """Aaron's tablet sends work order `number` back: one time line per person (user_id = the person),
+    parts used, done today; sent twice, as a tablet that lost its signal does. Applied exactly once."""
+    packet = ctx.data.get(f"lathe_packet_{number}")
+    if not packet:
+        raise StepFailed(f"work order {number} wasn't taken out")
+    ids = {v: k for k, v in names_by_id(ctx).items()}
+    body = {
+        "id": str(uuid.uuid4()), "client_id": packet["client_id"], "user_id": packet["user_id"],
+        "checkout_id": packet["checkout_id"], "done_on": shop_today().isoformat(),
+        "time_entries": [{"id": str(uuid.uuid4()), "minutes": m, "user_id": ids[name]}
+                         for name, m in LATHE_TIME[number].items()],
+        "notes": [], "photos": [], "parts_used": parts_used,
+    }
+    aaron = sign_in(ctx, AARON, ctx.password)
+    answers = [must(*aaron.rpc("jobs_check_in", {"checkin": body}), f"checking in work order {number}")
+               for _ in range(2)]
+    if answers[0] != answers[1]:
+        raise StepFailed(f"the two sends of work order {number} got different answers: {answers}")
+    answer = answers[0] if isinstance(answers[0], dict) else {}
+    wo = lathe_wo_id(ctx, number)
+    names = names_by_id(ctx)
+    lines = office(ctx).get(f"jobs_field_work_v1?select=user_id,minutes,entered_by,needs_review"
+                            f"&kind=eq.time&work_order_id=eq.{wo}")
+    time: dict[str, int] = {}
+    for t in lines:
+        time[names.get(t["user_id"], "someone else")] = time.get(names.get(t["user_id"], "someone else"), 0) + t["minutes"]
+    return {"outcome": answer.get("outcome"), "problems": answer.get("problems") or [],
+            "time": dict(sorted(time.items())),
+            "entered by the supervisor": all(t["entered_by"] == packet["user_id"] for t in lines),
+            "lines": len(lines)}
+
+
+def wo_parts(ctx: Context, number: int) -> dict[str, dict[str, int | float]]:
+    """Each part's allocate, use and return totals on one work order (inventory_job_parts_v1)."""
+    wo = lathe_wo_id(ctx, number)
+    out: dict[str, dict[str, Decimal]] = {}
+    for r in office(ctx).get(f"inventory_job_parts_v1?select=kind,part_number,qty&work_order_id=eq.{wo}"):
+        part = out.setdefault(r["part_number"], {})
+        part[r["kind"]] = part.get(r["kind"], Decimal(0)) + Decimal(str(r["qty"]))
+    return {p: {k: whole(q) for k, q in sorted(kinds.items())} for p, kinds in sorted(out.items())}
+
+
+def real_lathe_wo4_field(ctx: Context) -> dict:
+    priya = office(ctx)
+    wo4, wo5 = lathe_wo_id(ctx, 4), lathe_wo_id(ctx, 5)
+    for name in LATHE_RIGGERS:
+        must(*priya.rpc("scheduling_add_crew", {"work_order_id": wo4, "user_id": person_id(priya, name)}),
+             f"adding {name} to work order 4")
+
+    # The skates: a new part (as the Part form saves it), 2 received into Shop, both put on WO 4.
+    item = must(*priya.insert("inventory_items?select=id", SKATE), "adding the skate part")[0]
+    shop = one(priya.get("inventory_item_v1?select=location_id&part_number=eq.SK-220&location_name=eq.Shop"),
+               "Shop")["location_id"]
+    code, answer = priya.insert_only("inventory_moves", {"item_id": item["id"], "kind": "receive",
+                                                         "qty": SKATES_IN, "location_id": shop})
+    if code >= 300:
+        raise StepFailed(f"receiving the skates gave HTTP {code}: {answer}")
+    must(*priya.rpc("inventory_allocate_work_order", {"work_order_id": wo4, "item_id": item["id"],
+                                                      "qty": SKATES_IN, "location_id": shop}),
+         "putting the skates on work order 4")
+
+    # Aaron takes WO 4 and WO 5 out, on two tablets.
+    aaron = sign_in(ctx, AARON, ctx.password)
+    names = names_by_id(ctx)
+    for number, wo in ((4, wo4), (5, wo5)):
+        packet = must(*aaron.rpc("jobs_check_out_work_order",
+                                 {"work_order_id": wo, "device_id": f"known-answer-tablet-wo{number}"}),
+                      f"taking out work order {number}")
+        if not isinstance(packet, dict) or packet.get("work_order_id") != wo:
+            raise StepFailed(f"work order {number}'s packet is for something else: {packet}")
+        ctx.data[f"lathe_packet_{number}"] = packet
+    out_now = priya.get(f"jobs_work_order_checkout_v1?select=number,person_name,device_id&job_id=eq.{lathe_job(ctx)}"
+                        f"&order=number")
+    p4 = ctx.data["lathe_packet_4"]
+    skate_line = next((a for a in (p4.get("parts") or {}).get("allocated", []) if a["item_id"] == item["id"]), None)
+
+    done = lathe_check_in(ctx, 4, [{"id": str(uuid.uuid4()), "item_id": item["id"], "qty": SKATES_USED}])
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{lathe_job(ctx)}"), "the lathe job")
+    return {
+        "out at once": [{"work order": r["number"], "tablet of": r["person_name"], "device": r["device_id"]}
+                        for r in out_now],
+        "packet": {"work order": p4.get("work_order_number"), "title": p4.get("work_order_title"),
+                   "supervisor": names.get(p4.get("user_id", ""), "someone else"),
+                   "crew": sorted(c["name"] for c in p4.get("crew") or []),
+                   "time per person": p4.get("time_per_person"), "warnings": len(p4.get("warnings") or []),
+                   "skates": whole(skate_line["qty"]) if skate_line else 0},
+        "check-in": done,
+        "parts": wo_parts(ctx, 4),
+        "work orders": lathe_statuses(ctx),
+        "job status": job["status"],
+    }
+
+
+def real_lathe_wo5_field(ctx: Context) -> dict:
+    priya = office(ctx)
+    part, qty = ANCHORS
+    anchor = one(priya.get(f"inventory_item_v1?select=id&part_number=eq.{part}&location_name=eq.Shop"), part)
+    done = lathe_check_in(ctx, 5, [{"id": str(uuid.uuid4()), "item_id": anchor["id"], "qty": qty}])
+    job_id = lathe_job(ctx)
+    job = one(priya.get(f"jobs_job_v1?select=status,labour_minutes&id=eq.{job_id}"), "the lathe job")
+    entered = sum(t["minutes"] for t in priya.get(f"jobs_field_work_v1?select=minutes&kind=eq.time&job_id=eq.{job_id}"
+                                                   f"&needs_review=is.false"))
+    invoice_id = must(*priya.rpc("money_draft_from_job", {"job_id": job_id}), "the draft invoice")
+    labour = sum(Decimal(str(r["qty"])) for r in priya.get(f"money_invoice_lines?select=qty&kind=eq.labour"
+                                                          f"&invoice_id=eq.{invoice_id}"))
+    return {
+        "check-in": done,
+        "parts": wo_parts(ctx, 5),
+        "work orders": lathe_statuses(ctx),
+        "job status": job["status"],
+        "labour_h": hours(job["labour_minutes"] or 0),
+        "labour is the sum of every time line": job["labour_minutes"] == entered,
+        "invoice labour_h": str(labour.normalize()),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -1301,6 +1482,9 @@ STEPS: list[Step] = [
     Step("11", "Lathe move: five work orders", stub_unused, real_lathe_move),
     Step("11a", "Lathe move: WO 4, Tom holds Rigging", stub_unused, real_lathe_wo4),
     Step("11b", "Lathe move: WO 5, nobody holds Rigging", stub_unused, real_lathe_wo5, blocking=True),
+    Step("12", "Lathe move: work orders 1 to 3 finished", stub_unused, real_lathe_finish_1_to_3),
+    Step("12a", "Lathe move: WO 4 and WO 5 out at once, WO 4 back done", stub_unused, real_lathe_wo4_field),
+    Step("12b", "Lathe move: WO 5 back done, the job is done", stub_unused, real_lathe_wo5_field),
 ]
 
 
