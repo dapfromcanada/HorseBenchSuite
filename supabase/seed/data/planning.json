@@ -1,5 +1,5 @@
 {
-  "about": "Planning rows (slice 5.4, Derek 2026-12-21), owned by jobs: per business, one open job gets a work order 2 that waits for work order 1, one approved permit tied to work order 2, and one instructions document on work order 2. They are there so foundation's isolation test has rows in both shops (jobs' note 2026-12-21). The jobs are open and unassigned, work order 2 has no day and no people, and the permit is approved and valid a year either side, so no warning shows anywhere and no screen or count changes. Days are offsets from the shop's date. Document ids are fixed: the file is <client_id>/<job_id>/<id>.pdf in bucket job-documents, put there by tools/seed_photo_files.py.",
+  "about": "Planning rows (slice 5.4, Derek 2026-12-21), owned by jobs: per business, one open job gets a work order 2 that waits for work order 1, one approved permit tied to work order 2, one instructions document on work order 2, and (part 2) an outside work order 3 with its vendor, a quote good until day 60 and the vendor's cost. They are there so foundation's isolation test has rows in both shops (jobs' note 2026-12-21). The jobs are open and unassigned, work order 2 has no day and no people, and the permit is approved and valid a year either side, so no warning shows anywhere and no screen or count changes. Days are offsets from the shop's date. Document ids are fixed: the file is <client_id>/<job_id>/<id>.pdf in bucket job-documents, put there by tools/seed_photo_files.py.",
   "version": 1,
   "rows": [
     {
@@ -9,7 +9,8 @@
       "permit": {"kind": "Building permit", "issued_by": "City of Guelph", "number": "BP-2026-0412",
                  "cost_cents": 18500, "status": "approved", "valid_from_day": -30, "valid_to_day": 335},
       "document": {"id": "d1000000-5400-4000-8000-000000000001", "kind": "instructions",
-                   "file_name": "Footing instructions.pdf"}
+                   "file_name": "Footing instructions.pdf"},
+      "outside": {"title": "Pour the footing", "vendor": "Bayview Concrete", "good_until_day": 60, "cost_cents": 240000}
     },
     {
       "client_id": "d2000000-0000-4000-8000-000000000000",
@@ -18,7 +19,8 @@
       "permit": {"kind": "Electrical permit", "issued_by": "ESA", "number": "OS-1",
                  "cost_cents": null, "status": "approved", "valid_from_day": -30, "valid_to_day": 335},
       "document": {"id": "d2000000-5400-4000-8000-000000000001", "kind": "instructions",
-                   "file_name": "Visit notes.pdf"}
+                   "file_name": "Visit notes.pdf"},
+      "outside": {"title": "Crane lift", "vendor": "Harbour Rentals", "good_until_day": 60, "cost_cents": 85000}
     }
   ]
 }

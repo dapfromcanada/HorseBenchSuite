@@ -124,6 +124,20 @@ class MakeSeedDataSqlTests(unittest.TestCase):
                 self.assertRegex(p["document"]["file_name"], r"\.pdf$")
         self.assertGreater(sql.rindex("work_order_documents"), sql.rindex("seed_suggestions"))
 
+    def test_outside_work_order_names_its_shops_vendor(self) -> None:
+        # Slice 5.4 part 2 (jobs' note 2026-12-21): per shop, an outside work order 3 whose vendor is
+        # in vendors.json for that shop, a quote good in the future and a cost of 0 or more.
+        plan = sections(gen.render())["planning"]
+        assert isinstance(plan, list)
+        vendors = {(v["client_id"], v["name"]) for v in gen.vendors()}
+        for p in plan:
+            with self.subTest(shop=p["client_id"][:2]):
+                o = p["outside"]
+                self.assertIn((p["client_id"], o["vendor"]), vendors)
+                self.assertGreater(o["good_until_day"], 0)
+                self.assertGreaterEqual(o["cost_cents"], 0)
+                self.assertTrue(o["title"])
+
     def test_field_work_matches_the_jobs(self) -> None:
         # Slice (i): jobs' five field-work tables, both shops (isolation needs rows in each).
         # Applied check-ins on done jobs, recalls on scheduled ones. Slice (j): "out" rows are on a

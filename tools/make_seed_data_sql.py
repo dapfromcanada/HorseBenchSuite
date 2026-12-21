@@ -74,6 +74,8 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   work order 2 waiting for work order 1, an approved permit tied to it and one document on it
   (work_orders, work_order_waits_for, job_permits, job_permit_work_orders,
   work_order_documents). The document's file is put in storage by tools/seed_photo_files.py.
+  Part 2 (jobs' note 2026-12-21): an outside work order 3 on the same job with its vendor, a quote
+  good until day 60 and its cost (work_order_vendor_costs).
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -787,6 +789,7 @@ declare
   tz  text;
   wo1 uuid;
   wo2 uuid;
+  wo3 uuid;
   pid uuid;
 begin
   for r in select jsonb_array_elements(src) loop
@@ -821,6 +824,22 @@ begin
     values ((r -> 'document' ->> 'id')::uuid, job.client_id, job.id, wo2, r -> 'document' ->> 'kind',
             r -> 'document' ->> 'file_name',
             format('%s/%s/%s.pdf', job.client_id, job.id, r -> 'document' ->> 'id'), who);
+
+    -- Part 2 (jobs' note 2026-12-21): an outside work order 3 with its vendor and quote good-until
+    -- day, then the vendor's cost (the work order must be outside before its cost row).
+    wo3 := null;
+    insert into public.work_orders (client_id, job_id, number, title, kind, vendor_id, vendor_quote_good_until,
+                                    created_by)
+    select job.client_id, job.id, 3, r -> 'outside' ->> 'title', 'outside', v.id,
+           (now() at time zone tz)::date + (r -> 'outside' ->> 'good_until_day')::int, who
+    from public.vendors v
+    where v.client_id = job.client_id and v.name = r -> 'outside' ->> 'vendor'
+    returning id into wo3;
+    if wo3 is null then
+      raise exception 'seed: vendor % not found for job %', r -> 'outside' ->> 'vendor', job.number;
+    end if;
+    insert into public.work_order_vendor_costs (work_order_id, client_id, cost_cents, updated_by)
+    values (wo3, job.client_id, (r -> 'outside' ->> 'cost_cents')::int, who);
   end loop;
 end
 $load$;

@@ -917,7 +917,8 @@ def check_permissions(c: Checks) -> None:
 # 2026-12-21): per shop, on planning.json's open job, a work order 2 waiting for work order 1, one
 # permit tied to work order 2 and one document on it, its file path <client_id>/<job_id>/<id>.pdf.
 VENDORS = {GR: 3, OS: 1}
-PLANNING_TABLES = ("work_order_waits_for", "job_permits", "job_permit_work_orders", "work_order_documents")
+PLANNING_TABLES = ("work_order_waits_for", "job_permits", "job_permit_work_orders", "work_order_documents",
+                   "work_order_vendor_costs")
 
 
 def check_vendors_and_planning(c: Checks) -> None:
@@ -939,7 +940,14 @@ def check_vendors_and_planning(c: Checks) -> None:
         "select 'doc', d.client_id::text, j.number::text, coalesce(wo.number::text, ''), d.id::text, d.kind,"
         " d.file_name, (d.storage_path = format('%s/%s/%s.pdf', d.client_id, d.job_id, d.id))::text"
         " from public.work_order_documents d join public.jobs j on j.id = d.job_id"
-        " left join public.work_orders wo on wo.id = d.work_order_id;\n")
+        " left join public.work_orders wo on wo.id = d.work_order_id;\n"
+        "select 'outside', w.client_id::text, j.number::text, w.number::text, w.title, w.kind, v.name,"
+        f" (w.vendor_quote_good_until - {SHOP_TODAY})::text, vc.cost_cents::text, w.status"
+        " from public.work_orders w join public.jobs j on j.id = w.job_id"
+        " join public.clients cl on cl.id = w.client_id"
+        " left join public.vendors v on v.id = w.vendor_id and v.client_id = w.client_id"
+        " left join public.work_order_vendor_costs vc on vc.work_order_id = w.id"
+        " where w.kind <> 'ours' or w.vendor_id is not null or vc.work_order_id is not null;\n")
     want_v = {(v["client_id"], v["name"], v["kind"], v["account_number"] or "", v["payment_terms"] or "", "true")
               for v in make_seed_data_sql.vendors()}
     got_v = [tuple(r[1:]) for r in rows if r[0] == "vendor"]
@@ -953,8 +961,14 @@ def check_vendors_and_planning(c: Checks) -> None:
     for p in plan:
         cid, job = p["client_id"], str(p["job_number"])
         got = tuple(have.get((t, cid), 0) for t in PLANNING_TABLES)
-        c.that(got == (1, 1, 1, 1), f"database: {cid} should have 1 waits-for, permit, permit link and "
-               f"document, has {got}")
+        c.that(got == (1, 1, 1, 1, 1), f"database: {cid} should have 1 waits-for, permit, permit link, "
+               f"document and vendor cost, has {got}")
+        o = p["outside"]
+        c.that([tuple(r[1:]) for r in rows if r[0] == "outside" and r[1] == cid] ==
+               [(cid, job, "3", o["title"], "outside", o["vendor"], str(o["good_until_day"]),
+                 str(o["cost_cents"]), "open")],
+               f"database: {cid}'s job {job} work order 3 should be the only outside work order, "
+               f"{o['vendor']}, good until day {o['good_until_day']}, cost {o['cost_cents']}")
         c.that([tuple(r[1:]) for r in rows if r[0] == "wait" and r[1] == cid] == [(cid, job, "2", "1", "open")],
                f"database: {cid}'s job {job} work order 2 should wait for work order 1 (job open)")
         c.that([tuple(r[1:]) for r in rows if r[0] == "permit" and r[1] == cid] ==
