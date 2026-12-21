@@ -797,6 +797,17 @@ for (const scheme of SCHEMES) {
       const parts = page.getByTestId("job-parts");
       await expect(parts).toContainText("FST-ANCH-12");
       await expect(parts.getByRole("button")).toHaveCount(0); // out: frozen
+      // Wait for the part's own row (desktop) or card (tablet, phone), then put the page at the same
+      // place every run. The click above scrolls the page by an amount that depends on timing (overseer
+      // run 52, phone: the shot sat higher, the card below the fold). Only the phone's page scrolls
+      // here; the approved phone image sits 50px above the bottom (measured: 0 pixels differ).
+      await expect(parts.getByTestId(/^job-parts-(row|card)$/).first()).toContainText("FST-ANCH-12");
+      const fromBottom = test.info().project.name === "screens-phone" ? 50 : 0;
+      await page.evaluate((up) => {
+        for (const el of [document.scrollingElement, ...Array.from(document.querySelectorAll("main"))]) {
+          if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight - el.clientHeight - up;
+        }
+      }, fromBottom);
       await expect(page).toHaveScreenshot(`job-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
     });
 
