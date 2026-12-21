@@ -123,9 +123,9 @@ select throws_ok($$select notes from public.vendors$$, '42501', null, 'or notes'
 select is((select count(*) from public.customers_vendor_private()), 0::bigint,
           'customers_vendor_private() gives a tech without `vendors` nothing');
 select throws_ok($$update public.vendors set name = 'Marcus Concrete' where name = 'Test Concrete Co.'$$, '42501',
-                 'Only an admin or office staff can change vendors.', 'a tech can''t change a vendor');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', 'a tech can''t change a vendor');
 select throws_ok($$insert into public.vendors (name) values ('Marcus Vendor')$$, '42501',
-                 'Only an admin or office staff can change vendors.', 'or add one');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', 'or add one');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya, office
@@ -226,7 +226,7 @@ select pg_temp.as_admin($$select public.foundation_set_person_permission('d10000
 select pg_temp.as_admin($$select public.foundation_set_person_permission('d1000000-0000-4000-8000-000000000003', 'customers', true)$$);
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.vendors (name) values ('Marcus Other Vendor')$$, '42501',
-                 'Only an admin or office staff can change vendors.', '`customers` switched on doesn''t let a tech change vendors');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', '`customers` switched on doesn''t let a tech change vendors');
 select pg_temp.sign_out();
 
 -- A person, not an agent.

@@ -45,9 +45,8 @@ test("every vendor message is the database's, word for word, and shown as is", (
 });
 
 test("who can't change vendors is told the database's words", () => {
-  assert.equal(vendorCantChangeWords("office"), "You can't change vendors. Ask an admin to turn it on for you.");
-  assert.equal(vendorCantChangeWords("tech"), "Only an admin or office staff can change vendors. Ask your admin.");
-  assert.equal(vendorCantChangeWords(null), "Only an admin or office staff can change vendors. Ask your admin.");
+  assert.equal(vendorCantChangeWords(), "You can't change vendors. Ask an admin to turn it on for you.");
+  assert.ok(!migration.includes("Only an admin or office staff can change vendors."), "one sentence for everyone (overseer 2026-12-21)");
 });
 
 test("the form checks name, kind, phone, email, province and postal code", () => {
