@@ -161,3 +161,5 @@ with a new line that says what changed.
 - 2026-12-21: Scheduling version lines to 0.7.0 for slice 5.4 (six test lines), approved by the overseer under Derek's standing rule.
 
 - 2026-12-21: Slice 5.4, overseer: jobs keeps the vendor cost in its own table `work_order_vendor_costs` instead of a `work_orders.vendor_cost_cents` column, so the database itself hides it from people without `see_cost` (the spec's rule, enforced harder). Same behaviour on screen. Words approved: "Only outside work orders have a vendor." and "You can't see costs. Ask an admin to turn it on for you."
+
+- 2026-12-21: Slice 5.4, overseer: jobs_work_orders.sql's three 5.2 data-move checks (exactly one work order, it is work order 1, titled after its job type) skip the two seeded planning jobs (Grand River 1347, Other Shop 1005), which the approved 5.4 seed gives a second work order so the isolation test has rows. "Every job has a work order 1" still runs on all jobs. No product behaviour changes. Jobs' words approved: "Who does this work. Vendors are kept in Settings, Vendors." and "None yet".
