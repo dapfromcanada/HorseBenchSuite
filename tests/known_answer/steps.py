@@ -68,6 +68,10 @@ USE: dict[str, str] = {
     "12": "real",   # jobs, slice 5.3: work orders 1 to 3 finished by the office
     "12a": "real",  # jobs and inventory, slice 5.3: WO 4 and WO 5 out at once, WO 4 back done
     "12b": "real",  # jobs, inventory and money, slice 5.3: WO 5 back done, the job done, labour summed
+    "13": "real",   # customers, jobs and scheduling, slice 5.4: the grinder move planned, refusals, warnings
+    "13a": "real",  # jobs, slice 5.4: WO 4 out before what it waits for is done: warned
+    "13b": "real",  # jobs, slice 5.4: the permit approved, WO 1 to 3 done: no warnings left
+    "13c": "real",  # jobs and money, slice 5.4: the job done, labour unchanged by the vendor cost
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -746,8 +750,13 @@ def field_work(ctx: Context) -> list[dict]:
                            f"&job_id=eq.{ctx.data['job_id']}")
 
 
+def plain(d: Decimal) -> str:
+    """A number as people write it: 3.5, 38, 10 (normalize() alone writes 10 as 1E+1)."""
+    return format(d.normalize(), "f")
+
+
 def hours(minutes: int) -> str:
-    return str((Decimal(minutes) / 60).normalize())
+    return plain(Decimal(minutes) / 60)
 
 
 def real_check_out(ctx: Context) -> dict:
@@ -1444,6 +1453,257 @@ def real_lathe_wo5_field(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.4 (Derek approved 2026-12-21, oversight/SPEC_DRAFT_5_4_planning.md "Fake shop"):
+# outside and client work, vendors, a permit, waits-for and warnings, on a new Acme job, "Move the
+# grinder to Bay 5", so steps 11 to 12b keep their answers. Built in the run itself through the
+# app's own calls (jobs_save_work_order_plan as the Work order form saves, jobs_save_permit as the
+# Permits tab does); the seed's vendors are picked by name. Nothing in the seed changes.
+#   13  Priya plans the five work orders of the worked example and the building permit (needed).
+#       Refused, as they must be: a person on the job's schedule while WO 1 is outside (scheduling,
+#       by design), crew on the client's WO 3, WO 1 waiting for itself, and a waits-for loop.
+#       Warned, not refused: WO 1's permit isn't approved. The vendor cost: Priya sees it, Tom doesn't.
+#   13a Aaron takes WO 4 out while WO 2 and WO 3 aren't done: allowed, and the packet warns. WO 1
+#       (outside) can't be taken out at all.
+#   13b The permit approved, WO 1 to 3 marked done by the office: every warning is gone by itself.
+#   13c WO 4 back done, WO 5 out and back done: the job is done, and its invoice's labour is the
+#       time lines' alone (the vendor cost isn't billed in 5.4).
+# ---------------------------------------------------------------------------------------------
+
+GRINDER_DAY = LATHE_DAY + 7  # today + 21: after the lathe move, more than a week out
+GRINDER = {"equipment": "Surface grinder SG-2", "description": "Move the grinder to Bay 5"}
+GRINDER_QUOTE_DAYS = 14  # WO 1's quote is good until 14 days after its day: in the future, no warning
+GRINDER_COST = 480000    # $4,800
+# (title, kind, vendor, waits for, supervisor, crew)
+GRINDER_WORK_ORDERS = [
+    ("Cut, dig out, pour slab", "outside", "Bayview Concrete", [], None, []),
+    ("Inspect slab", "outside", "Northline Engineering", [1], None, []),
+    ("Disconnect power", "client", None, [], None, []),
+    ("Rig and move", "ours", None, [2, 3], "Aaron Little", ["Tom Kowalczyk"]),
+    ("Set, level, anchor", "ours", None, [4], "Aaron Little", []),
+]
+GRINDER_PERMIT = {"kind": "Building permit", "issued_by": "City of Cambridge", "number": "BP-2027-0031",
+                  "cost_cents": 32000}
+# Minutes per person when WO 4 and WO 5 come back: 480 + 120 = 600 (10 h) in all.
+GRINDER_TIME = {4: {"Aaron Little": 240, "Tom Kowalczyk": 240}, 5: {"Aaron Little": 120}}
+
+
+def refused(code: int, body: object, what: str) -> str:
+    """The database's sentence for something that must be refused; a step failure if it went through."""
+    if code < 300:
+        raise StepFailed(f"{what} went through; it must be refused")
+    return str(body.get("message", body)) if isinstance(body, dict) else str(body)
+
+
+def grinder_job(ctx: Context) -> str:
+    job_id = ctx.data.get("grinder_job")
+    if not job_id:
+        raise StepFailed("step 13 made no grinder move job")
+    return job_id
+
+
+def grinder_wo_id(ctx: Context, number: int) -> str:
+    return one(office(ctx).get(f"work_order_v1?select=id&job_id=eq.{grinder_job(ctx)}&number=eq.{number}"),
+               f"grinder work order {number}")["id"]
+
+
+def grinder_warnings(ctx: Context) -> dict[str, list[str]]:
+    """jobs_work_order_warnings_v1 for every work order of the grinder job, in its order ([] = none)."""
+    out: dict[str, list[str]] = {}
+    for n in range(1, len(GRINDER_WORK_ORDERS) + 1):
+        out[str(n)] = []
+    for r in office(ctx).get(f"jobs_work_order_warnings_v1?select=number,message,position"
+                             f"&job_id=eq.{grinder_job(ctx)}&order=number,position"):
+        out[str(r["number"])].append(r["message"])
+    return out
+
+
+def grinder_statuses(ctx: Context) -> dict:
+    rows = office(ctx).get(f"work_order_v1?select=number,status&job_id=eq.{grinder_job(ctx)}&order=number")
+    return {str(r["number"]): r["status"] for r in rows}
+
+
+def real_grinder_move(ctx: Context) -> dict:
+    today = shop_today()
+    work_on = today + timedelta(days=GRINDER_DAY)
+    priya = office(ctx)
+
+    # The lathe move's customer, site and job type (step 11); a new machine and job.
+    cust = one(priya.get(f"customers?select=id&name={eq(LATHE['customer'])}"), "Acme")
+    site = one(priya.get(f"customer_sites?select=id&customer_id=eq.{cust['id']}"), "Acme's site")
+    equip = must(*priya.insert("customer_equipment?select=id", {"site_id": site["id"], "name": GRINDER["equipment"]}),
+                 "adding the grinder")[0]
+    jtype = one(priya.get(f"job_types?select=id&name={eq(LATHE['job_type'])}"), "the job type")
+    job_id = must(*priya.insert("jobs?select=id", {
+        "customer_id": cust["id"], "site_id": site["id"], "equipment_id": equip["id"],
+        "job_type_id": jtype["id"], "description": GRINDER["description"]}), "adding the job")[0]["id"]
+    ctx.data["grinder_job"] = job_id
+
+    vendors = {r["name"]: r["id"] for r in priya.get("customers_vendor_v1?select=id,name")}
+    first = one(priya.get(f"work_order_v1?select=id&job_id=eq.{job_id}&number=eq.1"), "work order 1")
+    ids: list[str] = []
+    for n, (title, kind, vendor, waits, _sup, _crew) in enumerate(GRINDER_WORK_ORDERS, start=1):
+        if vendor and vendor not in vendors:
+            raise StepFailed(f"the seed has no vendor {vendor}")
+        wo_id = must(*priya.rpc("jobs_save_work_order_plan", {
+            "work_order_id": first["id"] if n == 1 else None, "job_id": job_id, "title": title,
+            "work_on": work_on.isoformat(), "start_time": "08:00", "expected_minutes": 240, "notes": None,
+            "kind_ids": [], "kind": kind, "waits_for_ids": [ids[w - 1] for w in waits],
+            "vendor_id": vendors[vendor] if vendor else None,
+            "vendor_cost_cents": GRINDER_COST if n == 1 else None,
+            "vendor_quote_good_until": (work_on + timedelta(days=GRINDER_QUOTE_DAYS)).isoformat() if n == 1 else None,
+        }), f"saving work order {n}")
+        ids.append(str(wo_id))
+    for n, (_t, _k, _v, _w, sup, crew) in enumerate(GRINDER_WORK_ORDERS, start=1):
+        if sup:
+            must(*priya.rpc("scheduling_set_supervisor", {"work_order_id": ids[n - 1], "user_id": person_id(priya, sup)}),
+                 f"work order {n}'s supervisor")
+        for name in crew:
+            must(*priya.rpc("scheduling_add_crew", {"work_order_id": ids[n - 1], "user_id": person_id(priya, name)}),
+                 f"work order {n}'s crew")
+    permit = must(*priya.rpc("jobs_save_permit", {
+        "permit_id": None, "job_id": job_id, **GRINDER_PERMIT, "status": "needed", "valid_from": None,
+        "valid_to": None, "notes": None, "work_order_ids": [ids[0]]}), "adding the building permit")
+    ctx.data["grinder_permit"] = str(permit)
+
+    # What must be refused, with the database's own sentence.
+    marcus = person_id(priya, "Marcus Bell")
+    refusals = {
+        "a person on the job while WO 1 is outside": refused(*priya.rpc("scheduling_assign", {
+            "job_id": job_id, "user_id": marcus, "work_on": work_on.isoformat(), "start_time": None,
+            "expected_minutes": None}), "scheduling the job to a person"),
+        "crew on the client's WO 3": refused(*priya.rpc("scheduling_add_crew", {
+            "work_order_id": ids[2], "user_id": marcus}), "crew on work order 3"),
+        "WO 1 waits for itself": refused(*priya.rpc("jobs_set_waits_for", {
+            "work_order_id": ids[0], "waits_for_ids": [ids[0]]}), "work order 1 waiting for itself"),
+        "WO 2 waits for WO 4": refused(*priya.rpc("jobs_set_waits_for", {
+            "work_order_id": ids[1], "waits_for_ids": [ids[0], ids[3]]}), "a waits-for loop"),
+    }
+
+    names = {v: k for k, v in vendors.items()}
+    rows = priya.get(f"work_order_v1?select=id,number,title,kind,status,work_on,vendor_id,vendor_quote_good_until"
+                     f"&job_id=eq.{job_id}&order=number")
+    sched = {r["number"]: r for r in priya.get(f"scheduling_work_order_v1?select=number,supervisor_name,crew_names"
+                                                f"&job_id=eq.{job_id}")}
+    waits_rows = priya.get(f"work_order_waits_for?select=work_order_id,waits_for_id&work_order_id=in.({','.join(ids)})")
+    number_of = {r["id"]: r["number"] for r in rows}
+    tom = sign_in(ctx, TOM, ctx.password)
+    cost_for = {
+        "Priya": [r["cost_cents"] for r in priya.get(f"work_order_vendor_costs?select=cost_cents&work_order_id=eq.{ids[0]}")],
+        "Tom": [r["cost_cents"] for r in tom.get(f"work_order_vendor_costs?select=cost_cents&work_order_id=eq.{ids[0]}")],
+    }
+    p = one(priya.get(f"job_permits?select=kind,status&id=eq.{permit}"), "the permit")
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{job_id}"), "the grinder job")
+    return {
+        "job status": job["status"],
+        "work orders": [
+            {"number": r["number"], "title": r["title"], "kind": r["kind"], "status": r["status"],
+             "day": day((date.fromisoformat(r["work_on"]) - today).days) if r["work_on"] else None,
+             "vendor": names.get(r["vendor_id"]) if r["vendor_id"] else ("Client" if r["kind"] == "client" else None),
+             "quote good until": (day((date.fromisoformat(r["vendor_quote_good_until"]) - today).days)
+                                  if r["vendor_quote_good_until"] else None),
+             "supervisor": sched.get(r["number"], {}).get("supervisor_name"),
+             "crew": sched.get(r["number"], {}).get("crew_names"),
+             "waits for": sorted(number_of[w["waits_for_id"]] for w in waits_rows if w["work_order_id"] == r["id"])}
+            for r in rows],
+        "permit": {"kind": p["kind"], "status": p["status"]},
+        "vendor cost seen by": cost_for,
+        "refused": refusals,
+        "warnings": grinder_warnings(ctx),
+    }
+
+
+def real_grinder_wo4_early(ctx: Context) -> dict:
+    aaron = sign_in(ctx, AARON, ctx.password)
+    wo4 = grinder_wo_id(ctx, 4)
+    packet = must(*aaron.rpc("jobs_check_out_work_order", {"work_order_id": wo4, "device_id": "known-answer-tablet-grinder-wo4"}),
+                  "taking out work order 4")
+    if not isinstance(packet, dict) or packet.get("work_order_id") != wo4:
+        raise StepFailed(f"work order 4's packet is for something else: {packet}")
+    ctx.data["grinder_packet_4"] = packet
+    wo1_out = refused(*aaron.rpc("jobs_check_out_work_order", {"work_order_id": grinder_wo_id(ctx, 1),
+                                                               "device_id": "known-answer-tablet-grinder-wo1"}),
+                      "taking out the outside work order 1")
+    return {
+        "packet": {"work order": packet.get("work_order_number"), "title": packet.get("work_order_title"),
+                   "warnings": packet.get("warnings") or [], "documents": len(packet.get("documents") or [])},
+        "work orders": grinder_statuses(ctx),
+        "taking out WO 1": wo1_out,
+        "warnings": grinder_warnings(ctx),
+    }
+
+
+def real_grinder_clear(ctx: Context) -> dict:
+    today = shop_today()
+    priya = office(ctx)
+    permit = ctx.data.get("grinder_permit")
+    if not permit:
+        raise StepFailed("step 13 made no permit")
+    must(*priya.rpc("jobs_save_permit", {
+        "permit_id": permit, "job_id": grinder_job(ctx), **GRINDER_PERMIT, "status": "approved",
+        "valid_from": today.isoformat(), "valid_to": (today + timedelta(days=GRINDER_DAY + 30)).isoformat(),
+        "notes": None, "work_order_ids": [grinder_wo_id(ctx, 1)]}), "approving the permit")
+    for n in (1, 2, 3):
+        must(*priya.rpc("jobs_mark_work_order_done", {"work_order_id": grinder_wo_id(ctx, n)}),
+             f"marking work order {n} done")
+    p = one(priya.get(f"job_permits?select=status&id=eq.{permit}"), "the permit")
+    job = one(priya.get(f"jobs_job_v1?select=status&id=eq.{grinder_job(ctx)}"), "the grinder job")
+    return {"permit": p["status"], "work orders": grinder_statuses(ctx), "job status": job["status"],
+            "warnings": grinder_warnings(ctx)}
+
+
+def grinder_check_in(ctx: Context, number: int) -> dict:
+    """Aaron's tablet sends work order `number` back done today, one time line per person, sent twice."""
+    packet = ctx.data.get(f"grinder_packet_{number}")
+    if not packet:
+        raise StepFailed(f"grinder work order {number} wasn't taken out")
+    ids = {v: k for k, v in names_by_id(ctx).items()}
+    body = {
+        "id": str(uuid.uuid4()), "client_id": packet["client_id"], "user_id": packet["user_id"],
+        "checkout_id": packet["checkout_id"], "done_on": shop_today().isoformat(),
+        "time_entries": [{"id": str(uuid.uuid4()), "minutes": m, "user_id": ids[name]}
+                         for name, m in GRINDER_TIME[number].items()],
+        "notes": [], "photos": [], "parts_used": [],
+    }
+    aaron = sign_in(ctx, AARON, ctx.password)
+    answers = [must(*aaron.rpc("jobs_check_in", {"checkin": body}), f"checking in grinder work order {number}")
+               for _ in range(2)]
+    if answers[0] != answers[1]:
+        raise StepFailed(f"the two sends of grinder work order {number} got different answers: {answers}")
+    answer = answers[0] if isinstance(answers[0], dict) else {}
+    return {"outcome": answer.get("outcome"), "problems": answer.get("problems") or []}
+
+
+def real_grinder_finish(ctx: Context) -> dict:
+    priya = office(ctx)
+    wo4_back = grinder_check_in(ctx, 4)
+    aaron = sign_in(ctx, AARON, ctx.password)
+    wo5 = grinder_wo_id(ctx, 5)
+    packet = must(*aaron.rpc("jobs_check_out_work_order", {"work_order_id": wo5, "device_id": "known-answer-tablet-grinder-wo5"}),
+                  "taking out work order 5")
+    ctx.data["grinder_packet_5"] = packet
+    wo5_back = grinder_check_in(ctx, 5)
+    job_id = grinder_job(ctx)
+    job = one(priya.get(f"jobs_job_v1?select=status,labour_minutes&id=eq.{job_id}"), "the grinder job")
+    entered = sum(t["minutes"] for t in priya.get(f"jobs_field_work_v1?select=minutes&kind=eq.time&job_id=eq.{job_id}"
+                                                   f"&needs_review=is.false"))
+    invoice_id = must(*priya.rpc("money_draft_from_job", {"job_id": job_id}), "the draft invoice")
+    lines = priya.get(f"money_invoice_lines?select=kind,qty&invoice_id=eq.{invoice_id}")
+    labour = sum(Decimal(str(r["qty"])) for r in lines if r["kind"] == "labour")
+    return {
+        "WO 4 back": wo4_back,
+        "WO 5 packet warnings": (packet.get("warnings") or []) if isinstance(packet, dict) else None,
+        "WO 5 back": wo5_back,
+        "work orders": grinder_statuses(ctx),
+        "job status": job["status"],
+        "labour_h": hours(job["labour_minutes"] or 0),
+        "labour is the sum of every time line": job["labour_minutes"] == entered,
+        "invoice labour_h": plain(labour),
+        "invoice line kinds": sorted({r["kind"] for r in lines}),
+        "warnings": grinder_warnings(ctx),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -1485,6 +1745,12 @@ STEPS: list[Step] = [
     Step("12", "Lathe move: work orders 1 to 3 finished", stub_unused, real_lathe_finish_1_to_3),
     Step("12a", "Lathe move: WO 4 and WO 5 out at once, WO 4 back done", stub_unused, real_lathe_wo4_field),
     Step("12b", "Lathe move: WO 5 back done, the job is done", stub_unused, real_lathe_wo5_field),
+    Step("13", "Grinder move: outside and client work, a permit, waits-for", stub_unused, real_grinder_move,
+         blocking=True),
+    Step("13a", "Grinder move: WO 4 taken out early warns, WO 1 can't go out", stub_unused, real_grinder_wo4_early,
+         blocking=True),
+    Step("13b", "Grinder move: permit approved, WO 1 to 3 done, the warnings gone", stub_unused, real_grinder_clear),
+    Step("13c", "Grinder move: WO 4 and WO 5 back done, the job is done", stub_unused, real_grinder_finish),
 ]
 
 

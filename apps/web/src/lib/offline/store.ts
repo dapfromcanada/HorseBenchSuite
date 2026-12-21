@@ -11,6 +11,8 @@ import { shrinkPhoto } from "./photo";
  *  - Every item made here (check-in, time entry, part used, note, photo) gets an id made here, so sending the
  *    same check-in twice is applied once by jobs_check_in.
  *  - Photos go first, to job-photos at <client_id>/<job_id>/<id>.jpg; then jobs_check_in.
+ *  - A packet's documents (slice 5.4) are fetched from job-documents when it is taken out and kept
+ *    with it, so they open with no signal; they go when the job does.
  *  - Local copies are deleted ONLY when the server has answered, in the same write that saves
  *    the answer. A refusal or a lost connection keeps everything, with the same ids.
  *  - Nothing here decides whether work is allowed: the database does. The store only refuses what
@@ -56,7 +58,18 @@ export type Packet = {
   time_per_person?: boolean;
   /** scheduling's sentences, already "Warning: ..." (they never stop the check-out). */
   warnings?: string[];
+  /**
+   * Slice 5.4: the work order's documents and the whole job's (work_order_id null). The store keeps
+   * each file on the tablet (documentsFor, openDocument). Absent on a packet from before 5.4.
+   */
+  documents?: PacketDocument[];
 };
+
+/** One document in a packet (jobs' mail 2026-12-21): the file is in job-documents at storage_path. */
+export type PacketDocument = { id: string; kind: string; file_name: string; storage_path: string; work_order_id: string | null };
+
+/** A packet's document, and whether its file is on this tablet now (openable with no signal). */
+export type OfflineDocument = PacketDocument & { onTablet: boolean };
 
 /** Someone on the work order besides the supervisor (the packet's crew). */
 export type CrewMember = { user_id: string; name: string; role: string };
@@ -113,6 +126,12 @@ export type Answer = {
 };
 
 type StoredPhoto = { id: string; checkoutId: string; blob: Blob };
+/** A document's file, per check-out: two work orders out on one tablet may carry the same document. */
+type StoredDocument = { key: string; checkoutId: string; documentId: string; blob: Blob };
+
+function documentKey(checkoutId: string, documentId: string): string {
+  return `${checkoutId}/${documentId}`;
+}
 
 export type OfflineSnapshot = {
   online: boolean;
@@ -259,6 +278,7 @@ async function reload(): Promise<void> {
   allJobs = await getAll<OfflineJob>("jobs");
   allAnswers = await getAll<Answer>("answers");
   for (const p of await getAll<StoredPhoto>("photos")) keepUrl(p.id, p.blob);
+  for (const d of await getAll<StoredDocument>("documents")) keepUrl(d.key, d.blob);
   ready = true;
   publish();
 }
@@ -383,7 +403,65 @@ async function keepPacket(fn: string, args: Record<string, string>): Promise<Off
     updatedAt: new Date().toISOString(),
   };
   await saveJob(job);
+  // Its documents' files, while there's signal. One that doesn't come now is tried again at the
+  // next sync, and openDocument fetches it if asked with signal: never a reason to refuse the packet.
+  await fetchDocuments(job).catch(() => undefined);
   return job;
+}
+
+// ------------------------------------------------------------------ documents (slice 5.4)
+
+/** jobs' words (Documents.tsx) for a file that isn't on the tablet, asked for with no signal. */
+export const DOCUMENT_NO_SIGNAL = "This document can't be opened without signal yet. Try again when you have signal.";
+
+/** Fetch and keep every document of this check-out not on the tablet yet. Stops at the first failure. */
+async function fetchDocuments(job: OfflineJob): Promise<void> {
+  for (const d of job.packet.documents ?? []) {
+    if (urls.has(documentKey(job.checkoutId, d.id))) continue;
+    await fetchDocument(job, d);
+  }
+}
+
+async function fetchDocument(job: OfflineJob, d: PacketDocument): Promise<string> {
+  const db = client;
+  if (!db || !isOnline()) throw new OfflineError(DOCUMENT_NO_SIGNAL, "OFFLINE-DOCUMENT");
+  let blob: Blob;
+  try {
+    const { data, error } = await db.storage.from("job-documents").download(d.storage_path);
+    if (error || !data) throw error ?? new Error("no file");
+    blob = data;
+  } catch (e) {
+    const err = asOfflineError(e);
+    throw err.code === "NETWORK" ? new OfflineError(DOCUMENT_NO_SIGNAL, "OFFLINE-DOCUMENT") : err;
+  }
+  const key = documentKey(job.checkoutId, d.id);
+  // The job may have synced and gone while the file came: keep nothing for a job no longer here.
+  if (!allJobs.some((j) => j.checkoutId === job.checkoutId)) return URL.createObjectURL(blob);
+  await write(["documents"], (tx) => tx.objectStore("documents").put({ key, checkoutId: job.checkoutId, documentId: d.id, blob } satisfies StoredDocument));
+  keepUrl(key, blob);
+  publish();
+  return urls.get(key) ?? "";
+}
+
+/** The documents of a job on this tablet ([] if it isn't here), each saying whether its file is kept. */
+export function documentsFor(checkoutId: string): OfflineDocument[] {
+  const job = allJobs.find((j) => j.checkoutId === checkoutId && j.userId === me);
+  return (job?.packet.documents ?? []).map((d) => ({ ...d, onTablet: urls.has(documentKey(checkoutId, d.id)) }));
+}
+
+/**
+ * An address to show the document from. Kept on the tablet: at once, signal or not. Not kept yet:
+ * fetched now with signal (and kept); with no signal, OfflineError with DOCUMENT_NO_SIGNAL.
+ */
+export async function openDocument(checkoutId: string, documentId: string): Promise<string> {
+  const job = mine(checkoutId);
+  const d = (job.packet.documents ?? []).find((x) => x.id === documentId);
+  if (!d) throw new OfflineError("This document isn't on this work order.", "OFFLINE-NO-DOCUMENT");
+  return urls.get(documentKey(checkoutId, documentId)) ?? fetchDocument(job, d);
+}
+
+function documentKeys(job: OfflineJob): string[] {
+  return (job.packet.documents ?? []).map((d) => documentKey(job.checkoutId, d.id));
 }
 
 /**
@@ -506,6 +584,8 @@ async function syncAll(): Promise<void> {
   // Recalls first, so work typed on a job the office took back goes in this same sync (X4).
   await checkRecalls();
   await sendRecalledWork();
+  // Documents that didn't come at check-out (slice 5.4): try again for jobs still being worked.
+  for (const j of allJobs.filter((x) => x.userId === me && !x.finished && !x.recalled)) await fetchDocuments(j).catch(() => undefined);
   const todo = allJobs.filter((j) => j.userId === me && j.finished && (j.state === "waiting" || j.state === "sending"));
   if (todo.length === 0) return;
   syncing = true;
@@ -598,12 +678,13 @@ async function sendOne(job: OfflineJob): Promise<boolean> {
     problems: answer.problems ?? [],
     answeredAt: new Date().toISOString(),
   };
-  await write(["jobs", "photos", "answers"], (tx) => {
+  await write(["jobs", "photos", "answers", "documents"], (tx) => {
     tx.objectStore("answers").put(saved);
     tx.objectStore("jobs").delete(job.checkoutId);
     deleteByIndex(tx, "photos", "byCheckout", job.checkoutId);
+    deleteByIndex(tx, "documents", "byCheckout", job.checkoutId);
   });
-  dropUrls(job.photos.map((p) => p.id));
+  dropUrls([...job.photos.map((p) => p.id), ...documentKeys(job)]);
   allJobs = allJobs.filter((j) => j.checkoutId !== job.checkoutId);
   allAnswers = [...allAnswers.filter((a) => a.checkinId !== saved.checkinId), saved];
   lastSync = saved.answeredAt;
@@ -680,10 +761,12 @@ export const WORK_ORDER_RECALL_VIEW = "jobs_my_work_order_checkout_state_v1";
 export async function clearAnswers(): Promise<void> {
   const ids = allAnswers.filter((a) => a.userId === me).map((a) => a.checkinId);
   const empty = allJobs.filter((j) => j.userId === me && !holdsWork(j)).map((j) => j.checkoutId);
-  await write(["answers", "jobs"], (tx) => {
+  await write(["answers", "jobs", "documents"], (tx) => {
     ids.forEach((id) => tx.objectStore("answers").delete(id));
     empty.forEach((id) => tx.objectStore("jobs").delete(id));
+    empty.forEach((id) => deleteByIndex(tx, "documents", "byCheckout", id));
   });
+  dropUrls(allJobs.filter((j) => empty.includes(j.checkoutId)).flatMap(documentKeys));
   allAnswers = allAnswers.filter((a) => a.userId !== me);
   allJobs = allJobs.filter((j) => !empty.includes(j.checkoutId));
   publish();

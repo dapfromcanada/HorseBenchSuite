@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { cantChangeWords, isDatabaseMessage } from "./rules";
+import { cantChangeWords, isDatabaseMessage, vendorCantChangeWords } from "./rules";
 
 /**
  * Reading and writing customers' own tables from the screens. Row rules give only the signed-in
@@ -71,6 +71,16 @@ export function db() {
  * as before, so most people see no change. Hiding a button is only for show: the database refuses.
  */
 export function useCanChange(): boolean {
+  return useCan("customers");
+}
+
+/** Who may add, change and archive vendors, and read their account details: `vendors` (5.4). */
+export function useCanChangeVendors(): boolean {
+  return useCan("vendors");
+}
+
+/** foundation_caller_can(permission), with the built-in default (admin and office) until it answers. */
+function useCan(permission: "customers" | "vendors"): boolean {
   const { state } = useSession();
   const role = state.status === "signed-in" ? state.me.role : null;
   const [asked, setAsked] = useState<boolean | null>(null);
@@ -80,7 +90,7 @@ export function useCanChange(): boolean {
     let live = true;
     const client = currentClient();
     if (!client) return;
-    client.rpc("foundation_caller_can", { permission: "customers" }).then(
+    client.rpc("foundation_caller_can", { permission }).then(
       ({ data, error }) => {
         if (live && !error && typeof data === "boolean") setAsked(data);
       },
@@ -89,8 +99,13 @@ export function useCanChange(): boolean {
     return () => {
       live = false;
     };
-  }, [role]);
+  }, [role, permission]);
   return asked ?? (role === "owner" || role === "office");
+}
+
+/** The words for someone who can't change vendors (see vendorCantChangeWords). */
+export function useVendorCantChangeWords(): string {
+  return vendorCantChangeWords();
 }
 
 /** The words for someone who can't change customers (see cantChangeWords). */

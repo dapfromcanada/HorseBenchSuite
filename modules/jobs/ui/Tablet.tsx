@@ -11,6 +11,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, takeOutWorkOrder, useOffline, type OfflineJob } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { dateWords, db, loadNames, loadWorkOrdersOn, must, saveError, useBusiness, useMyId } from "./data";
+import { TabletDocuments, type PacketDocument } from "./Documents";
 import { Note, WarningBox } from "./parts";
 import { paths } from "./paths";
 import { TabletPartsTab } from "./TabletParts";
@@ -482,7 +483,12 @@ function TabletJobView({ job }: { job: OfflineJob }) {
   const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
   // Slice 5.2: the packet's certification warnings (shell's packet type doesn't name the key yet).
-  const warnings = ((p as { warnings?: unknown }).warnings as string[] | undefined) ?? [];
+  // Slice 5.4: the planning warnings follow them (the database's sentences, given "Warning: " here
+  // as the certification ones already have).
+  const warnings = (((p as { warnings?: unknown }).warnings as string[] | undefined) ?? []).map((w) => (w.startsWith("Warning: ") ? w : `Warning: ${w}`));
+  // Slice 5.4: the work order's documents and the whole job's (shown when the packet has any, or is a work order's).
+  const documents = ((p as { documents?: unknown }).documents as PacketDocument[] | undefined) ?? [];
+  const showDocuments = documents.length > 0 || !!p.work_order_id;
   const details = (
     <div className="flex flex-col gap-4">
       <WarningBox warnings={warnings} testId="tablet-warnings" />
@@ -637,6 +643,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
           { id: "time", label: "Time", content: time },
           { id: "notes", label: "Notes", content: notes },
           { id: "photos", label: "Photos", content: photos },
+          ...(showDocuments ? [{ id: "documents", label: "Documents", content: <TabletDocuments checkoutId={job.checkoutId} /> }] : []),
           ...(packetParts
             ? [{
                 id: "parts",

@@ -1,0 +1,104 @@
+{
+  "step": "13",
+  "title": "Grinder move: outside and client work, a permit, waits-for",
+  "source": "oversight/SPEC_DRAFT_5_4_planning.md \"Fake shop\" (the grinder move, built in the run)",
+  "answer": {
+    "job status": "open",
+    "work orders": [
+      {
+        "number": 1,
+        "title": "Cut, dig out, pour slab",
+        "kind": "outside",
+        "status": "open",
+        "day": "today+21",
+        "vendor": "Bayview Concrete",
+        "quote good until": "today+35",
+        "supervisor": null,
+        "crew": [],
+        "waits for": []
+      },
+      {
+        "number": 2,
+        "title": "Inspect slab",
+        "kind": "outside",
+        "status": "open",
+        "day": "today+21",
+        "vendor": "Northline Engineering",
+        "quote good until": null,
+        "supervisor": null,
+        "crew": [],
+        "waits for": [
+          1
+        ]
+      },
+      {
+        "number": 3,
+        "title": "Disconnect power",
+        "kind": "client",
+        "status": "open",
+        "day": "today+21",
+        "vendor": "Client",
+        "quote good until": null,
+        "supervisor": null,
+        "crew": [],
+        "waits for": []
+      },
+      {
+        "number": 4,
+        "title": "Rig and move",
+        "kind": "ours",
+        "status": "scheduled",
+        "day": "today+21",
+        "vendor": null,
+        "quote good until": null,
+        "supervisor": "Aaron Little",
+        "crew": [
+          "Tom Kowalczyk"
+        ],
+        "waits for": [
+          2,
+          3
+        ]
+      },
+      {
+        "number": 5,
+        "title": "Set, level, anchor",
+        "kind": "ours",
+        "status": "scheduled",
+        "day": "today+21",
+        "vendor": null,
+        "quote good until": null,
+        "supervisor": "Aaron Little",
+        "crew": [],
+        "waits for": [
+          4
+        ]
+      }
+    ],
+    "permit": {
+      "kind": "Building permit",
+      "status": "needed"
+    },
+    "vendor cost seen by": {
+      "Priya": [
+        480000
+      ],
+      "Tom": []
+    },
+    "refused": {
+      "a person on the job while WO 1 is outside": "Outside and client work orders aren't done on our tablets. Mark it done here.",
+      "crew on the client's WO 3": "Outside and client work orders aren't done on our tablets. Mark it done here.",
+      "WO 1 waits for itself": "A work order can't wait for itself.",
+      "WO 2 waits for WO 4": "WO 4 already waits for WO 2, so WO 2 can't wait for WO 4."
+    },
+    "warnings": {
+      "1": [
+        "Building permit isn't approved yet."
+      ],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": []
+    }
+  }
+}

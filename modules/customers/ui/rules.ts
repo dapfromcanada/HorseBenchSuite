@@ -81,6 +81,8 @@ export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
     m === SWITCHED_OFF ||
+    (Object.values(VENDOR_MESSAGES) as string[]).includes(m) ||
+    /^There's already a vendor called .+$/.test(m) ||
     (Object.values(FIELD_MESSAGES) as string[]).includes(m) ||
     /^There's already a customer called .+$/.test(m) ||
     /^There's already a site called .+ for this customer\.$/.test(m) ||
@@ -264,4 +266,110 @@ export function jobWhen(j: { status: string; due_on: string | null; done_on: str
   if (j.status === "done" && j.done_on) return `Done ${dayWords(j.done_on)}`;
   if (j.due_on && j.status !== "cancelled") return `Due ${dayWords(j.due_on)}`;
   return "";
+}
+
+// ---------------------------------------------------------------- vendors (Phase 5 slice 5.4)
+
+/**
+ * Vendors: the outside businesses a shop hires (migration 20261221030000_customers_vendors, the
+ * same words). Name, phone, email, province and postal code are checked as customers' are.
+ */
+export const VENDOR_KINDS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "contractor", label: "Contractor" },
+  { value: "supplier", label: "Supplier" },
+  { value: "rental", label: "Rental" },
+  { value: "engineer", label: "Engineer" },
+  { value: "other", label: "Other" },
+];
+
+export const VENDOR_MESSAGES = {
+  switchedOff: "You can't change vendors. Ask an admin to turn it on for you.",
+  kind: "Pick a kind: contractor, supplier, rental, engineer or other.",
+  noDelete: "Vendors can't be deleted. Archive it instead.",
+  notYours: "That vendor isn't in your business.",
+} as const;
+
+export function duplicateVendor(name: string): string {
+  return `There's already a vendor called ${endSentence(name)}`;
+}
+
+/**
+ * What anyone without `vendors` is told on a form: one sentence for all, a tech included, since a
+ * tech can have it switched on (overseer, 2026-12-21).
+ */
+export function vendorCantChangeWords(): string {
+  return VENDOR_MESSAGES.switchedOff;
+}
+
+export function kindLabel(kind: string): string {
+  return VENDOR_KINDS.find((k) => k.value === kind)?.label ?? kind;
+}
+
+export type VendorFields = {
+  name: string;
+  kind: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  street: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  accountNumber: string;
+  paymentTerms: string;
+  notes: string;
+};
+
+export const EMPTY_VENDOR: VendorFields = {
+  name: "",
+  kind: "",
+  contactName: "",
+  phone: "",
+  email: "",
+  street: "",
+  city: "",
+  province: "",
+  postalCode: "",
+  accountNumber: "",
+  paymentTerms: "",
+  notes: "",
+};
+
+export function checkKind(v: string): string | null {
+  return VENDOR_KINDS.some((k) => k.value === v) ? null : VENDOR_MESSAGES.kind;
+}
+
+export function checkVendor(v: VendorFields): Partial<Record<keyof VendorFields, string | null>> {
+  return {
+    name: checkName(v.name),
+    kind: checkKind(v.kind),
+    phone: checkPhone(v.phone),
+    email: checkEmail(v.email),
+    province: checkProvince(v.province),
+    postalCode: checkPostal(v.postalCode),
+  };
+}
+
+/**
+ * The row to save. Account number, payment terms and notes are only sent by someone who may see
+ * them (withPrivate), so a save never blanks what the person couldn't read.
+ */
+export function vendorRow(v: VendorFields, withPrivate: boolean) {
+  const row: Record<string, string | null> = {
+    name: v.name.trim(),
+    kind: v.kind,
+    contact_name: blankToNull(v.contactName),
+    phone: blankToNull(v.phone),
+    email: blankToNull(v.email),
+    street: blankToNull(v.street),
+    city: blankToNull(v.city),
+    province: blankToNull(v.province.toUpperCase()),
+    postal_code: blankToNull(tidyPostalCode(v.postalCode.trim())),
+  };
+  if (withPrivate) {
+    row.account_number = blankToNull(v.accountNumber);
+    row.payment_terms = blankToNull(v.paymentTerms);
+    row.notes = blankToNull(v.notes);
+  }
+  return row;
 }

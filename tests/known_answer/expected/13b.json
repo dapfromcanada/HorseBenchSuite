@@ -1,0 +1,23 @@
+{
+  "step": "13b",
+  "title": "Grinder move: permit approved, WO 1 to 3 done, the warnings gone",
+  "source": "oversight/SPEC_DRAFT_5_4_planning.md \"Fake shop\" (the grinder move, built in the run)",
+  "answer": {
+    "permit": "approved",
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "scheduled",
+      "5": "scheduled"
+    },
+    "job status": "open",
+    "warnings": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": []
+    }
+  }
+}

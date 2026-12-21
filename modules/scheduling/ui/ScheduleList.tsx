@@ -25,7 +25,7 @@ import {
   type WorkOrderScheduleRow,
 } from "./data";
 import { schedulingPaths } from "./paths";
-import { addDays, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords } from "./rules";
+import { addDays, allWarnings, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords, workOrderWho } from "./rules";
 
 /**
  * One line on the schedule: a job's assignment (work orders off) or a work order (on, slice 5.2).
@@ -61,24 +61,25 @@ export function ScheduleList() {
   const load = useCallback(async (): Promise<Data> => {
     const [today, on, places] = await Promise.all([shopToday(), workOrdersOn(), loadPlaceNames()]);
     if (on) {
-      // Work orders on: one line per work order with a day and someone on it; warnings, never a refusal.
+      // Work orders on: one line per work order with a day and someone on it, or outside or client
+      // work with a day (slice 5.4: the vendor or "Client" in place of a crew); warnings, never a refusal.
       const w = await db()
         .from(WORK_ORDER_VIEW)
         .select(WORK_ORDER_COLUMNS)
         .in("status", ["open", "scheduled", "done"])
         .not("work_on", "is", null);
       const rows = ((must(w) ?? []) as WorkOrderScheduleRow[])
-        .filter((r) => r.supervisor_id !== null || r.crew_ids.length > 0)
+        .filter((r) => r.kind !== "ours" || r.supervisor_id !== null || r.crew_ids.length > 0)
         .map(
           (r): Row => ({
             key: r.work_order_id,
             job_id: r.job_id,
             user_id: r.supervisor_id ?? "",
-            person_name: r.supervisor_name ?? "",
+            person_name: workOrderWho(r.kind, r.supervisor_name, r.vendor_name),
             work_on: r.work_on ?? "",
             start_time: r.start_time,
             expected_minutes: null,
-            problems: r.warnings,
+            problems: allWarnings(r.warnings, r.planning_warnings),
             job_number: r.job_number,
             // The badge is this work order's own: Out while it's on a tablet (slice 5.3), else its status.
             job_status: r.checked_out ? "checked_out" : r.status,

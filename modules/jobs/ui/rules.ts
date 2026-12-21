@@ -92,9 +92,55 @@ export function isDatabaseMessage(m: string): boolean {
     (Object.values(WORK_ORDER_WORDS) as string[]).includes(m) ||
     /^Work order \d+, .+, isn't done yet\. Mark it done or cancel it first\.$/.test(m) ||
     /^Work orders [\d, ]+ and \d+ aren't done yet\. Mark them done or cancel them first\.$/.test(m) ||
-    /^This work order already needs .+\.$/.test(m)
+    /^This work order already needs .+\.$/.test(m) ||
+    // Slice 5.4: planning (the database's own words, migration 20261221100000_jobs_planning.sql).
+    (Object.values(PLAN_WORDS) as string[]).includes(m) ||
+    // Slice 5.4 part 2: vendors (migration 20261221120000_jobs_vendors.sql; customers' check).
+    (Object.values(VENDOR_WORDS) as string[]).includes(m) ||
+    /^WO \d+ already waits for WO \d+, so WO \d+ can't wait for WO \d+\.$/.test(m) ||
+    /^WO \d+ already waits for WO \d+\.$/.test(m) ||
+    /^.+ already covers WO \d+\.$/.test(m) ||
+    /^This job is (done|cancelled) and can't be changed\.$/.test(m)
   );
 }
+
+/** Slice 5.4: kinds, waits-for, permits and documents (the database's words). */
+export const PLAN_WORDS = {
+  kind: "Pick ours, outside or client.",
+  crewFirst: "Take the crew off this work order first.",
+  hasTime: "This work order has time on it, so it stays ours.",
+  notOnTablets: "Outside and client work orders aren't done on our tablets. Mark it done here.",
+  notItself: "A work order can't wait for itself.",
+  sameJob: "A work order can only wait for work orders of the same job.",
+  permitKind: "Add what kind of permit this is.",
+  permitStatus: "Pick needed, applied or approved.",
+  cost: "The cost can't be less than 0.",
+  permitDates: "The permit's end date can't be before its start date.",
+  permitWorkOrder: "That work order isn't on this permit's job.",
+  documentKind: "Pick what kind of document this is.",
+  documentFile: "Only PDF, JPG or PNG files can be added, up to 20 MB.",
+  documentUpload: "The file didn't upload. Try again.",
+} as const;
+
+/** Slice 5.4 part 2: the vendor refusals the screens show as the database sends them. */
+export const VENDOR_WORDS = {
+  outsideOnly: "Only outside work orders have a vendor.",
+  seeCost: "You can't see costs. Ask an admin to turn it on for you.",
+  notThisBusiness: "That vendor isn't in your business.",
+} as const;
+
+/** Slice 5.4: the screens' own checks before they send anything. */
+export const DOCUMENT_WORDS = {
+  pickFile: "Pick a file to add.",
+  dollars: "Use a dollar amount, e.g. 350 or 350.00.",
+  /** The tablet, a file not kept yet and no signal (shell's store throws the same sentence). */
+  noSignal: "This document can't be opened without signal yet. Try again when you have signal.",
+  /** The tablet, a file kept on it: opens with no signal. */
+  onTablet: "On tablet",
+} as const;
+
+/** The three kinds of work order, as the screens name them. */
+export const KIND_LABELS = { ours: "Ours", outside: "Outside", client: "Client" } as Record<string, string> & { ours: string; outside: string; client: string };
 
 /** Slice 5.1: an office person with a switch turned off (the database's words). */
 export const SWITCH_WORDS = {

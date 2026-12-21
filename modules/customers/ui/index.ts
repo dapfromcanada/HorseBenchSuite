@@ -18,6 +18,12 @@
  *   /sites/:siteId/equipment/new         Add equipment
  *   /equipment/:equipmentId              Equipment (Detail page: Jobs, Notes)
  *   /equipment/:equipmentId/edit         Edit equipment (and move it between the customer's sites)
+ *   /settings/vendors                    Vendors (Settings; slice 5.4: List page, hidden when work orders are off)
+ *   /settings/vendors/new                Add vendor
+ *   /settings/vendors/:vendorId          Edit vendor (and Archive vendor / Bring back)
+ *
+ *   VENDORS_ROUTE   the Vendors list, for the shell's Settings menu. vendorsShown() says whether to
+ *                   show it: work orders on (jobs_work_orders_on), as the 5.4 spec asks.
  */
 import { createElement, type ReactNode } from "react";
 import { CustomersList } from "./CustomersList";
@@ -25,10 +31,13 @@ import { CustomerDetail, EquipmentDetail, SiteDetail } from "./Details";
 import { CustomerForm, EquipmentForm, SiteForm } from "./Forms";
 import { ImportCustomers } from "./ImportCustomers";
 import { ROUTES } from "./paths";
+import { VendorForm, VendorsList } from "./Vendors";
 
 export { CustomersList, CustomerDetail, SiteDetail, EquipmentDetail, CustomerForm, SiteForm, EquipmentForm, ImportCustomers };
 export { ROUTES, paths } from "./paths";
 export const CUSTOMERS_ROUTE = ROUTES.customers;
+export const VENDORS_ROUTE = ROUTES.vendors;
+export { VendorsList, VendorForm, vendorsShown } from "./Vendors";
 
 export const customersRoutes: ReadonlyArray<{ path: string; element: ReactNode }> = [
   { path: ROUTES.customers, element: createElement(CustomersList) },
@@ -42,4 +51,7 @@ export const customersRoutes: ReadonlyArray<{ path: string; element: ReactNode }
   { path: ROUTES.addEquipment, element: createElement(EquipmentForm) },
   { path: ROUTES.equipment, element: createElement(EquipmentDetail) },
   { path: ROUTES.editEquipment, element: createElement(EquipmentForm) },
+  { path: ROUTES.vendors, element: createElement(VendorsList) },
+  { path: ROUTES.addVendor, element: createElement(VendorForm) },
+  { path: ROUTES.vendor, element: createElement(VendorForm) },
 ];
