@@ -35,7 +35,54 @@ export function isDatabaseMessage(m: string): boolean {
     /^Job \d+ already has invoice \d+\.$/.test(m) ||
     /^Job \d+ already has a draft invoice\.$/.test(m) ||
     /^That's more than the \$[\d,]+\.\d\d still owing\.$/.test(m) ||
-    /^Invoice numbers already go up to (\d+)\. Choose a number above \1\.$/.test(m)
+    /^Invoice numbers already go up to (\d+)\. Choose a number above \1\.$/.test(m) ||
+    isQuoteMessage(m)
+  );
+}
+
+/**
+ * Quotes and change orders (slice 5.5): the database's own sentences (migration
+ * 20261222030000_money_quotes.sql), shown word for word.
+ */
+export const QUOTE_MESSAGES = {
+  noQuotes: "You can't work on quotes. Ask an admin to turn it on for you.",
+  noApprove: "You can't approve quotes. Ask an admin to turn it on for you.",
+  nothingToPrice: "This quote has nothing to price.",
+  coNothingToPrice: "This change order has nothing to price.",
+  approveFirst: "Approve this quote before recording the customer's answer.",
+  coApproveFirst: "Approve this change order before recording the customer's answer.",
+  locked: "This quote was approved. Make a new version instead.",
+  coLocked: "This change order was approved. Make a new one instead.",
+  onlyAccepted: "Only an accepted quote can become a job.",
+  pickJobType: "Pick a job type for this quote before making the job.",
+  notThisQuote: "That quote isn't in this business.",
+  notThisCo: "That change order isn't in this business.",
+  whoAnswered: "Say who gave the answer.",
+  answerDate: "Enter the date of the answer.",
+  futureAnswer: "The answer date can't be in the future.",
+  howAnswered: "Pick how they answered.",
+  acceptedOrDeclined: "Pick accepted or declined.",
+  woTitle: "Give the work order a title.",
+  woNotOnQuote: "That work order isn't on this quote.",
+  adminOnly: "Only an admin can change this.",
+  person: "A person has to do this.",
+  chooseCustomer: "Choose a customer.",
+  chooseSite: "Choose a site.",
+  otherBusiness: "This record belongs to another business.",
+  otherVendor: "That vendor isn't in your business.",
+  onlyFiles: "Only PDF, JPG or PNG files can be added, up to 20 MB.",
+  fileFailed: "The file didn't upload. Try again.",
+} as const;
+
+export function isQuoteMessage(m: string): boolean {
+  return (
+    (Object.values(QUOTE_MESSAGES) as string[]).includes(m) ||
+    /^Q-\d+ already has job \d+\.$/.test(m) ||
+    /^Job \d+ is (done|cancelled)\. A change order can't be added\.$/.test(m) ||
+    /^(Q|CO)-\d+ was good until \d{4}-\d\d-\d\d\.$/.test(m) ||
+    /^.+ is archived\. Bring it back first\.$/.test(m) ||
+    m === "That site isn't one of this customer's." ||
+    m === "That equipment isn't at this site."
   );
 }
 
@@ -49,6 +96,7 @@ export const FORM_WORDS = {
   date: "Choose a day.",
   method: "Choose how it was paid.",
   notRegistered: "Not registered for GST/HST: no tax is charged.",
+  title: "Give it a title.",
 } as const;
 
 // ---------------------------------------------------------------- money in cents

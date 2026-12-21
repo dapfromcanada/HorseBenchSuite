@@ -1,8 +1,9 @@
 # MODULE: money
 
-**Version:** 0.4.0 · **Status:** slice (k) database and slice (l) screens built (screens wired by shell) ·
-**Last verified against code:** money/phase5-switch, slice 5.1 screens commit (see "Changes")
-**Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments ·
+**Version:** 0.5.0 · **Status:** invoices built and wired; slice 5.5 quotes and change orders built (screens not wired yet) ·
+**Last verified against code:** money/slice-5-5, slice 5.5 commit (see "Changes")
+**Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
+money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`) ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -28,6 +29,15 @@ always; office on and tech off unless switched); money settings stay **office on
 | `money_invoices` | One invoice | `number` (unique per business, given on approval), `job_id` (one invoice that isn't void per job), `customer_id`, `status` draft/approved/void, tax copied from settings, `subtotal_cents`/`tax_cents`/`total_cents` (worked out from lines), `currency`, `issued_on`, `due_on`, `approved_by/_at`, `void_reason`, `voided_by/_at`, `created_by` |
 | `money_invoice_lines` | One line | `kind` labour/part/other, `description`, `qty` > 0, `unit_price_cents` ≥ 0, `amount_cents` (worked out), `part_number`, `position` |
 | `money_payments` | Money received | `amount_cents` > 0, `paid_on`, `method` cash/cheque/e-transfer/card/other, `note`, `by_user_id` |
+| `money_quotes` (5.5) | One quote, Q-n | `number` (unique per business, from `next_quote_number`), `status` draft/approved/accepted/declined, `style` one_line/time_and_materials/full, `customer_id`, `site_id`, `equipment_id`, `job_type_id`, `title`, `hourly_rate_cents`/`estimate_cents` (T&M), `total_cents` (from lines), `currency`, `good_until`, `notes`, answer (`answer_by_name`, `answered_on`, `answer_how` signed/email/phone/in_person), `approved_by/_at`, `job_id`, `copied_from` |
+| `money_change_orders` (5.5) | One change order on a job, CO-n | `job_id`, `number` (per job), `title`, `reason`, status, total, good until, answer as quotes |
+| `money_planned_work_orders` (5.5) | An expected work order on a quote or change order | exactly one parent, `title`, `kind` ours/outside/client, `vendor_id`, `position`, `work_order_id` (once made) |
+| `money_quote_lines` (5.5) | One priced line | one parent, `kind` labour/material/outside/permit/other, `description`, `qty` > 0, `unit_price_cents` ≥ 0, `amount_cents` (worked out), `vendor_id`, `planned_work_order_id` (same parent) |
+| `money_quote_documents` (5.5) | A PDF/JPG/PNG on a quote or change order | one parent, `file_name`, `storage_path` (its own folder) |
+
+Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive row rule `money_quotes_only`);
+`money_settings` gained `quotes_required` (on; admin only) and `next_quote_number` (1001). Migration
+`20261222030000_money_quotes.sql`.
 
 ## What it reads from other modules
 
@@ -50,6 +60,11 @@ always; office on and tech off unless switched); money settings stay **office on
 | `money_add_line(invoice_id, kind, description, qty, unit_price_cents, part_number)` → line id; `money_change_line(line_id, …)`; `money_remove_line(line_id)` | billing, draft only | Invoice page (slice l) |
 | `money_approve(invoice_id)` → number | a person with billing (office or owner by default), token role `authenticated`, not `hbs_agent` | Invoice page (slice l) |
 | `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | billing | Invoice page (slice l) |
+| `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z") | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
+| `money_approve_quote(quote_id)`, `money_approve_change_order(id)` | approve_quotes, a person | Quote page |
+| `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | approve_quotes, a person | Quote page |
+| `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
+| `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
 ## Rules it enforces
@@ -74,6 +89,7 @@ always; office on and tech off unless switched); money settings stay **office on
 | Totals never typed: line amount qty × price rounded half up; tax on the subtotal rounded half up | line and invoice rules | totals.sql |
 | A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
 | X2: the office can't set the next invoice number at or below the highest used (void ones count): "Invoice numbers already go up to N. Choose a number above N." (app writes only; our side isn't checked). E14's move-forward and `savedSettingsWords` stay as a backstop for our side | trigger `money_next_number` (before `money_rules`), `money_highest_number()` | phase4.sql, explore_fixes.sql, rules.sql, phase4.test.ts |
+| Quotes (5.5): without `quotes` "You can't work on quotes. Ask an admin to turn it on for you."; approving and answers need `approve_quotes` ("You can't approve quotes. …") and a person; an approved one is locked ("This quote was approved. Make a new version instead." / "This change order was approved. Make a new one instead."); approve needs customer, site and something priced; answer needs who, a date not in the future and how; Make job only once, on an accepted quote with a job type; change orders only on an open job; lines and work orders checked as invoice lines; good-until passed warns, never blocks | quote row rules, `money_approve_*`, `money_record_*`, `money_make_job` | quotes.sql, quotes.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
@@ -92,7 +108,12 @@ shows them nothing. Money settings and its button on the list stay office only (
 | Add / Change line (Form) | `…/line/new`, `…/line/:lineId` | kind, what it's for, part number, qty, unit price; `money_add_line` / `money_change_line`. An approved invoice shows "An approved invoice can't be changed. Void it and make a new one.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-line`, `invoice-blocked` |
 | Record payment (Form) | `…/payment` | amount (the balance), paid on (shop's today), how paid, note; `money_record_payment`. A draft shows "Approve the invoice before recording a payment.", a void one "A void invoice can't be changed.", with Back to invoice, no form | `screen-invoice-payment`, `invoice-blocked` |
 | Print | `…/print` | legal name, address, tax number, bill to + site, lines, totals, due day; buttons `print:hidden` (shell asked to hide its frame too); a draft shows "This invoice is a draft. Approve it before printing." and Back to invoice | `screen-invoice-print`, `print-draft` |
-| Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; insert or update `money_settings` | `screen-money-settings` |
+| Money settings (Form; the setup step) | `/m/money/settings` | labour rate, tax name and rate (0 and locked when not registered), terms, next number; 5.5: Quotes required (admin only) and next quote number; insert or update `money_settings` | `screen-money-settings` |
+| Quotes (List, 5.5) | `/m/money/quotes` | number, status, customer, title, good until, total; search, status filter; New quote. `quotes` only; with Quotes required off it says so | `screen-quotes` |
+| Quote / Change order (Detail, 5.5) | `/m/money/quotes/:id`, `/m/money/change-orders/:id` | facts, yellow good-until warning; tabs Lines (total), Expected work orders (hidden when work orders are off), Documents (upload). Buttons by status (`quoteButtons`): Delete draft, Change, Print, Copy to new quote, Approve to send, Record answer, Make job | `screen-quote` |
+| Quote forms (5.5) | `…/new`, `…/edit`, `…/line/…`, `…/work-order/…`, `/m/money/job/:jobId/change-order/new` | the quote's customer, site, machine, job type, title, style (one line: its price; T&M: rate and estimate), good until, notes; lines; expected work orders. Drafts only | `screen-quote-form`, `screen-quote-line`, `screen-quote-work-order` |
+| Print quote (5.5) | `…/print` | business, Q-n/CO-n, customer and site, lines, total, good until | `screen-quote-print` |
+| Job page piece `JobChangeOrders({jobId, jobNumber, jobStatus})` (5.5) | jobs' Job page, tab "Change orders" | agreed total words, the change orders, New change order on an open job | `job-change-orders` |
 | Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
 
 Screenshot tests: a block mailed to shell for `apps/web/tests/screens.spec.ts` (2026-12-09), 48
@@ -109,6 +130,10 @@ new images; not run on this branch (routes not wired here).
 | Routes `/m/money/*`, frame hidden on print, screenshot block | money → shell | wire `MoneyRoutes`, paste the tests | asked 2026-12-09 |
 | `JobInvoice` as the Job page's "Invoice" fact | money ↔ jobs | the seam | agreed by jobs 2026-12-09 |
 | New on-screen sentences (forms, dialogs, empty states) | money → overseer | Derek's OK | asked 2026-12-09 |
+| `jobs_make_job_from_quote`, `jobs_add_change_order_work_orders`, `jobs.quote_id`, `work_orders.change_order_id` | money ↔ jobs | the 5.5 seam | agreed 2026-12-21; jobs' commit not merged here yet |
+| Menu Money → Quotes, screenshot tests for the quote pages | money → shell | wire and test | asked 2026-12-21 |
+| `JobChangeOrders` as the Job page's "Change orders" tab | money → jobs | place the tab | asked 2026-12-21 |
+| Permissions `quotes`, `approve_quotes` | foundation | slice 5.5 | foundation's commit not merged here yet |
 
 ## Known limits
 
@@ -161,3 +186,8 @@ new images; not run on this branch (routes not wired here).
   buttons, line, payment and print pages, and Make invoice on a job ask `foundation_caller_can('billing')`
   (`useCanBill()`, role default until it answers). Someone without it sees no buttons and is told why
   (`refusalWords`). Money settings stay office only. No database change
+- 2026-12-21: slice 5.5, quotes and change orders (migration `20261222030000_money_quotes.sql`, tests
+  `db/tests/quotes.sql`, `tests/quotes.test.ts`): five tables, the `quote-documents` bucket, Quotes required
+  and next quote number in settings, approve / answer / make job / copy functions, three views; screens
+  (Quotes list, Quote and Change order pages, forms, print, `JobChangeOrders`, settings fields). Version 0.5.0
+  (`setup.sql`'s version check moved to match)
