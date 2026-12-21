@@ -86,7 +86,7 @@ export default defineConfig({
       // database, so each file resets it before and after itself; each makes its own tablet,
       // phone or desktop window.
       name: "field",
-      testMatch: /(offline|jobs-field|offline-reload|offline-menu|recall-work|offline-hang|sw-console|refusals|suggest-techs|jobs-work-orders|jobs-cert-warnings|work-orders-setting|offline-work-orders|time-per-person-setting)\.spec\.ts/,
+      testMatch: /(offline|jobs-field|offline-reload|offline-menu|recall-work|offline-hang|sw-console|refusals|suggest-techs|jobs-work-orders|jobs-cert-warnings|work-orders-setting|offline-work-orders|time-per-person-setting|jobs-tablet-work-orders|jobs-work-order-field-work)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
