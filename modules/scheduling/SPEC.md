@@ -210,3 +210,9 @@ The full spec is `oversight/SPEC_DRAFT_5_2_work_orders.md`, approved by Derek on
 The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 2026-12-20
 ("Approve 5.3"). It is part of this SPEC. This module's parts:
 - scheduling shows the "Out" badge per work order and refuses moving or unscheduling a work order while it is out ("This work order is out on <name>'s tablet. Recall it first."). Another work order of the same job stays free to move.
+
+## Slice 5.4: outside and client work, vendors, permits, documents, waits-for, warnings (Derek approved 2026-12-21)
+
+The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 2026-12-21
+("Approve 5.4"). It is part of this SPEC. This module's parts:
+- scheduling refuses crew on outside and client work orders ("Outside and client work orders aren't done on our tablets. Mark it done here." / "Take the crew off this work order first." as the spec says), shows outside and client work on its day with the vendor or "Client" in place of a crew, and a warning mark from `jobs_work_order_warnings_v1`.

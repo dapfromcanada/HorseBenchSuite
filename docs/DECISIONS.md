@@ -149,3 +149,5 @@ with a new line that says what changed.
 - 2026-12-20: overseer approved jobs' slice 5.3 tablet words (wording rule, 8f14137): the list keeps its title "My jobs" (the spec said "My work"; one title for both modes is clearer), rows "Job <n> · WO <k> <title> · Supervisor/Crew", "Job <n>, work order <k>", "Finish work order", "Add time".
 
 - 2026-12-21: Slice 5.3 screenshots approved by Derek ("Approve them"): 14 changed (my-jobs x4, tablet-job x2, tablet-parts x2, work-orders-setting x6) plus 5 review shots (tablet-my-work, tablet-work-order-time, work-order-time, work-orders-out, work-order-parts).
+
+- 2026-12-21: Slice 5.4 spec approved by Derek ("Approve 5.4"): oversight/SPEC_DRAFT_5_4_planning.md, with its 7 small points as suggested (vendors owned by customers; new `vendors` permission; warnings can't be dismissed; office marks outside and client work done; PDF/JPG/PNG up to 20 MB; sign-off by photo for now; vendors hidden when work orders are off).

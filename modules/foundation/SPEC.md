@@ -617,3 +617,9 @@ permission, so a shop can never lock itself out.
 | Screens | Permissions tab, Settings Permissions and Invite in light and dark, desktop, tablet and phone; screenshots approved |
 
 The Settings, Permissions screen is foundation's, on a shell route. Version: foundation 0.x minor bump.
+
+## Slice 5.4: outside and client work, vendors, permits, documents, waits-for, warnings (Derek approved 2026-12-21)
+
+The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 2026-12-21
+("Approve 5.4"). It is part of this SPEC. This module's parts:
+- foundation adds the `vendors` permission to the fixed list (admin on, office on, tech off), with its plain label, and the both-ways tests. Minor version bump.

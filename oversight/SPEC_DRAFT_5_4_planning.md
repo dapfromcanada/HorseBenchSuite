@@ -1,6 +1,6 @@
 # Slice 5.4 spec draft: outside and client work, vendors, permits, documents, waits-for, warnings
 
-**Draft for Derek, not approved.** Written by the overseer on 2026-12-21 from the approved Phase 5
+**Approved by Derek 2026-12-21 ("Approve 5.4").** Written by the overseer on 2026-12-21 from the approved Phase 5
 proposal (`oversight/PHASE5_PROPOSAL_2026-12-19.md`, slice 5.4), on top of slices 5.2 and 5.3
 (merged 2026-12-21). Nothing here is built. Once Derek approves it, it goes into the jobs,
 customers, foundation, scheduling and shell SPECs with a dated line.

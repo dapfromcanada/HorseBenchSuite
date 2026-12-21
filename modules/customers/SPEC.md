@@ -148,3 +148,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 
 - Adding and changing customers, sites and equipment, and imports, ask `foundation_caller_can('customers')` in `customers_require_changer()`.
 - Tests: its existing tests are unchanged and passing. Each permission is tested both ways: a tech with it on is allowed, and an office person with it off is refused at the database with a plain sentence.
+
+## Slice 5.4: outside and client work, vendors, permits, documents, waits-for, warnings (Derek approved 2026-12-21)
+
+The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 2026-12-21
+("Approve 5.4"). It is part of this SPEC. This module's parts:
+- customers owns the new `vendors` table (name, kind contractor/supplier/rental/engineer/other, contact name, phone, email, street, city, province, postal code, account number, payment terms, notes, archived_at), with `client_id`, row rules and the isolation test. Changes need `vendors`; everyone in the shop reads names; account number, payment terms and notes need `vendors`. Offers a read view for jobs (listed in DEPENDENCIES). Owns the Settings, Vendors screen (search, Add vendor, archive), hidden when work orders are off. Seed: Bayview Concrete, Lift-Rite Cranes, Northline Engineering for Grand River; one vendor for Other Shop.
