@@ -215,6 +215,10 @@ test.describe("tablet", () => {
         expect(await tab.innerText(), `switch ${see ? "on" : "off"}`).not.toContain("$");
         expect(await tab.innerText()).not.toMatch(/\bPrice\b|\bCost\b/);
         await recallIfOut(id);
+        // The tablet learns of the recall at its next sync; until then sign-out is refused ("1 job
+        // is still out on this tablet", foundation's 5.5 run, slot 3). Wait until it shows the recall.
+        await page.goto("/m/jobs/tablet");
+        await expect(page.getByText(/Recalled by the office/).first()).toBeVisible({ timeout: 20_000 });
         await signOut(page);
       }
     } finally {
