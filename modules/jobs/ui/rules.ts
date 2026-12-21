@@ -133,6 +133,10 @@ export const VENDOR_WORDS = {
 export const DOCUMENT_WORDS = {
   pickFile: "Pick a file to add.",
   dollars: "Use a dollar amount, e.g. 350 or 350.00.",
+  /** The tablet, a file not kept yet and no signal (shell's store throws the same sentence). */
+  noSignal: "This document can't be opened without signal yet. Try again when you have signal.",
+  /** The tablet, a file kept on it: opens with no signal. */
+  onTablet: "On tablet",
 } as const;
 
 /** The three kinds of work order, as the screens name them. */

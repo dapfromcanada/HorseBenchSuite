@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { ListCard, ListCards, ListCell, ListTable } from "@/components/app/ListPage";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
+import { documentsFor, OfflineError, openDocument, useOffline, type OfflineDocument } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import {
   addDocument,
@@ -172,17 +173,22 @@ export function DocumentsTab({
 export type PacketDocument = { id: string; kind: string; file_name: string; storage_path: string; work_order_id: string | null };
 
 /**
- * The tablet's Documents tab: the work order's documents and the whole job's, from the packet.
- * "Open" asks for a short-lived link while there's signal. Keeping the files on the tablet for no
- * signal is shell's offline store (slice 5.4, their side); until then, no signal says so.
+ * The tablet's Documents tab: the work order's documents and the whole job's, from the packet,
+ * through shell's offline store. Each file is kept on the tablet at take-out (and retried on each
+ * sync), so "Open" works with no signal once it says "On tablet". One not kept yet is fetched with
+ * signal; with no signal the store answers with our sentence (DOCUMENT_WORDS.noSignal).
  */
-export function TabletDocuments({ documents }: { documents: PacketDocument[] }) {
+export function TabletDocuments({ checkoutId }: { checkoutId: string }) {
+  useOffline(); // shows "On tablet" as each file arrives
+  const documents = documentsFor(checkoutId);
   const [problem, setProblem] = useState<string | null>(null);
-  const open = async (d: PacketDocument) => {
+  const open = async (d: OfflineDocument) => {
     setProblem(null);
-    const link = navigator.onLine ? await documentLink(d.storage_path).catch(() => null) : null;
-    if (link) window.open(link, "_blank", "noopener");
-    else setProblem("This document can't be opened without signal yet. Try again when you have signal.");
+    try {
+      window.open(await openDocument(checkoutId, d.id), "_blank");
+    } catch (e) {
+      setProblem(e instanceof OfflineError ? e.message : DOCUMENT_WORDS.noSignal);
+    }
   };
   if (!documents.length) return <p className="m-0 text-body text-muted">No documents for this work order.</p>;
   return (
@@ -197,6 +203,7 @@ export function TabletDocuments({ documents }: { documents: PacketDocument[] }) 
             facts={
               <>
                 {documentKindLabel(d.kind)}. {d.work_order_id ? "This work order" : "Whole job"}.
+                {d.onTablet ? <span data-testid="tablet-document-kept"> {DOCUMENT_WORDS.onTablet}.</span> : null}
               </>
             }
             actions={

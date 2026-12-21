@@ -643,7 +643,7 @@ function TabletJobView({ job }: { job: OfflineJob }) {
           { id: "time", label: "Time", content: time },
           { id: "notes", label: "Notes", content: notes },
           { id: "photos", label: "Photos", content: photos },
-          ...(showDocuments ? [{ id: "documents", label: "Documents", content: <TabletDocuments documents={documents} /> }] : []),
+          ...(showDocuments ? [{ id: "documents", label: "Documents", content: <TabletDocuments checkoutId={job.checkoutId} /> }] : []),
           ...(packetParts
             ? [{
                 id: "parts",
