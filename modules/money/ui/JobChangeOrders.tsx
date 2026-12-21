@@ -9,10 +9,10 @@ import { db, must, networkError, useBusiness } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
 import { CHANGE_ORDER_COLUMNS, useCanQuote, useQuotesRequired, type ChangeOrderView } from "./quoteData";
-import { QUOTE_STATUS_BADGE } from "./quoteRules";
+import { openQuoteWords, QUOTE_STATUS_BADGE } from "./quoteRules";
 import { dollars } from "./rules";
 
-type Agreed = { quote_id: string | null; quote_number: number | null; agreed_cents: number; currency: string; words: string };
+type Agreed = { quote_id: string | null; quote_number: string | null; agreed_cents: number; currency: string; words: string };
 
 /**
  * money's "Change orders" tab piece for jobs' Job page (slice 5.5). jobs places it as a tab:
@@ -62,7 +62,7 @@ export function JobChangeOrders({ jobId, jobNumber, jobStatus }: { jobId: string
             <>
               {" "}
               <Link to={paths.quote(agreed.quote_id)} className="text-text underline underline-offset-4">
-                Open Q-{agreed.quote_number}
+                {openQuoteWords(agreed.quote_number ?? "")}
               </Link>
             </>
           ) : null}

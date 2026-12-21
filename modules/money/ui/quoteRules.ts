@@ -7,6 +7,8 @@ import type { BadgeTone } from "@/components/app/StatusBadge";
  */
 export const quoteLabel = (n: number) => `Q-${n}`;
 export const changeOrderLabel = (n: number) => `CO-${n}`;
+/** The Change orders tab's link to the quote. money_job_agreed_v1.quote_number is already the label ("Q-1001"). */
+export const openQuoteWords = (label: string) => `Open ${label}`;
 
 export const STYLE_WORDS = {
   one_line: "One line",

@@ -194,3 +194,5 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-21: slice 5.5 after merging jobs + foundation 5.5 (567349e) and main: the overseer's wording
   ("Change the change order"), the "Work orders are turned off" and "This quote already has job n." refusals
   shown as written; types regenerated
+- 2026-12-21: bug fix (jobs): the Change orders tab's quote link read "Open Q-Q-1001"; money_job_agreed_v1.quote_number
+  is already the label, so the tab now uses it as is (openQuoteWords); test in 	ests/quotes.test.ts`n
