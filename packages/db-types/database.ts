@@ -1809,6 +1809,32 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"vendors": {
+                  Row: {
+                    "account_number": string | null,"archived_at": string | null,"city": string | null,"client_id": string,"contact_name": string | null,"created_at": string,"email": string | null,"id": string,"kind": string,"name": string,"notes": string | null,"payment_terms": string | null,"phone": string | null,"postal_code": string | null,"province": string | null,"street": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_number"?: string | null,"archived_at"?: string | null,"city"?: string | null,"client_id": string,"contact_name"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"kind"?: string,"name": string,"notes"?: string | null,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "account_number"?: string | null,"archived_at"?: string | null,"city"?: string | null,"client_id"?: string,"contact_name"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"notes"?: string | null,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"province"?: string | null,"street"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vendors_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vendors_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"work_order_certifications": {
                   Row: {
                     "client_id": string,"created_at": string,"id": string,"kind_id": string,"work_order_id": string
@@ -2319,6 +2345,20 @@ isOneToOne: false
       referencedRelation: "customers_customer_v1"
       referencedColumns: ["id"]
     }
+                  ]
+                },"customers_vendor_v1": {
+                  Row: {
+                    "archived": boolean | null,"contact_name": string | null,"email": string | null,"id": string,"kind": string,"name": string,"phone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived"?: never,"contact_name"?: string | null,"email"?: string | null,"id"?: string | null,"kind"?: string | null,"name"?: string | null,"phone"?: string | null
+                         }
+                        Update: {
+                           "archived"?: never,"contact_name"?: string | null,"email"?: string | null,"id"?: string | null,"kind"?: string | null,"name"?: string | null,"phone"?: string | null
+                         }
+                        Relationships: [
+                    
                   ]
                 },"foundation_business_v1": {
                   Row: {
@@ -3391,6 +3431,9 @@ isOneToOne: false
 "customers_check_place":
 { Args: { "customer_id": string,"equipment_id": string,"site_id": string }; Returns: undefined
                            },
+"customers_check_vendor":
+{ Args: { "client_id": string,"vendor_id": string }; Returns: undefined
+                           },
 "customers_delete":
 { Args: { "id": string,"what": string }; Returns: undefined
                            },
@@ -3422,6 +3465,9 @@ isOneToOne: false
 "customers_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"customers_require_vendor_changer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "customers_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
@@ -3429,6 +3475,11 @@ isOneToOne: false
                            },
 "customers_tidy_postal":
 { Args: { "value": string }; Returns: string
+                           },
+"customers_vendor_private":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "account_number": string,"id": string,"notes": string,"payment_terms": string
+            }[]
                            },
 "directory_lookup":
 { Args: { "email": string }; Returns: {
