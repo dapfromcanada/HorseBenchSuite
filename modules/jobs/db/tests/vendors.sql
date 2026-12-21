@@ -50,7 +50,9 @@ insert into t_vals values ('bayview', 'e1000000-0000-4000-8000-0000000000b1'),
 insert into t_vals select 'their_wo', w.id from public.work_orders w
   where w.client_id = 'd2000000-0000-4000-8000-000000000000' and w.status in ('open', 'scheduled') limit 1;
 
-select is((select count(*) from public.work_orders where vendor_id is not null or vendor_quote_good_until is not null),
+-- The 5.4 seed's planning jobs (Grand River 1347, Other Shop 1005) have a vendor on purpose.
+select is((select count(*) from public.work_orders where (vendor_id is not null or vendor_quote_good_until is not null)
+                  and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))),
           0::bigint, 'no work order had a vendor before');
 
 -- ---------------------------------------------------------------- the job (Priya)

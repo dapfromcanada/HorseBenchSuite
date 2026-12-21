@@ -48,9 +48,10 @@ create function pg_temp.warns(n integer) returns text[] language sql as $$
 
 -- ---------------------------------------------------------------- every existing work order is ours
 
-select is((select count(*) from public.work_orders where kind <> 'ours'), 0::bigint,
+-- The 5.4 seed's planning jobs (Grand River 1347, Other Shop 1005) have outside work on purpose.
+select is((select count(*) from public.work_orders where kind <> 'ours' and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))), 0::bigint,
           'kind: every work order that existed is ours');
-select is((select count(*) from public.work_order_v1 where kind is distinct from 'ours'), 0::bigint,
+select is((select count(*) from public.work_order_v1 where kind is distinct from 'ours' and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))), 0::bigint,
           'kind: work_order_v1 shows it, ours for all');
 select is((select version from public.module_versions where module = 'jobs'), '0.9.0', 'version: jobs 0.9.0');
 

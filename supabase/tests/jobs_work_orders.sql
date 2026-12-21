@@ -43,15 +43,30 @@ grant select on other_kind to public;
 
 -- ---------------------------------------------------------------- the seed and the data move
 
+-- Slice 5.4: the seed gives two jobs more work orders for the isolation test (Grand River 1347 and
+-- Other Shop 1005: planning rows). The data-move checks below skip those two, named here; every job
+-- still has its work order 1 (overseer, 2026-12-21).
+create temp table planning_jobs as
+  select id from public.jobs
+  where (client_id = 'd1000000-0000-4000-8000-000000000000' and number = 1347)
+     or (client_id = 'd2000000-0000-4000-8000-000000000000' and number = 1005);
+grant select on planning_jobs to public;
+select is((select count(*) from planning_jobs), 2::bigint, 'seed: the two planning jobs are there');
 select is((select count(*) from public.jobs j
-           where (select count(*) from public.work_orders w where w.job_id = j.id) <> 1), 0::bigint,
+           where not exists (select 1 from public.work_orders w where w.job_id = j.id and w.number = 1)), 0::bigint,
+          'move: every job has a work order 1');
+select is((select count(*) from public.jobs j
+           where j.id not in (select id from planning_jobs)
+             and (select count(*) from public.work_orders w where w.job_id = j.id) <> 1), 0::bigint,
           'move: every job has exactly one work order');
-select is((select count(*) from public.work_orders where number <> 1), 0::bigint, 'move: each is work order 1');
+select is((select count(*) from public.work_orders
+           where number <> 1 and job_id not in (select id from planning_jobs)), 0::bigint, 'move: each is work order 1');
 select is((select count(*) from public.jobs j join public.work_orders w on w.job_id = j.id
            where w.status <> case j.status when 'checked_out' then 'scheduled' else j.status end), 0::bigint,
           'move: each work order''s status is its job''s (out on a tablet = scheduled)');
 select is((select count(*) from public.jobs j join public.work_orders w on w.job_id = j.id
-           join public.job_types t on t.id = j.job_type_id where w.title <> t.name), 0::bigint,
+           join public.job_types t on t.id = j.job_type_id
+           where w.title <> t.name and j.id not in (select id from planning_jobs)), 0::bigint,
           'move: each is titled after its job type');
 select is((select count(*) from (
              (select w.id, c.kind_id from public.work_orders w join public.jobs j on j.id = w.job_id
