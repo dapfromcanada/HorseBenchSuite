@@ -155,3 +155,5 @@ with a new line that says what changed.
 - 2026-12-21: Overseer approved foundation's 5 test changes for slice 5.4 (permissions.sql 1, 69, 72, 74: the fixed list gains `vendors`; roles.sql 3: version 0.10.0). The approved 5.4 spec directly requires the new permission; version lines are under Derek's standing yes until 2027-01-18. Also clarified the 5.4 spec to name `jobs` instead of `plan_work_orders`/`see_all_work_orders`, which 5.2 never added; same people allowed.
 
 - 2026-12-21: Words approved by the overseer for slice 5.4: customers' vendor sentences and screen words (sentence "Only an admin or office staff can change vendors." dropped; "You can't change vendors. Ask an admin to turn it on for you." used for everyone), and jobs' planning words (permit starts-on, document needs signal, pick a file, dollar check, kind help). Version lines: customers 0.4.0, jobs 0.9.0 (standing rule).
+
+- 2026-12-21: Overseer approved shell's change to tests/tools/test_make_seed_data_sql.py for slice 5.4: SECTIONS lists the new vendors and planning seed blocks; no expected value changes.
