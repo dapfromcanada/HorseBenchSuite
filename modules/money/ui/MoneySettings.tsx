@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
+import { CheckboxField } from "@/components/app/ChoiceFields";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage";
 import { Button } from "@/components/ui/button";
@@ -8,12 +9,15 @@ import { useSession } from "@/lib/session";
 import { db, must, networkError, saveError, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type SettingsRow } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { centsText, FORM_WORDS, MESSAGES, parseCents, parseRate, parseWhole, savedSettingsWords } from "./rules";
+import { centsText, FORM_WORDS, MESSAGES, parseCents, parseRate, parseWhole, QUOTE_MESSAGES, savedSettingsWords } from "./rules";
 
 const TITLE = "Money settings";
 
-type Data = { settings: SettingsRow | null; registered: boolean };
-type Values = { rate: string; tax_name: string; tax_rate: string; terms: string; next: string };
+type QuoteSettings = { quotes_required: boolean; next_quote_number: number | null };
+type Row = SettingsRow & Partial<QuoteSettings>;
+type Data = { settings: Row | null; registered: boolean };
+type Values = { rate: string; tax_name: string; tax_rate: string; terms: string; next: string; quotes: boolean; next_quote: string };
+const COLUMNS = "id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent, payment_terms_days, next_invoice_number, quotes_required, next_quote_number";
 type Errors = Partial<Record<keyof Values, string>>;
 
 function check(v: Values, registered: boolean): Errors {
@@ -30,6 +34,8 @@ function check(v: Values, registered: boolean): Errors {
   if (parseWhole(v.terms) === null) out.terms = FORM_WORDS.wholeDays;
   const next = parseWhole(v.next);
   if (next === null || next < 1) out.next = FORM_WORDS.wholeAboveZero;
+  const nq = parseWhole(v.next_quote);
+  if (nq === null || nq < 1) out.next_quote = FORM_WORDS.wholeAboveZero;
   return out;
 }
 
@@ -39,16 +45,18 @@ function check(v: Values, registered: boolean): Errors {
  * registered for GST/HST (foundation's Business details) charges no tax: the tax fields show 0 and
  * are locked. Saves the business's one money_settings row (the database fills in the business and
  * its currency), then refreshes the setup list. Office only.
+ * Slice 5.5: "Quotes required" (on at the start; only an admin changes it: off hides quotes and
+ * change orders everywhere) and the next quote number.
  */
 export function MoneySettings() {
   const isOffice = useIsOffice();
   const load = useCallback(async (): Promise<Data> => {
     const [s, b] = await Promise.all([
-      db().from("money_settings").select("id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent, payment_terms_days, next_invoice_number").maybeSingle(),
+      db().from("money_settings").select(COLUMNS).maybeSingle(),
       db().from("foundation_business_v1").select("tax_registered").maybeSingle(),
     ]);
     const business = must(b) as { tax_registered: boolean | null } | null;
-    return { settings: must(s) as SettingsRow | null, registered: business?.tax_registered !== false };
+    return { settings: must(s) as Row | null, registered: business?.tax_registered !== false };
   }, []);
   const { state, reload } = useLoad(load, "MONEY-SETTINGS", TITLE, "We couldn't find your money settings.");
   if (!isOffice) {
@@ -66,14 +74,17 @@ function SettingsForm({ data }: { data: Data }) {
   const { settings, registered } = data;
   const navigate = useNavigate();
   const business = useBusiness();
-  const { refreshSetup } = useSession();
-  const [saved, setSaved] = useState<SettingsRow | null>(settings);
-  const startOf = (s: SettingsRow | null): Values => ({
+  const { refreshSetup, state } = useSession();
+  const isAdmin = state.status === "signed-in" && state.me.role === "owner";
+  const [saved, setSaved] = useState<Row | null>(settings);
+  const startOf = (s: Row | null): Values => ({
     rate: centsText(s?.labour_rate_cents_per_h),
     tax_name: registered ? (s?.tax_name ?? "") : "",
     tax_rate: registered ? (s?.tax_rate_percent === null || s?.tax_rate_percent === undefined ? "" : String(Number(s.tax_rate_percent))) : "0",
     terms: s?.payment_terms_days === null || s?.payment_terms_days === undefined ? "" : String(s.payment_terms_days),
     next: s?.next_invoice_number === null || s?.next_invoice_number === undefined ? "" : String(s.next_invoice_number),
+    quotes: s?.quotes_required ?? true,
+    next_quote: String(s?.next_quote_number ?? 1001),
   });
   const [start, setStart] = useState<Values>(startOf(settings));
   const [v, setV] = useState<Values>(start);
@@ -84,7 +95,7 @@ function SettingsForm({ data }: { data: Data }) {
   const dirty = JSON.stringify(v) !== JSON.stringify(start);
   useAskBeforeLeaving(dirty && !busy);
 
-  const set = (k: keyof Values) => (e: { target: { value: string } }) => {
+  const set = (k: Exclude<keyof Values, "quotes">) => (e: { target: { value: string } }) => {
     setDone(null);
     setV((x) => ({ ...x, [k]: e.target.value }));
   };
@@ -107,8 +118,11 @@ function SettingsForm({ data }: { data: Data }) {
       tax_rate_percent: registered ? parseRate(v.tax_rate) : 0,
       payment_terms_days: parseWhole(v.terms),
       next_invoice_number: parseWhole(v.next),
+      next_quote_number: parseWhole(v.next_quote),
+      // Only an admin changes it; anyone else sends it back as it was.
+      quotes_required: isAdmin ? v.quotes : (saved?.quotes_required ?? true),
     };
-    const columns = "id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent, payment_terms_days, next_invoice_number";
+    const columns = COLUMNS;
     try {
       const r = saved
         ? await db().from("money_settings").update(row).eq("id", saved.id).select(columns).maybeSingle()
@@ -117,7 +131,7 @@ function SettingsForm({ data }: { data: Data }) {
         setError(saveError(r.error, "money settings", "MONEY-SETTINGS", TITLE, business));
         return;
       }
-      const now = r.data as SettingsRow;
+      const now = r.data as Row;
       setSaved(now);
       const fresh = startOf(now);
       setStart(fresh);
@@ -175,6 +189,18 @@ function SettingsForm({ data }: { data: Data }) {
       />
       <Field id="money-terms" label="Payment terms (days)" required inputMode="numeric" value={v.terms} onChange={set("terms")} onBlur={leave("terms")} error={errors.terms} />
       <Field id="money-next" label="Next invoice number" required inputMode="numeric" value={v.next} onChange={set("next")} onBlur={leave("next")} error={errors.next} />
+      <CheckboxField
+        id="money-quotes-required"
+        label="Quotes required"
+        checked={v.quotes}
+        disabled={!isAdmin}
+        onChange={(e) => {
+          setDone(null);
+          setV((x) => ({ ...x, quotes: e.target.checked }));
+        }}
+      />
+      {!isAdmin ? <p className="m-0 text-note text-text-muted">{QUOTE_MESSAGES.adminOnly}</p> : null}
+      <Field id="money-next-quote" label="Next quote number" required inputMode="numeric" value={v.next_quote} onChange={set("next_quote")} onBlur={leave("next_quote")} error={errors.next_quote} />
     </FormPage>
   );
 }

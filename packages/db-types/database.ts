@@ -1209,14 +1209,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string,"updated_at": string
+                    "cancel_reason": string | null,"client_id": string,"created_at": string,"created_by": string | null,"customer_id": string,"description": string,"done_by": string | null,"done_note": string | null,"done_on": string | null,"done_warnings": (string)[],"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"labour_minutes": number | null,"number": number,"quote_id": string | null,"site_id": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"site_id": string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id": string,"labour_minutes"?: number | null,"number": number,"quote_id"?: string | null,"site_id": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"site_id"?: string,"status"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"done_by"?: string | null,"done_note"?: string | null,"done_on"?: string | null,"done_warnings"?: (string)[],"due_on"?: string | null,"equipment_id"?: string | null,"id"?: string,"job_type_id"?: string,"labour_minutes"?: number | null,"number"?: number,"quote_id"?: string | null,"site_id"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1358,6 +1358,80 @@ isOneToOne: true
                   }
                   Relationships: [
                     
+                  ]
+                },"money_change_orders": {
+                  Row: {
+                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"approved_at": string | null,"approved_by": string | null,"client_id": string,"created_at": string,"created_by": string | null,"currency": string | null,"good_until": string | null,"id": string,"job_id": string,"number": number,"reason": string | null,"recorded_at": string | null,"recorded_by": string | null,"status": string,"title": string,"total_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"good_until"?: string | null,"id"?: string,"job_id": string,"number": number,"reason"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"status"?: string,"title"?: string,"total_cents"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"good_until"?: string | null,"id"?: string,"job_id"?: string,"number"?: number,"reason"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"status"?: string,"title"?: string,"total_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_change_orders_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"money_invoice_lines": {
                   Row: {
@@ -1545,16 +1619,390 @@ isOneToOne: false
       referencedColumns: ["invoice_id"]
     }
                   ]
+                },"money_planned_work_orders": {
+                  Row: {
+                    "change_order_id": string | null,"client_id": string,"created_at": string,"id": string,"kind": string,"position": number,"quote_id": string | null,"title": string,"vendor_id": string | null,"work_order_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "change_order_id"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"kind"?: string,"position"?: number,"quote_id"?: string | null,"title": string,"vendor_id"?: string | null,"work_order_id"?: string | null
+                  }
+                  Update: {
+                    "change_order_id"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"position"?: number,"quote_id"?: string | null,"title"?: string,"vendor_id"?: string | null,"work_order_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_planned_work_orders_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_job_agreed_v1"
+      referencedColumns: ["quote_id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quote_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_quote_documents": {
+                  Row: {
+                    "change_order_id": string | null,"client_id": string,"file_name": string,"id": string,"quote_id": string | null,"storage_path": string,"uploaded_at": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "change_order_id"?: string | null,"client_id": string,"file_name": string,"id"?: string,"quote_id"?: string | null,"storage_path": string,"uploaded_at"?: string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "change_order_id"?: string | null,"client_id"?: string,"file_name"?: string,"id"?: string,"quote_id"?: string | null,"storage_path"?: string,"uploaded_at"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quote_documents_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_job_agreed_v1"
+      referencedColumns: ["quote_id"]
+    },{
+      foreignKeyName: "money_quote_documents_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quote_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_quote_lines": {
+                  Row: {
+                    "amount_cents": number,"change_order_id": string | null,"client_id": string,"created_at": string,"description": string,"id": string,"kind": string,"planned_work_order_id": string | null,"position": number,"qty": number,"quote_id": string | null,"unit_price_cents": number,"vendor_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number,"change_order_id"?: string | null,"client_id": string,"created_at"?: string,"description"?: string,"id"?: string,"kind"?: string,"planned_work_order_id"?: string | null,"position"?: number,"qty"?: number,"quote_id"?: string | null,"unit_price_cents"?: number,"vendor_id"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number,"change_order_id"?: string | null,"client_id"?: string,"created_at"?: string,"description"?: string,"id"?: string,"kind"?: string,"planned_work_order_id"?: string | null,"position"?: number,"qty"?: number,"quote_id"?: string | null,"unit_price_cents"?: number,"vendor_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quote_lines_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_change_order_id_fkey"
+      columns: ["change_order_id"]
+isOneToOne: false
+      referencedRelation: "money_change_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_planned_work_order_id_fkey"
+      columns: ["planned_work_order_id"]
+isOneToOne: false
+      referencedRelation: "money_planned_work_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_job_agreed_v1"
+      referencedColumns: ["quote_id"]
+    },{
+      foreignKeyName: "money_quote_lines_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quote_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_quote_id_fkey"
+      columns: ["quote_id"]
+isOneToOne: false
+      referencedRelation: "money_quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quote_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_quotes": {
+                  Row: {
+                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"approved_at": string | null,"approved_by": string | null,"client_id": string,"copied_from": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"customer_id": string | null,"equipment_id": string | null,"estimate_cents": number | null,"good_until": string | null,"hourly_rate_cents": number | null,"id": string,"job_id": string | null,"job_type_id": string | null,"notes": string | null,"number": number,"recorded_at": string | null,"recorded_by": string | null,"site_id": string | null,"status": string,"style": string,"title": string,"total_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"copied_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"customer_id"?: string | null,"equipment_id"?: string | null,"estimate_cents"?: number | null,"good_until"?: string | null,"hourly_rate_cents"?: number | null,"id"?: string,"job_id"?: string | null,"job_type_id"?: string | null,"notes"?: string | null,"number": number,"recorded_at"?: string | null,"recorded_by"?: string | null,"site_id"?: string | null,"status"?: string,"style"?: string,"title"?: string,"total_cents"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"client_id"?: string,"copied_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"customer_id"?: string | null,"equipment_id"?: string | null,"estimate_cents"?: number | null,"good_until"?: string | null,"hourly_rate_cents"?: number | null,"id"?: string,"job_id"?: string | null,"job_type_id"?: string | null,"notes"?: string | null,"number"?: number,"recorded_at"?: string | null,"recorded_by"?: string | null,"site_id"?: string | null,"status"?: string,"style"?: string,"title"?: string,"total_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_job_agreed_v1"
+      referencedColumns: ["quote_id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_quote_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "customer_equipment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "customers_equipment_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "job_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_type_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"money_settings": {
                   Row: {
-                    "client_id": string,"created_at": string,"currency": string,"id": string,"labour_rate_cents_per_h": number | null,"next_invoice_number": number | null,"payment_terms_days": number | null,"tax_name": string | null,"tax_rate_percent": number | null,"updated_at": string,"money_settings_can_number": boolean | null
+                    "client_id": string,"created_at": string,"currency": string,"id": string,"labour_rate_cents_per_h": number | null,"next_invoice_number": number | null,"next_quote_number": number,"payment_terms_days": number | null,"quotes_required": boolean,"tax_name": string | null,"tax_rate_percent": number | null,"updated_at": string,"money_settings_can_number": boolean | null
                   }
                   ComputedFields: "money_settings_can_number"
                   Insert: {
-                    "client_id": string,"created_at"?: string,"currency": string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"payment_terms_days"?: number | null,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                    "client_id": string,"created_at"?: string,"currency": string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"payment_terms_days"?: number | null,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                    "client_id"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2189,14 +2637,14 @@ isOneToOne: false
                   ]
                 },"work_orders": {
                   Row: {
-                    "client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
+                    "change_order_id": string | null,"client_id": string,"created_at": string,"created_by": string | null,"expected_minutes": number | null,"id": string,"job_id": string,"kind": string,"notes": string | null,"number": number,"start_time": string | null,"status": string,"title": string,"updated_at": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
+                    "change_order_id"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id": string,"kind"?: string,"notes"?: string | null,"number": number,"start_time"?: string | null,"status"?: string,"title": string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
+                    "change_order_id"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expected_minutes"?: number | null,"id"?: string,"job_id"?: string,"kind"?: string,"notes"?: string | null,"number"?: number,"start_time"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string,"vendor_id"?: string | null,"vendor_quote_good_until"?: string | null,"work_on"?: string | null
                   }
                   Relationships: [
                     {
@@ -2714,7 +3162,7 @@ isOneToOne: false
                   ]
                 },"jobs_job_v1": {
                   Row: {
-                    "created_at": string,"customer_id": string,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"job_type_name": string,"labour_minutes": number | null,"number": number,"site_id": string,"status": string
+                    "created_at": string,"customer_id": string,"done_on": string | null,"due_on": string | null,"equipment_id": string | null,"id": string,"job_type_id": string,"job_type_name": string,"labour_minutes": number | null,"number": number,"quote_id": string | null,"site_id": string,"status": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2914,6 +3362,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"money_change_order_v1": {
+                  Row: {
+                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"created_at": string,"currency": string | null,"good_until": string | null,"id": string,"job_id": string,"label": string | null,"number": number,"reason": string | null,"status": string,"title": string,"total_cents": number,"warning": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"created_at"?: string | null,"currency"?: string | null,"good_until"?: string | null,"id"?: string | null,"job_id"?: string | null,"label"?: never,"number"?: number | null,"reason"?: string | null,"status"?: string | null,"title"?: string | null,"total_cents"?: number | null,"warning"?: never
+                         }
+                        Update: {
+                           "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"created_at"?: string | null,"currency"?: string | null,"good_until"?: string | null,"id"?: string | null,"job_id"?: string | null,"label"?: never,"number"?: number | null,"reason"?: string | null,"status"?: string | null,"title"?: string | null,"total_cents"?: number | null,"warning"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "money_change_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"money_invoice_v1": {
                   Row: {
                     "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
@@ -2958,6 +3432,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"money_job_agreed_v1": {
+                  Row: {
+                    "agreed_cents": number | null,"change_orders_cents": number | null,"currency": string | null,"job_id": string | null,"quote_id": string,"quote_number": string | null,"quote_total_cents": number,"words": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"money_job_invoice_v1": {
                   Row: {
                     "balance_cents": number | null,"currency": string,"invoice_id": string,"job_id": string | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"status": string,"total_cents": number
@@ -2975,6 +3469,104 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_quote_v1": {
+                  Row: {
+                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"approved_at": string | null,"approved_by": string | null,"copied_from": string | null,"created_at": string,"currency": string | null,"customer_id": string | null,"customer_name": string | null,"equipment_id": string | null,"estimate_cents": number | null,"good_until": string | null,"hourly_rate_cents": number | null,"id": string,"job_id": string | null,"job_number": number | null,"job_type_id": string | null,"label": string | null,"notes": string | null,"number": number,"site_id": string | null,"status": string,"style": string,"title": string,"total_cents": number,"warning": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_job_agreed_v1"
+      referencedColumns: ["quote_id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_quote_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "money_quotes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers_customer_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "customer_equipment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "customers_equipment_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "job_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_type_id_fkey"
+      columns: ["job_type_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_type_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customer_sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "customers_site_v1"
       referencedColumns: ["id"]
     }
                   ]
@@ -3310,7 +3902,7 @@ isOneToOne: false
                   ]
                 },"work_order_v1": {
                   Row: {
-                    "created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
+                    "change_order_id": string | null,"created_at": string,"customer_id": string,"expected_minutes": number | null,"id": string,"job_id": string,"job_number": number,"job_type_id": string,"kind": string,"notes": string | null,"number": number,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"title": string,"vendor_id": string | null,"vendor_quote_good_until": string | null,"work_on": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3893,6 +4485,12 @@ isOneToOne: false
 "inventory_work_order_job":
 { Args: { "client_id": string,"work_order_id": string }; Returns: string
                            },
+"jobs_add_change_order_work_orders":
+{ Args: { "change_order_id": string,"job_id": string,"work_orders": Json }; Returns: Json
+                           },
+"jobs_add_listed_work_orders":
+{ Args: { "change_order_id": string,"client_id": string,"job_id": string,"skip": number,"work_orders": Json }; Returns: Json
+                           },
 "jobs_caller_can_book":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -3944,6 +4542,9 @@ isOneToOne: false
 "jobs_document_file_exists":
 { Args: { "path": string }; Returns: boolean
                            },
+"jobs_make_job_from_quote":
+{ Args: { "customer_id": string,"description": string,"due_on": string,"equipment_id": string,"job_type_id": string,"quote_id": string,"site_id": string,"work_orders": Json }; Returns: Json
+                           },
 "jobs_mark_done":
 { Args: { "done_on": string,"job_id": string,"labour_minutes": number,"note": string }; Returns: undefined
                            },
@@ -3983,6 +4584,7 @@ isOneToOne: false
 "job_type_id": string,
 "labour_minutes": number | null,
 "number": number,
+"quote_id": string | null,
 "site_id": string,
 "status": string,
 "updated_at": string
@@ -4004,6 +4606,9 @@ isOneToOne: false
                            },
 "jobs_problem_words":
 { Args: { "expires_on": string,"kind_name": string,"problem": string,"valid_from": string }; Returns: string
+                           },
+"jobs_quote_caller":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "jobs_require_changer":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -4075,6 +4680,12 @@ isOneToOne: false
 "money_approve":
 { Args: { "invoice_id": string }; Returns: number
                            },
+"money_approve_change_order":
+{ Args: { "change_order_id": string }; Returns: undefined
+                           },
+"money_approve_quote":
+{ Args: { "quote_id": string }; Returns: undefined
+                           },
 "money_caller_is_office":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -4083,6 +4694,21 @@ isOneToOne: false
                            },
 "money_change_line":
 { Args: { "description": string,"kind": string,"line_id": string,"part_number": string,"qty": number,"unit_price_cents": number }; Returns: undefined
+                           },
+"money_change_order_label":
+{ Args: { "number": number }; Returns: string
+                           },
+"money_check_answer":
+{ Args: { "answered_on": string,"by_name": string,"client": string,"how": string }; Returns: undefined
+                           },
+"money_check_quote_parent":
+{ Args: { "app": boolean,"change_order_id": string,"client": string,"quote_id": string }; Returns: undefined
+                           },
+"money_copy_quote":
+{ Args: { "quote_id": string }; Returns: string
+                           },
+"money_dollar_words":
+{ Args: { "cents": number }; Returns: string
                            },
 "money_dollars":
 { Args: { "cents": number }; Returns: string
@@ -4121,8 +4747,16 @@ isOneToOne: false
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
                            },
+"money_good_until_warning":
+{ Args: { "client": string,"good_until": string,"label": string,"status": string }; Returns: string
+                           },
 "money_highest_number":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"money_job_for_change_order":
+{ Args: { "client": string,"job_id": string }; Returns: {
+              "number": number,"status": string
+            }[]
                            },
 "money_labour_words":
 { Args: { "hours": number }; Returns: string
@@ -4130,11 +4764,44 @@ isOneToOne: false
 "money_line_amount":
 { Args: { "qty": number,"unit_price_cents": number }; Returns: number
                            },
+"money_locked_words":
+{ Args: { "is_change_order": boolean }; Returns: string
+                           },
+"money_make_job":
+{ Args: { "quote_id": string }; Returns: string
+                           },
 "money_office_client":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"money_planned_json":
+{ Args: { "change_order_id": string,"quote_id": string }; Returns: Json
+                           },
+"money_quote_client":
+{ Args: { "permission": string }; Returns: string
+                           },
+"money_quote_file_exists":
+{ Args: { "path": string }; Returns: boolean
+                           },
+"money_quote_label":
+{ Args: { "number": number }; Returns: string
+                           },
+"money_quote_lines_total":
+{ Args: { "change_order_id": string,"quote_id": string }; Returns: number
+                           },
+"money_quote_priced":
+{ Args: { "has_lines": boolean,"hourly_rate_cents": number,"style": string,"total_cents": number }; Returns: boolean
+                           },
+"money_quotes_required":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"money_record_change_order_answer":
+{ Args: { "accepted": boolean,"answered_on": string,"by_name": string,"change_order_id": string,"how": string }; Returns: undefined
+                           },
 "money_record_payment":
 { Args: { "amount_cents": number,"invoice_id": string,"method": string,"note": string,"paid_on": string }; Returns: string
+                           },
+"money_record_quote_answer":
+{ Args: { "accepted": boolean,"answered_on": string,"by_name": string,"how": string,"quote_id": string }; Returns: undefined
                            },
 "money_remove_line":
 { Args: { "line_id": string }; Returns: undefined
@@ -4146,6 +4813,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "money_require_person":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"money_require_quotes":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "money_require_settings_office":
@@ -4161,6 +4831,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"money_take_quote_number":
+{ Args: { "client": string }; Returns: number
                            },
 "money_tax":
 { Args: { "rate_percent": number,"subtotal_cents": number }; Returns: number
@@ -4284,7 +4957,8 @@ isOneToOne: false
                            },
 "scheduling_work_order_for_change":
 { Args: { "work_order_id": string }; Returns: {
-              "client_id": string,
+              "change_order_id": string | null,
+"client_id": string,
 "created_at": string,
 "created_by": string | null,
 "expected_minutes": number | null,

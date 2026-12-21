@@ -148,3 +148,20 @@ export function LinesTable({
     </ListTable>
   );
 }
+
+/**
+ * Slice 5.5: a quote's or change order's warning (good until has passed), in the warning colour,
+ * each line starting "Warning:". Warns, never blocks. Nothing when there are none.
+ */
+export function WarningBox({ warnings, testId }: { warnings: string[]; testId?: string }) {
+  if (!warnings.length) return null;
+  return (
+    <div role="status" data-testid={testId} className="flex flex-col gap-1 rounded-control bg-warning-bg p-4 text-body text-warning-text">
+      {warnings.map((m) => (
+        <p key={m} className="m-0">
+          {m.startsWith("Warning:") ? m : `Warning: ${m}`}
+        </p>
+      ))}
+    </div>
+  );
+}
