@@ -14,6 +14,9 @@ export const ROUTES = {
   addEquipment: "/sites/:siteId/equipment/new",
   equipment: "/equipment/:equipmentId",
   editEquipment: "/equipment/:equipmentId/edit",
+  vendors: "/settings/vendors",
+  addVendor: "/settings/vendors/new",
+  vendor: "/settings/vendors/:vendorId",
 } as const;
 
 const e = encodeURIComponent;
@@ -30,4 +33,7 @@ export const paths = {
   addEquipment: (siteId: string) => `/sites/${e(siteId)}/equipment/new`,
   equipment: (id: string) => `/equipment/${e(id)}`,
   editEquipment: (id: string) => `/equipment/${e(id)}/edit`,
+  vendors: () => ROUTES.vendors,
+  addVendor: () => ROUTES.addVendor,
+  vendor: (id: string) => `/settings/vendors/${e(id)}`,
 };
