@@ -283,7 +283,6 @@ export const VENDOR_KINDS: ReadonlyArray<{ value: string; label: string }> = [
 ];
 
 export const VENDOR_MESSAGES = {
-  changers: "Only an admin or office staff can change vendors.",
   switchedOff: "You can't change vendors. Ask an admin to turn it on for you.",
   kind: "Pick a kind: contractor, supplier, rental, engineer or other.",
   noDelete: "Vendors can't be deleted. Archive it instead.",
@@ -294,9 +293,12 @@ export function duplicateVendor(name: string): string {
   return `There's already a vendor called ${endSentence(name)}`;
 }
 
-/** As cantChangeWords, for vendors: an office person switched off, else anyone else's words. */
-export function vendorCantChangeWords(role: string | null): string {
-  return role === "office" ? VENDOR_MESSAGES.switchedOff : `${VENDOR_MESSAGES.changers} Ask your admin.`;
+/**
+ * What anyone without `vendors` is told on a form: one sentence for all, a tech included, since a
+ * tech can have it switched on (overseer, 2026-12-21).
+ */
+export function vendorCantChangeWords(): string {
+  return VENDOR_MESSAGES.switchedOff;
 }
 
 export function kindLabel(kind: string): string {

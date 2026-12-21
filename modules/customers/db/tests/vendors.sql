@@ -123,9 +123,9 @@ select throws_ok($$select notes from public.vendors$$, '42501', null, 'or notes'
 select is((select count(*) from public.customers_vendor_private()), 0::bigint,
           'customers_vendor_private() gives a tech without `vendors` nothing');
 select throws_ok($$update public.vendors set name = 'Marcus Concrete' where name = 'Test Concrete Co.'$$, '42501',
-                 'Only an admin or office staff can change vendors.', 'a tech can''t change a vendor');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', 'a tech can''t change a vendor');
 select throws_ok($$insert into public.vendors (name) values ('Marcus Vendor')$$, '42501',
-                 'Only an admin or office staff can change vendors.', 'or add one');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', 'or add one');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya, office
@@ -173,8 +173,16 @@ select lives_ok(format($$select public.customers_check_vendor('d2000000-0000-400
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');  -- Olive, Other Shop's Admin
 select is((select count(*) from public.vendors where name like '%Test%'), 1::bigint, 'Olive sees only her own vendor');
-select results_eq($$select account_number from public.customers_vendor_private()$$, $$values ('OS-ACCT-9'::text)$$,
-                  'and only her own account number');
+-- Narrowed to the test's own vendor (the seed gives Other Shop vendors of its own): she reads its
+-- account number, and every row she gets is her own business's, one per vendor she can see.
+select results_eq(format($$select account_number from public.customers_vendor_private() where id = %L$$, pg_temp.id('other shop')),
+                  $$values ('OS-ACCT-9'::text)$$, 'and reads her own vendor''s account number');
+select is_empty($$select p.id from public.customers_vendor_private() p
+                  where not exists (select 1 from public.vendors v where v.id = p.id
+                                    and v.client_id = 'd2000000-0000-4000-8000-000000000000')$$,
+                'and only her own business''s account numbers');
+select is((select count(*) from public.customers_vendor_private() where account_number = 'GR-ACCT-1'), 0::bigint,
+          'never Grand River''s');
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the `vendors` permission, both ways
@@ -226,7 +234,7 @@ select pg_temp.as_admin($$select public.foundation_set_person_permission('d10000
 select pg_temp.as_admin($$select public.foundation_set_person_permission('d1000000-0000-4000-8000-000000000003', 'customers', true)$$);
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.vendors (name) values ('Marcus Other Vendor')$$, '42501',
-                 'Only an admin or office staff can change vendors.', '`customers` switched on doesn''t let a tech change vendors');
+                 'You can''t change vendors. Ask an admin to turn it on for you.', '`customers` switched on doesn''t let a tech change vendors');
 select pg_temp.sign_out();
 
 -- A person, not an agent.
