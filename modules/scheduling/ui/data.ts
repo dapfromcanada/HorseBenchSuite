@@ -157,10 +157,16 @@ export type WorkOrderScheduleRow = {
   crew_names: string[];
   warnings: string[];
   checked_out: boolean;
+  /** Slice 5.4: ours, outside or client. */
+  kind: string;
+  /** Slice 5.4: jobs' warnings other than certification ones (no "Warning: " in front). */
+  planning_warnings: string[];
+  /** Slice 5.4: outside work's vendor (customers_vendor_v1), shown in place of a crew. */
+  vendor_name: string | null;
 };
 export const WORK_ORDER_VIEW = "scheduling_work_order_v1";
 export const WORK_ORDER_COLUMNS =
-  "work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name, customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out";
+  "work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name, customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out, kind, planning_warnings, vendor_name";
 
 /** Is "Work orders" on for this business (jobs' setting; on by default)? */
 export async function workOrdersOn(): Promise<boolean> {

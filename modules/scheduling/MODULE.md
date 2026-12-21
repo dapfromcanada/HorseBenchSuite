@@ -1,13 +1,14 @@
 # MODULE: scheduling
 
-**Version:** 0.6.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.7.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
 schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule. Slice 5.2:
 crews per work order, and certifications warn, never block. Slice 5.3: out on a tablet and recall,
-per work order ·
-**Last verified against code:** scheduling/slice-5-3, 2026-12-20 (see the commit)
+per work order. Slice 5.4: nobody on outside or client work; they show on the schedule with the
+vendor or "Client", and jobs' planning warnings ·
+**Last verified against code:** scheduling/slice-5-4, 2026-12-21 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -39,6 +40,8 @@ certification the work order needs, valid on that day.
 | `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
 | `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
+| `customers_vendor_v1` | customers | slice 5.4: the vendor's name (`scheduling_work_order_v1.vendor_name`), in place of a crew on outside work |
+| `work_order_v1.kind`, `vendor_id`; `jobs_work_order_warnings_v1` | jobs | slice 5.4: outside and client work refuse people (our rule on `work_order_people`); `scheduling_work_order_v1.kind` and `planning_warnings` (the non-certification warnings, in jobs' order) |
 | `jobs_work_order_checkout_v1`, `jobs_work_order_out_message(work_order_id)`, `jobs_mark_work_order_recalled(work_order_id, reason)` | jobs | slice 5.3: the Out badge per work order (`scheduling_work_order_v1.checked_out`); the refusal for a work order 2+ that's out; recall per work order |
 | `jobs_work_order_status_follow(work_order_id)` | jobs | called by our trigger `scheduling_status_follow` after any change to `work_order_people`: work order 2 and up turns scheduled with a day and a supervisor, open without |
 | `work_orders` (row lock and read, inside scheduling's security definer functions), `work_order_certifications`, `work_order_v1`, `jobs_work_orders_on()` | jobs | slice 5.2: which work order, its day, what it needs; the Schedule list shows work orders when the setting is on |
@@ -79,6 +82,7 @@ certification the work order needs, valid on that day.
 | All or nothing with jobs' mark functions | one transaction | `rules.sql` |
 | Out means frozen: move, take off, cancel refused while the job is out ("This job is out on Tom Kowalczyk's tablet. Recall it first.") | the three writers, before any other check | `recall.sql` |
 | Out per work order (slice 5.3): a work order 2+ out on a tablet can't change supervisor or crew ("This work order is out on Tom Kowalczyk's tablet. Recall it first.", jobs' words); the job's other work orders stay free; work order 1 out is the job out, as above. Recall per work order | `scheduling_work_order_for_change`, `scheduling_recall_work_order` | `work_order_out.sql` |
+| Outside and client work (slice 5.4): nobody can be supervisor or crew on one, for anyone, our side included ("Outside and client work orders aren't done on our tablets. Mark it done here."); so a job whose work order 1 is outside can't be assigned; ours work orders of the same job stay free. Planning warns, never blocks | `scheduling_work_order_people_rules` (trigger on `work_order_people`) | `outside_work.sql` |
 | Recall: 'schedule' permission only, job must be out, reason required; the job returns to scheduled with the same person and day; a later check-in is kept as needs review (jobs) | `scheduling_recall` | `recall.sql` |
 | Live problems after a cert or job type changes | view `problems`; `scheduling_check_assignment` | `certs.sql` |
 
@@ -86,7 +90,7 @@ certification the work order needs, valid on that day.
 
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
-| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). With work orders on (jobs' setting, the default): one row per work order with a day and someone on it (`scheduling_work_order_v1`): "Work order 1: Hydraulic pump rebuild" under the job, the supervisor and "Crew: ...", amber "Warning" badge and the warning sentences, the badge is the work order's own status ("Out" while that work order is on a tablet, slice 5.3), "Warnings only" filter; person and My schedule match the supervisor or the crew. Off: as before. Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
+| Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). With work orders on (jobs' setting, the default): one row per work order with a day and someone on it (`scheduling_work_order_v1`): "Work order 1: Hydraulic pump rebuild" under the job, the supervisor and "Crew: ...", amber "Warning" badge and the warning sentences, the badge is the work order's own status ("Out" while that work order is on a tablet, slice 5.3), "Warnings only" filter; outside and client work orders with a day show too (slice 5.4), with the vendor's name or "Client" in the Person column, and jobs' planning warnings join the warning text and mark ("Warning: " in front); person and My schedule match the supervisor or the crew. Off: as before. Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
 | Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). Saved with warnings: a yellow box, "Saved." and the warnings, "Back to job". A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
 | Recall dialog (jobs' Job page renders it behind its "Recall" button; with `workOrder` it recalls one work order: "Recall work order 2 of job 1356 from Tom Kowalczyk's tablet?", `scheduling_recall_work_order`): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
@@ -164,3 +168,9 @@ migration's).
   `scheduling_work_order_v1`'s Out columns per work order; `scheduling_recall_work_order`; Schedule
   list badge per work order; `RecallDialog` takes a `workOrder`. Tests `work_order_out.sql`,
   `work_order_out.test.ts`
+- 2026-12-21: slice 5.4, 0.7.0: nobody stands on an outside or client work order ("Outside and
+  client work orders aren't done on our tablets. Mark it done here.", the rule on `work_order_people`,
+  so it covers assigning a job whose work order 1 is outside); `scheduling_work_order_v1` gains `kind`,
+  `planning_warnings`, `vendor_id`, `vendor_name`; the Schedule list shows outside and client work on
+  its day with the vendor or "Client" in the Person column, and jobs' warnings in the warning text
+  and mark. Tests `outside_work.sql`, `outside_work.test.ts`; six version lines to 0.7.0 (approved)
