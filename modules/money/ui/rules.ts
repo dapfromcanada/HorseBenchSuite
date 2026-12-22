@@ -36,7 +36,8 @@ export function isDatabaseMessage(m: string): boolean {
     /^Job \d+ already has a draft invoice\.$/.test(m) ||
     /^That's more than the \$[\d,]+\.\d\d still owing\.$/.test(m) ||
     /^Invoice numbers already go up to (\d+)\. Choose a number above \1\.$/.test(m) ||
-    isQuoteMessage(m)
+    isQuoteMessage(m) ||
+    isStepMessage(m)
   );
 }
 
@@ -175,7 +176,16 @@ export function invoiceTitle(number: number | null): string {
   return number === null ? "Draft invoice" : `Invoice ${number}`;
 }
 
-export const KIND_WORDS: Readonly<Record<string, string>> = { labour: "Labour", part: "Part", other: "Other" };
+export const KIND_WORDS: Readonly<Record<string, string>> = {
+  labour: "Labour",
+  part: "Part",
+  other: "Other",
+  // Slice 5.6: lines the database works out.
+  quoted: "Quoted",
+  change_order: "Change order",
+  outside: "Outside",
+  less_billed: "Less",
+};
 
 export const METHODS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "e-transfer", label: "E-transfer" },
@@ -257,3 +267,117 @@ export function matchesSearch(r: { number: number | null; customer_name: string 
   if (!w) return true;
   return String(r.number ?? "").includes(w) || (r.customer_name ?? "").toLowerCase().includes(w);
 }
+
+// ---------------------------------------------------------------- slice 5.6: billing in steps
+
+/**
+ * The database's own 5.6 sentences (migration 20261222100000_money_billing_steps.sql), shown word
+ * for word. The ones with a job, invoice or work order number are matched in isStepMessage.
+ */
+export const STEP_MESSAGES = {
+  depositZero: "Enter more than 0. For no deposit, don't make one.",
+  percentRange: "Enter a percent from 0.01 to 100.",
+  amountOrPercent: "Enter an amount or a percent, not both.",
+  noEstimate: "This quote has no estimate. Enter an amount instead.",
+  belowZero: "Earlier invoices already bill more than this job's total. Void one first.",
+  stepLocked: "A deposit or progress invoice can't be changed. Delete it and make a new one.",
+  workedOut: "This line is worked out for you. To change it, delete the draft and make it again.",
+  outsidePage: "Change outside billing on the work order page.",
+  pickHow: "Pick how to bill it.",
+  markupPercent: "Enter the markup percent.",
+  markupBelowZero: "The markup can't be less than 0.",
+  // Words from 5.1 and jobs' 5.4 that these screens can bring back.
+  noCost: "You can't see costs. Ask an admin to turn it on for you.",
+  onlyOutside: "Only outside work orders have a vendor.",
+  costBelowZero: "The cost can't be less than 0.",
+  otherBusiness: "This record belongs to another business.",
+} as const;
+
+export function isStepMessage(m: string): boolean {
+  return (
+    (Object.values(STEP_MESSAGES) as string[]).includes(m) ||
+    /^Job \d+ has no quote, so it can't have a deposit or progress invoice\.$/.test(m) ||
+    /^Job \d+ is cancelled\.$/.test(m) ||
+    /^Job \d+ already has its final invoice\.$/.test(m) ||
+    /^Job \d+ already has a draft deposit invoice\.$/.test(m) ||
+    /^Job \d+ already has deposit invoice \d+\.$/.test(m) ||
+    /^That would bill \$[\d,]+\.\d\d more than the agreed \$[\d,]+\.\d\d\.$/.test(m) ||
+    /^Deposit invoice draft for job \d+ is still open\. Approve or delete it first\.$/.test(m) ||
+    /^Progress invoice \d+ draft for job \d+ is still open\. Approve or delete it first\.$/.test(m) ||
+    /^Choose how to bill outside work order \d+: .+\.$/.test(m) ||
+    /^Enter the actual cost of outside work order \d+: .+\.$/.test(m) ||
+    /^Invoice \d+ was voided\. Delete this draft and make it again\.$/.test(m) ||
+    /^Invoice (\d+) subtracts this one\. Void invoice \1 first\.$/.test(m)
+  );
+}
+
+type KindFields = { kind?: string | null; sequence?: number | null; is_final?: boolean | null };
+
+/** The invoice's kind badge: "Deposit", "Progress 1", "Final" (a job from a quote); null otherwise. */
+export function invoiceKindBadge(i: KindFields): string | null {
+  if (i.kind === "deposit") return "Deposit";
+  if (i.kind === "progress") return `Progress ${i.sequence ?? ""}`.trim();
+  if (i.is_final) return "Final";
+  return null;
+}
+
+/** The Print page's title: "Deposit invoice 2045", "Progress invoice 1 (2046)", "Invoice 2047". */
+export function printTitle(i: KindFields & { number: number | null }): string {
+  if (i.kind === "deposit") return i.number === null ? "Draft deposit invoice" : `Deposit invoice ${i.number}`;
+  if (i.kind === "progress") {
+    const name = `Progress invoice ${i.sequence ?? ""}`.trim();
+    return i.number === null ? `Draft ${name.toLowerCase()}` : `${name} (${i.number})`;
+  }
+  return invoiceTitle(i.number);
+}
+
+/** Quoted vs actual: "$1,200.00 over", "$300.00 under", "On quote"; "—" with no actual. */
+export function differenceWords(diff: number | null, currency = "CAD"): string {
+  if (diff === null) return "—";
+  if (diff === 0) return "On quote";
+  return `${dollars(Math.abs(diff), currency)} ${diff > 0 ? "over" : "under"}`;
+}
+
+/** Lines the database works out (the quote, change orders, outside work, Less lines). */
+export function lineIsWorkedOut(kind: string): boolean {
+  return !["labour", "part", "other"].includes(kind);
+}
+
+/** "30", "33.33", "12.5%" -> the percent; null when it isn't one (at most 2 decimals). */
+export function parsePercent(text: string): number | null {
+  const t = text.trim().replace(/%$/, "").trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
+  return Number(t);
+}
+
+/** A deposit or progress invoice's amount, by dollars or by percent, or the field's words. */
+export function stepAmount(
+  by: "amount" | "percent",
+  text: string,
+): { amount_cents: number | null; percent: number | null; error?: undefined } | { error: string } {
+  if (by === "percent") {
+    const p = parsePercent(text);
+    if (p === null || p < 0.01 || p > 100) return { error: STEP_MESSAGES.percentRange };
+    return { amount_cents: null, percent: p };
+  }
+  const cents = parseCents(text);
+  if (/^-/.test(text.trim()) || cents === 0) return { error: MESSAGES.moreThanZero };
+  if (cents === null) return { error: FORM_WORDS.amount };
+  return { amount_cents: cents, percent: null };
+}
+
+/** How an outside work order is billed (the Work order page's money piece). */
+export const OUTSIDE_HOW: ReadonlyArray<{ value: "at_cost" | "markup" | "customer_pays"; label: string }> = [
+  { value: "at_cost", label: "At cost" },
+  { value: "markup", label: "Markup" },
+  { value: "customer_pays", label: "Customer pays" },
+];
+
+/** Quoted vs actual's rows, in order. */
+export const QVA_ROWS: Readonly<Record<string, string>> = {
+  labour: "Labour",
+  material: "Material",
+  outside: "Outside",
+  permit: "Permits",
+  other: "Other",
+};

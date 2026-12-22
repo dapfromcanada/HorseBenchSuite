@@ -34,6 +34,9 @@ export const paths = {
   parentLine: (p: ParentRef, lineId?: string) => `${parent(p)}/line/${lineId ? e(lineId) : "new"}`,
   parentPlanned: (p: ParentRef, plannedId?: string) => `${parent(p)}/work-order/${plannedId ? e(plannedId) : "new"}`,
   parentPrint: (p: ParentRef) => `${parent(p)}/print`,
+  // Slice 5.6: deposit and progress invoices for a job made from a quote.
+  newDeposit: (jobId: string) => `${MONEY_BASE}/job/${e(jobId)}/deposit/new`,
+  newProgress: (jobId: string) => `${MONEY_BASE}/job/${e(jobId)}/progress/new`,
   /** jobs' Job page (jobs' screen). */
   job: (jobId: string) => `/m/jobs/job/${e(jobId)}`,
 };

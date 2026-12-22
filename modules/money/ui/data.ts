@@ -34,9 +34,15 @@ export type InvoiceView = {
   void_reason: string | null;
   voided_at: string | null;
   created_at: string;
+  // Slice 5.6.
+  kind: string;
+  percent: number | null;
+  sequence: number | null;
+  note: string | null;
+  is_final: boolean;
 };
 export const INVOICE_COLUMNS =
-  "id, number, status, job_id, job_number, customer_id, customer_name, issued_on, due_on, tax_name, tax_rate_percent, subtotal_cents, tax_cents, total_cents, currency, paid_cents, balance_cents, paid, overdue, void_reason, voided_at, created_at";
+  "id, number, status, job_id, job_number, customer_id, customer_name, issued_on, due_on, tax_name, tax_rate_percent, subtotal_cents, tax_cents, total_cents, currency, paid_cents, balance_cents, paid, overdue, void_reason, voided_at, created_at, kind, percent, sequence, note, is_final";
 
 export type LineRow = {
   id: string;

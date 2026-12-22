@@ -167,7 +167,7 @@ export async function quoteDocumentLink(path: string): Promise<string | null> {
  * May the signed-in person do this? foundation_caller_can(permission). Starts from the role's
  * built-in default (quotes: admin and office; approve_quotes: admin) and keeps it when offline.
  */
-function usePermission(permission: "quotes" | "approve_quotes"): boolean {
+function usePermission(permission: "quotes" | "approve_quotes" | "see_cost"): boolean {
   const { state } = useSession();
   const role = state.status === "signed-in" ? state.me.role : null;
   const userId = state.status === "signed-in" ? state.me.userId : null;
@@ -187,12 +187,14 @@ function usePermission(permission: "quotes" | "approve_quotes"): boolean {
       live = false;
     };
   }, [userId, permission]);
-  const fallback = permission === "quotes" ? role === "owner" || role === "office" : role === "owner";
+  const fallback = permission === "approve_quotes" ? role === "owner" : role === "owner" || role === "office";
   return can && can.userId === userId ? can.can : fallback;
 }
 
 export const useCanQuote = () => usePermission("quotes");
 export const useCanApproveQuotes = () => usePermission("approve_quotes");
+/** Slice 5.6: actual outside costs and part cost (admin and office by default). */
+export const useCanSeeCost = () => usePermission("see_cost");
 
 /** A yes/no the database answers for the signed-in person's business; null until it does. */
 function useAsk(fn: "money_quotes_required" | "jobs_work_orders_on"): boolean | null {

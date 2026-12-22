@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import type { InvoiceView, LineRow, Loaded } from "./data";
 import { paths } from "./paths";
-import { dollars, KIND_WORDS, qtyWords, shownStatus, STATUS_BADGE } from "./rules";
+import { dollars, invoiceKindBadge, KIND_WORDS, qtyWords, shownStatus, STATUS_BADGE } from "./rules";
 
 /** A quiet line of text: empty states, "Loading…", "None". */
 export function Note({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -56,10 +56,30 @@ export function BlockedPage({ title, testId, invoiceId, words }: { title: string
   );
 }
 
+/**
+ * Slice 5.6: the status badge, with the kind badge before it on a deposit, progress or final
+ * invoice. An invoice from a job with no quote shows only the status badge, exactly as before.
+ */
+export function InvoiceBadges({ invoice, testId }: { invoice: Pick<InvoiceView, "status" | "paid" | "overdue"> & Partial<Pick<InvoiceView, "kind" | "sequence" | "is_final">>; testId?: string }) {
+  if (!invoiceKindBadge(invoice)) return <InvoiceBadge invoice={invoice} testId={testId} />;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <KindBadge invoice={invoice} testId={testId ? `${testId}-kind` : undefined} />
+      <InvoiceBadge invoice={invoice} testId={testId} />
+    </span>
+  );
+}
+
 /** An invoice's badge: Draft, Approved, Paid, Overdue or Void. */
 export function InvoiceBadge({ invoice, testId }: { invoice: Pick<InvoiceView, "status" | "paid" | "overdue">; testId?: string }) {
   const b = STATUS_BADGE[shownStatus(invoice)];
   return <StatusBadge tone={b.tone} label={b.label} testId={testId} />;
+}
+
+/** Slice 5.6: Deposit, Progress 1 or Final; nothing for an invoice from a job with no quote. */
+export function KindBadge({ invoice, testId }: { invoice: Partial<Pick<InvoiceView, "kind" | "sequence" | "is_final">>; testId?: string }) {
+  const label = invoiceKindBadge(invoice);
+  return label ? <StatusBadge tone="neutral" label={label} testId={testId} /> : null;
 }
 
 /** "HST 13%" (a whole rate shows no decimals). */

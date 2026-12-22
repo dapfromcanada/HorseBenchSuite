@@ -6,7 +6,7 @@ import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLi
 import { FormPage } from "@/components/app/FormPage";
 import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { dollars, invoiceTitle, notFoundWords, printBlocked } from "./rules";
+import { dollars, notFoundWords, printBlocked, printTitle } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; business: Business | null; site: Site | null };
 
@@ -75,7 +75,7 @@ function PrintView({ data }: { data: Data }) {
           {business?.tax_number ? <span>Tax number {business.tax_number}</span> : null}
         </div>
         <div className="flex flex-col items-end gap-2">
-          <h1 className="m-0 text-title font-semibold text-text">{invoiceTitle(invoice.number)}</h1>
+          <h1 className="m-0 text-title font-semibold text-text">{printTitle(invoice)}</h1>
           {invoice.status === "void" ? <InvoiceBadge invoice={invoice} /> : null}
         </div>
       </div>
