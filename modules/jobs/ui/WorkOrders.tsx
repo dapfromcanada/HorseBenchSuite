@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { WorkOrderParts } from "@modules/inventory/ui";
+import { OutsideBilling } from "@modules/money/ui";
 import { DocumentsTab } from "./Documents";
 import { centsWords, readDollars } from "./Permits";
 import {
@@ -39,6 +40,7 @@ import {
   saveError,
   useAskBeforeLeaving,
   useBusiness,
+  useCanBill,
   useCanChange,
   useLoad,
   type VendorOption,
@@ -297,11 +299,13 @@ type PageData = {
   vendorCost: number | null | undefined;
   /** Slice 5.5: "CO-1" when a change order added it (money's; only with 'quotes'), else null. */
   changeOrder: string | null;
+  /** Slice 5.6: money's "Billing" tab on an outside work order shows only while money is on. */
+  moneyOn: boolean;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
   const list = await loadWorkOrders(jobId);
-  const [j, names, assignments, on, extras, inventoryOn, documents] = await Promise.all([
+  const [j, names, assignments, on, extras, inventoryOn, documents, moneyOn] = await Promise.all([
     db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
     loadNames(),
     loadAssignments([jobId]),
@@ -309,6 +313,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     loadExtras(jobId, list.map((w) => w.id)),
     loadModuleOn("inventory"),
     loadDocuments(jobId).catch(() => [] as DocumentRow[]),
+    loadModuleOn("money"),
   ]);
   const job = must(j) as JobRow | null;
   const workOrder = list.find((w) => w.number === number);
@@ -336,6 +341,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     vendorName,
     vendorCost,
     changeOrder,
+    moneyOn,
   };
 }
 
@@ -351,6 +357,7 @@ export function WorkOrderPage() {
 function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () => void; refresh: () => void }) {
   const { job, workOrder: w, names, assignment, extras, people, inventoryOn, all, documents, vendorName, vendorCost } = data;
   const canChange = useCanChange();
+  const canBill = useCanBill();
   const navigate = useNavigate();
   const business = useBusiness();
   const [asking, setAsking] = useState<null | "cancel" | "done">(null);
@@ -484,6 +491,11 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
                   ),
                 },
               ]
+            : []),
+          // Slice 5.6: money's "Bill as" and actual cost (mail 2026-12-22), outside work orders only,
+          // for people with 'billing' while money is on.
+          ...(data.moneyOn && canBill && w.kind === "outside"
+            ? [{ id: "billing", label: "Billing", content: <OutsideBilling workOrderId={w.id} workOrderNumber={w.number} kind={w.kind} /> }]
             : []),
         ]}
       />

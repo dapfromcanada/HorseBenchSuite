@@ -7,7 +7,7 @@ import { Field } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { JobPartsTab } from "@modules/inventory/ui";
-import { JobChangeOrders, JobInvoice } from "@modules/money/ui";
+import { JobBilling, JobChangeOrders, JobInvoice, QuotedVsActual } from "@modules/money/ui";
 import { RecallDialog } from "@modules/scheduling/ui";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
@@ -20,6 +20,7 @@ import {
   loadModuleOn,
   loadFieldWork,
   loadJobAgreed,
+  loadJobHasBilling,
   loadNames,
   loadQuotesRequired,
   loadTimeZone,
@@ -73,6 +74,8 @@ type Data = {
   agreed: JobAgreed | null;
   /** Slice 5.5: money's Quotes required setting (no settings row = on; can't read = off). */
   quotesRequired: boolean;
+  /** Slice 5.6: money_job_billing_v1 has a row (a job from a quote, the person has 'billing'). */
+  hasBilling: boolean;
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -98,7 +101,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 export function JobPage() {
   const { jobId = "" } = useParams();
   const load = useCallback(async (): Promise<Data | null> => {
-    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn, workOrdersOn, quotesRequired, agreed] = await Promise.all([
+    const [j, names, assignments, checkouts, field, timeZone, partsOn, moneyOn, workOrdersOn, quotesRequired, agreed, hasBilling] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadNames(),
       loadAssignments([jobId]),
@@ -110,6 +113,7 @@ export function JobPage() {
       loadWorkOrdersOn(),
       loadQuotesRequired(),
       loadJobAgreed(jobId),
+      loadJobHasBilling(jobId),
     ]);
     const job = must(j) as JobRow | null;
     if (!job) return null;
@@ -127,6 +131,7 @@ export function JobPage() {
       permits: workOrdersOn ? await loadPermits(job.id).catch(() => [] as PermitRow[]) : [],
       agreed: quotesRequired ? agreed : null,
       quotesRequired,
+      hasBilling,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -350,6 +355,15 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
                 label: "Change orders",
                 content: <JobChangeOrders jobId={job.id} jobNumber={job.number} jobStatus={job.status} />,
               }]
+            : []),
+          // Slice 5.6: money's billing in steps (mail 2026-12-22), on a job made from a quote, for
+          // people with 'billing' (money_job_billing_v1 has a row only then).
+          ...(data.moneyOn && data.hasBilling
+            ? [{ id: "billing", label: "Billing", content: <JobBilling jobId={job.id} jobNumber={job.number} /> }]
+            : []),
+          // Slice 5.6: money's Quoted vs actual, on a job made from a quote ('quotes', Quotes required on).
+          ...(data.moneyOn && data.quotesRequired && canQuote && data.agreed
+            ? [{ id: "quoted-vs-actual", label: "Quoted vs actual", content: <QuotedVsActual jobId={job.id} jobNumber={job.number} /> }]
             : []),
         ]}
       />
