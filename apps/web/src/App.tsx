@@ -92,7 +92,8 @@ export function App() {
   // Settings (slice 5.4): an admin, or someone with `vendors` (lib/settings.ts).
   const settings = useSettingsOffer(signedIn?.me.role);
   // Money -> Quotes (slice 5.5): `quotes` and "Quotes required" (lib/quotes.ts); asked again on
-  // leaving Money settings, where "Quotes required" is changed. Quote pages need a connection.
+  // leaving Money settings, where "Quotes required" is changed. Kept offline like Money (audit C10:
+  // nobody loses an item offline that they have online).
   const quotes = useQuotesOffer(signedIn?.me.role, location.pathname === MONEY_SETTINGS_ROUTE);
   // The modules' items come only from foundation_my_modules() (src/components/app/menu.ts).
   const menu = useMemo(
@@ -103,7 +104,7 @@ export function App() {
         offline ? OFFLINE_HOMES : MODULE_HOMES,
         signedIn?.me.role,
         settings.any,
-        quotes && !offline ? { money: [QUOTES_ITEM] } : {},
+        quotes ? { money: [QUOTES_ITEM] } : {},
       ),
     [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes],
   );
