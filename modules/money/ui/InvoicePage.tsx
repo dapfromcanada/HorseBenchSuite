@@ -28,9 +28,9 @@ import {
   type PaymentRow,
   type Site,
 } from "./data";
-import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
+import { InvoiceBadges, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { canVoid, dollars, invoiceTitle, METHODS, notFoundWords } from "./rules";
+import { canVoid, dollars, invoiceTitle, lineIsWorkedOut, METHODS, notFoundWords } from "./rules";
 
 type Data = { invoice: InvoiceView; lines: LineRow[]; payments: PaymentRow[]; business: Business | null; site: Site | null };
 type Asking = null | "approve" | "void" | "delete" | { remove: LineRow };
@@ -128,9 +128,12 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
       <Button variant="neutral" onClick={() => ask("delete")}>
         Delete draft
       </Button>
-      <Button variant="neutral" onClick={() => void navigate(paths.addLine(invoice.id))}>
-        Add line
-      </Button>
+      {/* Slice 5.6: a deposit or progress invoice is one worked-out line; delete it and make a new one. */}
+      {invoice.kind === "job" ? (
+        <Button variant="neutral" onClick={() => void navigate(paths.addLine(invoice.id))}>
+          Add line
+        </Button>
+      ) : null}
       <Button variant="main" onClick={() => ask("approve")}>
         Approve
       </Button>
@@ -159,7 +162,8 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
 
   const lineActions =
     canBill && draft
-      ? (l: LineRow) => (
+      ? (l: LineRow) =>
+          invoice.kind !== "job" || lineIsWorkedOut(l.kind) ? null : (
           <span className="flex flex-wrap justify-end gap-2">
             <Button variant="neutral" onClick={() => void navigate(paths.line(invoice.id, l.id))}>
               Change
@@ -200,7 +204,7 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
     <>
       <DetailPage
         title={title}
-        badge={<InvoiceBadge invoice={invoice} testId="invoice-status" />}
+        badge={<InvoiceBadges invoice={invoice} testId="invoice-status" />}
         testId="screen-invoice"
         actions={actions}
         facts={[
@@ -237,6 +241,7 @@ function InvoiceViewPage({ data, reload }: { data: Data; reload: () => void }) {
           },
           { label: "Issued", value: draft ? "Not yet" : dateWords(invoice.issued_on) },
           { label: "Due", value: draft ? "Not yet" : dateWords(invoice.due_on) },
+          ...(invoice.note ? [{ label: "Note", value: invoice.note }] : []),
           { label: "Total", value: <span data-testid="invoice-total-fact">{money(invoice.total_cents)}</span> },
           ...(approved
             ? [

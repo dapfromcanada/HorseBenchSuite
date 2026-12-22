@@ -1435,17 +1435,35 @@ isOneToOne: false
                   ]
                 },"money_invoice_lines": {
                   Row: {
-                    "amount_cents": number,"client_id": string,"created_at": string,"description": string,"id": string,"invoice_id": string,"kind": string,"part_number": string | null,"position": number,"qty": number,"unit_price_cents": number,"updated_at": string
+                    "amount_cents": number,"billed_invoice_id": string | null,"client_id": string,"created_at": string,"description": string,"id": string,"invoice_id": string,"kind": string,"part_number": string | null,"position": number,"qty": number,"unit_price_cents": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents"?: number,"client_id": string,"created_at"?: string,"description": string,"id"?: string,"invoice_id": string,"kind": string,"part_number"?: string | null,"position"?: number,"qty": number,"unit_price_cents": number,"updated_at"?: string
+                    "amount_cents"?: number,"billed_invoice_id"?: string | null,"client_id": string,"created_at"?: string,"description": string,"id"?: string,"invoice_id": string,"kind": string,"part_number"?: string | null,"position"?: number,"qty": number,"unit_price_cents": number,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number,"client_id"?: string,"created_at"?: string,"description"?: string,"id"?: string,"invoice_id"?: string,"kind"?: string,"part_number"?: string | null,"position"?: number,"qty"?: number,"unit_price_cents"?: number,"updated_at"?: string
+                    "amount_cents"?: number,"billed_invoice_id"?: string | null,"client_id"?: string,"created_at"?: string,"description"?: string,"id"?: string,"invoice_id"?: string,"kind"?: string,"part_number"?: string | null,"position"?: number,"qty"?: number,"unit_price_cents"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "money_invoice_lines_billed_invoice_id_fkey"
+      columns: ["billed_invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoice_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_billed_invoice_id_fkey"
+      columns: ["billed_invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_invoices"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoice_lines_billed_invoice_id_fkey"
+      columns: ["billed_invoice_id"]
+isOneToOne: false
+      referencedRelation: "money_job_invoice_v1"
+      referencedColumns: ["invoice_id"]
+    },{
       foreignKeyName: "money_invoice_lines_client_id_fkey"
       columns: ["client_id"]
 isOneToOne: false
@@ -1479,14 +1497,14 @@ isOneToOne: false
                   ]
                 },"money_invoices": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"client_id": string,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"number": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "approved_at": string | null,"approved_by": string | null,"client_id": string,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"kind": string,"note": string | null,"number": number | null,"percent": number | null,"sequence": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"customer_id": string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"number"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name": string,"tax_rate_percent": number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"customer_id": string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"kind"?: string,"note"?: string | null,"number"?: number | null,"percent"?: number | null,"sequence"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name": string,"tax_rate_percent": number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"number"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name"?: string,"tax_rate_percent"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "approved_at"?: string | null,"approved_by"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string,"due_on"?: string | null,"id"?: string,"issued_on"?: string | null,"job_id"?: string | null,"kind"?: string,"note"?: string | null,"number"?: number | null,"percent"?: number | null,"sequence"?: number | null,"status"?: string,"subtotal_cents"?: number,"tax_cents"?: number,"tax_name"?: string,"tax_rate_percent"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1560,6 +1578,130 @@ isOneToOne: false
       columns: ["voided_by"]
 isOneToOne: false
       referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_outside_billing": {
+                  Row: {
+                    "client_id": string,"created_at": string,"how": string,"id": string,"markup_percent": number | null,"updated_at": string,"updated_by": string | null,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"how": string,"id"?: string,"markup_percent"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"work_order_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"how"?: string,"id"?: string,"markup_percent"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_outside_billing_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_outside_billing_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_outside_billing_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_outside_costs": {
+                  Row: {
+                    "actual_cost_cents": number,"client_id": string,"created_at": string,"id": string,"updated_at": string,"updated_by": string | null,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actual_cost_cents": number,"client_id": string,"created_at"?: string,"id"?: string,"updated_at"?: string,"updated_by"?: string | null,"work_order_id": string
+                  }
+                  Update: {
+                    "actual_cost_cents"?: number,"client_id"?: string,"created_at"?: string,"id"?: string,"updated_at"?: string,"updated_by"?: string | null,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "money_outside_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_outside_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "money_outside_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_costs_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: true
+      referencedRelation: "work_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -1855,9 +1997,9 @@ isOneToOne: false
                   ]
                 },"money_quotes": {
                   Row: {
-                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"approved_at": string | null,"approved_by": string | null,"client_id": string,"copied_from": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"customer_id": string | null,"equipment_id": string | null,"estimate_cents": number | null,"good_until": string | null,"hourly_rate_cents": number | null,"id": string,"job_id": string | null,"job_type_id": string | null,"notes": string | null,"number": number,"recorded_at": string | null,"recorded_by": string | null,"site_id": string | null,"status": string,"style": string,"title": string,"total_cents": number,"updated_at": string
+                    "answer_by_name": string | null,"answer_how": string | null,"answered_on": string | null,"approved_at": string | null,"approved_by": string | null,"client_id": string,"copied_from": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"customer_id": string | null,"equipment_id": string | null,"estimate_cents": number | null,"good_until": string | null,"hourly_rate_cents": number | null,"id": string,"job_id": string | null,"job_type_id": string | null,"notes": string | null,"number": number,"recorded_at": string | null,"recorded_by": string | null,"site_id": string | null,"status": string,"style": string,"title": string,"total_cents": number,"updated_at": string,"money_quote_agreed": number | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "money_quote_agreed"
                   Insert: {
                     "answer_by_name"?: string | null,"answer_how"?: string | null,"answered_on"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"client_id": string,"copied_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"customer_id"?: string | null,"equipment_id"?: string | null,"estimate_cents"?: number | null,"good_until"?: string | null,"hourly_rate_cents"?: number | null,"id"?: string,"job_id"?: string | null,"job_type_id"?: string | null,"notes"?: string | null,"number": number,"recorded_at"?: string | null,"recorded_by"?: string | null,"site_id"?: string | null,"status"?: string,"style"?: string,"title"?: string,"total_cents"?: number,"updated_at"?: string
                   }
@@ -1995,14 +2137,14 @@ isOneToOne: false
                   ]
                 },"money_settings": {
                   Row: {
-                    "client_id": string,"created_at": string,"currency": string,"id": string,"labour_rate_cents_per_h": number | null,"next_invoice_number": number | null,"next_quote_number": number,"payment_terms_days": number | null,"quotes_required": boolean,"tax_name": string | null,"tax_rate_percent": number | null,"updated_at": string,"money_settings_can_number": boolean | null
+                    "client_id": string,"created_at": string,"currency": string,"default_markup_percent": number | null,"id": string,"labour_rate_cents_per_h": number | null,"next_invoice_number": number | null,"next_quote_number": number,"payment_terms_days": number | null,"quotes_required": boolean,"tax_name": string | null,"tax_rate_percent": number | null,"updated_at": string,"money_settings_can_number": boolean | null
                   }
                   ComputedFields: "money_settings_can_number"
                   Insert: {
-                    "client_id": string,"created_at"?: string,"currency": string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                    "client_id": string,"created_at"?: string,"currency": string,"default_markup_percent"?: number | null,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
+                    "client_id"?: string,"created_at"?: string,"currency"?: string,"default_markup_percent"?: number | null,"id"?: string,"labour_rate_cents_per_h"?: number | null,"next_invoice_number"?: number | null,"next_quote_number"?: number,"payment_terms_days"?: number | null,"quotes_required"?: boolean,"tax_name"?: string | null,"tax_rate_percent"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -3390,7 +3532,7 @@ isOneToOne: false
                   ]
                 },"money_invoice_v1": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
+                    "approved_at": string | null,"approved_by": string | null,"balance_cents": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string | null,"due_on": string | null,"id": string,"is_final": boolean | null,"issued_on": string | null,"job_id": string | null,"job_number": number | null,"kind": string,"note": string | null,"number": number | null,"overdue": boolean | null,"paid": boolean | null,"paid_cents": number | null,"percent": number | null,"sequence": number | null,"status": string,"subtotal_cents": number,"tax_cents": number,"tax_name": string,"tax_rate_percent": number,"total_cents": number,"void_reason": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3451,6 +3593,14 @@ isOneToOne: true
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
     }
+                  ]
+                },"money_job_billing_v1": {
+                  Row: {
+                    "agreed_cents": number | null,"billed_cents": number | null,"can_add_steps": boolean | null,"currency": string | null,"deposit_invoice_id": string | null,"deposit_number": number | null,"deposit_status": string | null,"estimate_cents": number | null,"final_invoice_id": string | null,"final_made": boolean | null,"final_number": number | null,"final_status": string | null,"job_id": string | null,"job_status": string | null,"left_cents": number | null,"open_draft": string | null,"progress_count": number | null,"quote_id": string | null,"quote_label": string | null,"set_price": boolean | null,"style": string | null,"warning": string | null,"words": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
                   ]
                 },"money_job_invoice_v1": {
                   Row: {
@@ -3567,6 +3717,26 @@ isOneToOne: false
       columns: ["site_id"]
 isOneToOne: false
       referencedRelation: "customers_site_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"money_quoted_vs_actual_v1": {
+                  Row: {
+                    "actual_cents": number | null,"actual_cost_cents": number | null,"actual_hours": number | null,"currency": string | null,"difference_cents": number | null,"job_id": string | null,"kind": string | null,"position": number | null,"quoted_cents": number | null,"quoted_hours": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
     }
                   ]
@@ -4701,6 +4871,12 @@ isOneToOne: false
 "money_check_answer":
 { Args: { "answered_on": string,"by_name": string,"client": string,"how": string }; Returns: undefined
                            },
+"money_check_line_change":
+{ Args: { "inv": Omit<Database["public"]['Tables']["money_invoices"]['Row'], Database["public"]['Tables']["money_invoices"]['ComputedFields']>,"line_kind": string }; Returns: undefined
+                           },
+"money_check_outside_work_order":
+{ Args: { "client": string,"work_order_id": string }; Returns: undefined
+                           },
 "money_check_quote_parent":
 { Args: { "app": boolean,"change_order_id": string,"client": string,"quote_id": string }; Returns: undefined
                            },
@@ -4712,6 +4888,9 @@ isOneToOne: false
                            },
 "money_dollars":
 { Args: { "cents": number }; Returns: string
+                           },
+"money_draft_deposit":
+{ Args: { "amount_cents": number,"job_id": string,"note": string,"percent": number }; Returns: string
                            },
 "money_draft_for_change":
 { Args: { "invoice_id": string }; Returns: {
@@ -4726,7 +4905,11 @@ isOneToOne: false
 "id": string,
 "issued_on": string | null,
 "job_id": string | null,
+"kind": string,
+"note": string | null,
 "number": number | null,
+"percent": number | null,
+"sequence": number | null,
 "status": string,
 "subtotal_cents": number,
 "tax_cents": number,
@@ -4747,11 +4930,22 @@ isOneToOne: false
 "money_draft_from_job":
 { Args: { "job_id": string }; Returns: string
                            },
+"money_draft_progress":
+{ Args: { "amount_cents": number,"job_id": string,"note": string,"percent": number }; Returns: string
+                           },
+"money_draft_step":
+{ Args: { "amount_cents": number,"job_id": string,"kind": string,"note": string,"percent": number }; Returns: string
+                           },
 "money_good_until_warning":
 { Args: { "client": string,"good_until": string,"label": string,"status": string }; Returns: string
                            },
 "money_highest_number":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"money_job_billing_rows":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agreed_cents": number,"billed_cents": number,"can_add_steps": boolean,"currency": string,"deposit_invoice_id": string,"deposit_number": number,"deposit_status": string,"estimate_cents": number,"final_invoice_id": string,"final_made": boolean,"final_number": number,"final_status": string,"job_id": string,"job_status": string,"left_cents": number,"open_draft": string,"progress_count": number,"quote_id": string,"quote_label": string,"set_price": boolean,"style": string,"warning": string,"words": string
+            }[]
                            },
 "money_job_for_change_order":
 { Args: { "client": string,"job_id": string }; Returns: {
@@ -4775,6 +4969,9 @@ isOneToOne: false
                            },
 "money_planned_json":
 { Args: { "change_order_id": string,"quote_id": string }; Returns: Json
+                           },
+"money_quote_agreed":
+{ Args: { "q": Omit<Database["public"]['Tables']["money_quotes"]['Row'], Database["public"]['Tables']["money_quotes"]['ComputedFields']> }; Returns: number
                            },
 "money_quote_client":
 { Args: { "permission": string }; Returns: string
@@ -4820,6 +5017,12 @@ isOneToOne: false
                            },
 "money_require_settings_office":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"money_set_outside_billing":
+{ Args: { "how": string,"markup_percent": number,"work_order_id": string }; Returns: undefined
+                           },
+"money_set_outside_cost":
+{ Args: { "actual_cost_cents": number,"work_order_id": string }; Returns: undefined
                            },
 "money_settings_can_draft":
 { Args: { "registered": boolean,"s": Omit<Database["public"]['Tables']["money_settings"]['Row'], Database["public"]['Tables']["money_settings"]['ComputedFields']> }; Returns: boolean

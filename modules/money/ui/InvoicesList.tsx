@@ -6,7 +6,7 @@ import { ListCard, ListCards, ListCell, ListPage, ListTable } from "@/components
 import { SearchRow } from "@/components/app/SearchRow";
 import { Button } from "@/components/ui/button";
 import { dateWords, db, INVOICE_COLUMNS, must, useCanBill, useIsOffice, useLoad, type InvoiceView } from "./data";
-import { InvoiceBadge, Note } from "./parts";
+import { InvoiceBadges, Note } from "./parts";
 import { paths } from "./paths";
 import { dollars, invoiceTitle, matchesSearch, refusalWords, shownStatus, STATUS_BADGE, type ShownStatus } from "./rules";
 
@@ -101,7 +101,7 @@ export function InvoicesList() {
             <tr key={r.id} data-testid="invoice-row">
               <ListCell>{link(r)}</ListCell>
               <ListCell>
-                <InvoiceBadge invoice={r} />
+                <InvoiceBadges invoice={r} />
               </ListCell>
               <ListCell>{r.customer_name ?? ""}</ListCell>
               <ListCell>{r.job_number ? `Job ${r.job_number}` : ""}</ListCell>
@@ -120,7 +120,7 @@ export function InvoicesList() {
               key={r.id}
               testId="invoice-card"
               title={link(r)}
-              badge={<InvoiceBadge invoice={r} />}
+              badge={<InvoiceBadges invoice={r} />}
               facts={[r.customer_name ?? "", r.status === "approved" && !r.paid ? `${balance(r)} owing` : money(r, r.total_cents), r.due_on && r.status === "approved" ? `Due ${dateWords(r.due_on)}` : ""]
                 .filter(Boolean)
                 .join(" · ")}

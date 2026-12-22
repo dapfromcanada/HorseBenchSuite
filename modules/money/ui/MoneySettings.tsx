@@ -9,15 +9,15 @@ import { useSession } from "@/lib/session";
 import { db, must, networkError, saveError, useAskBeforeLeaving, useBusiness, useIsOffice, useLoad, type SettingsRow } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { centsText, FORM_WORDS, MESSAGES, parseCents, parseRate, parseWhole, QUOTE_MESSAGES, savedSettingsWords } from "./rules";
+import { centsText, FORM_WORDS, MESSAGES, parseCents, parsePercent, parseRate, parseWhole, QUOTE_MESSAGES, savedSettingsWords, STEP_MESSAGES } from "./rules";
 
 const TITLE = "Money settings";
 
-type QuoteSettings = { quotes_required: boolean; next_quote_number: number | null };
+type QuoteSettings = { quotes_required: boolean; next_quote_number: number | null; default_markup_percent: number | null };
 type Row = SettingsRow & Partial<QuoteSettings>;
 type Data = { settings: Row | null; registered: boolean };
-type Values = { rate: string; tax_name: string; tax_rate: string; terms: string; next: string; quotes: boolean; next_quote: string };
-const COLUMNS = "id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent, payment_terms_days, next_invoice_number, quotes_required, next_quote_number";
+type Values = { rate: string; tax_name: string; tax_rate: string; terms: string; next: string; quotes: boolean; next_quote: string; markup: string };
+const COLUMNS = "id, labour_rate_cents_per_h, currency, tax_name, tax_rate_percent, payment_terms_days, next_invoice_number, quotes_required, next_quote_number, default_markup_percent";
 type Errors = Partial<Record<keyof Values, string>>;
 
 function check(v: Values, registered: boolean): Errors {
@@ -36,6 +36,8 @@ function check(v: Values, registered: boolean): Errors {
   if (next === null || next < 1) out.next = FORM_WORDS.wholeAboveZero;
   const nq = parseWhole(v.next_quote);
   if (nq === null || nq < 1) out.next_quote = FORM_WORDS.wholeAboveZero;
+  if (/^-/.test(v.markup.trim())) out.markup = STEP_MESSAGES.markupBelowZero;
+  else if (v.markup.trim() && parsePercent(v.markup) === null) out.markup = FORM_WORDS.rate;
   return out;
 }
 
@@ -47,6 +49,7 @@ function check(v: Values, registered: boolean): Errors {
  * its currency), then refreshes the setup list. Office only.
  * Slice 5.5: "Quotes required" (on at the start; only an admin changes it: off hides quotes and
  * change orders everywhere) and the next quote number.
+ * Slice 5.6: the default markup % for outside work orders (optional).
  */
 export function MoneySettings() {
   const isOffice = useIsOffice();
@@ -85,6 +88,7 @@ function SettingsForm({ data }: { data: Data }) {
     next: s?.next_invoice_number === null || s?.next_invoice_number === undefined ? "" : String(s.next_invoice_number),
     quotes: s?.quotes_required ?? true,
     next_quote: String(s?.next_quote_number ?? 1001),
+    markup: s?.default_markup_percent === null || s?.default_markup_percent === undefined ? "" : String(Number(s.default_markup_percent)),
   });
   const [start, setStart] = useState<Values>(startOf(settings));
   const [v, setV] = useState<Values>(start);
@@ -119,6 +123,7 @@ function SettingsForm({ data }: { data: Data }) {
       payment_terms_days: parseWhole(v.terms),
       next_invoice_number: parseWhole(v.next),
       next_quote_number: parseWhole(v.next_quote),
+      default_markup_percent: v.markup.trim() ? parsePercent(v.markup) : null,
       // Only an admin changes it; anyone else sends it back as it was.
       quotes_required: isAdmin ? v.quotes : (saved?.quotes_required ?? true),
     };
@@ -201,6 +206,16 @@ function SettingsForm({ data }: { data: Data }) {
       />
       {!isAdmin ? <p className="m-0 text-note text-text-muted">{QUOTE_MESSAGES.adminOnly}</p> : null}
       <Field id="money-next-quote" label="Next quote number" required inputMode="numeric" value={v.next_quote} onChange={set("next_quote")} onBlur={leave("next_quote")} error={errors.next_quote} />
+      <Field
+        id="money-default-markup"
+        label="Default markup % (optional)"
+        inputMode="decimal"
+        value={v.markup}
+        onChange={set("markup")}
+        onBlur={leave("markup")}
+        error={errors.markup}
+        hint="Filled in when an outside work order is billed with a markup. Blank: type it each time."
+      />
     </FormPage>
   );
 }
