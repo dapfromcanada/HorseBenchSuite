@@ -162,3 +162,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026-12-21
 ("Approve 5.5"), with the suggested small points. It is part of this SPEC. This module's parts:
 - money owns quotes, change orders, their lines, expected work orders and documents, the "Quotes required" setting and the next quote number, every rule in the spec's Rules table, the agreed-total view, the Quotes list, the Quote page, print and the Change orders tab piece. Invoices don't change in 5.5. Minor version bump.
+
+## Slice 5.6: billing (Derek approved 2026-12-22)
+
+The full spec is `oversight/SPEC_DRAFT_5_6_billing.md`, approved by Derek on 2026-12-22
+("Approve 5.6"), with the suggested small points. It is part of this SPEC. This module's parts:
+- money adds invoice `kind` (job, deposit, progress; existing invoices are 'job'), `percent` and `sequence`; line kinds quoted, change_order, outside, less_billed (the only line below zero); `money_outside_billing` (at cost, markup, customer pays; actual cost with `see_cost`); `default_markup_percent`; views `money_job_billing_v1` and `money_quoted_vs_actual_v1`. Every rule in the spec's Rules table: one deposit per job; on a set-price job deposits and progress can't go above the agreed total (refused); the final subtracts approved deposit and progress amounts before tax, waits for open drafts, can't go below 0; time-and-materials finals need each outside work order's billing choice. A job with no quote bills exactly as today. Owns the Job page Billing piece, the Quoted vs actual tab, the outside piece on the Work order page, the invoice badges and print titles. Minor version bump.

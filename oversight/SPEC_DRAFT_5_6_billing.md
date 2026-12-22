@@ -1,6 +1,6 @@
 # Slice 5.6 spec draft: billing (deposit, progress, final, outside costs, quoted versus actual)
 
-**Draft for Derek's approval.** Written by the overseer on 2026-12-22 from the approved Phase 5
+**Approved by Derek 2026-12-22 ("Approve 5.6"), with the suggested small points.** Written by the overseer on 2026-12-22 from the approved Phase 5
 proposal (`oversight/PHASE5_PROPOSAL_2026-12-19.md`, slice 5.6) and Derek's billing answers in
 `oversight/RULES_REVIEW_2026-12-19.md`:
 - deposit plus progress billing in the first version;

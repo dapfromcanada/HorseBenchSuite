@@ -390,3 +390,9 @@ The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 20
 The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026-12-21
 ("Approve 5.5"), with the suggested small points. It is part of this SPEC. This module's parts:
 - jobs adds `jobs.quote_id` (blank for every existing job) and `work_orders.change_order_id`, and one function money calls to make a job with its work orders from an accepted quote, and to add an accepted change order's work orders (open, no day), checked with customers' check as every new job is. The job page shows the quote number and agreed total only with `quotes`; the work order page shows "From CO-n". With "Quotes required" on, the Jobs page offers "New quote" in place of "New job"; the database still allows a job without a quote. Minor version bump.
+
+## Slice 5.6: billing (Derek approved 2026-12-22)
+
+The full spec is `oversight/SPEC_DRAFT_5_6_billing.md`, approved by Derek on 2026-12-22
+("Approve 5.6"), with the suggested small points. It is part of this SPEC. This module's parts:
+- jobs places money's Billing piece and Quoted vs actual tab on the Job page, and money's outside piece on the Work order page (outside work orders only); it gives money a read of logged minutes per work order if the current view isn't enough. No new rules of its own. Patch version bump if code changes.
