@@ -83,6 +83,9 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   seed job keeps a blank quote); its change order CO-1 (money_change_orders, approved, not
   answered) is on an open job (Grand River 1347, Other Shop 1005). Job counts and work orders
   don't change.
+- billing (slice 5.6, money's note 2026-12-22): billing.json -> per business, how the planning
+  job's outside work order 3 is billed (money_outside_billing: Grand River markup 10%, Other Shop at
+  cost) and its actual cost (money_outside_costs). No invoice uses them.
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -298,6 +301,11 @@ def quotes() -> list[dict]:
                     "equipment": names[q["equipment"]] if q.get("equipment") else None,
                     "job_type": type_names[(q["client_id"], q["job_type"])] if q.get("job_type") else None})
     return out
+
+
+def billing() -> list[dict]:
+    """billing.json as it is (money's outside billing and actual costs, slice 5.6)."""
+    return load("billing")
 
 
 def render() -> str:
@@ -994,7 +1002,36 @@ begin
   end loop;
 end
 $load$;
-"""
+
+-- ---------------------------------------------------------------------------- billing (money)
+-- billing.json (slice 5.6, Derek 2026-12-22; money's note 2026-12-22): per business, how the
+-- planning job's outside work order is billed and its actual cost, by the business's office
+-- person, else its owner, as money_set_outside_billing and money_set_outside_cost leave them. The
+-- job is open and has no quote, so no invoice uses them; they give the isolation test its rows.
+do $load$
+declare
+  src jsonb := {sql_json(billing())};
+  r   jsonb;
+  who uuid;
+  wid uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    select u.id into who from public.users u
+     where u.client_id = (r ->> 'client_id')::uuid and u.role in ('office', 'owner')
+     order by (u.role = 'office') desc, u.id limit 1;
+    select w.id into wid from public.work_orders w join public.jobs j on j.id = w.job_id
+     where j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'job_number')::int
+       and w.number = (r ->> 'work_order')::int and w.kind = 'outside';
+    if who is null or wid is null then
+      raise exception 'seed: outside work order % on job % not found', r ->> 'work_order', r ->> 'job_number';
+    end if;
+    insert into public.money_outside_billing (client_id, work_order_id, how, markup_percent, updated_by)
+    values ((r ->> 'client_id')::uuid, wid, r ->> 'how', (r ->> 'markup_percent')::numeric, who);
+    insert into public.money_outside_costs (client_id, work_order_id, actual_cost_cents, updated_by)
+    values ((r ->> 'client_id')::uuid, wid, (r ->> 'actual_cost_cents')::int, who);
+  end loop;
+end
+$load$;"""
 
 
 def main(argv: list[str] | None = None) -> int:

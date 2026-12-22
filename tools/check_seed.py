@@ -52,7 +52,7 @@ PEOPLE = {  # email: (client, full name, role)
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
 ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
-              "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json"]
+              "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -296,6 +296,7 @@ def check_database(c: Checks) -> None:
     check_permissions(c)
     check_vendors_and_planning(c)
     check_quotes(c)
+    check_outside_billing(c)
     check_directory(c, api, _anon)
 
 
@@ -1014,6 +1015,25 @@ def check_quotes(c: Checks) -> None:
     c.that(sorted(got_co) == sorted(want_co), f"database: change orders should be {sorted(want_co)}, are {sorted(got_co)}")
     c.that([r[1] for r in rows if r[0] == "jobs"] == ["0"], "database: no seed job should be tied to a quote")
     c.that([r[1] for r in rows if r[0] == "wos"] == ["0"], "database: no seed work order should come from a change order")
+
+def check_outside_billing(c: Checks) -> None:
+    """billing.json (slice 5.6): per business, how its planning job's outside work order is billed
+    and its actual cost; the work order is outside and in the same business."""
+    rows = local_sql(
+        "select b.client_id::text, j.number::text, w.number::text, w.kind, (w.client_id = b.client_id)::text,"
+        " b.how, coalesce(trim_scale(b.markup_percent)::text, ''), coalesce(o.actual_cost_cents::text, '')"
+        " from public.money_outside_billing b join public.work_orders w on w.id = b.work_order_id"
+        " join public.jobs j on j.id = w.job_id"
+        " left join public.money_outside_costs o on o.work_order_id = b.work_order_id"
+        " order by b.client_id;\n"
+        "select count(*)::text from public.money_outside_costs;\n")
+    want = sorted((r["client_id"], str(r["job_number"]), str(r["work_order"]), "outside", "true", r["how"],
+                   "" if r["markup_percent"] is None else str(r["markup_percent"]), str(r["actual_cost_cents"]))
+                  for r in make_seed_data_sql.billing())
+    got = sorted(tuple(r) for r in rows if len(r) == 8)
+    c.that(got == want, f"database: outside billing should be {want}, is {got}")
+    costs = [r[0] for r in rows if len(r) == 1]
+    c.that(costs == [str(len(want))], f"database: money_outside_costs should have {len(want)} rows, has {costs}")
 
 
 def check_ai(c: Checks) -> None:

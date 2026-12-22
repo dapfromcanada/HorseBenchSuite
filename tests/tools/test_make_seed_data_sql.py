@@ -36,9 +36,9 @@ def embedded(sql: str) -> list[object]:
 # data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
 # allocations and money settings; parts must load before the field work's packets). Slice 5.4 added
 # vendors after customers and the planning rows last (after the Suggest techs presses). Slice 5.5
-# added the quotes after the planning rows.
+# added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money", "invoices", "planning", "quotes")
+            "field", "money", "invoices", "planning", "quotes", "billing")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -119,8 +119,20 @@ class MakeSeedDataSqlTests(unittest.TestCase):
                 if item["vendor"]:
                     self.assertIn((q["client_id"], item["vendor"]), vendors)
 
-    def test_vendors_both_shops_stored_columns_only(self) -> None:
-        # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.
+    def test_outside_billing_on_each_shops_planning_outside_work_order(self) -> None:
+        # Slice 5.6 (money's note 2026-12-22): one row per business, on the planning job's outside
+        # work order 3; Grand River markup 10%, Other Shop at cost; each with an actual cost.
+        rows = sections(gen.render())["billing"]
+        assert isinstance(rows, list)
+        plan = {(p["client_id"], p["job_number"]) for p in gen.planning()}
+        self.assertEqual([(r["client_id"][:2], r["how"], r["markup_percent"]) for r in rows],
+                         [("d1", "markup", 10), ("d2", "at_cost", None)])
+        for r in rows:
+            self.assertIn((r["client_id"], r["job_number"]), plan)
+            self.assertEqual(r["work_order"], 3)
+            self.assertGreater(r["actual_cost_cents"], 0)
+
+    def test_vendors_both_shops_stored_columns_only(self) -> None:        # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.
         vendors = sections(gen.render())["vendors"]
         assert isinstance(vendors, list)
         self.assertEqual({k for v in vendors for k in v}, set(gen.VENDOR_KEYS))

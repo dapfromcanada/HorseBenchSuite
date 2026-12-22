@@ -15036,3 +15036,50 @@ begin
   end loop;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- billing (money)
+-- billing.json (slice 5.6, Derek 2026-12-22; money's note 2026-12-22): per business, how the
+-- planning job's outside work order is billed and its actual cost, by the business's office
+-- person, else its owner, as money_set_outside_billing and money_set_outside_cost leave them. The
+-- job is open and has no quote, so no invoice uses them; they give the isolation test its rows.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1347,
+  "work_order": 3,
+  "how": "markup",
+  "markup_percent": 10,
+  "actual_cost_cents": 252500
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "job_number": 1005,
+  "work_order": 3,
+  "how": "at_cost",
+  "markup_percent": null,
+  "actual_cost_cents": 85000
+ }
+]$json$::jsonb;
+  r   jsonb;
+  who uuid;
+  wid uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    select u.id into who from public.users u
+     where u.client_id = (r ->> 'client_id')::uuid and u.role in ('office', 'owner')
+     order by (u.role = 'office') desc, u.id limit 1;
+    select w.id into wid from public.work_orders w join public.jobs j on j.id = w.job_id
+     where j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'job_number')::int
+       and w.number = (r ->> 'work_order')::int and w.kind = 'outside';
+    if who is null or wid is null then
+      raise exception 'seed: outside work order % on job % not found', r ->> 'work_order', r ->> 'job_number';
+    end if;
+    insert into public.money_outside_billing (client_id, work_order_id, how, markup_percent, updated_by)
+    values ((r ->> 'client_id')::uuid, wid, r ->> 'how', (r ->> 'markup_percent')::numeric, who);
+    insert into public.money_outside_costs (client_id, work_order_id, actual_cost_cents, updated_by)
+    values ((r ->> 'client_id')::uuid, wid, (r ->> 'actual_cost_cents')::int, who);
+  end loop;
+end
+$load$;

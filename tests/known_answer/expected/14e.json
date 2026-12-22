@@ -1,0 +1,38 @@
+{
+  "step": "14e",
+  "title": "Billing: progress 1, $9,559.80 with tax; past the agreed total refused",
+  "source": "oversight/SPEC_DRAFT_5_6_billing.md \"Fake shop\" (Q-2031's job, billed in the run; the spec calls it job 1050, the run makes it 1364)",
+  "answer": {
+    "progress 1": {
+      "status": "approved",
+      "kind": "progress",
+      "percent": 40.0,
+      "sequence": 1,
+      "is_final": false,
+      "subtotal_cents": 846000,
+      "tax_cents": 109980,
+      "total_cents": 955980,
+      "lines": [
+        {
+          "kind": "quoted",
+          "description": "Progress 1, 40% of $21,150.00",
+          "qty": "1",
+          "unit_price_cents": 846000,
+          "less": null
+        }
+      ]
+    },
+    "second progress of $8,000.00": "That would bill $695.00 more than the agreed $21,150.00.",
+    "progress invoices": 1,
+    "billing": {
+      "agreed_cents": 2115000,
+      "billed_cents": 1384500,
+      "left_cents": 730500,
+      "progress_count": 1,
+      "final_made": false,
+      "open_draft": null,
+      "can_add_steps": true,
+      "words": "Agreed $21,150.00 · Billed $13,845.00 · Left $7,305.00"
+    }
+  }
+}
