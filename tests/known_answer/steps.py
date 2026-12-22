@@ -76,6 +76,9 @@ USE: dict[str, str] = {
     "14a": "real",  # money and jobs, slice 5.5: Make job, 5 work orders in order
     "14b": "real",  # money and jobs, slice 5.5: CO-1 accepted, its work orders join, agreed $21,150
     "14c": "real",  # money, slice 5.5: no invoice number moved; Other Shop sees none
+    "14d": "real",  # money, slice 5.6: deposit $5,385.00 + 13%, approved
+    "14e": "real",  # money, slice 5.6: progress 1, 40% of $21,150.00; past the agreed total refused
+    "14f": "real",  # money and jobs, slice 5.6: final $7,305.00 + 13%; together $23,899.50; Other Shop sees none
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -1901,6 +1904,170 @@ def real_quote_isolation(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Steps 14d to 14f: Q-2031's job (step 14a) billed in steps (slice 5.6, Derek 2026-12-22;
+# oversight/SPEC_DRAFT_5_6_billing.md "Fake shop"; money's note 2026-12-22). Grand River's tax is
+# 13%. Through the calls money's Billing piece makes; Priya has `billing` and approves.
+#   14d Deposit 30% of $17,950.00 (the quote; CO-1 is accepted, so the agreed total is $21,150.00,
+#       but the spec's worked example takes the quote's own 30%): $5,385.00 + $700.05 = $6,085.05.
+#       Approved.
+#   14e Progress 1: 40% of $21,150.00 = $8,460.00 + $1,099.80 = $9,559.80. Approved. A second
+#       progress invoice of $8,000.00 would pass the agreed total and is refused.
+#   14f The office finishes work orders 1 to 6 and marks the job done (the last one goes with it).
+#       The final invoice: Q-2031 $17,950.00 + CO-1 $3,200.00, less the deposit and progress 1:
+#       $7,305.00 + $949.65 = $8,254.65. Approved. Together $21,150.00 + $2,749.50 = $23,899.50.
+#       Quoted vs actual has its five rows; Other Shop's Olive sees none of it.
+# ---------------------------------------------------------------------------------------------
+
+DEPOSIT_PERCENT = 30
+PROGRESS_PERCENT = 40
+PROGRESS_TOO_MUCH_CENTS = 800000
+QUOTE_JOB_LAST_MINUTES = 480  # 8 h: CO-1's Rebuild wall, Jordan's time when it comes back done
+JORDAN_NAME = "Jordan Price"
+STEP_INVOICE_COLUMNS = "id,number,status,kind,percent,sequence,subtotal_cents,tax_cents,total_cents,is_final"
+
+
+def step_invoice(s: Session, invoice_id: str) -> dict:
+    inv = one(s.get(f"money_invoice_v1?select={STEP_INVOICE_COLUMNS}&id=eq.{invoice_id}"), "the invoice")
+    lines = s.get(f"money_invoice_lines?select=kind,description,qty,unit_price_cents,billed_invoice_id"
+                  f"&invoice_id=eq.{invoice_id}&order=position")
+    return {"inv": inv, "lines": lines}
+
+
+def step_words(found: dict, numbers: dict) -> dict:
+    """An invoice as the steps record it: invoice numbers named by the step that made them, so the
+    answer doesn't depend on Grand River's next invoice number."""
+    inv = found["inv"]
+    return {
+        "status": inv["status"], "kind": inv["kind"], "percent": inv["percent"], "sequence": inv["sequence"],
+        "is_final": inv["is_final"],
+        "subtotal_cents": inv["subtotal_cents"], "tax_cents": inv["tax_cents"], "total_cents": inv["total_cents"],
+        "lines": [{"kind": r["kind"], "description": named(r["description"], numbers),
+                   "qty": plain(Decimal(str(r["qty"]))),
+                   "unit_price_cents": r["unit_price_cents"],
+                   "less": numbers.get(r["billed_invoice_id"]) if r["billed_invoice_id"] else None}
+                  for r in found["lines"]],
+    }
+
+
+def named(words: str, numbers: dict) -> str:
+    """Invoice numbers in a line's words, named by the step that made the invoice ("<deposit>")."""
+    for key, number in numbers.get("by_number", {}).items():
+        words = re.sub(rf"\b{number}\b", f"<{key}>", words)
+    return words
+
+
+def billing_row(s: Session, ctx: Context) -> dict:
+    row = one(s.get(f"money_job_billing_v1?select=agreed_cents,billed_cents,left_cents,progress_count,final_made,"
+                    f"open_draft,can_add_steps,words&job_id=eq.{quote_job(ctx)}"), "the job's billing")
+    return row
+
+
+def approve_step(ctx: Context, key: str, invoice_id: str) -> dict:
+    priya = office(ctx)
+    must(*priya.rpc("money_approve", {"invoice_id": invoice_id}), f"approving the {key} invoice")
+    ctx.data[f"{key}_invoice"] = invoice_id
+    found = step_invoice(priya, invoice_id)
+    numbers = ctx.data.setdefault("step_numbers", {})
+    numbers[invoice_id] = key
+    numbers.setdefault("by_number", {})[key] = str(found["inv"]["number"])
+    return found
+
+
+def real_billing_deposit(ctx: Context) -> dict:
+    priya = office(ctx)
+    job_id = quote_job(ctx)
+    job = one(priya.get(f"jobs?select=number&id=eq.{job_id}"), "the quote's job")
+    # The spec's 30% is of the quote ($17,950.00), so the deposit goes in as that amount (rounded
+    # half up), the way the Billing piece sends a typed amount.
+    q = quote_view(priya, ctx)
+    amount = int((Decimal(q["total_cents"]) * DEPOSIT_PERCENT / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    invoice_id = must(*priya.rpc("money_draft_deposit", {"job_id": job_id, "amount_cents": amount, "percent": None,
+                                                         "note": f"{DEPOSIT_PERCENT}% of {q['label']}"}),
+                      "drafting the deposit")
+    draft = step_invoice(priya, str(invoice_id))
+    found = approve_step(ctx, "deposit", str(invoice_id))
+    return {
+        "job number": job["number"],
+        "draft status": draft["inv"]["status"],
+        "deposit": step_words(found, ctx.data["step_numbers"]),
+        "billing": billing_row(priya, ctx),
+    }
+
+
+def real_billing_progress(ctx: Context) -> dict:
+    priya = office(ctx)
+    job_id = quote_job(ctx)
+    invoice_id = must(*priya.rpc("money_draft_progress", {"job_id": job_id, "amount_cents": None,
+                                                          "percent": PROGRESS_PERCENT, "note": None}),
+                      "drafting progress 1")
+    found = approve_step(ctx, "progress", str(invoice_id))
+    too_much = refused(*priya.rpc("money_draft_progress", {"job_id": job_id, "amount_cents": PROGRESS_TOO_MUCH_CENTS,
+                                                           "percent": None, "note": None}),
+                       "a second progress invoice past the agreed total")
+    return {
+        "progress 1": step_words(found, ctx.data["step_numbers"]),
+        "second progress of $8,000.00": too_much,
+        "progress invoices": len(priya.get(f"money_invoices?select=id&job_id=eq.{job_id}&kind=eq.progress")),
+        "billing": billing_row(priya, ctx),
+    }
+
+
+def real_billing_final(ctx: Context) -> dict:
+    priya = office(ctx)
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    job_id = quote_job(ctx)
+    wos = priya.get(f"work_order_v1?select=id,number,title&job_id=eq.{job_id}&order=number")
+    last = wos[-1]
+    # The last work order (CO-1's Rebuild wall) is put on today with Jordan as its supervisor, the
+    # others are finished by the office, and Jordan's tablet brings the last one back done: the
+    # check-in that finishes the last work order turns the job done (as in steps 12b and 13c).
+    must(*priya.rpc("jobs_save_work_order", {
+        "work_order_id": last["id"], "job_id": job_id, "title": last["title"], "work_on": shop_today().isoformat(),
+        "start_time": "08:00", "expected_minutes": QUOTE_JOB_LAST_MINUTES, "notes": None, "kind_ids": []}),
+        "putting the last work order on today")
+    must(*priya.rpc("scheduling_set_supervisor", {"work_order_id": last["id"], "user_id": person_id(priya, JORDAN_NAME)}),
+         "the last work order's supervisor")
+    for w in wos[:-1]:
+        must(*priya.rpc("jobs_mark_work_order_done", {"work_order_id": w["id"]}), f"marking work order {w['number']} done")
+    jordan = sign_in(ctx, JORDAN, ctx.password)
+    packet = must(*jordan.rpc("jobs_check_out_work_order", {"work_order_id": last["id"],
+                                                             "device_id": "known-answer-tablet-quote-job"}),
+                  "taking out the last work order")
+    body = {
+        "id": str(uuid.uuid4()), "client_id": packet["client_id"], "user_id": packet["user_id"],
+        "checkout_id": packet["checkout_id"], "done_on": shop_today().isoformat(),
+        "time_entries": [{"id": str(uuid.uuid4()), "minutes": QUOTE_JOB_LAST_MINUTES, "user_id": packet["user_id"]}],
+        "notes": [], "photos": [], "parts_used": [],
+    }
+    must(*jordan.rpc("jobs_check_in", {"checkin": body}), "checking in the last work order")
+    job = one(priya.get(f"jobs_job_v1?select=status,labour_minutes&id=eq.{job_id}"), "the quote's job")
+    invoice_id = must(*priya.rpc("money_draft_from_job", {"job_id": job_id}), "drafting the final invoice")
+    found = approve_step(ctx, "final", str(invoice_id))
+    steps_made = [step_invoice(priya, ctx.data[f"{k}_invoice"])["inv"] for k in ("deposit", "progress", "final")]
+    qva = priya.get(f"money_quoted_vs_actual_v1?select=kind,quoted_cents,quoted_hours,actual_hours,actual_cents"
+                    f"&job_id=eq.{job_id}&order=position")
+    ids = ",".join(ctx.data[f"{k}_invoice"] for k in ("deposit", "progress", "final"))
+    return {
+        "job status": job["status"],
+        "work orders": {str(r["number"]): r["status"] for r in
+                        priya.get(f"work_order_v1?select=number,status&job_id=eq.{job_id}&order=number")},
+        "final": step_words(found, ctx.data["step_numbers"]),
+        "together": {k: sum(i[k] for i in steps_made) for k in ("subtotal_cents", "tax_cents", "total_cents")},
+        "billing": billing_row(priya, ctx),
+        "quoted vs actual": qva,
+        "rows Olive sees": {
+            "money_invoices": len(olive.get(f"money_invoices?select=id&id=in.({ids})")),
+            "money_invoice_v1": len(olive.get(f"money_invoice_v1?select=id&job_id=eq.{job_id}")),
+            "money_job_billing_v1": len(olive.get(f"money_job_billing_v1?select=job_id&job_id=eq.{job_id}")),
+            "money_quoted_vs_actual_v1": len(olive.get(f"money_quoted_vs_actual_v1?select=kind&job_id=eq.{job_id}")),
+        },
+        "Olive drafting a deposit on it": refused(*olive.rpc("money_draft_deposit", {
+            "job_id": job_id, "amount_cents": 100, "percent": None, "note": None}),
+            "Olive drafting a deposit on Grand River's job"),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -1954,6 +2121,11 @@ STEPS: list[Step] = [
     Step("14b", "Change order CO-1: Mold found, accepted, agreed total $21,150", stub_unused, real_quote_change_order),
     Step("14c", "Quotes: no invoice number moved, Other Shop sees none", stub_unused, real_quote_isolation,
          blocking=True),
+    Step("14d", "Billing: deposit on Q-2031's job, $6,085.05 with tax", stub_unused, real_billing_deposit),
+    Step("14e", "Billing: progress 1, $9,559.80 with tax; past the agreed total refused", stub_unused,
+         real_billing_progress, blocking=True),
+    Step("14f", "Billing: final invoice $8,254.65; together $23,899.50; Other Shop sees none", stub_unused,
+         real_billing_final, blocking=True),
 ]
 
 

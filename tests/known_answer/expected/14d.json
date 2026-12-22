@@ -1,0 +1,38 @@
+{
+  "step": "14d",
+  "title": "Billing: deposit on Q-2031's job, $6,085.05 with tax",
+  "source": "oversight/SPEC_DRAFT_5_6_billing.md \"Fake shop\" (Q-2031's job, billed in the run; the spec calls it job 1050, the run makes it 1364)",
+  "answer": {
+    "job number": 1364,
+    "draft status": "draft",
+    "deposit": {
+      "status": "approved",
+      "kind": "deposit",
+      "percent": null,
+      "sequence": null,
+      "is_final": false,
+      "subtotal_cents": 538500,
+      "tax_cents": 70005,
+      "total_cents": 608505,
+      "lines": [
+        {
+          "kind": "quoted",
+          "description": "Deposit",
+          "qty": "1",
+          "unit_price_cents": 538500,
+          "less": null
+        }
+      ]
+    },
+    "billing": {
+      "agreed_cents": 2115000,
+      "billed_cents": 538500,
+      "left_cents": 1576500,
+      "progress_count": 0,
+      "final_made": false,
+      "open_draft": null,
+      "can_add_steps": true,
+      "words": "Agreed $21,150.00 · Billed $5,385.00 · Left $15,765.00"
+    }
+  }
+}

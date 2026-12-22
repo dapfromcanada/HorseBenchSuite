@@ -1,9 +1,10 @@
 # MODULE: money
 
-**Version:** 0.5.0 · **Status:** invoices built and wired; slice 5.5 quotes and change orders built (screens not wired yet) ·
-**Last verified against code:** money/slice-5-5, slice 5.5 commit (see "Changes")
+**Version:** 0.6.0 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/slice-5-6, slice 5.6 commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
-money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`) ·
+money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
+money_outside_billing, money_outside_costs ·
 **Depends on:** foundation, customers, jobs, inventory (parts used, when the add-on is on)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -35,6 +36,13 @@ always; office on and tech off unless switched); money settings stay **office on
 | `money_quote_lines` (5.5) | One priced line | one parent, `kind` labour/material/outside/permit/other, `description`, `qty` > 0, `unit_price_cents` ≥ 0, `amount_cents` (worked out), `vendor_id`, `planned_work_order_id` (same parent) |
 | `money_quote_documents` (5.5) | A PDF/JPG/PNG on a quote or change order | one parent, `file_name`, `storage_path` (its own folder) |
 
+Slice 5.6 (migration `20261222100000_money_billing_steps.sql`): `money_invoices` gained `kind` job/deposit/progress
+(default job), `percent`, `sequence` (progress 1, 2, …), `note`; one deposit and one final (kind job) per job that aren't
+void, progress numbers unique per job. Lines gained kinds quoted/change_order/outside/less_billed (Less lines below 0,
+with `billed_invoice_id`). Settings gained `default_markup_percent` (≥ 0, optional). `money_outside_billing` (one per
+outside work order: `how` at_cost/markup/customer_pays, `markup_percent`; **billing**) and `money_outside_costs`
+(`actual_cost_cents` ≥ 0; **billing and see_cost**); both changed only through their functions.
+
 Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive row rule `money_quotes_only`);
 `money_settings` gained `quotes_required` (on; admin only) and `next_quote_number` (1001). Migration
 `20261222030000_money_quotes.sql`.
@@ -49,6 +57,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `clients.tax_registered` (inside `money_tax_registered`) and `clients.currency` | foundation | tax must match registration; settings' currency |
 | `inventory_job_parts_v1` (`job_id`, `kind`, `item_id`, `part_number`, `name`, `qty`, `price_cents`, `needs_review`) | inventory | part lines (kind `use`, not needs review), only when `foundation_module_is_on('inventory')`; agreed by mail 2026-12-09 |
 | `foundation_module_is_on`, `foundation_client_today(client_id)`, `foundation_current_client_id` | foundation | add-on check; issue day; overdue |
+| 5.6: `work_orders` (`client_id`, `kind`, number, title), `work_order_vendor_costs` (`cost_cents`), `job_permits` (`cost_cents`; asked jobs 2026-12-22), `jobs_field_work_v1` (minutes), `inventory_item_v1` (cost), `foundation_caller_can('see_cost')` | jobs, inventory, foundation | outside lines on a T&M final, Quoted vs actual |
 
 ## What it offers other modules
 
@@ -65,6 +74,10 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | quotes, a person | Quote page |
 | `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
+| 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
+| 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; costs only with see_cost) | quotes | Quoted vs actual tab |
+| 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
 ## Rules it enforces
@@ -90,6 +103,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
 | X2: the office can't set the next invoice number at or below the highest used (void ones count): "Invoice numbers already go up to N. Choose a number above N." (app writes only; our side isn't checked). E14's move-forward and `savedSettingsWords` stay as a backstop for our side | trigger `money_next_number` (before `money_rules`), `money_highest_number()` | phase4.sql, explore_fixes.sql, rules.sql, phase4.test.ts |
 | Quotes (5.5): without `quotes` "You can't work on quotes. Ask an admin to turn it on for you."; approving needs `approve_quotes` ("You can't approve quotes. …"); approving, answers and Make job need a person; an approved one is locked ("This quote was approved. Make a new version instead." / "This change order was approved. Make a new one instead."); approve needs customer, site and something priced; answer needs who, a date not in the future and how; Make job only once, on an accepted quote with a job type; change orders only on an open job; lines and work orders checked as invoice lines; good-until passed warns, never blocks | quote row rules, `money_approve_*`, `money_record_*`, `money_make_job` | quotes.sql, quotes.test.ts |
+| 5.6 steps: deposit/progress only on a job from a quote ("Job N has no quote, so it can't …"), not cancelled, before the final; one deposit; amount or percent (0.01-100, of agreed or estimate); set price never past the agreed total ("That would bill $X more than the agreed $Y."); deposit/progress locked once made ("…can't be changed. Delete it and make a new one."); worked-out lines locked; the final waits for open drafts, subtracts each approved deposit/progress ("Less … invoice N"), refuses a voided one at approval, and an invoice a final subtracts can't be voided first ("Invoice F subtracts this one. Void invoice F first."); T&M outside work orders need a choice and a cost; markup round half up | `money_draft_step`, `money_draft_from_job`, `money_steps_rules`, `money_check_line_change`, outside rules | billing_steps.sql (107), billing_steps.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
 ## Screens
@@ -114,7 +128,15 @@ shows them nothing. Money settings and its button on the list stay office only (
 | Quote forms (5.5) | `…/new`, `…/edit`, `…/line/…`, `…/work-order/…`, `/m/money/job/:jobId/change-order/new` | the quote's customer, site, machine, job type, title, style (one line: its price; T&M: rate and estimate), good until, notes; lines; expected work orders. Drafts only | `screen-quote-form`, `screen-quote-line`, `screen-quote-work-order` |
 | Print quote (5.5) | `…/print` | business, Q-n/CO-n, customer and site, lines, total, good until | `screen-quote-print` |
 | Job page piece `JobChangeOrders({jobId, jobNumber, jobStatus})` (5.5) | jobs' Job page, tab "Change orders" | agreed total words, the change orders, New change order on an open job | `job-change-orders` |
-| Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
+| Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft; "Make final invoice" on a job from a quote); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
+| Job page piece `JobBilling({jobId, jobNumber})` (5.6) | jobs' Job page, "Billing" | billing words, warning, deposit and progress invoices with badges, Make deposit / progress invoice; nothing for a job with no quote | `job-billing` |
+| Make deposit / progress invoice (Form, 5.6) | `/m/money/job/:jobId/deposit/new`, `…/progress/new` | by percent or amount, note; opens the draft | `screen-deposit-form`, `screen-progress-form` |
+| Job page piece `QuotedVsActual({jobId, jobNumber})` (5.6) | jobs' Job page, tab | Labour, Material, Outside, Permits, Other, Total × Quoted, Actual, Difference ("$X over"/"under"/"On quote"); `quotes` only | `quoted-vs-actual` |
+| Work order piece `OutsideBilling({workOrderId, workOrderNumber, kind})` (5.6) | jobs' Work order page, outside only | Bill as At cost / Markup % (default from settings) / Customer pays; Actual cost with see_cost (vendor cost shown) | `outside-billing` |
+
+5.6 on existing screens: Deposit / Progress N / Final badge before the status badge (list, invoice page); Print
+titles "Deposit invoice N", "Progress invoice 1 (N)"; deposit and progress invoices offer no Add line, worked-out
+lines no Change/Remove; Money settings has "Default markup % (optional)".
 
 Screenshot tests: a block mailed to shell for `apps/web/tests/screens.spec.ts` (2026-12-09), 48
 new images; not run on this branch (routes not wired here).
@@ -195,4 +217,9 @@ new images; not run on this branch (routes not wired here).
   ("Change the change order"), the "Work orders are turned off" and "This quote already has job n." refusals
   shown as written; types regenerated
 - 2026-12-21: bug fix (jobs): the Change orders tab's quote link read "Open Q-Q-1001"; money_job_agreed_v1.quote_number
-  is already the label, so the tab now uses it as is (openQuoteWords); test in 	ests/quotes.test.ts`n
+  is already the label, so the tab now uses it as is (openQuoteWords); test in `tests/quotes.test.ts`
+- 2026-12-22: slice 5.6, billing in steps (migration `20261222100000_money_billing_steps.sql`, tests
+  `db/tests/billing_steps.sql`, `tests/billing_steps.test.ts`): invoice kinds deposit/progress/final, Less lines,
+  outside billing and actual cost, default markup, `money_job_billing_v1`, `money_quoted_vs_actual_v1`; screens
+  (`JobBilling`, step forms, `QuotedVsActual`, `OutsideBilling`, badges, print titles, settings field). A job with
+  no quote bills as before. Version 0.6.0 (`setup.sql`'s version check moved to match)

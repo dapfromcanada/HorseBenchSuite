@@ -34,7 +34,7 @@ select is((select array[title, screen] from public.setup_steps where module = 'j
 select ok((select required and not add_on and after = array['foundation', 'people'] from public.setup_steps where module = 'jobs'),
           'required, not an add-on, after foundation and people');
 select ok((select core from public.modules where code = 'jobs'), 'jobs is registered as core');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.0', 'module_versions: jobs 0.10.0 (slice 5.5: a job from a quote, a change order''s work orders)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.1', 'module_versions: jobs 0.10.1 (slice 5.6: billing pieces placed; screens only)');
 
 -- ---------------------------------------------------------------- the fake shops: done
 

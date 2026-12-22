@@ -65,7 +65,7 @@ const answers = new Map<string, boolean>();
  * Until it answers, the role decides as before (with nobody's switches touched they agree). The
  * database checks again on every save.
  */
-function usePermission(permission: "jobs" | "schedule" | "quotes"): boolean {
+function usePermission(permission: "jobs" | "schedule" | "quotes" | "billing"): boolean {
   const { state } = useSession();
   const userId = state.status === "signed-in" ? state.me.userId : null;
   const key = userId ? `${userId}:${permission}` : null;
@@ -104,6 +104,24 @@ export function useCanSchedule(): boolean {
 /** Slice 5.5: write quotes and change orders ('quotes', foundation's). The Jobs page's "New quote". */
 export function useCanQuote(): boolean {
   return usePermission("quotes");
+}
+
+/** Slice 5.6: make invoices ('billing', foundation's). The Work order page's "Billing" tab (money's piece). */
+export function useCanBill(): boolean {
+  return usePermission("billing");
+}
+
+/**
+ * Slice 5.6: does money_job_billing_v1 have a row for this job? It has one only for a job made
+ * from a quote, and only for someone with 'billing'. Not readable: false (the Billing tab hides).
+ */
+export async function loadJobHasBilling(jobId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db().from("money_job_billing_v1").select("job_id").eq("job_id", jobId).maybeSingle();
+    return !error && !!data;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- quotes (slice 5.5, money's)

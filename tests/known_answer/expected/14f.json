@@ -1,0 +1,116 @@
+{
+  "step": "14f",
+  "title": "Billing: final invoice $8,254.65; together $23,899.50; Other Shop sees none",
+  "source": "oversight/SPEC_DRAFT_5_6_billing.md \"Fake shop\" (Q-2031's job, billed in the run; the spec calls it job 1050, the run makes it 1364)",
+  "answer": {
+    "job status": "done",
+    "work orders": {
+      "1": "done",
+      "2": "done",
+      "3": "done",
+      "4": "done",
+      "5": "done",
+      "6": "done",
+      "7": "done"
+    },
+    "final": {
+      "status": "approved",
+      "kind": "job",
+      "percent": null,
+      "sequence": null,
+      "is_final": true,
+      "subtotal_cents": 730500,
+      "tax_cents": 94965,
+      "total_cents": 825465,
+      "lines": [
+        {
+          "kind": "quoted",
+          "description": "Q-2031: Move a CNC lathe to Bay 4 and pour a new slab",
+          "qty": "1",
+          "unit_price_cents": 1795000,
+          "less": null
+        },
+        {
+          "kind": "change_order",
+          "description": "CO-1: Mold found",
+          "qty": "1",
+          "unit_price_cents": 320000,
+          "less": null
+        },
+        {
+          "kind": "less_billed",
+          "description": "Less deposit invoice <deposit>",
+          "qty": "1",
+          "unit_price_cents": -538500,
+          "less": "deposit"
+        },
+        {
+          "kind": "less_billed",
+          "description": "Less progress invoice <progress>",
+          "qty": "1",
+          "unit_price_cents": -846000,
+          "less": "progress"
+        }
+      ]
+    },
+    "together": {
+      "subtotal_cents": 2115000,
+      "tax_cents": 274950,
+      "total_cents": 2389950
+    },
+    "billing": {
+      "agreed_cents": 2115000,
+      "billed_cents": 2115000,
+      "left_cents": 0,
+      "progress_count": 1,
+      "final_made": true,
+      "open_draft": null,
+      "can_add_steps": false,
+      "words": "Agreed $21,150.00 · Billed $21,150.00 · Left $0.00"
+    },
+    "quoted vs actual": [
+      {
+        "kind": "labour",
+        "quoted_cents": 616000,
+        "quoted_hours": 56,
+        "actual_hours": 8,
+        "actual_cents": 88000
+      },
+      {
+        "kind": "material",
+        "quoted_cents": 32000,
+        "quoted_hours": null,
+        "actual_hours": null,
+        "actual_cents": 0
+      },
+      {
+        "kind": "outside",
+        "quoted_cents": 1435000,
+        "quoted_hours": null,
+        "actual_hours": null,
+        "actual_cents": 0
+      },
+      {
+        "kind": "permit",
+        "quoted_cents": 32000,
+        "quoted_hours": null,
+        "actual_hours": null,
+        "actual_cents": 0
+      },
+      {
+        "kind": "other",
+        "quoted_cents": 0,
+        "quoted_hours": null,
+        "actual_hours": null,
+        "actual_cents": null
+      }
+    ],
+    "rows Olive sees": {
+      "money_invoices": 0,
+      "money_invoice_v1": 0,
+      "money_job_billing_v1": 0,
+      "money_quoted_vs_actual_v1": 0
+    },
+    "Olive drafting a deposit on it": "That job isn't in this business."
+  }
+}
