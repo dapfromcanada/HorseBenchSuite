@@ -1,0 +1,35 @@
+{
+  "step": "14",
+  "title": "Quote Q-2031: written, approved by Dana, accepted",
+  "source": "oversight/SPEC_DRAFT_5_5_quotes.md \"Fake shop\" (Acme's quote Q-2031, built in the run)",
+  "answer": {
+    "draft": {
+      "label": "Q-2031",
+      "status": "draft",
+      "total_cents": 1795000
+    },
+    "line amounts": [
+      908000,
+      45000,
+      352000,
+      250000,
+      176000,
+      32000,
+      32000
+    ],
+    "Priya approving": "You can't approve quotes. Ask an admin to turn it on for you.",
+    "rows Tom sees": 0,
+    "quote": {
+      "label": "Q-2031",
+      "status": "accepted",
+      "style": "full",
+      "total_cents": 1795000,
+      "answer": [
+        "Alex Moreau",
+        "signed"
+      ],
+      "warning": null,
+      "job": null
+    }
+  }
+}

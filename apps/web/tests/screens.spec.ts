@@ -132,6 +132,24 @@ async function signInAs(page: Page, email: string) {
   await expect(page.getByTestId("screen-home")).toBeVisible();
 }
 
+// ---- slice 5.5 helpers: the seed's quotes (supabase/seed/data/quotes.json), service key, local only.
+
+/** A Grand River quote's id by its number (seed: 1001 draft, 1002 approved, 1003 declined, 1004 accepted). */
+async function quoteId(number: number): Promise<string> {
+  const r = await api(`/rest/v1/money_quotes?select=id&client_id=eq.${GRAND_RIVER_ID}&number=eq.${number}`, { key: "service" });
+  const rows = r.body as { id: string }[];
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
+
+/** The seed's change order CO-1 on a Grand River job, by the job's number (seed: 1347). */
+async function changeOrderId(jobNumber: number): Promise<string> {
+  const r = await api(`/rest/v1/money_change_orders?select=id&job_id=eq.${await jobId(jobNumber)}&number=eq.1`, { key: "service" });
+  const rows = r.body as { id: string }[];
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
+
 // ---- inventory's slice (l) helper (their text, mailed 2026-12-09).
 
 /** A Grand River part's id by its number (seed). */
@@ -746,6 +764,80 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-money-settings");
       await expect(page.getByLabel("Next invoice number")).toHaveValue("2326");
       await expect(page).toHaveScreenshot(`money-settings-${scheme}.png`, { fullPage: true });
+    });
+
+    // ---- money's quote and change-order screens (slice 5.5, money's routes note 2026-12-21), on the
+    // seed's quotes (supabase/seed/data/quotes.json): Q-1001 draft, Q-1004 accepted with its
+    // document, and CO-1 on job 1347. Nothing here saves anything.
+
+    test(`quotes (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/money/quotes");
+      await settle(page, "screen-quotes");
+      await expect(page.getByTestId(touch() ? "quote-card" : "quote-row").first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`quotes-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`new quote (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto("/m/money/quotes/new");
+      await settle(page, "screen-quote-form");
+      await expect(page).toHaveScreenshot(`quote-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`quote, draft, as an admin (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto(`/m/money/quotes/${await quoteId(1001)}`);
+      await settle(page, "screen-quote");
+      await expect(page.getByTestId("quote-status")).toContainText("Draft");
+      await expect(page.getByRole("button", { name: "Approve to send" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`quote-draft-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`quote, accepted (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/quotes/${await quoteId(1004)}`);
+      await settle(page, "screen-quote");
+      await expect(page.getByTestId("quote-status")).toContainText("Accepted");
+      await expect(page.getByRole("button", { name: "Make job" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`quote-accepted-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`quote line form (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/quotes/${await quoteId(1001)}/line/new`);
+      await settle(page, "screen-quote-line");
+      await expect(page).toHaveScreenshot(`quote-line-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`quote expected work order form (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/quotes/${await quoteId(1001)}/work-order/new`);
+      await settle(page, "screen-quote-work-order");
+      await expect(page).toHaveScreenshot(`quote-work-order-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`print quote (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/quotes/${await quoteId(1004)}/print`);
+      await settle(page, "screen-quote-print");
+      await expect(page.getByText("$9,030").first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`quote-print-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`change order (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/change-orders/${await changeOrderId(1347)}`);
+      await settle(page, "screen-quote");
+      await expect(page.getByTestId("quote-status")).toContainText("Approved");
+      await expect(page).toHaveScreenshot(`change-order-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+    });
+
+    test(`new change order (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.priya.email);
+      await page.goto(`/m/money/job/${await jobId(1347)}/change-order/new`);
+      await settle(page, "screen-quote-form");
+      await expect(page).toHaveScreenshot(`change-order-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
     });
 
     test(`job, done, Make invoice (${scheme})`, async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { testPassword } from "./local";
+import { GRAND_RIVER_ID, setQuotesRequired, testPassword } from "./local";
 
 /**
  * jobs: a tech reaches My jobs by clicking, from the menu's Jobs item (overseer's
@@ -21,6 +21,12 @@ async function signIn(page: Page, email: string) {
 }
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "Menu" });
+
+// Slice 5.5: "Quotes required" is on by default, and then the Jobs page offers "New quote" in place
+// of "Add job". These tests still test Add job, so Grand River has it off while they run (approved
+// by the overseer, 2026-12-21).
+test.beforeAll(async () => setQuotesRequired(GRAND_RIVER_ID, false));
+test.afterAll(async () => setQuotesRequired(GRAND_RIVER_ID, true));
 
 test("a tech gets from the menu's Jobs to My jobs by clicking", async ({ page }) => {
   await signIn(page, TOM);

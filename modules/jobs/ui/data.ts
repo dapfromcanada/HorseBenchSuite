@@ -65,7 +65,7 @@ const answers = new Map<string, boolean>();
  * Until it answers, the role decides as before (with nobody's switches touched they agree). The
  * database checks again on every save.
  */
-function usePermission(permission: "jobs" | "schedule"): boolean {
+function usePermission(permission: "jobs" | "schedule" | "quotes"): boolean {
   const { state } = useSession();
   const userId = state.status === "signed-in" ? state.me.userId : null;
   const key = userId ? `${userId}:${permission}` : null;
@@ -99,6 +99,53 @@ export function useCanChange(): boolean {
 /** Scheduling's buttons on the Job page (Schedule, Move, Take off schedule, Recall): 'schedule'. */
 export function useCanSchedule(): boolean {
   return usePermission("schedule");
+}
+
+/** Slice 5.5: write quotes and change orders ('quotes', foundation's). The Jobs page's "New quote". */
+export function useCanQuote(): boolean {
+  return usePermission("quotes");
+}
+
+// ---------------------------------------------------------------- quotes (slice 5.5, money's)
+
+/**
+ * money_quotes_required(): with "Quotes required" on, the Jobs page offers "New quote" in place of
+ * "Add job". Any failure reads as off, so the page stays as it was.
+ */
+export async function loadQuotesRequired(): Promise<boolean> {
+  try {
+    const { data, error } = await db().rpc("money_quotes_required");
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** money_job_agreed_v1: the job's quote number and agreed total ("Quoted $17,950 + CO-1 $3,200 = $21,150"). */
+export type JobAgreed = { quote_number: string; words: string };
+
+/**
+ * The agreed total of a job made from a quote. Only with 'quotes': money's view gives no rows
+ * without it, so a tech sees nothing. null: none, or it can't be read.
+ */
+export async function loadJobAgreed(jobId: string): Promise<JobAgreed | null> {
+  try {
+    const { data, error } = await db().from("money_job_agreed_v1").select("quote_number, words").eq("job_id", jobId).maybeSingle();
+    return error || !data ? null : (data as JobAgreed);
+  } catch {
+    return null;
+  }
+}
+
+/** The change order's label ("CO-1", money_change_order_v1; 'quotes' only). null: none, or not readable. */
+export async function loadChangeOrderLabel(changeOrderId: string | null): Promise<string | null> {
+  if (!changeOrderId) return null;
+  try {
+    const { data, error } = await db().from("money_change_order_v1").select("label").eq("id", changeOrderId).maybeSingle();
+    return error || !data ? null : ((data as { label: string }).label ?? null);
+  } catch {
+    return null;
+  }
 }
 
 export function useBusiness(): string | null {
@@ -357,9 +404,11 @@ export type WorkOrderRow = {
   /** Slice 5.4: outside work only. */
   vendor_id: string | null;
   vendor_quote_good_until: string | null;
+  /** Slice 5.5: the change order that added it (money's), or null. */
+  change_order_id: string | null;
 };
 const WORK_ORDER_COLUMNS =
-  "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids, kind, vendor_id, vendor_quote_good_until";
+  "id, job_id, job_number, number, title, status, work_on, start_time, expected_minutes, notes, required_kind_ids, kind, vendor_id, vendor_quote_good_until, change_order_id";
 
 export type WorkOrderKind = "ours" | "outside" | "client";
 

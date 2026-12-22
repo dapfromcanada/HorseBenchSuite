@@ -49,6 +49,14 @@ async function signOut(page: Page) {
   await expect(page.getByTestId("screen-sign-in")).toBeVisible();
 }
 
+/**
+ * Slice 5.5: with "Quotes required" on (the default) an admin or office person (`quotes`) also has
+ * Money -> Quotes, right after Money (the database's modules, then the app's one item under Money).
+ */
+function withQuotes(modules: string[]): string[] {
+  return modules.flatMap((m) => (m === "Money" ? [m, "Quotes"] : [m]));
+}
+
 /** The menu's words, in order. */
 async function menuWords(page: Page): Promise<string[]> {
   return (await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allInnerTexts()).map((t) => t.trim());
@@ -82,7 +90,7 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   expect(modules).toHaveLength(7); // six core + inventory + ai (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
-  expect(await menuWords(page)).toEqual(["Home", "Setup", ...modules, "Settings"]);
+  expect(await menuWords(page)).toEqual(["Home", "Setup", ...withQuotes(modules), "Settings"]);
   // Set up already (the seed): no "Finish setting up".
   await expect(page.getByTestId("home-setup")).toHaveCount(0);
 
@@ -105,11 +113,11 @@ test("Olive's menu has the core modules only; Priya (not an admin) has no Setup 
   expect(olive).not.toContain("Parts");
   await signIn(page, PEOPLE.olive.email);
   await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
-  expect(await menuWords(page)).toEqual(["Home", "Setup", ...olive, "Settings"]);
+  expect(await menuWords(page)).toEqual(["Home", "Setup", ...withQuotes(olive), "Settings"]);
   await signOut(page);
 
   await signIn(page, PEOPLE.priya.email);
-  expect(await menuWords(page)).toEqual(["Home", ...(await myModules(PEOPLE.priya.email)), "Settings"]);
+  expect(await menuWords(page)).toEqual(["Home", ...withQuotes(await myModules(PEOPLE.priya.email)), "Settings"]);
   await signOut(page);
 });
 
@@ -141,7 +149,7 @@ test("Foundation has no menu item; the other items still come from foundation_my
   await signIn(page, PEOPLE.dana.email);
   const words = await menuWords(page);
   expect(words).not.toContain("Foundation");
-  expect(words).toEqual(["Home", "Setup", ...rows.filter((m) => m.in_menu).map((m) => m.name), "Settings"]);
+  expect(words).toEqual(["Home", "Setup", ...withQuotes(rows.filter((m) => m.in_menu).map((m) => m.name)), "Settings"]);
   // No page of its own either; Business details is reached from the Setup list.
   await page.goto("/m/foundation");
   await expect(page.getByTestId("screen-home")).toBeVisible();
@@ -209,7 +217,7 @@ test.describe("touch", () => {
 
   test("the bottom bar shows 4 items and More; More opens the rest in the same order", async ({ page }) => {
     const modules = await myModules(PEOPLE.dana.email);
-    const all = ["Home", "Setup", ...modules, "Settings"];
+    const all = ["Home", "Setup", ...withQuotes(modules), "Settings"];
     await signIn(page, PEOPLE.dana.email);
     await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "touch");
     const bar = page.getByRole("navigation", { name: "Menu" });
@@ -238,7 +246,7 @@ test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("the bottom bar and More have no Foundation item; the rest come from foundation_my_modules()", async ({ page }) => {
-    const all = ["Home", "Setup", ...(await myModules(PEOPLE.dana.email)), "Settings"];
+    const all = ["Home", "Setup", ...withQuotes(await myModules(PEOPLE.dana.email)), "Settings"];
     await signIn(page, PEOPLE.dana.email);
     await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "touch");
     const bar = page.getByRole("navigation", { name: "Menu" });

@@ -52,7 +52,7 @@ PEOPLE = {  # email: (client, full name, role)
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
 ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
-              "parts.json", "jobs.json", "vendors.json", "planning.json"]
+              "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -295,6 +295,7 @@ def check_database(c: Checks) -> None:
     check_ai(c)
     check_permissions(c)
     check_vendors_and_planning(c)
+    check_quotes(c)
     check_directory(c, api, _anon)
 
 
@@ -979,6 +980,40 @@ def check_vendors_and_planning(c: Checks) -> None:
                [(cid, job, "2", d["id"], d["kind"], d["file_name"], "true")],
                f"database: {cid}'s document {d['file_name']} should be on job {job} work order 2 at "
                "<client_id>/<job_id>/<id>.pdf")
+
+
+# Slice 5.5, Derek 2026-12-21 (money's note 2026-12-21): quotes.json -> per shop, Q-1001 up in
+# file order, each with its status and total (the sum of its lines); no quote made into a job and
+# no seed job tied to a quote; one document per accepted quote; CO-1 on the file's open job,
+# approved, its work orders not added.
+def check_quotes(c: Checks) -> None:
+    rows = local_sql(
+        "select 'quote', q.client_id::text, q.number::text, q.status, q.style, q.title, q.total_cents::text,"
+        " (q.job_id is null)::text, (select count(*) from public.money_quote_documents d where d.quote_id = q.id)::text"
+        " from public.money_quotes q order by q.client_id, q.number;\n"
+        "select 'co', o.client_id::text, j.number::text, o.number::text, o.status, o.total_cents::text"
+        " from public.money_change_orders o join public.jobs j on j.id = o.job_id order by o.client_id;\n"
+        "select 'jobs', count(*)::text from public.jobs where quote_id is not null;\n"
+        "select 'wos', count(*)::text from public.work_orders where change_order_id is not null;\n")
+    want_q: list[tuple] = []
+    want_co: list[tuple] = []
+    numbers: dict[str, int] = {}
+    for q in make_seed_data_sql.quotes():
+        cid = q["client_id"]
+        numbers[cid] = numbers.get(cid, 1000) + 1
+        total = sum(half_up(Decimal(str(line["qty"])) * line["unit_price_cents"]) for line in q["lines"])
+        want_q.append((cid, str(numbers[cid]), q["status"], q["style"], q["title"], str(total), "true",
+                       "1" if q["document"] else "0"))
+        co = q["change_order"]
+        if co:
+            co_total = sum(half_up(Decimal(str(line["qty"])) * line["unit_price_cents"]) for line in co["lines"])
+            want_co.append((cid, str(co["job_number"]), "1", co["status"], str(co_total)))
+    got_q = [tuple(r[1:]) for r in rows if r[0] == "quote"]
+    c.that(sorted(got_q) == sorted(want_q), f"database: quotes should be {sorted(want_q)}, are {sorted(got_q)}")
+    got_co = [tuple(r[1:]) for r in rows if r[0] == "co"]
+    c.that(sorted(got_co) == sorted(want_co), f"database: change orders should be {sorted(want_co)}, are {sorted(got_co)}")
+    c.that([r[1] for r in rows if r[0] == "jobs"] == ["0"], "database: no seed job should be tied to a quote")
+    c.that([r[1] for r in rows if r[0] == "wos"] == ["0"], "database: no seed work order should come from a change order")
 
 
 def check_ai(c: Checks) -> None:

@@ -1,0 +1,22 @@
+{
+  "step": "14c",
+  "title": "Quotes: no invoice number moved, Other Shop sees none",
+  "source": "oversight/SPEC_DRAFT_5_5_quotes.md \"Fake shop\" (Acme's quote Q-2031, built in the run)",
+  "answer": {
+    "next invoice number unchanged": true,
+    "next quote number": 2032,
+    "invoices on the quote's job": 0,
+    "rows Olive sees": {
+      "money_quotes": 0,
+      "money_quote_v1": 0,
+      "money_quote_lines": 0,
+      "money_planned_work_orders": 0,
+      "money_change_orders": 0,
+      "money_change_order_v1": 0,
+      "money_job_agreed_v1": 0,
+      "money_quote_documents": 0
+    },
+    "Olive's own quotes": 1,
+    "Olive making a job from it": "That quote isn't in this business."
+  }
+}

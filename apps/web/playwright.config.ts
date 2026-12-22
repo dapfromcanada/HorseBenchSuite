@@ -78,7 +78,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings|ask|forgot-empty|permissions|settings)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings|ask|forgot-empty|permissions|settings|quotes-menu)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
@@ -86,7 +86,7 @@ export default defineConfig({
       // database, so each file resets it before and after itself; each makes its own tablet,
       // phone or desktop window.
       name: "field",
-      testMatch: /(offline|jobs-field|offline-reload|offline-menu|recall-work|offline-hang|sw-console|refusals|suggest-techs|jobs-work-orders|jobs-cert-warnings|work-orders-setting|offline-work-orders|offline-documents|time-per-person-setting|jobs-tablet-work-orders|jobs-work-order-field-work|jobs-tablet-documents)\.spec\.ts/,
+      testMatch: /(offline|jobs-field|offline-reload|offline-menu|recall-work|offline-hang|sw-console|refusals|suggest-techs|jobs-work-orders|jobs-cert-warnings|work-orders-setting|offline-work-orders|offline-documents|time-per-person-setting|jobs-tablet-work-orders|jobs-work-order-field-work|jobs-tablet-documents|jobs-quotes)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {

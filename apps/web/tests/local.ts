@@ -154,6 +154,22 @@ export async function setBusinessStatus(clientId: string, status: "active" | "su
   if (r.status !== 200) throw new Error(`setting ${clientId} ${status} failed: HTTP ${r.status}`);
 }
 
+/**
+ * A business's "Quotes required" (money_settings.quotes_required, slice 5.5), as our side. On by
+ * default; a test that still clicks "Add job" turns it off in its own setup and back on after
+ * (approved by the overseer, 2026-12-21).
+ */
+export async function setQuotesRequired(clientId: string, on: boolean): Promise<void> {
+  const r = await api(`/rest/v1/money_settings?client_id=eq.${clientId}`, {
+    method: "PATCH",
+    key: "service",
+    body: { quotes_required: on },
+  });
+  if (r.status !== 200 || (r.body as unknown[]).length !== 1) {
+    throw new Error(`setting ${clientId} quotes_required ${on} failed: HTTP ${r.status}`);
+  }
+}
+
 /** Other Shop's business details as the seed has them (supabase/seed/seed.sql). */
 export const OTHER_SHOP_DETAILS = {
   legal_name: "Other Shop Inc.",

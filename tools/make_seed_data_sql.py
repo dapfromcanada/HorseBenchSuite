@@ -76,6 +76,13 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   work_order_documents). The document's file is put in storage by tools/seed_photo_files.py.
   Part 2 (jobs' note 2026-12-21): an outside work order 3 on the same job with its vendor, a quote
   good until day 60 and its cost (work_order_vendor_costs).
+- quotes (slice 5.5, money's note 2026-12-21): quotes.json -> money_quotes with their
+  money_planned_work_orders and money_quote_lines, Q-1001 up per business in file order. Grand
+  River: a draft, an approved, a declined and an accepted quote; Other Shop: 1 accepted. Each
+  accepted quote has one money_quote_documents row (no file) and isn't made into a job (every
+  seed job keeps a blank quote); its change order CO-1 (money_change_orders, approved, not
+  answered) is on an open job (Grand River 1347, Other Shop 1005). Job counts and work orders
+  don't change.
 The data goes in as one JSON value per file, so data.sql holds the file's rows exactly.
 
 Exit codes (CONTRACTS.md §6): 0 written / up to date; 2 out of date (--check); 3 could not run.
@@ -269,6 +276,28 @@ def vendors() -> list[dict]:
 def planning() -> list[dict]:
     """planning.json as it is (jobs' four planning tables, slice 5.4)."""
     return load("planning")
+
+
+def quotes() -> list[dict]:
+    """quotes.json with its keys turned into names (customer, site, machine, job type), in file
+    order: the order gives the numbers, from 1001 per business (slice 5.5)."""
+    names: dict[str, str] = {}
+    for c in load("customers"):
+        names[c["key"]] = c["name"]
+        for s in c.get("sites", []):
+            names[s["key"]] = s["name"]
+            for e in s.get("equipment", []):
+                names[e["key"]] = e["name"]
+    type_names = {(t["client_id"], t["key"]): t["name"] for t in load("job_types")}
+    out = []
+    for n, q in enumerate(load("quotes")):
+        out.append({**q,
+                    "position": n,
+                    "customer": names[q["customer"]],
+                    "site": names[q["site"]],
+                    "equipment": names[q["equipment"]] if q.get("equipment") else None,
+                    "job_type": type_names[(q["client_id"], q["job_type"])] if q.get("job_type") else None})
+    return out
 
 
 def render() -> str:
@@ -840,6 +869,128 @@ begin
     end if;
     insert into public.work_order_vendor_costs (work_order_id, client_id, cost_cents, updated_by)
     values (wo3, job.client_id, (r -> 'outside' ->> 'cost_cents')::int, who);
+  end loop;
+end
+$load$;
+
+-- ---------------------------------------------------------------------------- quotes (money)
+-- quotes.json (slice 5.5, Derek 2026-12-21; money's note 2026-12-21), in file order (numbers from
+-- 1001 per business): each quote as a draft with its expected work orders and lines (the total
+-- follows the lines), then approved, then the customer's answer, all by the business's owner (who
+-- has `approve_quotes`), written on our side as money's functions leave them. No quote is made into
+-- a job: every seed job keeps a blank quote (slice 5.5 spec; jobs' tests), and job counts and
+-- numbers don't change. Then its document row (the file isn't in storage) and its change order
+-- CO-1 on the open job the file names, with its own expected work order and line, approved, not
+-- answered, so the job's work orders don't change either.
+do $load$
+declare
+  src  jsonb := {sql_json(quotes())};
+  r    jsonb;
+  co   jsonb;
+  item jsonb;
+  n    bigint;
+  who  uuid;
+  tz   text;
+  cust uuid;
+  site uuid;
+  qid  uuid;
+  cid  uuid;
+  jid  uuid;
+  pid  uuid;
+  pids uuid[];
+begin
+  for r in select x from jsonb_array_elements(src) x order by (x ->> 'position')::int loop
+    select u.id into who from public.users u
+     where u.client_id = (r ->> 'client_id')::uuid and u.role = 'owner' order by u.id limit 1;
+    select cl.time_zone into tz from public.clients cl where cl.id = (r ->> 'client_id')::uuid;
+    select c.id into cust from public.customers c
+     where c.client_id = (r ->> 'client_id')::uuid and c.name = r ->> 'customer';
+    select s.id into site from public.customer_sites s where s.customer_id = cust and s.name = r ->> 'site';
+    if who is null or cust is null or site is null then
+      raise exception 'seed: quote % has no owner, customer or site', r ->> 'title';
+    end if;
+
+    insert into public.money_quotes (client_id, customer_id, site_id, equipment_id, job_type_id, title, style,
+                                     hourly_rate_cents, estimate_cents, good_until, notes, created_by)
+    values ((r ->> 'client_id')::uuid, cust, site,
+            (select e.id from public.customer_equipment e where e.site_id = site and e.name = r ->> 'equipment'),
+            (select t.id from public.job_types t
+              where t.client_id = (r ->> 'client_id')::uuid and t.name = r ->> 'job_type'),
+            r ->> 'title', r ->> 'style', (r ->> 'hourly_rate_cents')::int, (r ->> 'estimate_cents')::int,
+            (now() at time zone tz)::date + (r ->> 'good_until_day')::int, r ->> 'notes', who)
+    returning id into qid;
+
+    pids := '{{}}';
+    for item, n in select x, o from jsonb_array_elements(r -> 'planned') with ordinality as p(x, o) loop
+      insert into public.money_planned_work_orders (client_id, quote_id, title, kind, vendor_id, position)
+      values ((r ->> 'client_id')::uuid, qid, item ->> 'title', item ->> 'kind',
+              (select v.id from public.vendors v
+                where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'), n)
+      returning id into pid;
+      pids := pids || pid;
+    end loop;
+    for item, n in select x, o from jsonb_array_elements(r -> 'lines') with ordinality as l(x, o) loop
+      insert into public.money_quote_lines (client_id, quote_id, kind, description, qty, unit_price_cents,
+                                            vendor_id, planned_work_order_id, position)
+      values ((r ->> 'client_id')::uuid, qid, item ->> 'kind', item ->> 'description', (item ->> 'qty')::numeric,
+              (item ->> 'unit_price_cents')::int,
+              (select v.id from public.vendors v
+                where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'),
+              pids[(item ->> 'planned')::int], n);
+    end loop;
+
+    if r ->> 'status' <> 'draft' then
+      update public.money_quotes q set status = 'approved', approved_by = who, approved_at = now() where q.id = qid;
+    end if;
+    if r -> 'answer' <> 'null'::jsonb then
+      update public.money_quotes q
+         set status = r ->> 'status', answer_by_name = r -> 'answer' ->> 'by_name',
+             answered_on = (now() at time zone tz)::date + (r -> 'answer' ->> 'day')::int,
+             answer_how = r -> 'answer' ->> 'how', recorded_by = who, recorded_at = now()
+       where q.id = qid;
+    end if;
+
+    if r -> 'document' <> 'null'::jsonb then
+      insert into public.money_quote_documents (id, client_id, quote_id, file_name, storage_path, uploaded_by)
+      values ((r -> 'document' ->> 'id')::uuid, (r ->> 'client_id')::uuid, qid, r -> 'document' ->> 'file_name',
+              format('%s/%s/%s.pdf', r ->> 'client_id', qid, r -> 'document' ->> 'id'), who);
+    end if;
+
+    co := r -> 'change_order';
+    if co <> 'null'::jsonb then
+      select j.id into jid from public.jobs j
+       where j.client_id = (r ->> 'client_id')::uuid and j.number = (co ->> 'job_number')::int
+         and j.status not in ('done', 'cancelled');
+      if jid is null then
+        raise exception 'seed: open job % not found for change order %', co ->> 'job_number', co ->> 'title';
+      end if;
+      insert into public.money_change_orders (client_id, job_id, title, reason, created_by)
+      values ((r ->> 'client_id')::uuid, jid, co ->> 'title', co ->> 'reason', who)
+      returning id into cid;
+      pids := '{{}}';
+      for item, n in select x, o from jsonb_array_elements(co -> 'planned') with ordinality as p(x, o) loop
+        insert into public.money_planned_work_orders (client_id, change_order_id, title, kind, vendor_id, position)
+        values ((r ->> 'client_id')::uuid, cid, item ->> 'title', item ->> 'kind',
+                (select v.id from public.vendors v
+                  where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'), n)
+        returning id into pid;
+        pids := pids || pid;
+      end loop;
+      for item, n in select x, o from jsonb_array_elements(co -> 'lines') with ordinality as l(x, o) loop
+        insert into public.money_quote_lines (client_id, change_order_id, kind, description, qty, unit_price_cents,
+                                              vendor_id, planned_work_order_id, position)
+        values ((r ->> 'client_id')::uuid, cid, item ->> 'kind', item ->> 'description', (item ->> 'qty')::numeric,
+                (item ->> 'unit_price_cents')::int,
+                (select v.id from public.vendors v
+                  where v.client_id = (r ->> 'client_id')::uuid and v.name = item ->> 'vendor'),
+                pids[(item ->> 'planned')::int], n);
+      end loop;
+      if co ->> 'status' <> 'draft' then
+        update public.money_change_orders o set status = 'approved', approved_by = who, approved_at = now()
+         where o.id = cid;
+      end if;
+    end if;
+    jid := null;
   end loop;
 end
 $load$;

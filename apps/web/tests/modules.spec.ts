@@ -15,8 +15,8 @@
  *   imports both customers; the same file again is refused row by row and saves nothing.
  */
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
-import { api, PEOPLE, testPassword, tokenFor } from "./local";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { api, GRAND_RIVER_ID, PEOPLE, setQuotesRequired, testPassword, tokenFor } from "./local";
 
 test.describe.configure({ mode: "serial" });
 
@@ -146,6 +146,18 @@ test("the certification form shows each rule's message", async ({ page }) => {
 });
 
 test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing", async ({ page, browser }) => {
+  // Slice 5.5: "Quotes required" is on by default, and then the Jobs page offers "New quote" in
+  // place of "Add job". This test still tests Add job, so Grand River has it off while it runs
+  // (approved by the overseer, 2026-12-21).
+  await setQuotesRequired(GRAND_RIVER_ID, false);
+  try {
+    await jobsListAndTech(page, browser);
+  } finally {
+    await setQuotesRequired(GRAND_RIVER_ID, true);
+  }
+});
+
+async function jobsListAndTech(page: Page, browser: Browser) {
   await signIn(page, PEOPLE.priya.email);
   await menu(page).getByRole("link", { name: "Jobs" }).click();
   await expect(page).toHaveURL(/\/m\/jobs$/);
@@ -175,7 +187,7 @@ test("Jobs: the menu opens the seeded list; a tech reads it and changes nothing"
   } finally {
     await other.close();
   }
-});
+}
 
 type CertRow = { id: string; client_id: string; user_id: string; kind_id: string; issued_on: string; expires_on: string | null };
 
