@@ -491,14 +491,14 @@ isOneToOne: false
                   ]
                 },"foundation_plan_overages": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"client_id": string,"emailed_at": string | null,"id": string,"people_count": number,"person_id": string | null,"plan_max_people": number
+                    "at": string,"by_user_id": string | null,"client_id": string,"email_claimed_at": string | null,"emailed_at": string | null,"id": string,"people_count": number,"person_id": string | null,"plan_max_people": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"by_user_id"?: string | null,"client_id": string,"emailed_at"?: string | null,"id"?: string,"people_count": number,"person_id"?: string | null,"plan_max_people": number
+                    "at"?: string,"by_user_id"?: string | null,"client_id": string,"email_claimed_at"?: string | null,"emailed_at"?: string | null,"id"?: string,"people_count": number,"person_id"?: string | null,"plan_max_people": number
                   }
                   Update: {
-                    "at"?: string,"by_user_id"?: string | null,"client_id"?: string,"emailed_at"?: string | null,"id"?: string,"people_count"?: number,"person_id"?: string | null,"plan_max_people"?: number
+                    "at"?: string,"by_user_id"?: string | null,"client_id"?: string,"email_claimed_at"?: string | null,"emailed_at"?: string | null,"id"?: string,"people_count"?: number,"person_id"?: string | null,"plan_max_people"?: number
                   }
                   Relationships: [
                     {
@@ -4726,6 +4726,24 @@ isOneToOne: false
 "foundation_check_new_person":
 { Args: { "auth_id": string,"email": string }; Returns: undefined
                            },
+"foundation_claim_overages":
+{ Args: { "p_limit": number }; Returns: {
+              "at": string,
+"by_user_id": string | null,
+"client_id": string,
+"email_claimed_at": string | null,
+"emailed_at": string | null,
+"id": string,
+"people_count": number,
+"person_id": string | null,
+"plan_max_people": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "foundation_plan_overages"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "foundation_client_is_owner":
 { Args: { "auth_id": string }; Returns: {
               "client_id": string,"is_owner": boolean
@@ -4823,6 +4841,9 @@ isOneToOne: false
                            },
 "foundation_register_setup_step":
 { Args: { "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string }; Returns: undefined
+                           },
+"foundation_request_is_app":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_reset_person_menu":
 { Args: { "user_id": string }; Returns: undefined
