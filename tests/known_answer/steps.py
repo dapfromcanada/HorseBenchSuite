@@ -79,6 +79,7 @@ USE: dict[str, str] = {
     "14d": "real",  # money, slice 5.6: deposit $5,385.00 + 13%, approved
     "14e": "real",  # money, slice 5.6: progress 1, 40% of $21,150.00; past the agreed total refused
     "14f": "real",  # money and jobs, slice 5.6: final $7,305.00 + 13%; together $23,899.50; Other Shop sees none
+    "14g": "real",  # inventory and jobs, slice 5.7: to-buy lines, the warning, receive holds 8 anchors
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -2068,6 +2069,143 @@ def real_billing_final(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.7 (Derek approved 2026-12-23, oversight/SPEC_DRAFT_5_7_to_buy.md "Fake shop"):
+# the to-buy list per work order. The spec's 14g "continues job 1050, work order 5" (the worked
+# example's Q-2031 job), but that job is done by step 14f; the overseer chose (2026-12-23, option
+# (a), recorded as a spec clarification) that 14g makes its own open job on Acme's site, work order 1
+# "Set, level, anchor" with Aaron supervisor and Marcus on the crew, then the spec's 1 to 5:
+#   1. Marcus (crew) asks for "Shims, 1 pack" and anchors x 8 (FST-ANCH-12): the work order warns.
+#   2. Tom (not on it) can't ask.
+#   3. Priya (`buy`) orders the anchors from Wellington Industrial Supply (the seed's supplier) and
+#      receives them into Shop: on hand the same, held for the work order +8, shop total +8, the
+#      warning names only the shims.
+#   4. Priya cancels the shims: no to-buy warning left.
+#   5. Olive (Other Shop) sees none of it and can't ask on it.
+# Calls are the ones the To buy tab makes (inventory_buy_request/order/receive/cancel).
+# ---------------------------------------------------------------------------------------------
+
+MARCUS = "marcus.bell@grandriver.test"
+BUY_DAY = GRINDER_DAY + 7  # today + 28: after the grinder move, so nobody's day is full
+BUY_WORK_ORDER = "Set, level, anchor"
+BUY_SHIMS = {"description": "Shims", "qty": 1, "unit": "pack"}
+BUY_ANCHORS = ("FST-ANCH-12", 8)
+BUY_VENDOR = "Wellington Industrial Supply"
+
+
+def buy_wo(ctx: Context) -> str:
+    wo = ctx.data.get("buy_wo")
+    if not wo:
+        raise StepFailed("step 14g made no work order")
+    return wo
+
+
+def buy_warnings(ctx: Context) -> list[str]:
+    """The work order's to-buy warnings (jobs_work_order_warnings_v1, kind to_buy), in order."""
+    return [r["message"] for r in office(ctx).get(
+        f"jobs_work_order_warnings_v1?select=message,position&work_order_id=eq.{buy_wo(ctx)}"
+        f"&kind=eq.to_buy&order=position")]
+
+
+def buy_lines(ctx: Context) -> list[dict]:
+    rows_ = office(ctx).get(f"inventory_buy_v1?select=what,qty,unit,vendor_name,status,requested_by_name"
+                            f"&work_order_id=eq.{buy_wo(ctx)}&order=requested_at,what")
+    return [{"what": r["what"], "qty": whole(r["qty"]), "unit": r["unit"], "vendor": r["vendor_name"],
+             "status": r["status"], "asked by": r["requested_by_name"]} for r in rows_]
+
+
+def anchor_stock(ctx: Context) -> dict[str, int | float]:
+    """FST-ANCH-12: on hand in Shop, and held for 14g's work order (allocate less use and return)."""
+    part = BUY_ANCHORS[0]
+    shop = Decimal(0)
+    for r in office(ctx).get(f"inventory_item_v1?select=on_hand,location_name&part_number=eq.{part}"):
+        if r["location_name"] == "Shop":
+            shop += Decimal(str(r["on_hand"]))
+    held = Decimal(0)
+    for r in office(ctx).get(f"inventory_job_parts_v1?select=kind,qty&work_order_id=eq.{buy_wo(ctx)}"
+                             f"&part_number=eq.{part}"):
+        held += Decimal(str(r["qty"])) * (1 if r["kind"] == "allocate" else -1)
+    return {"on hand": whole(shop), "held": whole(held)}
+
+
+def real_to_buy(ctx: Context) -> dict:
+    today = shop_today()
+    priya = office(ctx)
+    # Setup (option (a)): a new open job on the lathe move's customer, site and machine.
+    lathe = one(priya.get(f"jobs?select=customer_id,site_id,equipment_id,job_type_id&id=eq.{lathe_job(ctx)}"),
+                "the lathe move job")
+    made = must(*priya.insert("jobs?select=id,number", {**lathe, "description": f"{BUY_WORK_ORDER}: CNC lathe L-3"}),
+                "adding the job")[0]
+    job_id = made["id"]
+    first = one(priya.get(f"work_order_v1?select=id&job_id=eq.{job_id}&number=eq.1"), "work order 1")
+    wo = str(must(*priya.rpc("jobs_save_work_order", {
+        "work_order_id": first["id"], "job_id": job_id, "title": BUY_WORK_ORDER, "work_on": None,
+        "start_time": None, "expected_minutes": None, "notes": None, "kind_ids": []}), "titling work order 1"))
+    ctx.data["buy_wo"] = wo
+    must(*priya.rpc("scheduling_assign", {"job_id": job_id, "user_id": person_id(priya, "Aaron Little"),
+                                          "work_on": (today + timedelta(days=BUY_DAY)).isoformat(),
+                                          "start_time": None, "expected_minutes": None}), "scheduling Aaron")
+    must(*priya.rpc("scheduling_add_crew", {"work_order_id": wo, "user_id": person_id(priya, "Marcus Bell")}),
+         "adding Marcus to the crew")
+    anchors = one(priya.get(f"inventory_item_v1?select=id,location_id&part_number=eq.{BUY_ANCHORS[0]}"
+                            f"&location_name=eq.Shop"), BUY_ANCHORS[0])
+
+    # 1. Marcus asks for both.
+    marcus = sign_in(ctx, MARCUS, ctx.password)
+    must(*marcus.rpc("inventory_buy_request", {"work_order_id": wo, "item_id": None, **BUY_SHIMS,
+                                               "needed_by": None, "note": None}), "Marcus asking for shims")
+    anchor_line = str(must(*marcus.rpc("inventory_buy_request", {
+        "work_order_id": wo, "item_id": anchors["id"], "description": None, "qty": BUY_ANCHORS[1], "unit": None,
+        "needed_by": None, "note": None}), "Marcus asking for anchors"))
+    asked = {"lines": buy_lines(ctx), "warning": buy_warnings(ctx)}
+
+    # 2. Tom isn't on the work order.
+    tom = sign_in(ctx, TOM, ctx.password)
+    tom_refused = refused(*tom.rpc("inventory_buy_request", {"work_order_id": wo, "item_id": None,
+                                                             "description": "Grease", "qty": 1, "unit": None,
+                                                             "needed_by": None, "note": None}),
+                          "Tom asking for parts")
+
+    # 3. Priya orders the anchors from the supplier and receives them into Shop.
+    vendor = one(priya.get(f"vendors?select=id&name={eq(BUY_VENDOR)}"), BUY_VENDOR)
+    before = anchor_stock(ctx)
+    must(*priya.rpc("inventory_buy_order", {"line_id": anchor_line, "vendor_id": vendor["id"]}), "ordering the anchors")
+    ordered = buy_lines(ctx)
+    must(*priya.rpc("inventory_buy_receive", {"line_id": anchor_line, "location_id": anchors["location_id"],
+                                              "qty": None}), "receiving the anchors")
+    after = anchor_stock(ctx)
+    received = {"lines": buy_lines(ctx), "warning": buy_warnings(ctx),
+                "on hand change": whole(Decimal(str(after["on hand"])) - Decimal(str(before["on hand"]))),
+                "held for the work order": after["held"],
+                "shop total change": whole(Decimal(str(after["on hand"])) + Decimal(str(after["held"]))
+                                           - Decimal(str(before["on hand"])) - Decimal(str(before["held"])))}
+
+    # 4. Priya cancels the shims.
+    shims = one(priya.get(f"inventory_buy_v1?select=id&work_order_id=eq.{wo}&status=eq.requested"), "the shims line")
+    must(*priya.rpc("inventory_buy_cancel", {"line_id": shims["id"]}), "cancelling the shims")
+    cancelled = {"lines": buy_lines(ctx), "warning": buy_warnings(ctx)}
+
+    # 5. Other Shop.
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    who = one(priya.get(f"scheduling_work_order_v1?select=title,supervisor_name,crew_names&job_id=eq.{job_id}&number=eq.1"),
+              "14g's work order")
+    return {
+        "work order": {"title": who["title"], "supervisor": who["supervisor_name"], "crew": who["crew_names"]},
+        "1 Marcus asks": asked,
+        "2 Tom asks": tom_refused,
+        "3 ordered": [{k: line[k] for k in ("what", "vendor", "status")} for line in ordered],
+        "3 received": received,
+        "4 shims cancelled": cancelled,
+        "5 rows Olive sees": {
+            "inventory_buy_v1": len(olive.get(f"inventory_buy_v1?select=id&work_order_id=eq.{wo}")),
+            "inventory_buy_lines": len(olive.get(f"inventory_buy_lines?select=id&work_order_id=eq.{wo}")),
+        },
+        "5 Olive asks": refused(*olive.rpc("inventory_buy_request", {
+            "work_order_id": wo, "item_id": None, "description": "Shims", "qty": 1, "unit": None,
+            "needed_by": None, "note": None}), "Olive asking on Grand River's work order"),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -2126,6 +2264,8 @@ STEPS: list[Step] = [
          real_billing_progress, blocking=True),
     Step("14f", "Billing: final invoice $8,254.65; together $23,899.50; Other Shop sees none", stub_unused,
          real_billing_final, blocking=True),
+    Step("14g", "To buy: shims and anchors on a work order, ordered, received, cancelled; Other Shop sees none",
+         stub_unused, real_to_buy, blocking=True),
 ]
 
 

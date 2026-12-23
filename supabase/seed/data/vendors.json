@@ -1,5 +1,5 @@
 {
-  "about": "Vendors: outside companies a work order can name (slice 5.4, Derek 2026-12-21). Owned by customers (table public.vendors); loaded by the shell's tools/make_seed_data_sql.py. Records, not users: they never sign in. Rows as customers' note 2026-12-21 (and its screenshots) gave them.",
+  "about": "Vendors: outside companies a work order can name (slice 5.4, Derek 2026-12-21). Owned by customers (table public.vendors); loaded by the shell's tools/make_seed_data_sql.py. Records, not users: they never sign in. Rows as customers' note 2026-12-21 (and its screenshots) gave them. Wellington Industrial Supply (supplier) added for slice 5.7's to-buy seed (spec: add a supplier vendor if none exists); named after Bayview so screen tests that pick the first vendor by name are unchanged.",
   "version": 1,
   "rows": [
     {
@@ -22,6 +22,13 @@
       "contact_name": "Ravi Patel", "phone": "519-555-0163", "email": "ravi@northlineeng.test",
       "street": "55 King St N", "city": "Waterloo", "province": "ON", "postal_code": "N2J 2X2",
       "account_number": null, "payment_terms": null, "notes": null
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "name": "Wellington Industrial Supply", "kind": "supplier",
+      "contact_name": "Lena Ruiz", "phone": "519-555-0174", "email": "orders@wellingtonsupply.test",
+      "street": "140 Woodlawn Rd W", "city": "Guelph", "province": "ON", "postal_code": "N1H 1B2",
+      "account_number": "WIS-4471", "payment_terms": "Net 30", "notes": null
     },
     {
       "client_id": "d2000000-0000-4000-8000-000000000000",
