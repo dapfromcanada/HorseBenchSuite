@@ -111,11 +111,16 @@ export function inviteAnswerWords(
   status: number,
   body: unknown,
   fullName: string,
-): { ok: boolean; words: string; refused?: boolean } {
-  const b = (body ?? {}) as { ok?: unknown; email?: unknown; step?: unknown; error?: unknown };
+): { ok: boolean; words: string; refused?: boolean; overPlan?: string } {
+  const b = (body ?? {}) as { ok?: unknown; email?: unknown; step?: unknown; error?: unknown; over_plan?: unknown };
   if (status === 200 && b.ok === true) {
     const email = typeof b.email === "string" ? b.email : "";
-    return { ok: true, words: `Invite sent. ${fullName} gets an email at ${email} to set a password.` };
+    const words = `Invite sent. ${fullName} gets an email at ${email} to set a password.`;
+    // Slice 5.10: past the plan it's saved, and foundation's sentence comes with it (yellow box).
+    if (typeof b.over_plan === "string" && b.over_plan) {
+      return { ok: true, words, overPlan: `${fullName} is invited. ${b.over_plan}` };
+    }
+    return { ok: true, words };
   }
   if (b.ok === false && typeof b.step === "string" && typeof b.error === "string" && b.error) {
     return { ok: false, words: b.error, refused: true };
@@ -159,6 +164,80 @@ export function statusSavedWords(name: string, status: string): string {
 /** The Turn off question's message (SPEC: allowed with scheduled work, which shows as a problem). */
 export function turnOffMessage(name: string): string {
   return `${name} can't sign in until an admin turns them back on. Nothing is deleted. Work scheduled for them shows as a problem.`;
+}
+
+/**
+ * The Turn off box's message (slice 5.10 part G: allow and warn). open = the person's work orders
+ * that aren't done or cancelled, as supervisor or crew; null = they couldn't be checked, so it
+ * says so rather than showing the plain box (a missing warning is worse than an extra one).
+ */
+export function turnOffWarning(name: string, open: number | null): string {
+  if (open === null) {
+    return `We couldn't check ${name}'s work orders. Any that aren't done will show as problems. Turn ${name} off?`;
+  }
+  if (open === 0) return turnOffMessage(name);
+  if (open === 1) {
+    return `${name} is on 1 work order that isn't done. It'll show as a problem until someone else is put on it. Turn ${name} off?`;
+  }
+  return `${name} is on ${open} work orders that aren't done. They'll show as problems until someone else is put on them. Turn ${name} off?`;
+}
+
+/** Rows of scheduling's scheduling_work_order_v1 (the columns the count needs). */
+export type WorkOrderRow = {
+  work_order_id: string;
+  status: string;
+  supervisor_id: string | null;
+  crew_ids: ReadonlyArray<string> | null;
+};
+
+/** How many work orders, not done or cancelled, the person is on as supervisor or crew. */
+export function countOpenWorkOrders(rows: ReadonlyArray<WorkOrderRow>, userId: string): number {
+  const open = new Set<string>();
+  for (const r of rows) {
+    if (r.status === "done" || r.status === "cancelled") continue;
+    if (r.supervisor_id === userId || (r.crew_ids ?? []).includes(userId)) open.add(r.work_order_id);
+  }
+  return open.size;
+}
+
+/**
+ * After Turn back on (slice 5.10): foundation's foundation_plan_over_sentence, or null within the
+ * plan. If it couldn't be read ("unknown"), the box says so rather than nothing.
+ */
+export function turnOnOverPlanWords(sentence: string | null | "unknown"): string | null {
+  if (sentence === "unknown") return "We couldn't check your plan's people count. If you're past it, we'll contact you.";
+  return sentence && sentence.trim() ? sentence : null;
+}
+
+// ------------------------------------------------------------------------------- Cancel invite
+// Slice 5.10: an admin, on someone else's page, while the person is still invited. Foundation also
+// checks "never signed in" and "no work or records" and refuses in its own words (shown as they come).
+
+export function canCancelInvite(
+  me: { role: string; userId: string } | null | undefined,
+  person: { id: string; status: string },
+): boolean {
+  return !!me && me.role === "owner" && me.userId !== person.id && person.status === "invited";
+}
+
+export function cancelInviteQuestion(name: string): { title: string; message: string } {
+  return { title: `Cancel ${name}'s invite?`, message: "The invite link stops working and you can invite the right email." };
+}
+
+/** invite-user's answer to {cancel: true, user_id}. */
+export function cancelAnswerWords(
+  status: number,
+  body: unknown,
+  fullName: string,
+): { ok: boolean; words: string; refused?: boolean } {
+  const b = (body ?? {}) as { ok?: unknown; cancelled?: unknown; step?: unknown; error?: unknown };
+  if (status === 200 && b.ok === true && b.cancelled === true) {
+    return { ok: true, words: `${fullName}'s invite is cancelled. You can invite the right email now.` };
+  }
+  if (b.ok === false && typeof b.step === "string" && typeof b.error === "string" && b.error) {
+    return { ok: false, words: b.error, refused: true };
+  }
+  return { ok: false, words: "", refused: false };
 }
 
 /** invite-user's answer to {resend: true, user_id}. */

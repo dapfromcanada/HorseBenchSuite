@@ -4,8 +4,11 @@ import {
   inviteAnswerWords,
   isActionMessage,
   isPermissionMessage,
+  cancelAnswerWords,
+  countOpenWorkOrders,
   resendAnswerWords,
   type InviteInput,
+  type WorkOrderRow,
   type PermRow,
 } from "./permissionsRules";
 
@@ -275,14 +278,15 @@ async function callInviteUser(body: Record<string, unknown>): Promise<{ status: 
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
-export async function invitePerson(input: InviteInput): Promise<string> {
+/** The sent line, and (slice 5.10) the "We'll contact you" sentence when the shop is now past its plan. */
+export async function invitePerson(input: InviteInput): Promise<{ words: string; overPlan: string | null }> {
   const { status, body } = await callInviteUser({
     full_name: input.fullName.trim(),
     email: input.email.trim(),
     role: input.role,
   });
   const answer = inviteAnswerWords(status, body, input.fullName.trim());
-  if (answer.ok) return answer.words;
+  if (answer.ok) return { words: answer.words, overPlan: answer.overPlan ?? null };
   if (answer.refused) throw new Refused(answer.words);
   throw new Error(`invite-user ${status}`);
 }
@@ -316,4 +320,38 @@ export async function resendInvite(userId: string, fullName: string): Promise<st
   if (answer.ok) return answer.words;
   if (answer.refused) throw new Refused(answer.words);
   throw new Error(`invite-user resend ${status}`);
+}
+
+/** Cancel invite (slice 5.10, invite-user with cancel); the words to show, or Refused with its sentence. */
+export async function cancelInvite(userId: string, fullName: string): Promise<string> {
+  const { status, body } = await callInviteUser({ cancel: true, user_id: userId });
+  const answer = cancelAnswerWords(status, body, fullName);
+  if (answer.ok) return answer.words;
+  if (answer.refused) throw new Refused(answer.words);
+  throw new Error(`invite-user cancel ${status}`);
+}
+
+/**
+ * Slice 5.10: after Turn back on, foundation's "You now have 11 people; your plan covers 10. We'll
+ * contact you about your plan." sentence, or null within the plan. Throws when it can't be read.
+ */
+export async function loadPlanOverSentence(): Promise<string | null> {
+  const { data, error } = await client().rpc("foundation_plan_over_sentence");
+  if (error) throw new Error(error.message);
+  return typeof data === "string" ? data : null;
+}
+/**
+ * Slice 5.10 part G: how many work orders, not done or cancelled, the person is on as supervisor or
+ * crew, from scheduling's scheduling_work_order_v1 (docs/DEPENDENCIES.md; own business, security
+ * invoker: the admin asking reads them all). Throws when it can't be read; the Turn off box then
+ * says it couldn't check.
+ */
+export async function loadOpenWorkOrders(userId: string): Promise<number> {
+  const { data, error } = await client()
+    .from("scheduling_work_order_v1")
+    .select("work_order_id, status, supervisor_id, crew_ids")
+    .not("status", "in", "(done,cancelled)")
+    .or(`supervisor_id.eq.${userId},crew_ids.cs.{${userId}}`);
+  if (error) throw new Error(error.message);
+  return countOpenWorkOrders((data ?? []) as WorkOrderRow[], userId);
 }
