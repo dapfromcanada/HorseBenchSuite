@@ -505,6 +505,12 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
       columns: ["cancelled_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -541,6 +547,12 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
       columns: ["ordered_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -571,6 +583,12 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_received_by_fkey"
       columns: ["received_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -585,6 +603,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "inventory_locations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "inventory_buy_lines_requested_by_fkey"
       columns: ["requested_by"]
@@ -3496,6 +3520,12 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
       columns: ["cancelled_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3516,6 +3546,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "inventory_items"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
       columns: ["ordered_by"]
@@ -3550,6 +3586,12 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_received_by_fkey"
       columns: ["received_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3564,6 +3606,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "inventory_locations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "inventory_buy_lines_requested_by_fkey"
       columns: ["requested_by"]
