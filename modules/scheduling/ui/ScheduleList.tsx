@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useFrame } from "@/components/app/AppFrame";
 import { CheckboxField, SelectField } from "@/components/app/ChoiceFields";
@@ -13,6 +13,7 @@ import {
   ASSIGNMENT_COLUMNS,
   ASSIGNMENT_VIEW,
   db,
+  loadActivePeople,
   loadPlaceNames,
   must,
   shopToday,
@@ -38,14 +39,15 @@ type Row = AssignmentRow & {
   people: string[];
   workOrder: { number: number; title: string; crew: string[] } | null;
 };
-type Data = { today: string; rows: Row[]; workOrders: boolean };
+type Data = { today: string; rows: Row[]; workOrders: boolean; people: [string, string][] };
 
 /**
  * Schedule (SPEC "Screens": List page). Rows by day, today first; each row: day, time, person, job
  * number, customer, site, job type, status badge ("Out" for a job out on a tablet, Phase 2), and a
  * red "Problem" badge on any assignment whose person isn't certified for that day any more (live,
  * from scheduling_assignment_v2). Filters:
- * person, the week (7 days from a day; from today by default), problems only. On touch: one card per
+ * person (every active person in the business), the week (7 days from a day; from today by
+ * default; only that week is loaded, again on each change), problems only. On touch: one card per
  * assignment. A tech sees only their own rows, read-only, as "My schedule".
  *
  * Under the search row, on the office's Schedule only: ai's "Suggest techs" panel (ai's piece,
@@ -58,8 +60,17 @@ export function ScheduleList() {
   const mine = !me.canChange;
   const title = mine ? "My schedule" : "Schedule";
 
+  const [from, setFrom] = useState("");
+  // The week asked for, read by load() without making it a new function (a new load would show
+  // "Loading…" and drop the filters while someone picks a day).
+  const fromRef = useRef(from);
+
+  // Only the week on show is loaded, never every work order the shop ever had (5.9: all 342 seeded
+  // ones took 4-5 s, and a real shop has thousands). "Week from" loads again, quietly.
   const load = useCallback(async (): Promise<Data> => {
-    const [today, on, places] = await Promise.all([shopToday(), workOrdersOn(), loadPlaceNames()]);
+    const [today, on, places, people] = await Promise.all([shopToday(), workOrdersOn(), loadPlaceNames(), loadActivePeople(mine)]);
+    const start = fromRef.current || today;
+    const end = addDays(start, 6);
     if (on) {
       // Work orders on: one line per work order with a day and someone on it, or outside or client
       // work with a day (slice 5.4: the vendor or "Client" in place of a crew); warnings, never a refusal.
@@ -67,7 +78,8 @@ export function ScheduleList() {
         .from(WORK_ORDER_VIEW)
         .select(WORK_ORDER_COLUMNS)
         .in("status", ["open", "scheduled", "done"])
-        .not("work_on", "is", null);
+        .gte("work_on", start)
+        .lte("work_on", end);
       const rows = ((must(w) ?? []) as WorkOrderScheduleRow[])
         .filter((r) => r.kind !== "ours" || r.supervisor_id !== null || r.crew_ids.length > 0)
         .map(
@@ -79,7 +91,7 @@ export function ScheduleList() {
             work_on: r.work_on ?? "",
             start_time: r.start_time,
             expected_minutes: null,
-            problems: allWarnings(r.warnings, r.planning_warnings),
+            problems: allWarnings(r.warnings, [...r.overlap_warnings, ...r.planning_warnings]),
             job_number: r.job_number,
             // The badge is this work order's own: Out while it's on a tablet (slice 5.3), else its status.
             job_status: r.checked_out ? "checked_out" : r.status,
@@ -97,9 +109,14 @@ export function ScheduleList() {
             workOrder: { number: r.number, title: r.title, crew: r.crew_names.filter(Boolean) },
           }),
         );
-      return { today, rows, workOrders: true };
+      return { today, rows, workOrders: true, people };
     }
-    const a = await db().from(ASSIGNMENT_VIEW).select(ASSIGNMENT_COLUMNS).in("job_status", ["open", "scheduled", "checked_out", "done"]);
+    const a = await db()
+      .from(ASSIGNMENT_VIEW)
+      .select(ASSIGNMENT_COLUMNS)
+      .in("job_status", ["open", "scheduled", "checked_out", "done"])
+      .gte("work_on", start)
+      .lte("work_on", end);
     const rows = ((must(a) ?? []) as AssignmentRow[]).map((r) => ({
       ...r,
       key: r.job_id,
@@ -108,13 +125,22 @@ export function ScheduleList() {
       people: [r.user_id],
       workOrder: null,
     }));
-    return { today, rows, workOrders: false };
-  }, []);
+    return { today, rows, workOrders: false, people };
+  }, [mine]);
   const { state, reload, refresh } = useLoad(load, "SCHEDULE-LIST", title, "We couldn't find the schedule.");
+  // A new week: load it quietly (the first load is useLoad's own).
+  const firstWeek = useRef(true);
+  useEffect(() => {
+    if (firstWeek.current) {
+      firstWeek.current = false;
+      return;
+    }
+    fromRef.current = from;
+    void refresh();
+  }, [from, refresh]);
 
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState("");
-  const [from, setFrom] = useState("");
   const [problemsOnly, setProblemsOnly] = useState(false);
 
   const view = useMemo(() => {
@@ -132,9 +158,7 @@ export function ScheduleList() {
       const text = [String(r.job_number), r.customer, r.site, r.person_name ?? ""].join("\n").toLowerCase();
       return words.every((w) => text.includes(w));
     });
-    const people = new Map<string, string>();
-    for (const r of state.data.rows) if (r.user_id) people.set(r.user_id, r.person_name ?? "");
-    return { start, groups: groupByDay(rows), count: rows.length, people: [...people].sort((a, b) => a[1].localeCompare(b[1])) };
+    return { start, groups: groupByDay(rows), count: rows.length, people: state.data.people };
   }, [state, from, search, person, problemsOnly, mine, me.userId]);
 
   if (state.status !== "ready" || !view) {

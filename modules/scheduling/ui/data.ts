@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage, type ScheduleRow } from "./rules";
+import { allWarnings, isDatabaseMessage, newestOnly, type ScheduleRow } from "./rules";
 
 /**
  * Reading scheduling's view and functions from the screens, and other modules through their views
@@ -70,30 +70,38 @@ export type Loaded<T> = { status: "loading" } | { status: "failed"; error: AppEr
 export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: string, notFound: string) {
   const { business } = useMe();
   const [state, setState] = useState<Loaded<T>>({ status: "loading" });
+  // Loads can overlap (the Schedule reloads when its week changes); only the newest is shown.
+  const [startLoad] = useState(newestOnly);
   const run = useCallback(async () => {
+    const isNewest = startLoad();
     setState({ status: "loading" });
     try {
       const data = await load();
+      if (!isNewest()) return;
       if (data === null) setState({ status: "failed", error: makeError(notFound, `${code}-NOT-FOUND`, screen, business) });
       else setState({ status: "ready", data });
     } catch {
+      if (!isNewest()) return;
       setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
     }
-  }, [load, code, screen, notFound, business]);
+  }, [load, code, screen, notFound, business, startLoad]);
   useEffect(() => {
     void run();
   }, [run]);
   // Loads again without showing "Loading…" first, so what's on the page (another module's panel,
   // with its own state) stays mounted. A failure still shows the error.
   const refresh = useCallback(async () => {
+    const isNewest = startLoad();
     try {
       const data = await load();
+      if (!isNewest()) return;
       if (data === null) setState({ status: "failed", error: makeError(notFound, `${code}-NOT-FOUND`, screen, business) });
       else setState({ status: "ready", data });
     } catch {
+      if (!isNewest()) return;
       setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
     }
-  }, [load, code, screen, notFound, business]);
+  }, [load, code, screen, notFound, business, startLoad]);
   return { state, reload: run, refresh };
 }
 
@@ -163,10 +171,12 @@ export type WorkOrderScheduleRow = {
   planning_warnings: string[];
   /** Slice 5.4: outside work's vendor (customers_vendor_v1), shown in place of a crew. */
   vendor_name: string | null;
+  /** Slice 5.9: "Sofia Duarte is also on WO 1347-2 from 9:00 to 11:00." (no "Warning: " in front). */
+  overlap_warnings: string[];
 };
 export const WORK_ORDER_VIEW = "scheduling_work_order_v1";
 export const WORK_ORDER_COLUMNS =
-  "work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name, customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out, kind, planning_warnings, vendor_name";
+  "work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name, customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out, kind, planning_warnings, vendor_name, overlap_warnings";
 
 /** Is "Work orders" on for this business (jobs' setting; on by default)? */
 export async function workOrdersOn(): Promise<boolean> {
@@ -175,12 +185,12 @@ export async function workOrdersOn(): Promise<boolean> {
   return r.data !== false;
 }
 
-/** Work order 1's warnings for a job, after a save ('{}' = none). */
+/** Work order 1's warnings for a job, after a save ('{}' = none): certifications, then overlaps (slice 5.9). */
 export async function workOrderOneWarnings(jobId: string): Promise<string[]> {
-  const r = must(await db().from(WORK_ORDER_VIEW).select("warnings").eq("job_id", jobId).eq("number", 1).maybeSingle()) as {
-    warnings: string[];
-  } | null;
-  return r?.warnings ?? [];
+  const r = must(
+    await db().from(WORK_ORDER_VIEW).select("warnings, overlap_warnings").eq("job_id", jobId).eq("number", 1).maybeSingle(),
+  ) as { warnings: string[]; overlap_warnings: string[] } | null;
+  return r ? allWarnings(r.warnings, r.overlap_warnings) : [];
 }
 
 export type PersonOption = { user_id: string; person_name: string; role: string; can_do: boolean; reason: string | null };
@@ -194,4 +204,18 @@ export async function loadPlaceNames(): Promise<{ customers: Map<string, string>
   ]);
   const map = (rows: { id: string; name: string }[] | null) => new Map((rows ?? []).map((r) => [r.id, r.name]));
   return { customers: map(must(c) as { id: string; name: string }[] | null), sites: map(must(s) as { id: string; name: string }[] | null) };
+}
+
+/**
+ * The Schedule's Person filter: every active person in the business, by name (foundation_user_v1),
+ * whether or not they have work in the week on show. None for "My schedule" (no filter there).
+ */
+export async function loadActivePeople(mine: boolean): Promise<[string, string][]> {
+  if (mine) return [];
+  const r = must(await db().from("foundation_user_v1").select("id, full_name").eq("status", "active")) as
+    | { id: string; full_name: string | null }[]
+    | null;
+  return (r ?? [])
+    .map((p): [string, string] => [p.id, p.full_name ?? ""])
+    .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
 }

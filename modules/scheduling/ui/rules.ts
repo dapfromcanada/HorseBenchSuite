@@ -238,3 +238,16 @@ export function problemSentence(p: string): string {
   const s = p.charAt(0).toUpperCase() + p.slice(1);
   return s.endsWith(".") ? s : `${s}.`;
 }
+
+/**
+ * Keeps only the newest of loads that overlap. Call the result as a load starts; it gives back a
+ * check to call when the answer arrives, true only if no newer load started since. The Schedule
+ * uses it so an older week that answers last can't replace the week on show.
+ */
+export function newestOnly(): () => () => boolean {
+  let latest = 0;
+  return () => {
+    const mine = ++latest;
+    return () => mine === latest;
+  };
+}
