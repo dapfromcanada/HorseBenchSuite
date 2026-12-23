@@ -283,7 +283,9 @@ select is((select count(*) from public.inventory_buy_lines where client_id <> 'd
   'nor in the table');
 select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.k('olive'));
-select is((select count(*) from public.inventory_buy_v1), 1::bigint, 'Olive (Other Shop) sees only her own line');
+select is((select array[count(*) filter (where v.id = pg_temp.k('other_line')), count(*) filter (where v.id in (select id from k where name <> 'other_line'))]
+             from public.inventory_buy_v1 v),
+  array[1, 0]::bigint[], 'Olive (Other Shop) sees her own line and none of the test''s Grand River lines (the seed''s lines don''t count)');
 select is((select count(*) from public.inventory_buy_lines where client_id <> 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
   'none of Grand River''s');
 -- Other Shop has Parts off: no requests.
