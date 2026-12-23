@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { invitePerson, Refused } from "./data";
+import { OverPlanBox } from "./OverPlanBox";
 import { canInvite, INVITE_ROLES, inviteProblems, type InviteInput } from "./permissionsRules";
 import { paths } from "./paths";
 import { useMe } from "./useMatrix";
@@ -14,9 +15,10 @@ import { useMe } from "./useMatrix";
 /**
  * Invite person (Form page, SPEC "Phase 5, slice 5.1": People, Invite person). Name, email, role;
  * admin only. Sent through foundation's invite-user, which checks everything again and answers
- * with a plain sentence: past the plan's people limit, "Your plan allows 10 people. Contact us to
- * add more."; an email already used, "This email can't be invited..."; shown as they come. After a
- * sent invite the form empties, says who gets the email, and stays for the next one.
+ * with a plain sentence: an email already used, "This email can't be invited..."; shown as they
+ * come. After a sent invite the form empties, says who gets the email, and stays for the next one.
+ * Past the plan's people limit the invite still goes through (slice 5.10) and a yellow box says
+ * "Sam is invited. You now have 11 people; your plan covers 10. We'll contact you about your plan."
  */
 export function InvitePerson() {
   const { me, business } = useMe();
@@ -26,7 +28,7 @@ export function InvitePerson() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ words: string; overPlan: string | null } | null>(null);
   const screen = "Invite person";
 
   if (!canInvite(me?.role)) {
@@ -88,9 +90,10 @@ export function InvitePerson() {
       {error ? <ErrorBox error={error} /> : null}
       {sent ? (
         <p role="status" data-testid="invite-sent" className="m-0 text-body text-text">
-          {sent}
+          {sent.words}
         </p>
       ) : null}
+      {sent?.overPlan ? <OverPlanBox words={sent.overPlan} testId="invite-over-plan" /> : null}
       <FormMessage>They get an email with a link to set their password. Until then they show as Invited.</FormMessage>
       <Field
         id="invite-name"

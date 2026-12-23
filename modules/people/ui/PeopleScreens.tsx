@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { CheckboxField } from "@/components/app/ChoiceFields";
 import { useFrame } from "@/components/app/AppFrame";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -31,6 +31,9 @@ export function PeopleList() {
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const editor = canEdit(me?.role);
+  // A line from the page that sent us here (Cancel invite, slice 5.10: the person is gone).
+  const state: unknown = useLocation().state;
+  const notice = typeof (state as { notice?: unknown } | null)?.notice === "string" ? (state as { notice: string }).notice : null;
 
   const rows = useMemo(() => {
     if (loaded.status !== "ready" || !me) return [];
@@ -65,7 +68,14 @@ export function PeopleList() {
         </>
       }
       intro={
-        <Field id="people-search" label="Search by name" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <>
+          {notice ? (
+            <span role="status" data-testid="people-notice" className="mb-4 block text-text">
+              {notice}
+            </span>
+          ) : null}
+          <Field id="people-search" label="Search by name" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </>
       }
       empty={empty}
       table={

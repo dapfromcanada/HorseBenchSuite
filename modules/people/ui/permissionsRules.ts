@@ -111,11 +111,16 @@ export function inviteAnswerWords(
   status: number,
   body: unknown,
   fullName: string,
-): { ok: boolean; words: string; refused?: boolean } {
-  const b = (body ?? {}) as { ok?: unknown; email?: unknown; step?: unknown; error?: unknown };
+): { ok: boolean; words: string; refused?: boolean; overPlan?: string } {
+  const b = (body ?? {}) as { ok?: unknown; email?: unknown; step?: unknown; error?: unknown; over_plan?: unknown };
   if (status === 200 && b.ok === true) {
     const email = typeof b.email === "string" ? b.email : "";
-    return { ok: true, words: `Invite sent. ${fullName} gets an email at ${email} to set a password.` };
+    const words = `Invite sent. ${fullName} gets an email at ${email} to set a password.`;
+    // Slice 5.10: past the plan it's saved, and foundation's sentence comes with it (yellow box).
+    if (typeof b.over_plan === "string" && b.over_plan) {
+      return { ok: true, words, overPlan: `${fullName} is invited. ${b.over_plan}` };
+    }
+    return { ok: true, words };
   }
   if (b.ok === false && typeof b.step === "string" && typeof b.error === "string" && b.error) {
     return { ok: false, words: b.error, refused: true };
@@ -193,6 +198,46 @@ export function countOpenWorkOrders(rows: ReadonlyArray<WorkOrderRow>, userId: s
     if (r.supervisor_id === userId || (r.crew_ids ?? []).includes(userId)) open.add(r.work_order_id);
   }
   return open.size;
+}
+
+/**
+ * After Turn back on (slice 5.10): foundation's foundation_plan_over_sentence, or null within the
+ * plan. If it couldn't be read ("unknown"), the box says so rather than nothing.
+ */
+export function turnOnOverPlanWords(sentence: string | null | "unknown"): string | null {
+  if (sentence === "unknown") return "We couldn't check your plan's people count. If you're past it, we'll contact you.";
+  return sentence && sentence.trim() ? sentence : null;
+}
+
+// ------------------------------------------------------------------------------- Cancel invite
+// Slice 5.10: an admin, on someone else's page, while the person is still invited. Foundation also
+// checks "never signed in" and "no work or records" and refuses in its own words (shown as they come).
+
+export function canCancelInvite(
+  me: { role: string; userId: string } | null | undefined,
+  person: { id: string; status: string },
+): boolean {
+  return !!me && me.role === "owner" && me.userId !== person.id && person.status === "invited";
+}
+
+export function cancelInviteQuestion(name: string): { title: string; message: string } {
+  return { title: `Cancel ${name}'s invite?`, message: "The invite link stops working and you can invite the right email." };
+}
+
+/** invite-user's answer to {cancel: true, user_id}. */
+export function cancelAnswerWords(
+  status: number,
+  body: unknown,
+  fullName: string,
+): { ok: boolean; words: string; refused?: boolean } {
+  const b = (body ?? {}) as { ok?: unknown; cancelled?: unknown; step?: unknown; error?: unknown };
+  if (status === 200 && b.ok === true && b.cancelled === true) {
+    return { ok: true, words: `${fullName}'s invite is cancelled. You can invite the right email now.` };
+  }
+  if (b.ok === false && typeof b.step === "string" && typeof b.error === "string" && b.error) {
+    return { ok: false, words: b.error, refused: true };
+  }
+  return { ok: false, words: "", refused: false };
 }
 
 /** invite-user's answer to {resend: true, user_id}. */
