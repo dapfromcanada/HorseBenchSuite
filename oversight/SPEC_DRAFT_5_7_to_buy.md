@@ -18,7 +18,7 @@ inventory, jobs, foundation and shell SPECs with a dated line.
 - **Each line moves through three steps:** **Requested** → **Ordered** (optionally from a
   vendor, the supplier) → **Received**. A line can also be **Cancelled** before it's received.
 - **Who does what:**
-  - anyone on the work order (supervisor or crew), or anyone with `plan_work_orders`, can
+  - anyone on the work order (supervisor or crew), or anyone with `jobs`, can
     **request** a line. A tech in the field can say "we need shims";
   - people with the new `buy` permission mark lines **ordered**, **received** or **cancelled**.
 - **Receiving a part from the parts list puts it in stock and on the work order** in one step:
@@ -64,7 +64,7 @@ office on, tech off.
 
 | Rule | Owner | Test |
 | --- | --- | --- |
-| Request a line: the work order's supervisor or crew, or `plan_work_orders`, in the caller's own shop ("Only the people on this work order can ask for parts.") | inventory | pgTAP both ways |
+| Request a line: the work order's supervisor or crew, or `jobs`, in the caller's own shop ("Only the people on this work order can ask for parts.") | inventory | pgTAP both ways |
 | Not on a done or cancelled work order ("This work order is done. Parts can't be added now.", today's words) | inventory | pgTAP |
 | Quantity above 0. A part or plain words, not neither ("Pick a part or type what's needed.") | inventory | pgTAP |
 | Ordered, received and cancelled need `buy` (5.1 words: "You can't order parts. Ask an admin to turn it on for you.") | inventory | pgTAP |
@@ -102,7 +102,8 @@ office on, tech off.
      warns "2 things still to buy".
   2. Tom (a tech who isn't on the work order) can't request a line.
   3. Priya (office, `buy`) marks the bolts ordered, then received into the main location. On
-     hand and held for work order 5 both go up by 8, and the warning now names only the shims.
+     hand stays the same (as today, a hold takes parts out of on hand), held for work order 5
+     goes up by 8, the total in the shop goes up by 8, and the warning now names only the shims.
   4. Priya cancels the shims, and the warning is gone.
   5. An Other Shop person sees none of it.
 - No existing step's answer changes.
@@ -134,7 +135,7 @@ changes.
 
 | # | Point | Suggested |
 | --- | --- | --- |
-| 1 | Who can ask for something to buy | The people on the work order, and planners (`plan_work_orders`). Ordering and receiving need `buy` |
+| 1 | Who can ask for something to buy | The people on the work order, and planners (`jobs`). Ordering and receiving need `buy` |
 | 2 | Does receiving put the part in stock? | Yes, and it's held for that work order in the same step. Plain-words lines are only marked received |
 | 3 | Fewer arrived than ordered | The rest stays as its own ordered line |
 | 4 | Undo a receive | No. Fix stock with Count, as today |
@@ -142,3 +143,7 @@ changes.
 | 6 | Where the warning shows | Work order, job, schedule and tablet, like the other planning warnings. It never blocks |
 | 7 | Inventory add-on off | The list, page, menu item and warning all hide |
 | 8 | Default for `buy` | Admin always, office on, tech off. An admin can turn it on for a tech |
+
+## Clarified after approval
+
+- 2026-12-23 (overseer, from inventory's question): step 14g's stock line follows today's arithmetic, as the spec already says: on hand stays the same, held for work order 5 +8, total in the shop +8. `plan_work_orders` was never added in 5.2, so "planners" means `jobs`, as the 5.4 spec was clarified on 2026-12-21. Same people allowed.
