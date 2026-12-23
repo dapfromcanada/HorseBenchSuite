@@ -42,6 +42,7 @@ import {
   useBusiness,
   useCanBill,
   useCanChange,
+  useCanSchedule,
   useLoad,
   type VendorOption,
   type AssignmentView,
@@ -54,6 +55,7 @@ import {
   type WorkOrderRow,
 } from "./data";
 import { Note, NotReady, WarningBox } from "./parts";
+import { WorkOrderCrew } from "./WorkOrderCrew";
 import { paths } from "./paths";
 import { DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
 
@@ -358,6 +360,7 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
   const { job, workOrder: w, names, assignment, extras, people, inventoryOn, all, documents, vendorName, vendorCost } = data;
   const canChange = useCanChange();
   const canBill = useCanBill();
+  const canSchedule = useCanSchedule();
   const navigate = useNavigate();
   const business = useBusiness();
   const [asking, setAsking] = useState<null | "cancel" | "done">(null);
@@ -399,6 +402,10 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
   const details = (
     <div className="flex flex-col gap-4">
       <WarningBox warnings={warnings} testId="work-order-warnings" />
+      {/* Slice 5.2 gap (overseer 2026-12-23): pick the supervisor and crew, ours only, with 'schedule'. */}
+      {canSchedule && editable && !other ? (
+        <WorkOrderCrew workOrder={w} people={extras.people?.get(w.id)} title={title} onChanged={refresh} />
+      ) : null}
       <p data-testid="work-order-notes" className="m-0 whitespace-pre-wrap wrap-anywhere text-body text-text">
         {w.notes ?? "No notes."}
       </p>

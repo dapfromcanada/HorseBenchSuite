@@ -453,13 +453,15 @@ export type WorkOrderPeople = {
   work_order_id: string;
   supervisor_id: string | null;
   supervisor_name: string | null;
+  /** Same order as crew_names (the crew picker's Remove buttons). */
+  crew_ids: string[] | null;
   crew_names: string[] | null;
   warnings: string[] | null;
 };
 export async function loadWorkOrderPeople(jobId: string): Promise<Map<string, WorkOrderPeople> | null> {
   const { data, error } = await db()
     .from("scheduling_work_order_v1")
-    .select("work_order_id, supervisor_id, supervisor_name, crew_names, warnings")
+    .select("work_order_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings")
     .eq("job_id", jobId);
   if (error) return null;
   const map = new Map<string, WorkOrderPeople>();
@@ -496,6 +498,17 @@ export async function loadTimeLines(jobId: string): Promise<TimeLine[]> {
       .eq("kind", "time")
       .order("work_on"),
   ) ?? []) as TimeLine[];
+}
+
+/**
+ * The business's active people, by name (foundation_user_v1), for the Work order page's supervisor
+ * and crew picker. Only the office reads everyone; the picker shows only with 'schedule'. The
+ * database checks each person again (scheduling_person_for_work_order).
+ */
+export async function loadActivePeople(): Promise<{ id: string; full_name: string }[]> {
+  const { data, error } = await db().from("foundation_user_v1").select("id, full_name").eq("status", "active").order("full_name");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as { id: string; full_name: string }[];
 }
 
 /** People's names by id (foundation_user_v1: the office reads everyone in the business, a tech only themself). */
