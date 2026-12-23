@@ -14,7 +14,7 @@ and shell SPECs with a dated line.
   for work that isn't theirs. From now on they see the person's name, for example "Sofia
   Reyes". **Only the name:** email, phone, role and status stay hidden from techs, as today.
 - **Overlap warning.** When one person is on two work orders the same day, and both have a start
-  time and an expected time that overlap, scheduling warns: "Sofia Reyes is also on WO 1347-2
+  time and an expected time that overlap, scheduling warns: "Sofia Duarte is also on WO 1347-2
   from 9:00 to 11:00."
   - It **warns, never blocks**, like every planning warning.
   - It shows after saving, on both work orders, on the Schedule list and on the tablet.
