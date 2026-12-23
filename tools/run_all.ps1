@@ -82,6 +82,10 @@ Get-Lock
 try {
   Set-Location $Folder
   if ($slotNo) { Use-Slot $slotNo }
+  else {
+    # The main database runs only when needed (Derek, 2026-12-23); tools/db_watch.ps1 stops it when idle.
+    "== main database"; npx supabase start 2>&1 | Select-Object -Last 1
+  }
   "== git"; git log --oneline -1; git status --short
   # The Supabase CLI must be the pinned one: a folder without node_modules makes npx fetch the
   # newest CLI, whose type generator marks some view columns differently (2026-12-17, 3.4.0 vs 3.7.0).
