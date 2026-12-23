@@ -1,6 +1,6 @@
 # Slice 5.7 spec draft: the "to buy" list per work order
 
-**Draft for Derek. Nothing here is built.** Written by the overseer on 2026-12-23 from the
+**Approved by Derek 2026-12-23 ("Approve 5.7"), with the suggested small points.** Written by the overseer on 2026-12-23 from the
 approved Phase 5 proposal (`oversight/PHASE5_PROPOSAL_2026-12-19.md`):
 - inventory gets "a simple 'to buy' list per work order (requested, ordered, received). Full
   purchase orders later";

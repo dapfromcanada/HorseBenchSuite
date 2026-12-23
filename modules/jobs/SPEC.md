@@ -396,3 +396,9 @@ The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026
 The full spec is `oversight/SPEC_DRAFT_5_6_billing.md`, approved by Derek on 2026-12-22
 ("Approve 5.6"), with the suggested small points. It is part of this SPEC. This module's parts:
 - jobs places money's Billing piece and Quoted vs actual tab on the Job page, and money's outside piece on the Work order page (outside work orders only); it gives money a read of logged minutes per work order if the current view isn't enough. No new rules of its own. Patch version bump if code changes.
+
+## Slice 5.7: the to-buy list (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
+("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
+- jobs places inventory's To buy tab on the Work order page (and on the Job page with work orders off), and adds the `to_buy` warning kind to `jobs_work_order_warnings_v1` and the tablet packet, read from `inventory_buy_v1`. Warns, never blocks. Patch version bump.

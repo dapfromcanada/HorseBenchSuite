@@ -629,3 +629,9 @@ The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 20
 The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026-12-21
 ("Approve 5.5"), with the suggested small points. It is part of this SPEC. This module's parts:
 - foundation adds the `quotes` permission ("Write quotes and change orders": admin on, office on, tech off) and `approve_quotes` ("Approve quotes to send": admin on, office off, tech off) to the fixed list, with the both-ways tests. Minor version bump.
+
+## Slice 5.7: the to-buy list (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
+("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
+- foundation adds the permission `buy` ("Order and receive parts on the to-buy list") to the fixed list: admin always, office on, tech off. Patch version bump.

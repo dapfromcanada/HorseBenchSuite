@@ -188,3 +188,9 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. After foun
 The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 2026-12-20
 ("Approve 5.3"). It is part of this SPEC. This module's parts:
 - inventory adds `work_order_id` to `inventory_moves` (allocate, use, return; existing rows → the job's work order 1). Allocating names a work order of that job; the packet carries that work order's parts only; check-in uses and returns per work order, exactly once. The old job-level functions keep today's answers for work order 1. `inventory_job_parts_v1` still covers the whole job, so invoices read the same. Owns the Parts list and "Put parts on this work order" (needs 'stock') on the Work order page.
+
+## Slice 5.7: the to-buy list (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
+("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
+- inventory owns `inventory_buy_lines` and `inventory_buy_v1`, the request, order, receive (all-or-nothing receive and hold for the work order; fewer than ordered leaves the rest as its own ordered line) and cancel functions, and every rule in the spec's Rules table with pgTAP tests; the To buy tab piece for jobs to place and the Inventory → To buy page; everything hides with the inventory add-on off.
