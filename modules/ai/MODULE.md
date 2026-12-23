@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
-**Last verified against code:** slice 5.2, an expired certification warns on approval, on `ai/slice-5-2` (2026-12-20)
+**Last verified against code:** Suggest techs' fixed tie order, on `ai/suggest-tie-order` (2026-12-23)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -140,6 +140,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-23: Suggest techs keeps a fixed order: day, start time, job number, person name, then the suggestion's id (`orderSuggestions` in `ui/suggestRules.ts`), so tied suggestions no longer swap places between loads (AUDIT_LOG P5-8); test `tests/suggestOrder.test.ts` (3)
 - 2026-12-20: slice 5.2, certifications warn, never block: approving a suggestion whose person's certification is missing or expired goes ahead (scheduling now saves it), and the approver sees scheduling's warning: `ai_approve_suggestion`'s message, and new `ai_suggestion_warnings(agent_log_id)` after Approve all; the panel shows it on the row instead of the reason. Migration `20261220150100_ai_cert_warnings.sql`, version 0.5.0; test `ai_cert_warnings.sql` (10); `ai_suggest.sql` tests 70-72 and 83 changed to the new rule
 - 2026-12-19: slice 5.1: approve, skip and approve all ask `foundation_caller_can('ai_approve')` (`ai_require_approver`, migration `20261219190100_ai_approve_permission.sql`), version 0.4.0; the panel knows the two new refusal sentences; test `ai_approve_permission.sql` (26)
 - 2026-12-19: money totals in Ask count approved invoices only (click-through pass 3: the invoice total counted void invoice 2327, $248.60): fake query, the model's query rules, the catalog's words for money_invoice_v1 (migration `20261219090100_ai_approved_invoices_only.sql`); test `test_void_invoices.py` (5)

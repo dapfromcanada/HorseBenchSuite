@@ -15,6 +15,7 @@ import {
   approveAllResult,
   canSuggest,
   hhmm,
+  orderSuggestions,
   readSuggestReply,
   SUGGEST_MESSAGES,
   SUGGEST_WORDS,
@@ -77,7 +78,7 @@ async function loadPress(agentLogId: string): Promise<Suggestion[]> {
     .order("work_on")
     .order("start_time");
   if (error) throw error;
-  return (data ?? []) as Suggestion[];
+  return orderSuggestions((data ?? []) as Suggestion[]);
 }
 
 /** "Dec 21, 2026" (GUI_Standards §10) from a date. */
