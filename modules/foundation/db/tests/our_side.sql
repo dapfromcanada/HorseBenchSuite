@@ -12,7 +12,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(54);
 
 create function pg_temp.sign_in(uid uuid) returns void language plpgsql as $$
 begin
@@ -216,6 +216,45 @@ select ok(exists (select 1 from public.audit_log a
                     and a.actor_user_id = 'd1000000-0000-4000-8000-000000000001' and a.action = 'update'
                     and a.changes::text like '%office%'),
           'the audit log has Dana''s change to Sofia (foundation_audit still writes for app requests)');
+
+-- The client_id guard's one exception (an audit_log row from inside a trigger) never lets an app
+-- request write a row naming another business. A security definer trigger on a test table writes
+-- an audit row with whatever client_id it's given, the way foundation_audit would.
+create temp table audit_probe (client_id uuid);
+grant insert on audit_probe to authenticated;
+create function pg_temp.audit_probe_writes() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.audit_log (client_id, actor_user_id, table_name, row_id, action, changes)
+  values (new.client_id, auth.uid(), 'audit_probe', 'x', 'insert', '{}');
+  return null;
+end $$;
+create trigger audit_probe_writes after insert on audit_probe
+  for each row execute function pg_temp.audit_probe_writes();
+
+select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
+select throws_ok($$insert into audit_probe values ('d1000000-0000-4000-8000-000000000000')$$,
+                 '42501', 'This record belongs to another business.',
+                 'Olive: an audit row from inside a trigger naming Grand River is refused');
+select lives_ok($$insert into audit_probe values ('d2000000-0000-4000-8000-000000000000')$$,
+                'Olive: an audit row from inside a trigger naming her own shop is written');
+select is(pg_temp.via_definer($$update public.users set full_name = 'Renamed' where id = 'd1000000-0000-4000-8000-000000000004'$$),
+          '42501 This record belongs to another business.',
+          'Olive, inside a definer function, still can''t touch a Grand River person');
+select throws_ok($$insert into public.audit_log (client_id, actor_user_id, table_name, row_id, action, changes)
+            values ('d2000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000001', 'users', 'x', 'update', '{}')$$,
+                 '42501', null, 'Olive''s direct insert into the audit log naming her own shop is refused');
+select throws_ok($$insert into public.audit_log (client_id, actor_user_id, table_name, row_id, action, changes)
+            values ('d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000001', 'users', 'x', 'update', '{}')$$,
+                 '42501', null, 'Olive''s direct insert into the audit log naming Grand River is refused');
+select throws_ok($$insert into public.audit_log (actor_user_id, table_name, row_id, action, changes)
+            values ('d2000000-0000-4000-8000-000000000001', 'users', 'x', 'update', '{}')$$,
+                 '42501', null, 'Olive''s direct insert into the audit log with no client_id is refused');
+select pg_temp.sign_out();
+select is((select count(*)::int from public.audit_log
+           where client_id = 'd1000000-0000-4000-8000-000000000000'
+             and actor_user_id = 'd2000000-0000-4000-8000-000000000001'),
+          0, 'no audit row anywhere names Grand River with Olive as the actor');
 
 -- ---------------------------------------------------------------- foundation_client_id_guard
 
