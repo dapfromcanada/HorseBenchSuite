@@ -5,6 +5,8 @@
 --    work, a tech who isn't, and another business; and the same packet lines (as_out).
 --    Every kind is made: certification, waits-for (while out), permit (not approved, runs out,
 --    starts later), vendor (none picked, quote too old) and to_buy (two lines; one line).
+--    Overlap rows (slice 5.9, added after this fix, positions 500+) are left out of the comparison;
+--    db/tests/overlap.sql checks them. Every other row and its position is still compared.
 -- 2. Fast: the whole view for Grand River in under 1 s on the seed (was 4-6 s), one work order in
 --    under 0.2 s.
 -- Everything is rolled back.
@@ -128,7 +130,7 @@ $$;
 -- The same rows, both ways, for whoever is signed in.
 create function pg_temp.same_rows(who text) returns setof text language plpgsql as $$
 begin
-  return next set_eq('select work_order_id, job_id, number, kind, message, "position" from public.jobs_work_order_warnings_v1',
+  return next set_eq('select work_order_id, job_id, number, kind, message, "position" from public.jobs_work_order_warnings_v1 where kind <> ''overlap''',
                      'select * from pg_temp.old_view()',
                      format('same rows: %s sees the same warnings, kinds, words and positions as before', who));
 end $$;

@@ -55,18 +55,19 @@ select is((select count(*) from planning_jobs), 2::bigint, 'seed: the two planni
 select is((select count(*) from public.jobs j
            where not exists (select 1 from public.work_orders w where w.job_id = j.id and w.number = 1)), 0::bigint,
           'move: every job has a work order 1');
+-- Slice 5.9 (overseer 2026-12-23): these check only what the move did, so seeded later work orders
+-- (shell's overlap WO 2 on job 1352) are allowed.
 select is((select count(*) from public.jobs j
-           where j.id not in (select id from planning_jobs)
-             and (select count(*) from public.work_orders w where w.job_id = j.id) <> 1), 0::bigint,
-          'move: every job has exactly one work order');
-select is((select count(*) from public.work_orders
-           where number <> 1 and job_id not in (select id from planning_jobs)), 0::bigint, 'move: each is work order 1');
+           where (select count(*) from public.work_orders w where w.job_id = j.id and w.number = 1) <> 1), 0::bigint,
+          'move: every job has exactly one work order 1');
+select is((select count(*) from (select job_id from public.work_orders group by job_id having max(number) <> count(*)) x), 0::bigint,
+          'numbers: each job''s work orders run 1, 2, 3 with no gap');
 select is((select count(*) from public.jobs j join public.work_orders w on w.job_id = j.id
            where w.status <> case j.status when 'checked_out' then 'scheduled' else j.status end), 0::bigint,
           'move: each work order''s status is its job''s (out on a tablet = scheduled)');
 select is((select count(*) from public.jobs j join public.work_orders w on w.job_id = j.id
            join public.job_types t on t.id = j.job_type_id
-           where w.title <> t.name and j.id not in (select id from planning_jobs)), 0::bigint,
+           where w.number = 1 and w.title <> t.name), 0::bigint,
           'move: each is titled after its job type');
 select is((select count(*) from (
              (select w.id, c.kind_id from public.work_orders w join public.jobs j on j.id = w.job_id
