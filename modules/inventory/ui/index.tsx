@@ -4,6 +4,7 @@ import { PartForm } from "./PartForm";
 import { PartPage } from "./PartPage";
 import { PartsList } from "./PartsList";
 import { PartsSetup } from "./PartsSetup";
+import { ToBuyPage } from "./ToBuyPage";
 
 /**
  * Parts' screens (module inventory; the shop-facing word is "Parts"), for the app shell
@@ -18,6 +19,10 @@ import { PartsSetup } from "./PartsSetup";
  *                      2026-12-09); jobs shows the tab only when the module is on
  *   WorkOrderParts     the Parts section of jobs' Work order page (slice 5.3): the work order's
  *                      parts and "Put parts on this work order" (needs 'stock'); module on only
+ *   ToBuyTab           the "To buy" tab of jobs' Work order page (slice 5.7): the work order's
+ *                      to-buy lines; Add (people on it, planners), Mark ordered / received, Cancel
+ *                      (needs 'buy'); module on only
+ *   ToBuyPage          Inventory -> To buy (/m/inventory/buy): every open line, by vendor
  *
  *   /m/inventory                  Parts (List page)
  *   /m/inventory/new              Add part (Form; admin, office)
@@ -25,6 +30,7 @@ import { PartsSetup } from "./PartsSetup";
  *   /m/inventory/part/:partId     Part (Detail page): Receive, Count, Edit, Archive
  *   /m/inventory/part/:partId/edit  Edit part (Form; admin, office)
  *   /m/inventory/setup            Stock locations (the setup step's screen)
+ *   /m/inventory/buy              To buy (slice 5.7): open to-buy lines grouped by vendor
  */
 export function InventoryRoutes() {
   return (
@@ -35,6 +41,7 @@ export function InventoryRoutes() {
       <Route path="part/:partId" element={<PartPage />} />
       <Route path="part/:partId/edit" element={<PartForm />} />
       <Route path="setup" element={<PartsSetup />} />
+      <Route path="buy" element={<ToBuyPage />} />
       <Route path="*" element={<Navigate to="/m/inventory" replace />} />
     </Routes>
   );
@@ -43,6 +50,8 @@ export function InventoryRoutes() {
 export { PARTS_BASE, PARTS_SETUP_ROUTE, paths } from "./paths";
 export { JobPartsTab } from "./JobPartsTab";
 export { WorkOrderParts } from "./WorkOrderParts";
+export { ToBuyTab } from "./ToBuyTab";
+export { ToBuyPage } from "./ToBuyPage";
 export { PartsList } from "./PartsList";
 export { PartPage } from "./PartPage";
 export { PartForm } from "./PartForm";

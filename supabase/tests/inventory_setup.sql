@@ -33,8 +33,8 @@ select ok((select required and add_on and after = array['foundation'] from publi
 select ok((select not core from public.modules where code = 'inventory'), 'inventory is an add-on, not core');
 -- The shop-facing name (Derek, 2026-12-09): the menu says "Parts", never "Inventory".
 select is((select name from public.modules where code = 'inventory'), 'Parts', 'the module''s name is "Parts" (the menu word)');
-select is((select version from public.module_versions where module = 'inventory'), '0.4.0',
-          'module_versions: inventory 0.4.0 (0.1.0 slice k; 0.2.0 part prices, the office check, view barriers; 0.2.1 cost and price limit; 0.2.2 a person changes prices; 0.2.3 Phase 4 words; 0.3.0 permissions; 0.4.0 parts per work order)');
+select is((select version from public.module_versions where module = 'inventory'), '0.5.0',
+          'module_versions: inventory 0.5.0 (0.1.0 slice k; 0.2.0 part prices, the office check, view barriers; 0.2.1 cost and price limit; 0.2.2 a person changes prices; 0.2.3 Phase 4 words; 0.3.0 permissions; 0.4.0 parts per work order; 0.5.0 to-buy list)');
 
 -- ---------------------------------------------------------------- Grand River: done
 
