@@ -589,7 +589,7 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
@@ -739,7 +739,7 @@ isOneToOne: false
       foreignKeyName: "inventory_moves_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "inventory_moves_work_order_id_fkey"
@@ -919,7 +919,7 @@ isOneToOne: false
       foreignKeyName: "job_checkouts_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "job_checkouts_work_order_id_fkey"
@@ -1057,7 +1057,7 @@ isOneToOne: false
       foreignKeyName: "job_permit_work_orders_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "job_permit_work_orders_work_order_id_fkey"
@@ -1255,7 +1255,7 @@ isOneToOne: false
       foreignKeyName: "job_time_entries_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "job_time_entries_work_order_id_fkey"
@@ -1767,7 +1767,7 @@ isOneToOne: false
       foreignKeyName: "money_outside_billing_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: true
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "money_outside_billing_work_order_id_fkey"
@@ -1829,7 +1829,7 @@ isOneToOne: false
       foreignKeyName: "money_outside_costs_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: true
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "money_outside_costs_work_order_id_fkey"
@@ -1977,7 +1977,7 @@ isOneToOne: false
       foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "money_planned_work_orders_work_order_id_fkey"
@@ -2611,7 +2611,7 @@ isOneToOne: false
       foreignKeyName: "work_order_certifications_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_certifications_work_order_id_fkey"
@@ -2691,7 +2691,7 @@ isOneToOne: false
       foreignKeyName: "work_order_documents_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_documents_work_order_id_fkey"
@@ -2753,7 +2753,7 @@ isOneToOne: false
       foreignKeyName: "work_order_people_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_people_work_order_id_fkey"
@@ -2815,7 +2815,7 @@ isOneToOne: false
       foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: true
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_vendor_costs_work_order_id_fkey"
@@ -2877,7 +2877,7 @@ isOneToOne: false
       foreignKeyName: "work_order_waits_for_waits_for_id_fkey"
       columns: ["waits_for_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_waits_for_waits_for_id_fkey"
@@ -2901,7 +2901,7 @@ isOneToOne: false
       foreignKeyName: "work_order_waits_for_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_waits_for_work_order_id_fkey"
@@ -3344,7 +3344,7 @@ isOneToOne: false
       foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
@@ -3438,7 +3438,7 @@ isOneToOne: false
       foreignKeyName: "inventory_moves_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "inventory_moves_work_order_id_fkey"
@@ -3512,7 +3512,7 @@ isOneToOne: false
       foreignKeyName: "inventory_moves_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "inventory_moves_work_order_id_fkey"
@@ -3692,7 +3692,7 @@ isOneToOne: false
       foreignKeyName: "job_checkouts_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "job_checkouts_work_order_id_fkey"
@@ -3748,7 +3748,7 @@ isOneToOne: false
       foreignKeyName: "job_checkouts_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "job_checkouts_work_order_id_fkey"
@@ -3770,9 +3770,9 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"jobs_work_order_warnings_v1": {
+                },"jobs_work_order_planning_lines_v1": {
                   Row: {
-                    "job_id": string,"kind": string | null,"message": string | null,"number": number,"position": number | null,"work_order_id": string
+                    "grp": number | null,"job_id": string,"message": string | null,"n1": number | null,"n2": string | null,"number": number,"out_only": boolean | null,"shows": boolean | null,"work_order_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -3789,6 +3789,14 @@ isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
     }
+                  ]
+                },"jobs_work_order_warnings_v1": {
+                  Row: {
+                    "job_id": string | null,"kind": string | null,"message": string | null,"number": number | null,"position": number | null,"work_order_id": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
                   ]
                 },"money_change_order_v1": {
                   Row: {
@@ -4242,7 +4250,7 @@ isOneToOne: false
       foreignKeyName: "work_order_people_work_order_id_fkey"
       columns: ["work_order_id"]
 isOneToOne: false
-      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedRelation: "jobs_work_order_planning_lines_v1"
       referencedColumns: ["work_order_id"]
     },{
       foreignKeyName: "work_order_people_work_order_id_fkey"
