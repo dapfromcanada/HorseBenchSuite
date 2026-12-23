@@ -70,11 +70,16 @@ test("slice 5.4: kind, waits-for, permits, documents and warnings on the office 
 
   // Part 2: outside work with no vendor warns too, so WO 2 gets its vendor here (vendors.sql and
   // jobs-vendors.spec.ts check the vendor warnings).
-  const vendor = await api(`/rest/v1/vendors?select=id`, {
-    // As our side (local only): the vendors permission is foundation's, not merged here yet.
-    method: "POST", key: "service", body: { client_id: "d1000000-0000-4000-8000-000000000000", name: "Bayview Concrete", kind: "contractor" },
-  });
+  // The seed has Grand River's Bayview Concrete now: use it; add it only if it's missing (as our
+  // side, local only).
+  let vendor = await api(`/rest/v1/vendors?client_id=eq.d1000000-0000-4000-8000-000000000000&name=eq.Bayview%20Concrete&select=id`, { key: "service" });
+  if (!(vendor.body as { id: string }[]).length) {
+    vendor = await api(`/rest/v1/vendors?select=id`, {
+      method: "POST", key: "service", body: { client_id: "d1000000-0000-4000-8000-000000000000", name: "Bayview Concrete", kind: "contractor" },
+    });
+  }
   expect(vendor.status, JSON.stringify(vendor.body)).toBeLessThan(300);
+  expect((vendor.body as { id: string }[]).length, "Bayview Concrete").toBe(1);
   const wo2 = (await rpc(priya, "jobs_save_work_order_plan", {
     work_order_id: null, job_id: job.id, title: "Pour slab", work_on: inDays(5), start_time: null,
     expected_minutes: null, notes: null, kind_ids: [], kind: "outside", waits_for_ids: [],

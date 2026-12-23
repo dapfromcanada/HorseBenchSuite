@@ -452,13 +452,17 @@ export function overDay(entries: { work_on: string | null; minutes: number }[], 
  * C3), so scheduling_assignment_v1 gives a tech no name, and a "not an active member" problem, for
  * anyone else. The screens show OTHER_PERSON for the name and no problems for a person they can't
  * read (they can't know); a person they can read keeps their name and real problems.
+ * Slice 5.9 (Derek 2026-12-23): a tech sees the person's name, from foundation_person_name_v1 (names
+ * only, own shop only), passed in as `names` by user id. OTHER_PERSON stays only for a person not in
+ * it (none in practice). Their problems still don't show: the tech can't read that person's row.
  */
 export const OTHER_PERSON = "Someone else";
-export function readableAssignment<T extends { person_name: string | null; problems: string[] | null }>(
+export function readableAssignment<T extends { user_id: string; person_name: string | null; problems: string[] | null }>(
   a: T,
+  names?: ReadonlyMap<string, string>,
 ): Omit<T, "person_name"> & { person_name: string; personHidden: boolean } {
   return a.person_name === null
-    ? { ...a, person_name: OTHER_PERSON, problems: [], personHidden: true }
+    ? { ...a, person_name: names?.get(a.user_id) ?? OTHER_PERSON, problems: [], personHidden: true }
     : { ...a, person_name: a.person_name, personHidden: false };
 }
 

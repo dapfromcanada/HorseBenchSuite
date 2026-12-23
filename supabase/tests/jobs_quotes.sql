@@ -90,7 +90,7 @@ select ok(pg_temp.got('gr_customer') is not null and pg_temp.got('gr_site') is n
 select is((select count(*) from public.jobs where quote_id is not null), 0::bigint, 'every existing job has a blank quote');
 select is((select count(*) from public.work_orders where change_order_id is not null), 0::bigint,
           'no existing work order came from a change order');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.3', 'version: jobs 0.10.3');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.4', 'version: jobs 0.10.4');
 
 -- ---------------------------------------------------------------- nobody but money calls them
 

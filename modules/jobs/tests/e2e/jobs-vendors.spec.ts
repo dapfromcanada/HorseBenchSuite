@@ -56,11 +56,16 @@ test("slice 5.4: the vendor, its cost (see_cost only) and the vendor warnings", 
   const open = await api(`/rest/v1/jobs?status=eq.open&select=id,number&order=number&limit=1`, { bearer: priya });
   const job = (open.body as { id: string; number: number }[])[0];
   expect(job, JSON.stringify(open.body)).toBeTruthy();
-  const vendor = await api(`/rest/v1/vendors?select=id`, {
-    // As our side (local only): the vendors permission is foundation's, not merged here yet.
-    method: "POST", key: "service", body: { client_id: "d1000000-0000-4000-8000-000000000000", name: "Bayview Concrete", kind: "contractor" },
-  });
+  // The seed has Grand River's Bayview Concrete now: use it; add it only if it's missing (as our
+  // side, local only).
+  let vendor = await api(`/rest/v1/vendors?client_id=eq.d1000000-0000-4000-8000-000000000000&name=eq.Bayview%20Concrete&select=id`, { key: "service" });
+  if (!(vendor.body as { id: string }[]).length) {
+    vendor = await api(`/rest/v1/vendors?select=id`, {
+      method: "POST", key: "service", body: { client_id: "d1000000-0000-4000-8000-000000000000", name: "Bayview Concrete", kind: "contractor" },
+    });
+  }
   expect(vendor.status, JSON.stringify(vendor.body)).toBeLessThan(300);
+  expect((vendor.body as { id: string }[]).length, "Bayview Concrete").toBe(1);
 
   // The form: WO 2, outside, with its vendor, cost and good-until date.
   await signIn(page, PRIYA);
