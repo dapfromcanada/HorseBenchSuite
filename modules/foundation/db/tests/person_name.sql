@@ -157,8 +157,8 @@ select is(pg_temp.sees('d1000000-0000-4000-8000-000000000005'),
 update public.clients set status = 'active' where id = 'd1000000-0000-4000-8000-000000000000';
 -- ---------------------------------------------------------------- the version
 
-select is((select version from public.module_versions where module = 'foundation'), '0.12.0',
-          'module_versions: foundation is 0.12.0 (0.12.0 the names view)');
+select is((select version from public.module_versions where module = 'foundation'), '0.13.0',
+          'module_versions: foundation is 0.13.0 (0.12.0 the names view, 0.13.0 over the plan and Cancel invite)');
 
 select * from finish();
 rollback;

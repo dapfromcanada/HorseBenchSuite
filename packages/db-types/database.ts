@@ -489,6 +489,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"foundation_plan_overages": {
+                  Row: {
+                    "at": string,"by_user_id": string | null,"client_id": string,"emailed_at": string | null,"id": string,"people_count": number,"person_id": string | null,"plan_max_people": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"by_user_id"?: string | null,"client_id": string,"emailed_at"?: string | null,"id"?: string,"people_count": number,"person_id"?: string | null,"plan_max_people": number
+                  }
+                  Update: {
+                    "at"?: string,"by_user_id"?: string | null,"client_id"?: string,"emailed_at"?: string | null,"id"?: string,"people_count"?: number,"person_id"?: string | null,"plan_max_people"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "foundation_plan_overages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "foundation_plan_overages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inventory_items": {
                   Row: {
                     "archived": boolean,"barcode": string | null,"category": string | null,"client_id": string,"cost_cents": number,"created_at": string,"currency": string,"id": string,"name": string,"part_number": string,"price_cents": number,"reorder_level": number,"unit": string,"updated_at": string
@@ -4671,6 +4697,8 @@ isOneToOne: false
                            },
 "foundation_add_invited_user_within_plan":
 { Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
+                           } |
+{ Args: { "auth_id": string,"by_user_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
                            },
 "foundation_auth_facts":
 { Args: { "auth_id": string }; Returns: {
@@ -4691,6 +4719,9 @@ isOneToOne: false
                            },
 "foundation_caller_is_person":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_cancel_invite_refusal":
+{ Args: { "client_id": string,"user_id": string }; Returns: string
                            },
 "foundation_check_new_person":
 { Args: { "auth_id": string,"email": string }; Returns: undefined
@@ -4770,6 +4801,9 @@ isOneToOne: false
               "allowed": boolean,"changeable": boolean,"choice": boolean,"label": string,"permission": string,"reason": string,"role_default": boolean
             }[]
                            },
+"foundation_plan_over_sentence":
+{ Args: { "client_id"?: string }; Returns: string
+                           },
 "foundation_plan_refusal":
 { Args: { "client_id": string }; Returns: string
                            },
@@ -4780,6 +4814,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "code": string,"name": string
             }[]
+                           },
+"foundation_record_plan_overage":
+{ Args: { "by_user_id": string,"client_id": string,"person_id": string }; Returns: boolean
                            },
 "foundation_register_module":
 { Args: { "code": string,"core": boolean,"name": string,"requires": (string)[] }; Returns: undefined
@@ -4829,6 +4866,9 @@ isOneToOne: false
                            },
 "foundation_undo_invited_user":
 { Args: { "auth_id": string }; Returns: undefined
+                           },
+"foundation_undo_plan_overage":
+{ Args: { "person_id": string }; Returns: undefined
                            },
 "inventory_allocate":
 { Args: { "item_id": string,"job_id": string,"location_id": string,"qty": number }; Returns: string
