@@ -110,5 +110,15 @@ select is(pg_temp.overlaps(pg_temp.id('a')), '{}'::text[], 'back-to-back: no ove
 select is(pg_temp.overlaps(pg_temp.id('b')), '{}'::text[], 'back-to-back: nor on the second');
 select pg_temp.sign_out();
 
+-- ---------------------------------------------------------------- the seed's own overlap (job 1352)
+-- Shell's 5.9 seed puts Sofia on two overlapping work orders of job 1352. Whatever the seed holds,
+-- each of its work orders carries exactly scheduling's overlap sentences, in order.
+select pg_temp.sign_in(pg_temp.priya());
+select is((select count(*) from public.work_order_v1 w join public.jobs j on j.id = w.job_id
+           where j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1352
+             and pg_temp.overlaps(w.id) is distinct from coalesce(public.scheduling_work_order_overlaps(w.id), '{}'::text[])), 0::bigint,
+          'seed: job 1352''s work orders carry exactly scheduling''s overlap sentences');
+select pg_temp.sign_out();
+
 select * from finish();
 rollback;
