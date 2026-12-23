@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { WorkOrderParts } from "@modules/inventory/ui";
+import { ToBuyTab, WorkOrderParts } from "@modules/inventory/ui";
 import { OutsideBilling } from "@modules/money/ui";
 import { DocumentsTab } from "./Documents";
 import { centsWords, readDollars } from "./Permits";
@@ -76,6 +76,8 @@ import { DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes
  * (jobs_work_order_checkout_v1) and its time (applied check-in time, jobs_field_work_v1); the Work
  * order page has a Time tab (person, day, time; lines waiting for review are marked) and, with
  * inventory on, a Parts tab (inventory's WorkOrderParts).
+ * Slice 5.7: with inventory on, a To buy tab too (inventory's ToBuyTab); its lines make the to_buy
+ * warning, which shows with the others.
  */
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -495,6 +497,15 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
                       outOn={extras.out?.get(w.id) ?? null}
                       onChanged={reload}
                     />
+                  ),
+                },
+                // Slice 5.7: inventory's to-buy list for this work order; a save can change the
+                // to_buy warning, so the page reloads quietly.
+                {
+                  id: "to-buy",
+                  label: "To buy",
+                  content: (
+                    <ToBuyTab workOrderId={w.id} workOrderNumber={w.number} jobNumber={job.number} status={w.status} onChanged={refresh} />
                   ),
                 },
               ]

@@ -103,3 +103,7 @@ and shell SPECs with a dated line.
 | 3 | Can the shop see its overage list? | No, only we can. The admin sees the sentence at the moment it happens |
 | 4 | Cancel invite after a sign-in | No; contact us, as today |
 | 5 | The turn-off box counts which work | Work orders not done or cancelled, as supervisor or crew |
+
+## Clarified after approval
+
+- 2026-12-23 (overseer, from foundation's question): the client isolation test needs rows for every client table in both fake shops, so shell seeds one overage row per shop, already emailed (`emailed_at` set), so backoffice never sends for them. This replaces "The seed: no change". isolation.sql doesn't change.

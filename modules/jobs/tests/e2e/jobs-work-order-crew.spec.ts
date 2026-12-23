@@ -48,6 +48,7 @@ async function shot(page: Page, name: string) {
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   await resetDatabase();
   const priya = await token(PRIYA);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -68,7 +69,10 @@ test.beforeAll(async () => {
   number = rows[0].number;
   expect(number).toBeGreaterThan(1);
 });
-test.afterAll(() => resetDatabase());
+test.afterAll(async () => {
+  test.setTimeout(180_000);
+  await resetDatabase();
+});
 
 test("the office staffs work order 2 on the page: supervisor, crew add and remove, the warning shows", async ({ page }) => {
   await signIn(page, PRIYA);
