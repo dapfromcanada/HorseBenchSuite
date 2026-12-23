@@ -50,11 +50,18 @@ export const PRICE_MESSAGES = { adminOnly: "Only an admin can change this." } as
 export const LIMIT_MESSAGES = { moneyTooBig: "Enter an amount up to 999,999.99." } as const;
 /** Permissions (migration 20261219184400_inventory_permissions.sql, slice 5.1): an office person switched off. */
 export const PERMISSION_MESSAGES = { stockOff: "You can't change stock. Ask an admin to turn it on for you." } as const;
+/** Slice 5.8 (migration 20261223181000_inventory_shelf_and_move.sql): Move stock's own sentences. */
+export const SHELF_MESSAGES = {
+  samePlace: "Pick a different location to move to.",
+  person: "A person has to do this.",
+  halfMove: "A move needs both halves: out of one location and into another.",
+} as const;
 
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
     (Object.values(PERMISSION_MESSAGES) as string[]).includes(m) ||
+    (Object.values(SHELF_MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
     (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
     SENTENCES.some((s) => s.test(m))
@@ -84,6 +91,8 @@ export const SCREEN_WORDS = {
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
   importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
   pricesHow: "Off: techs see no prices on Parts, Part pages, jobs or the tablet. Techs never see what a part costs.",
+  // Slice 5.8: the flag next to a location on the Part page's On hand tab.
+  countThisPart: "Count this part",
 } as const;
 
 export type Unit = "each" | "L" | "m" | "kg";
@@ -424,11 +433,14 @@ export const MOVE_WORDS: Record<string, string> = {
   allocate: "Put on job",
   use: "Used",
   return: "Returned",
+  // Slice 5.8: a Move stock half shown on its own (its other half missing from the list).
+  move_out: "Moved out",
+  move_in: "Moved in",
 };
 
 /** A move's quantity as it changes on hand: "+12", "-2", "+0.5 L"; a use moves no on hand. */
 export function moveQtyWords(kind: string, qty: number, unit: string): string {
-  const signed = kind === "allocate" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
+  const signed = kind === "allocate" || kind === "move_out" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
   const words = qtyWords(Math.abs(signed), unit);
   if (kind === "use") return words;
   return `${signed < 0 ? "-" : "+"}${words}`;
@@ -568,4 +580,71 @@ export function partActions(p: { archived: boolean; canChange: boolean; canStock
   if (p.archived) return p.canChange ? ["bringBack"] : [];
   const out: PartAction[] = p.canChange ? ["archive", "edit"] : [];
   return stock ? [...out, "count", "receive"] : out;
+}
+
+// ---------------------------------------------------------------- slice 5.8: Move stock and the shelf
+
+/** Move stock follows the stock permission, like Count and Receive; never on an archived part. */
+export function canMoveStock(p: { archived: boolean; canStock: boolean }): boolean {
+  return p.canStock && !p.archived;
+}
+
+/** "Moved 4 from Shop to Truck 2" (one line in a part's History). */
+export function movedWords(qty: number, unit: string, from: string, to: string): string {
+  return `Moved ${qtyWords(qty, unit)} from ${from} to ${to}`;
+}
+
+/** The Move stock dialog's own checks, before the database checks them again. */
+export function checkMove(
+  text: string,
+  unit: string,
+  partNumber: string,
+  fromId: string,
+  toId: string,
+): { qty: number; problem?: undefined } | { qty?: undefined; problem: string } {
+  if (!fromId || !toId) return { problem: SCREEN_WORDS.chooseLocation };
+  if (fromId === toId) return { problem: SHELF_MESSAGES.samePlace };
+  const c = checkQty(text, unit, partNumber);
+  return c.problem ? { problem: c.problem } : { qty: c.qty };
+}
+
+/** The sentence after a save took a location below zero (the database writes it). */
+export function isShelfSentence(m: string): boolean {
+  return /^Saved\. Count this part: .+ now shows -\S+ of .+\.$/.test(m);
+}
+
+/** One line of a part's History: a move, or both halves of one Move stock as one line. */
+export type HistoryLine<M> = { key: string; move: M; moved?: { from: string; to: string } };
+
+/**
+ * A part's History, newest first: the two rows of one Move stock (the same transfer_id) become
+ * one line, "Moved 4 from Shop to Truck 2". A half whose other half isn't in the list shows on its
+ * own ("Moved out" / "Moved in").
+ */
+export function historyLines<
+  M extends { id: string; kind: string; location_id: string | null; transfer_id?: string | null },
+>(moves: readonly M[], locationName: (id: string | null) => string): HistoryLine<M>[] {
+  const pairs = new Map<string, M[]>();
+  for (const m of moves) {
+    if (m.transfer_id && (m.kind === "move_out" || m.kind === "move_in")) {
+      const list = pairs.get(m.transfer_id) ?? [];
+      list.push(m);
+      pairs.set(m.transfer_id, list);
+    }
+  }
+  const out: HistoryLine<M>[] = [];
+  const done = new Set<string>();
+  for (const m of moves) {
+    const pair = m.transfer_id ? pairs.get(m.transfer_id) : undefined;
+    const from = pair?.find((x) => x.kind === "move_out");
+    const to = pair?.find((x) => x.kind === "move_in");
+    if (m.transfer_id && from && to) {
+      if (done.has(m.transfer_id)) continue;
+      done.add(m.transfer_id);
+      out.push({ key: m.transfer_id, move: from, moved: { from: locationName(from.location_id), to: locationName(to.location_id) } });
+    } else {
+      out.push({ key: m.id, move: m });
+    }
+  }
+  return out;
 }

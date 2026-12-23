@@ -519,14 +519,14 @@ isOneToOne: false
                   ]
                 },"inventory_moves": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"work_order_id": string | null
+                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"entry_no": number,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty": number,"reason"?: string | null,"work_order_id"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"entry_no"?: never,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty": number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
                   }
                   Update: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty"?: number,"reason"?: string | null,"work_order_id"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"entry_no"?: never,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty"?: number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -3176,7 +3176,7 @@ isOneToOne: false
                   ]
                 },"inventory_move_v1": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"work_order_id": string | null
+                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -4574,6 +4574,9 @@ isOneToOne: false
 "inventory_job_location":
 { Args: { "client_id": string,"item_id": string,"job_id": string }; Returns: string
                            },
+"inventory_move_stock":
+{ Args: { "from_location_id": string,"item_id": string,"note"?: string,"qty": number,"to_location_id": string }; Returns: string
+                           },
 "inventory_office_job":
 { Args: { "client_id": string,"job_id": string }; Returns: string
                            },
@@ -4637,6 +4640,12 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
             }[]
+                           },
+"inventory_shelf_sentence":
+{ Args: { "client_id": string,"item_id": string,"location_id": string }; Returns: string
+                           },
+"inventory_shelf_words":
+{ Args: { "item_id": string,"location_id"?: string }; Returns: string
                            },
 "inventory_techs_see_prices":
 { Args: Record<PropertyKey, never>; Returns: boolean
