@@ -1,7 +1,7 @@
 # MODULE: inventory
 
-**Version:** 0.6.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts"; slice 5.1 permissions; slice 5.3 parts per work order; slice 5.8 parts past the shelf and Move stock (0.5.0 is slice 5.7, on its own branch) · **Last verified against code:** see the latest inventory commit on `inventory/slice-5-3`
-**Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`) · **Add-on:** yes (Grand River on, Other Shop off)
+**Version:** 0.6.0 · **Status:** slice (k) database; slice (l) Parts screens built, images waiting for Derek; shop-facing name "Parts"; slice 5.1 permissions; slice 5.3 parts per work order; slice 5.7 to-buy list; slice 5.8 parts past the shelf and Move stock · **Last verified against code:** see the latest inventory commit on `inventory/slice-5-8`
+**Owner of:** `inventory_items`, `inventory_locations`, `inventory_moves`, `inventory_settings`, `inventory_buy_lines` · **Depends on:** foundation, jobs (its `jobs` and `job_checkins` rows, `jobs_out_message`), scheduling (who is on a work order), customers (vendors) · **Add-on:** yes (Grand River on, Other Shop off)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
 
@@ -20,8 +20,9 @@ tablet marked used exactly once and puts the rest back on the shelf.
 | `inventory_moves` | One stock movement, never changed or deleted | `id` (the tablet's line id for tablet uses), `item_id`, `kind`, `qty` (> 0; a count is the signed change, ≠ 0), `location_id`, `job_id` (allocate/use/return), `checkin_id` (from a check-in), `price_cents` (use: the price that day), `reason` (count: required; "From check-in" on an automatic allocate), `needs_review` (a kept line that moved no stock), `by_user_id`, `at`, `work_order_id` (5.3), `transfer_id` (5.8: the same on both rows of one Move stock; kinds `move_out`/`move_in` only), `entry_no` (5.8: the order saved in, for the running on hand) |
 
 | `inventory_settings` | The business's Parts settings (one row at most; no row = all off) | `techs_see_prices` (default off; only an admin changes it) |
+| `inventory_buy_lines` | One thing to buy for a work order (slice 5.7) | `work_order_id`, `item_id` (a part) or `description` (plain words), `qty` (> 0), `unit`, `vendor_id`, `needed_by`, `note`, `status` (requested, ordered, received, cancelled), who and when for each step, `received_location_id`, `receive_move_id`. Written only through the four functions (trigger `inventory_buy_rules`: "Use the To buy list to change it." to app users; every id on a row is the row's business) |
 
-All four: `foundation_protect_table`, audited (`foundation_audit`), triggers `inventory_rules`.
+All five: `foundation_protect_table`, audited (`foundation_audit`); the first four have triggers `inventory_rules`.
 
 **Prices and techs (column rights):** no app user (anon, authenticated) may select `cost_cents` or
 `price_cents` from `inventory_items`, or `price_cents` from `inventory_moves` (permission denied);
@@ -48,6 +49,9 @@ allocation: anything used beyond it is first allocated automatically.
 | `jobs_job_v1` (id, number, status) | jobs | Part page: job numbers in "Allocated to jobs" and History |
 | `foundation_user_v1` (id, full_name), `foundation_client_v1` (time_zone) | foundation | Part page History: who, and the shop's day |
 | `parseCsv` in `modules/customers/ui/csv.ts` (code, not data) | customers | Import parts reads spreadsheets the same way as Import customers |
+| `scheduling_work_order_people_v1` (work_order_id, user_id) | scheduling | slice 5.7: who may ask for something to buy (the work order's supervisor or crew) |
+| `customers_vendor_v1` (id, name, archived), `customers_check_vendor(client_id, vendor_id)`; `vendors.id` (foreign key) | customers | slice 5.7: a line's vendor, of the caller's own business |
+| `foundation_caller_can('buy')`, `foundation_caller_is_person()` | foundation | slice 5.7: order, receive and cancel |
 
 ## What it offers other modules
 
@@ -70,6 +74,8 @@ allocation: anything used beyond it is first allocated automatically.
 | `inventory_packet_parts(job_id)` (work order 1's parts) → `{allocated: [{item_id, part_number, name, unit, qty}], list: [{item_id, part_number, name, unit, category, barcode}]}` | no costs or prices; app roles can't execute it | `jobs_check_out` (only when the add-on is on) |
 | `inventory_apply_checkin(checkin_id, job_id, lines [{id, item_id, qty}], outcome)` → void | checks every line before saving any; raises 42501 (another business's part/job/line id, or lines with the add-on off: jobs makes the check-in needs review) or 22023/23514 (the whole check-in refused); app roles can't execute it | `jobs_check_in` only, in a savepoint, after saving the check-in row |
 | `inventory_import(rows jsonb, save boolean)` → (`line`, `part_number`, `name`, `problems`) | office, add-on; preview (save false) or all-or-nothing save; opening stock as `receive` moves | Import parts screen |
+| `inventory_buy_v1` (security invoker; row rules) | one row per to-buy line: work order (id, number, title), job (id, number), part or `what`, `qty`, `unit`, vendor (id, name), `needed_by`, `note`, `status`, who and when for each step, received location, receive move | jobs (the `to_buy` warning, slice 5.7), the To buy tab and page |
+| `inventory_buy_request(work_order_id, item_id, description, qty, unit, needed_by, note)` → id; `inventory_buy_order(line_id, vendor_id)`; `inventory_buy_receive(line_id, location_id, qty)`; `inventory_buy_cancel(line_id)`; `inventory_buy_can_request(work_order_id)` → boolean | request: on the work order or `jobs`, add-on on, work order open or scheduled, an agent too; the others: `buy` and a person; steps only forward; receive of a part: location, a receive move and a hold for the work order in one save (refused while out); qty null = all, fewer leaves the rest as an ordered line | the To buy tab and page; known answer 14g |
 | `inventory_setup_status()` | (`done`, `missing`) | `foundation_setup_overview()`; setup step "Parts" (required, add-on, after foundation, `/m/inventory/setup`) |
 
 The three views are security barriers (migration 20261212194000; `view_barrier.sql`): a caller's own filter function never sees another business's rows. **Any function that runs as the database (security definer) and reads these views sees every business's rows** (the views show everything to our side): it must check the business first, as `money_draft_from_job` does.
@@ -103,6 +109,7 @@ The three views are security barriers (migration 20261212194000; `view_barrier.s
 | Techs see no prices with the switch off, never the cost; "Only an admin can change this." / "Choose on or off." | column rights; the three views; settings trigger; `inventory_set_techs_see_prices` | prices.sql |
 | A person changes money: a token with the agent mark (`foundation_caller_is_person()` false) can't change a part's cost or price (add, edit, saved import) or the "techs see prices" switch: "A person has to do this." (42501). Other part fields, the import preview and our side are not affected; the office and admin checks come first | triggers `inventory_rules_person` on items and settings (migration 20261213200100) | person_check.sql |
 | Import: preview first, all or nothing; duplicates (in the business or the file) listed; same file twice saves nothing | `inventory_import` | import.sql |
+| To buy (slice 5.7): request by the people on the work order or `jobs` ("Only the people on this work order can ask for parts."); not on a done or cancelled work order; a part or words ("Pick a part or type what's needed."), more than 0; order, receive, cancel need `buy` ("You can't order parts. Ask an admin to turn it on for you.") and a person; steps only forward ("This line was already received. Use Count to fix stock.", "This line was cancelled."); a part needs a location ("Choose a location."); receive and hold in one save; fewer than ordered: the rest stays ordered; own shop's vendor | `inventory_buy_*`, trigger `inventory_buy_rules` | buy.sql, slice_5_7.test.ts |
 
 ## Screens
 
@@ -121,6 +128,8 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 | Import parts | `/m/inventory/import` | Download template; choose a CSV (read with customers' `parseCsv`); every row checked by `inventory_import(rows, false)`, problems in the database's words; "Import N parts" only when none; all or nothing |
 | Stock locations | `/m/inventory/setup` (the setup step's screen) | Lists locations; adds one ("Shop" filled in while there are none); refreshes the setup list; below it, for Admin and office, the switch "Techs can see part prices" (`techs-see-prices`, in `parts-price-switch`): the admin changes it, the office sees it greyed with "Only an admin can change this." |
 | `JobPartsTab` | jobs' Job page, tab "Parts" (jobs places it) | One line per part: allocated, used (at the price that day; no price for a tech with the switch off), returned, on the job; needs-review lines apart; Add part (open, scheduled), Return, Record used (open, scheduled, done); nothing while out or cancelled; after Add part or Record used took a location below zero, the sentence in a yellow box (5.8) |
+| `ToBuyTab` | jobs' Work order page, tab "To buy" (jobs places it; also on the Job page with work orders off) | Lines: Part or description, Qty, Vendor, Needed by, Status; Add (people on the work order, planners; open or scheduled); Mark ordered (vendor), Mark received (location for a part, how many came; blank = all), Cancel: only with `buy` |
+| To buy | `/m/inventory/buy` (shell's menu item Inventory -> To buy, with `buy`) | Every open line, grouped by vendor A to Z, then "No vendor yet"; each row links to its work order; the same three buttons |
 | `WorkOrderParts` | jobs' Work order page, its Parts section (jobs places it; not yet placed) | One line per part on that work order: allocated, used, returned, on the work order; needs-review lines apart; "Put parts on this work order" (stock; open or scheduled; not while out); after it took a location below zero, the sentence in a yellow box (5.8) |
 
 ## Open requests
@@ -138,6 +147,9 @@ type-check `npx tsc -p ../../modules/inventory/ui/tsconfig.check.json` from `app
 
 | `audit_log` keeps old and new part prices; a tech could read them | inventory → foundation | `mail\foundation\2026-12-10-inventory-audit-log-prices.md`; fixed in foundation `829533a` (not merged here): prices.sql test 11 fails until it is, passes with it | fixed, waiting for merge |
 | Seed rows for `inventory_settings` (both fake shops, off), for the isolation test | inventory → shell | `mail\shell\2026-12-10-inventory-settings-seed-rows.md`; foundation's isolation tests 405 and 451 fail until then | sent 2026-12-10 |
+| The `buy` permission (slice 5.7) | foundation → inventory | foundation's 5.7 commit eafce97, merged into `inventory/slice-5-7`; buy.sql runs against the real permission | done |
+| Seed to-buy lines (slice 5.7): Grand River and Other Shop rows | inventory → shell | the spec's Fake shop; foundation's isolation test (2 checks: rows for Grand River, rows for a fake shop) fails until then | shell, slice 5.7 |
+| setup.sql version line 0.4.0 -> 0.5.0 | inventory → overseer | approved 2026-12-23 (mail 2026-12-23-overseer-5-7-answers) | done |
 
 ## Building details settled (overseer, 2026-12-09)
 
@@ -154,6 +166,7 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - A location name already used gets the general "We couldn't save the location. Try again." (the
   database has no sentence for it).
 - `JobPartsTab` is seen running only once jobs places it on the Job page.
+- `ToBuyTab` and the To buy page are seen running only once jobs places the tab and shell adds the menu item and route.
 - A check-in with one part of another business saves none of its lines here (all or nothing);
   jobs keeps the lines as sent on its own check-in row and saves it as needs review.
 
@@ -175,4 +188,5 @@ The cancelled-job, barcode and history sentences: approved by Derek 2026-12-09 (
 - 2026-12-18: Phase 4 words (Derek X9): a duplicate location says "There's already a location called Van 1."; an archived part offers Bring back and no Edit, Count or Receive, and the database refuses those until it is back (migration 20261218200100; tests phase4_words.sql, phase4_words.test.ts). An empty location name already said "Enter a name." (checked, no change). module_versions inventory 0.2.3 (migration 20261218200200; Derek approved the bump and the archived-part sentence, DECISIONS 2026-12-18)
 - 2026-12-19: Phase 5 slice 5.1 (Derek): receive, count and putting parts on any job ask `foundation_caller_can('stock')`, sale prices `see_sale_prices`, cost `see_cost`; "Techs can see part prices" is the techs' shop default for `see_sale_prices` (both ways; existing values copied once); new refusal "You can't change stock. Ask an admin to turn it on for you." (office switched off). Screens: Part page Count/Receive and the job Parts tab buttons follow stock (`useCanStock`). Migration 20261219184400; tests slice_5_1.sql (failed 17 of 28 before), slice_5_1.test.ts. module_versions inventory 0.3.0
 - 2026-12-20: slice 5.3 (Derek): parts per work order. `inventory_moves.work_order_id` (existing job moves -> work order 1); per-work-order allocate, return, use, packet parts and check-in; the job-level functions mean work order 1 (today's answers); `inventory_job_parts_v1` and `inventory_move_v1` gain `work_order_id` (the job view still covers the whole job); `WorkOrderParts` for jobs' Work order page. Migration 20261220173000; tests slice_5_3.sql (failed before: no column), slice_5_3.test.ts. module_versions inventory 0.4.0
+- 2026-12-23: slice 5.7 (Derek): the to-buy list per work order. `inventory_buy_lines`, `inventory_buy_v1`, request / order / receive / cancel (receiving a part makes a receive move and holds it for the work order in one save; fewer than ordered leaves the rest as its own ordered line), `inventory_buy_can_request`; `ToBuyTab` for jobs' Work order page and the To buy page (`/m/inventory/buy`). Request asks `jobs` for planners (`plan_work_orders` was never added). Migration 20261223150500; tests buy.sql (failed before: no table), slice_5_7.test.ts. module_versions inventory 0.5.0
 - 2026-12-23: slice 5.8 (Derek): parts past the shelf, and Move stock. A short shelf is saved and flagged, not refused (`inventory_check_on_hand` refuses nothing); the flag (`inventory_item_v1.warning`) stays until a count at that location; `inventory_moves` gains kinds `move_out`/`move_in`, `transfer_id` and `entry_no` (both readable by app users, as the other columns); `inventory_move_stock` and `inventory_shelf_words`; `inventory_move_v1` gains `transfer_id`. Screens: Move stock on the Part page, one History line per move, "Count this part" per location, the sentence after Add part, Record used, Put parts and Move stock. Migration 20261223181000; tests shelf_and_move.sql, slice_5_8.test.ts; stock.sql and slice_5_3.sql short-shelf lines now expect saved and flagged (overseer's check). module_versions inventory 0.6.0

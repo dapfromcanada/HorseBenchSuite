@@ -52,7 +52,8 @@ PEOPLE = {  # email: (client, full name, role)
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
 ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
-              "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json"]
+              "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json",
+              "to_buy.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -297,6 +298,7 @@ def check_database(c: Checks) -> None:
     check_vendors_and_planning(c)
     check_quotes(c)
     check_outside_billing(c)
+    check_to_buy(c)
     check_directory(c, api, _anon)
 
 
@@ -918,7 +920,8 @@ def check_permissions(c: Checks) -> None:
 # vendors and 1 at Other Shop, as vendors.json has them. Jobs' planning tables (jobs' note
 # 2026-12-21): per shop, on planning.json's open job, a work order 2 waiting for work order 1, one
 # permit tied to work order 2 and one document on it, its file path <client_id>/<job_id>/<id>.pdf.
-VENDORS = {GR: 3, OS: 1}
+# Slice 5.7 (Derek 2026-12-23): Grand River gains a supplier vendor for the to-buy seed.
+VENDORS = {GR: 4, OS: 1}
 PLANNING_TABLES = ("work_order_waits_for", "job_permits", "job_permit_work_orders", "work_order_documents",
                    "work_order_vendor_costs")
 
@@ -1034,6 +1037,31 @@ def check_outside_billing(c: Checks) -> None:
     c.that(got == want, f"database: outside billing should be {want}, is {got}")
     costs = [r[0] for r in rows if len(r) == 1]
     c.that(costs == [str(len(want))], f"database: money_outside_costs should have {len(want)} rows, has {costs}")
+
+def check_to_buy(c: Checks) -> None:
+    """to_buy.json (slice 5.7): the to-buy lines, each on its business's own work order, part and
+    vendor; job 1050's work order 5 has none (known-answer step 14g starts there)."""
+    rows = local_sql(
+        "select b.client_id::text, j.number::text, w.number::text, coalesce(i.part_number, ''),"
+        " coalesce(b.description, ''), trim_scale(b.qty)::text, b.unit, b.status, coalesce(v.name, ''),"
+        " (w.client_id = b.client_id and coalesce(i.client_id, b.client_id) = b.client_id"
+        "  and coalesce(v.client_id, b.client_id) = b.client_id)::text,"
+        " (b.ordered_at is not null)::text"
+        " from public.inventory_buy_lines b join public.work_orders w on w.id = b.work_order_id"
+        " join public.jobs j on j.id = w.job_id left join public.inventory_items i on i.id = b.item_id"
+        " left join public.vendors v on v.id = b.vendor_id;\n"
+        f"select count(*)::text from public.inventory_buy_lines b join public.work_orders w on w.id = b.work_order_id"
+        f" join public.jobs j on j.id = w.job_id where j.client_id = '{GR}' and j.number = 1050 and w.number = 5;\n")
+    units = {r["part_number"]: r["unit"] for r in make_seed_data_sql.parts()}
+    want = sorted((r["client_id"], str(r["job_number"]), str(r["work_order"]), r["part_number"] or "",
+                   r["description"] or "", str(r["qty"]), units[r["part_number"]] if r["part_number"] else r["unit"],
+                   r["status"], r["vendor"] or "", "true", str(r["status"] == "ordered").lower())
+                  for r in make_seed_data_sql.to_buy())
+    got = sorted(tuple(r) for r in rows if len(r) == 11)
+    c.that(got == want, f"database: to-buy lines should be {want}, are {got}")
+    c.that({r[0] for r in got} == {GR, OS}, "database: both businesses should have to-buy lines")
+    none = [r[0] for r in rows if len(r) == 1]
+    c.that(none == ["0"], f"database: job 1050 work order 5 should have no to-buy lines, has {none}")
 
 
 def check_ai(c: Checks) -> None:

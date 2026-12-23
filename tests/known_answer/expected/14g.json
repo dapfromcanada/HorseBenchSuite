@@ -1,0 +1,102 @@
+{
+  "step": "14g",
+  "title": "To buy: shims and anchors on a work order, ordered, received, cancelled; Other Shop sees none",
+  "source": "oversight/SPEC_DRAFT_5_7_to_buy.md \"Fake shop\" (the spec's job 1050 WO 5 is Q-2031's job, done by 14f; overseer option (a), 2026-12-23: a job of its own on Acme's site)",
+  "answer": {
+    "work order": {
+      "title": "Set, level, anchor",
+      "supervisor": "Aaron Little",
+      "crew": [
+        "Marcus Bell"
+      ]
+    },
+    "1 Marcus asks": {
+      "lines": [
+        {
+          "what": "Shims",
+          "qty": 1,
+          "unit": "pack",
+          "vendor": null,
+          "status": "requested",
+          "asked by": "Marcus Bell"
+        },
+        {
+          "what": "Wedge anchor 1/2 in, box of 25",
+          "qty": 8,
+          "unit": "each",
+          "vendor": null,
+          "status": "requested",
+          "asked by": "Marcus Bell"
+        }
+      ],
+      "warning": [
+        "2 things still to buy: Shims (requested), Wedge anchor 1/2 in, box of 25 (requested)."
+      ]
+    },
+    "2 Tom asks": "Only the people on this work order can ask for parts.",
+    "3 ordered": [
+      {
+        "what": "Shims",
+        "vendor": null,
+        "status": "requested"
+      },
+      {
+        "what": "Wedge anchor 1/2 in, box of 25",
+        "vendor": "Wellington Industrial Supply",
+        "status": "ordered"
+      }
+    ],
+    "3 received": {
+      "lines": [
+        {
+          "what": "Shims",
+          "qty": 1,
+          "unit": "pack",
+          "vendor": null,
+          "status": "requested",
+          "asked by": "Marcus Bell"
+        },
+        {
+          "what": "Wedge anchor 1/2 in, box of 25",
+          "qty": 8,
+          "unit": "each",
+          "vendor": "Wellington Industrial Supply",
+          "status": "received",
+          "asked by": "Marcus Bell"
+        }
+      ],
+      "warning": [
+        "1 thing still to buy: Shims (requested)."
+      ],
+      "on hand change": 0,
+      "held for the work order": 8,
+      "shop total change": 8
+    },
+    "4 shims cancelled": {
+      "lines": [
+        {
+          "what": "Shims",
+          "qty": 1,
+          "unit": "pack",
+          "vendor": null,
+          "status": "cancelled",
+          "asked by": "Marcus Bell"
+        },
+        {
+          "what": "Wedge anchor 1/2 in, box of 25",
+          "qty": 8,
+          "unit": "each",
+          "vendor": "Wellington Industrial Supply",
+          "status": "received",
+          "asked by": "Marcus Bell"
+        }
+      ],
+      "warning": []
+    },
+    "5 rows Olive sees": {
+      "inventory_buy_v1": 0,
+      "inventory_buy_lines": 0
+    },
+    "5 Olive asks": "Parts isn't turned on for this business."
+  }
+}

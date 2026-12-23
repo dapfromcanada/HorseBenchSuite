@@ -47,6 +47,7 @@ function yesterday(): string {
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   await resetDatabase();
   const source = one(await asDana("/rest/v1/jobs?number=eq.1353&select=id,customer_id,site_id,equipment_id,job_type_id", "GET")) as Record<string, string>;
   job1353 = source.id;
@@ -75,7 +76,10 @@ test.beforeAll(async () => {
   outsideNumber = wos.find((w) => w.kind === "outside")!.number;
   oursNumber = wos.find((w) => w.kind === "ours")!.number;
 });
-test.afterAll(() => resetDatabase());
+test.afterAll(async () => {
+  test.setTimeout(180_000);
+  await resetDatabase();
+});
 
 async function signIn(page: Page, email: string) {
   await page.goto("/sign-in");

@@ -49,6 +49,7 @@ function yesterday(): string {
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   await resetDatabase();
   const source = one(await asDana("/rest/v1/jobs?number=eq.1353&select=customer_id,site_id,equipment_id,job_type_id", "GET"));
   const quote = one(
@@ -78,7 +79,10 @@ test.beforeAll(async () => {
   coWorkOrder = wo.number;
   agreed = one(await asDana(`/rest/v1/money_job_agreed_v1?job_id=eq.${jobId}&select=quote_number,words`, "GET")) as typeof agreed;
 });
-test.afterAll(() => resetDatabase());
+test.afterAll(async () => {
+  test.setTimeout(180_000);
+  await resetDatabase();
+});
 
 async function signIn(page: Page, email: string) {
   await page.goto("/sign-in");

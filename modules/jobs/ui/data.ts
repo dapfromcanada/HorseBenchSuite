@@ -453,13 +453,15 @@ export type WorkOrderPeople = {
   work_order_id: string;
   supervisor_id: string | null;
   supervisor_name: string | null;
+  /** Same order as crew_names (the crew picker's Remove buttons). */
+  crew_ids: string[] | null;
   crew_names: string[] | null;
   warnings: string[] | null;
 };
 export async function loadWorkOrderPeople(jobId: string): Promise<Map<string, WorkOrderPeople> | null> {
   const { data, error } = await db()
     .from("scheduling_work_order_v1")
-    .select("work_order_id, supervisor_id, supervisor_name, crew_names, warnings")
+    .select("work_order_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings")
     .eq("job_id", jobId);
   if (error) return null;
   const map = new Map<string, WorkOrderPeople>();
@@ -498,6 +500,17 @@ export async function loadTimeLines(jobId: string): Promise<TimeLine[]> {
   ) ?? []) as TimeLine[];
 }
 
+/**
+ * The business's active people, by name (foundation_user_v1), for the Work order page's supervisor
+ * and crew picker. Only the office reads everyone; the picker shows only with 'schedule'. The
+ * database checks each person again (scheduling_person_for_work_order).
+ */
+export async function loadActivePeople(): Promise<{ id: string; full_name: string }[]> {
+  const { data, error } = await db().from("foundation_user_v1").select("id, full_name").eq("status", "active").order("full_name");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as { id: string; full_name: string }[];
+}
+
 /** People's names by id (foundation_user_v1: the office reads everyone in the business, a tech only themself). */
 export async function loadPersonNames(ids: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
@@ -533,6 +546,22 @@ export async function loadWarnings(jobId: string): Promise<Map<string, string[]>
     map.set(w.work_order_id, [...(map.get(w.work_order_id) ?? []), `Warning: ${w.message}`]);
   }
   return map;
+}
+
+/**
+ * Slice 5.7: the job's to_buy warnings (jobs_work_order_warnings_v1, kind to_buy), each with
+ * "Warning: " in front, for the Job page with work orders off. [] when none or unreadable.
+ */
+export async function loadToBuyWarnings(jobId: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from("jobs_work_order_warnings_v1")
+    .select("message")
+    .eq("job_id", jobId)
+    .eq("kind", "to_buy")
+    .order("number")
+    .order("position");
+  if (error) return [];
+  return ((data ?? []) as { message: string }[]).map((w) => `Warning: ${w.message}`);
 }
 
 /** Which work orders each one waits for (work_order_waits_for), by work order id. */

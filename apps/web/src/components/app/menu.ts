@@ -76,7 +76,7 @@ export function modulePath(code: string): string {
  * `modules` shows nothing.
  *
  * `under` (slice 5.5) adds items right after a module's own item, only while that module has an
- * item: Money -> Quotes. A code in `under` whose module isn't in the menu adds nothing.
+ * item: Money -> Quotes, Parts -> To buy (slice 5.7). A code in `under` whose module isn't in the menu adds nothing.
  */
 export function buildMenu(
   modules: readonly MyModule[],

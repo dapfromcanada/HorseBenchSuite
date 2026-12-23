@@ -147,3 +147,4 @@ changes.
 ## Clarified after approval
 
 - 2026-12-23 (overseer, from inventory's question): step 14g's stock line follows today's arithmetic, as the spec already says: on hand stays the same, held for work order 5 +8, total in the shop +8. `plan_work_orders` was never added in 5.2, so "planners" means `jobs`, as the 5.4 spec was clarified on 2026-12-21. Same people allowed.
+- 2026-12-23 (overseer, from shell's question): step 14g can't continue job 1050's work order 5, because 14f has already marked it done (a done work order refuses new lines, by this spec's own rule) and nobody is on it. 14g makes its own open job instead (Acme, Machine move), work order 1 "Set, level, anchor", Aaron supervisor, Marcus crew, then steps 1 to 5 as written. No existing answer changes.

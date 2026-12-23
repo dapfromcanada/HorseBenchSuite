@@ -56,12 +56,25 @@ export const SHELF_MESSAGES = {
   person: "A person has to do this.",
   halfMove: "A move needs both halves: out of one location and into another.",
 } as const;
+/** The to-buy list's sentences (migration 20261223150500_inventory_to_buy.sql, slice 5.7), word for word. */
+export const BUY_MESSAGES = {
+  onlyCrew: "Only the people on this work order can ask for parts.",
+  pickWhat: "Pick a part or type what's needed.",
+  buyOff: "You can't order parts. Ask an admin to turn it on for you.",
+  received: "This line was already received. Use Count to fix stock.",
+  cancelled: "This line was cancelled.",
+  chooseLocation: "Choose a location.",
+  person: "A person has to do this.",
+  directWrite: "Use the To buy list to change it.",
+  vendor: "That vendor isn't in your business.",
+} as const;
 
 export function isDatabaseMessage(m: string): boolean {
   return (
     (Object.values(MESSAGES) as string[]).includes(m) ||
     (Object.values(PERMISSION_MESSAGES) as string[]).includes(m) ||
     (Object.values(SHELF_MESSAGES) as string[]).includes(m) ||
+    (Object.values(BUY_MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
     (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
     SENTENCES.some((s) => s.test(m))
@@ -86,6 +99,12 @@ export const SCREEN_WORDS = {
   noWorkOrderParts: "No parts on this work order yet.",
   putParts: "Put parts on this work order",
   reviewLines: "Kept from a check-in that needs review. No stock moved for these.",
+  // Slice 5.7, the to-buy list (sent to the overseer for approval).
+  noBuyLines: "Nothing to buy for this work order.",
+  noOpenBuy: "Nothing to buy right now.",
+  noVendorYet: "No vendor yet",
+  buyHow: "Things to get for this work order: a part from the parts list, or plain words.",
+  receiveHow: "A part goes into the location you pick and is held for this work order.",
   noHistory: "No stock moves yet.",
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
@@ -647,4 +666,86 @@ export function historyLines<
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- the to-buy list (slice 5.7)
+
+export type BuyStatus = "requested" | "ordered" | "received" | "cancelled";
+
+/** One row of inventory_buy_v1. */
+export type BuyLine = {
+  id: string;
+  work_order_id: string;
+  job_id: string;
+  job_number: number;
+  work_order_number: number;
+  work_order_title: string | null;
+  item_id: string | null;
+  part_number: string | null;
+  what: string;
+  qty: number;
+  unit: string;
+  vendor_id: string | null;
+  vendor_name: string | null;
+  needed_by: string | null;
+  note: string | null;
+  status: BuyStatus;
+  requested_by_name: string | null;
+  requested_at: string;
+  ordered_at: string | null;
+  received_at: string | null;
+  received_location_name: string | null;
+};
+
+export const BUY_STATUS: Record<BuyStatus, { label: string; tone: "done" | "todo" | "danger" | "neutral" }> = {
+  requested: { label: "Requested", tone: "todo" },
+  ordered: { label: "Ordered", tone: "neutral" },
+  received: { label: "Received", tone: "done" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+};
+
+/** Still to buy: requested or ordered. */
+export function buyOpen(l: { status: string }): boolean {
+  return l.status === "requested" || l.status === "ordered";
+}
+
+/** "Anchor bolt 5/8 in" or "AB-58 Anchor bolt 5/8 in": what the line is for. */
+export function buyWhat(l: { part_number: string | null; what: string }): string {
+  return l.part_number ? `${l.part_number} ${l.what}` : l.what;
+}
+
+/** May "Add" show on the To buy tab? The person may request, and the work order is open or scheduled. */
+export function buyAddButton(woStatus: string, canRequest: boolean): boolean {
+  return canRequest && (woStatus === "open" || woStatus === "scheduled");
+}
+
+/** Which buttons a line offers: only with 'buy', only before it's received or cancelled. */
+export function buyLineButtons(status: string, canBuy: boolean): { order: boolean; receive: boolean; cancel: boolean } {
+  const open = canBuy && (status === "requested" || status === "ordered");
+  return { order: open && status === "requested", receive: open, cancel: open };
+}
+
+/** How many came: blank means all of it; more than 0 and no more than the line. */
+export function checkCame(text: string, l: { qty: number; unit: string; part_number: string | null }): { qty: number | null; problem: string | null } {
+  if (text.trim() === "") return { qty: null, problem: null };
+  const c = checkQty(text, l.unit, l.part_number ?? "");
+  if (c.problem) return { qty: null, problem: c.problem };
+  if (c.qty > l.qty) return { qty: null, problem: `Enter ${numberWords(l.qty)} or less.` };
+  return { qty: c.qty, problem: null };
+}
+
+/** The To buy page: open lines grouped by vendor (A to Z), then "No vendor yet". */
+export function buyByVendor<T extends { vendor_id: string | null; vendor_name: string | null; status: string; job_number: number; work_order_number: number }>(
+  lines: readonly T[],
+): Array<{ vendorId: string | null; name: string; lines: T[] }> {
+  const groups = new Map<string, { vendorId: string | null; name: string; lines: T[] }>();
+  for (const l of lines.filter(buyOpen)) {
+    const key = l.vendor_id ?? "";
+    const g = groups.get(key) ?? { vendorId: l.vendor_id, name: l.vendor_id ? (l.vendor_name ?? "") : SCREEN_WORDS.noVendorYet, lines: [] };
+    g.lines.push(l);
+    groups.set(key, g);
+  }
+  const byWo = (a: T, b: T) => a.job_number - b.job_number || a.work_order_number - b.work_order_number;
+  const out = [...groups.values()].map((g) => ({ ...g, lines: [...g.lines].sort(byWo) }));
+  return out.sort((a, b) => (a.vendorId === null ? 1 : b.vendorId === null ? -1 : a.name.localeCompare(b.name)));
 }

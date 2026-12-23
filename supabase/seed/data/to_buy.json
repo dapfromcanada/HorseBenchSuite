@@ -1,0 +1,45 @@
+{
+  "about": "To-buy lines (slice 5.7, Derek 2026-12-23; inventory's note 2026-12-23), owned by inventory (table public.inventory_buy_lines). Grand River's open job 1346, work order 1: two ball bearings ordered from Wellington Industrial Supply, and a plain-words belt guard bracket still requested. Other Shop's open job 1005, work order 1: one plain-words line, requested, for the isolation test. Written on our side by the business's office person, else its owner. Job 1050's work order 5 has none: known-answer step 14g starts there with no lines.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "job_number": 1346,
+      "work_order": 1,
+      "part_number": "BRG-6205",
+      "description": null,
+      "qty": 2,
+      "unit": null,
+      "status": "ordered",
+      "vendor": "Wellington Industrial Supply",
+      "requested_day": -2,
+      "ordered_day": -1
+    },
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "job_number": 1346,
+      "work_order": 1,
+      "part_number": null,
+      "description": "Belt guard bracket",
+      "qty": 1,
+      "unit": "each",
+      "status": "requested",
+      "vendor": null,
+      "requested_day": -1,
+      "ordered_day": null
+    },
+    {
+      "client_id": "d2000000-0000-4000-8000-000000000000",
+      "job_number": 1005,
+      "work_order": 1,
+      "part_number": null,
+      "description": "Grease, 1 tube",
+      "qty": 1,
+      "unit": "each",
+      "status": "requested",
+      "vendor": null,
+      "requested_day": -1,
+      "ordered_day": null
+    }
+  ]
+}
