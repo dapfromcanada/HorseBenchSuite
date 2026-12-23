@@ -548,6 +548,22 @@ export async function loadWarnings(jobId: string): Promise<Map<string, string[]>
   return map;
 }
 
+/**
+ * Slice 5.7: the job's to_buy warnings (jobs_work_order_warnings_v1, kind to_buy), each with
+ * "Warning: " in front, for the Job page with work orders off. [] when none or unreadable.
+ */
+export async function loadToBuyWarnings(jobId: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from("jobs_work_order_warnings_v1")
+    .select("message")
+    .eq("job_id", jobId)
+    .eq("kind", "to_buy")
+    .order("number")
+    .order("position");
+  if (error) return [];
+  return ((data ?? []) as { message: string }[]).map((w) => `Warning: ${w.message}`);
+}
+
 /** Which work orders each one waits for (work_order_waits_for), by work order id. */
 export async function loadWaitsFor(workOrderIds: string[]): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
