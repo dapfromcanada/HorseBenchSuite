@@ -54,8 +54,17 @@ create function pg_temp.make_auth_user(uid uuid, mail text) returns void languag
 $$;
 select pg_temp.make_auth_user(pg_temp.p(w), w || '@plan-overages.test') from unnest(array['w1', 'o1', 'o2', 'seen']) w;
 
+-- The seed may hold overage rows of its own (shell's 5.10 seed: one emailed row per shop). Remember
+-- them, so the counts below see only the rows this test makes. A transaction setting, so it reads
+-- the same as service_role and when signed in.
+select set_config('hbs.seeded_overages',
+  coalesce((select string_agg(id::text, ',') from public.foundation_plan_overages), ''), true);
+create function pg_temp.made_here(row_id uuid) returns boolean language sql stable as $$
+  select not (row_id::text = any(string_to_array(current_setting('hbs.seeded_overages'), ',')))
+$$;
+
 create function pg_temp.overages() returns bigint language sql as $$
-  select count(*) from public.foundation_plan_overages where client_id = 'd1000000-0000-4000-8000-000000000000'
+  select count(*) from public.foundation_plan_overages where client_id = 'd1000000-0000-4000-8000-000000000000' and pg_temp.made_here(id)
 $$;
 
 -- ================================================================ the table
@@ -90,7 +99,7 @@ select pg_temp.sign_out();
 select is((select status from public.users where id = pg_temp.p('o1')), 'invited', 'Oscar is added, invited');
 select results_eq(
   $$select client_id, person_id, people_count, plan_max_people, by_user_id, emailed_at is null
-    from public.foundation_plan_overages where client_id = pg_temp.p('gr')$$,
+    from public.foundation_plan_overages where client_id = pg_temp.p('gr') and pg_temp.made_here(id)$$,
   $$values (pg_temp.p('gr'), pg_temp.p('o1'), 10, 9, pg_temp.p('dana'), true)$$,
   'one overage row: Grand River, Oscar, 10 people on a plan of 9, by Dana, not emailed yet');
 select ok((select at from public.foundation_plan_overages where person_id = pg_temp.p('o1')) is not null,
@@ -183,7 +192,7 @@ select is((select count(*) from public.foundation_plan_overages), 0::bigint, '(D
 delete from public.foundation_plan_overages;
 select pg_temp.sign_out();
 select is(pg_temp.overages(), 3::bigint, 'Dana''s update and delete reached no row: all three are still there');
-select is((select count(*) from public.foundation_plan_overages where client_id = pg_temp.p('gr') and emailed_at is not null),
+select is((select count(*) from public.foundation_plan_overages where client_id = pg_temp.p('gr') and emailed_at is not null and pg_temp.made_here(id)),
           0::bigint, 'and none was marked emailed by her');
 
 select pg_temp.sign_in(pg_temp.p('olive'));
@@ -201,7 +210,7 @@ select pg_temp.sign_out();
 -- Our side (backoffice, with the service key) reads them all and marks them emailed.
 select pg_temp.sign_in_as('service_role');
 select is((select count(*) from public.foundation_plan_overages
-           where client_id in (pg_temp.p('gr'), pg_temp.p('os'))), 4::bigint,
+           where client_id in (pg_temp.p('gr'), pg_temp.p('os')) and pg_temp.made_here(id)), 4::bigint,
           'our side reads every overage row (3 Grand River, 1 Other Shop)');
 update public.foundation_plan_overages set emailed_at = now() where person_id = pg_temp.p('o2');
 select pg_temp.sign_out();
