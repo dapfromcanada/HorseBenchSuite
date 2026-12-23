@@ -63,8 +63,8 @@ $$;
 select has_table('public', 'foundation_plan_overages', 'foundation_plan_overages exists');
 select is((select array_agg(column_name::text order by column_name::text) from information_schema.columns
            where table_schema = 'public' and table_name = 'foundation_plan_overages'),
-          array['at', 'by_user_id', 'client_id', 'emailed_at', 'id', 'people_count', 'person_id', 'plan_max_people'],
-          'the overage table has its 8 columns');
+          array['at', 'by_user_id', 'client_id', 'email_claimed_at', 'emailed_at', 'id', 'people_count', 'person_id', 'plan_max_people'],
+          'the overage table has its 9 columns (email_claimed_at since 0.14.1)');
 
 -- ================================================================ 1. invite past the limit
 
@@ -281,8 +281,8 @@ select pg_temp.sign_out();
 
 -- ================================================================ the version
 
-select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
-          'module_versions: foundation is 0.14.0 (0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.1',
+          'module_versions: foundation is 0.14.1 (0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim)');
 
 select * from finish();
 rollback;

@@ -65,8 +65,8 @@ select results_eq(
   $$values ('billing'), ('quotes'), ('approve_quotes'), ('certifications')$$,
   'they sit right after billing');
 select is((select count(*) from public.foundation_permissions), 14::bigint, 'the list holds 14 since slice 5.7');
-select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
-          'module_versions: foundation is 0.14.0 (0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.1',
+          'module_versions: foundation is 0.14.1 (0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim)');
 
 -- ---------------------------------------------------------------- defaults
 
