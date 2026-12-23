@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage, type JobMove, type StockRow } from "./rules";
+import { isDatabaseMessage, type BuyLine, type JobMove, type StockRow } from "./rules";
 
 /**
  * Parts' reads and writes. Row rules give only the signed-in person's business; the database
@@ -33,6 +33,16 @@ export function useMe(): { userId: string | null; canChange: boolean; isAdmin: b
  * database once. The database checks it again on every save.
  */
 export function useCanStock(): boolean {
+  return useCan("stock");
+}
+
+/** May the signed-in person order, receive and cancel to-buy lines ('buy', slice 5.7)? Same way as useCanStock. */
+export function useCanBuy(): boolean {
+  return useCan("buy");
+}
+
+/** A permission of foundation's list: the role's default (admin, office) until the database answers. */
+function useCan(permission: string): boolean {
   const { state } = useSession();
   const signedIn = state.status === "signed-in";
   const role = signedIn ? state.me.role : null;
@@ -44,7 +54,7 @@ export function useCanStock(): boolean {
     if (!userId) return;
     void (async () => {
       try {
-        const { data, error } = await db().rpc("foundation_caller_can", { permission: "stock" });
+        const { data, error } = await db().rpc("foundation_caller_can", { permission });
         if (live && !error && typeof data === "boolean") setCan(data);
       } catch {
         // Not reached: keep the role's answer; the database still decides on save.
@@ -53,10 +63,9 @@ export function useCanStock(): boolean {
     return () => {
       live = false;
     };
-  }, [userId]);
+  }, [userId, permission]);
   return can ?? (role === "owner" || role === "office");
 }
-
 /**
  * A refused save in the words the person sees: the database's own sentence when it is one of
  * ours, otherwise "We couldn't save the <what>. Try again." with the database's code to copy.
@@ -196,4 +205,31 @@ export async function loadTimeZone(): Promise<string> {
   const row = must(r) as { time_zone: string } | null;
   if (!row) throw new Error("no business");
   return row.time_zone;
+}
+
+// ---------------------------------------------------------------- the to-buy list (slice 5.7)
+
+export const BUY_COLUMNS =
+  "id, work_order_id, job_id, job_number, work_order_number, work_order_title, item_id, part_number, what, qty, unit, vendor_id, vendor_name, needed_by, note, status, requested_by_name, requested_at, ordered_at, received_at, received_location_name";
+
+/** To-buy lines (inventory_buy_v1): one work order's, or every open line of the business. */
+export async function loadBuyLines(by: { workOrderId?: string; open?: boolean }): Promise<BuyLine[]> {
+  let q = db().from("inventory_buy_v1").select(BUY_COLUMNS).order("requested_at").order("id");
+  if (by.workOrderId) q = q.eq("work_order_id", by.workOrderId);
+  if (by.open) q = q.in("status", ["requested", "ordered"]);
+  return ((must(await q) ?? []) as BuyLine[]).map((l) => ({ ...l, qty: Number(l.qty) }));
+}
+
+/** May the signed-in person ask for things on this work order (on it, or 'jobs')? */
+export async function loadCanRequest(workOrderId: string): Promise<boolean> {
+  const r = await db().rpc("inventory_buy_can_request", { work_order_id: workOrderId });
+  return must(r) === true;
+}
+
+export type Vendor = { id: string; name: string; archived: boolean };
+
+/** The business's vendors (customers' customers_vendor_v1), for "Mark ordered". */
+export async function loadVendors(): Promise<Vendor[]> {
+  const r = await db().from("customers_vendor_v1").select("id, name, archived").order("name");
+  return (must(r) ?? []) as Vendor[];
 }

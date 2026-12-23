@@ -465,6 +465,152 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"inventory_buy_lines": {
+                  Row: {
+                    "cancelled_at": string | null,"cancelled_by": string | null,"client_id": string,"description": string | null,"id": string,"item_id": string | null,"needed_by": string | null,"note": string | null,"ordered_at": string | null,"ordered_by": string | null,"qty": number,"receive_move_id": string | null,"received_at": string | null,"received_by": string | null,"received_location_id": string | null,"requested_at": string,"requested_by": string | null,"status": string,"unit": string,"vendor_id": string | null,"work_order_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_id": string,"description"?: string | null,"id"?: string,"item_id"?: string | null,"needed_by"?: string | null,"note"?: string | null,"ordered_at"?: string | null,"ordered_by"?: string | null,"qty": number,"receive_move_id"?: string | null,"received_at"?: string | null,"received_by"?: string | null,"received_location_id"?: string | null,"requested_at"?: string,"requested_by"?: string | null,"status"?: string,"unit"?: string,"vendor_id"?: string | null,"work_order_id": string
+                  }
+                  Update: {
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_id"?: string,"description"?: string | null,"id"?: string,"item_id"?: string | null,"needed_by"?: string | null,"note"?: string | null,"ordered_at"?: string | null,"ordered_by"?: string | null,"qty"?: number,"receive_move_id"?: string | null,"received_at"?: string | null,"received_by"?: string | null,"received_location_id"?: string | null,"requested_at"?: string,"requested_by"?: string | null,"status"?: string,"unit"?: string,"vendor_id"?: string | null,"work_order_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_item_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_job_parts_v1"
+      referencedColumns: ["move_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_move_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_moves"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_location_id_fkey"
+      columns: ["received_location_id"]
+isOneToOne: false
+      referencedRelation: "inventory_locations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inventory_items": {
                   Row: {
                     "archived": boolean,"barcode": string | null,"category": string | null,"client_id": string,"cost_cents": number,"created_at": string,"currency": string,"id": string,"name": string,"part_number": string,"price_cents": number,"reorder_level": number,"unit": string,"updated_at": string
@@ -3092,6 +3238,146 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"inventory_buy_v1": {
+                  Row: {
+                    "cancelled_at": string | null,"cancelled_by": string | null,"description": string | null,"id": string,"item_id": string | null,"job_id": string,"job_number": number,"needed_by": string | null,"note": string | null,"ordered_at": string | null,"ordered_by": string | null,"part_number": string | null,"qty": number,"receive_move_id": string | null,"received_at": string | null,"received_by": string | null,"received_location_id": string | null,"received_location_name": string | null,"requested_at": string,"requested_by": string | null,"requested_by_name": string | null,"status": string,"unit": string,"vendor_id": string | null,"vendor_name": string | null,"what": string | null,"work_order_id": string,"work_order_number": number,"work_order_title": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_item_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_job_parts_v1"
+      referencedColumns: ["move_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_move_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_receive_move_id_fkey"
+      columns: ["receive_move_id"]
+isOneToOne: false
+      referencedRelation: "inventory_moves"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_received_location_id_fkey"
+      columns: ["received_location_id"]
+isOneToOne: false
+      referencedRelation: "inventory_locations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "customers_vendor_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "jobs_work_order_warnings_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "scheduling_work_order_v1"
+      referencedColumns: ["work_order_id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_order_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_buy_lines_work_order_id_fkey"
+      columns: ["work_order_id"]
+isOneToOne: false
+      referencedRelation: "work_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs_job_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inventory_item_v1": {
                   Row: {
                     "allocated": number | null,"archived": boolean,"barcode": string | null,"category": string | null,"cost_cents": number | null,"currency": string,"id": string,"location_id": string | null,"location_name": string | null,"low": boolean | null,"name": string,"on_hand": number | null,"part_number": string,"price_cents": number | null,"reorder_level": number,"unit": string,"warning": string | null
@@ -4521,6 +4807,57 @@ isOneToOne: false
                            },
 "inventory_apply_work_order_checkin":
 { Args: { "checkin_id": string,"lines": Json,"outcome": string,"work_order_id": string }; Returns: undefined
+                           },
+"inventory_buy_can_request":
+{ Args: { "work_order_id": string }; Returns: boolean
+                           },
+"inventory_buy_cancel":
+{ Args: { "line_id": string }; Returns: undefined
+                           },
+"inventory_buy_check_buyer":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"inventory_buy_open_line":
+{ Args: { "line_id": string }; Returns: {
+              "cancelled_at": string | null,
+"cancelled_by": string | null,
+"client_id": string,
+"description": string | null,
+"id": string,
+"item_id": string | null,
+"needed_by": string | null,
+"note": string | null,
+"ordered_at": string | null,
+"ordered_by": string | null,
+"qty": number,
+"receive_move_id": string | null,
+"received_at": string | null,
+"received_by": string | null,
+"received_location_id": string | null,
+"requested_at": string,
+"requested_by": string | null,
+"status": string,
+"unit": string,
+"vendor_id": string | null,
+"work_order_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "inventory_buy_lines"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"inventory_buy_order":
+{ Args: { "line_id": string,"vendor_id": string }; Returns: undefined
+                           },
+"inventory_buy_receive":
+{ Args: { "line_id": string,"location_id": string,"qty": number }; Returns: undefined
+                           },
+"inventory_buy_request":
+{ Args: { "description": string,"item_id": string,"needed_by": string,"note": string,"qty": number,"unit": string,"work_order_id": string }; Returns: string
+                           },
+"inventory_buy_work_order":
+{ Args: { "client_id": string,"work_order_id": string }; Returns: string
                            },
 "inventory_caller_is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean

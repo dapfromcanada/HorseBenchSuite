@@ -1,0 +1,136 @@
+-- The `buy` permission (Phase 5 slice 5.7, approved by Derek 2026-12-23; SPEC "Slice 5.7").
+--
+-- On the fixed list with label "Order and receive parts on the to-buy list": admin always, office
+-- on, tech off. Then both ways: a tech with the switch on can, an office person with it off can't;
+-- the shop defaults work and stay in their shop; only an admin sets it.
+--
+-- Uses the seed: Dana (admin), Priya (office), Marcus and Tom (techs) of Grand River; Olive (admin)
+-- and Otto (tech) of Other Shop. Everything is rolled back.
+
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+create function pg_temp.sign_in(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+
+create function pg_temp.sign_out() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create function pg_temp.p(who text) returns uuid language sql immutable as $$
+  select case who
+    when 'dana'   then 'd1000000-0000-4000-8000-000000000001'
+    when 'priya'  then 'd1000000-0000-4000-8000-000000000002'
+    when 'marcus' then 'd1000000-0000-4000-8000-000000000003'
+    when 'tom'    then 'd1000000-0000-4000-8000-000000000005'
+    when 'olive'  then 'd2000000-0000-4000-8000-000000000001'
+    when 'otto'   then 'd2000000-0000-4000-8000-000000000002'
+  end::uuid
+$$;
+
+create function pg_temp.can(uid uuid) returns boolean language plpgsql as $$
+declare out boolean;
+begin
+  perform pg_temp.sign_in(uid);
+  out := public.foundation_caller_can('buy');
+  perform pg_temp.sign_out();
+  return out;
+end $$;
+
+create function pg_temp.as_who(uid uuid, stmt text) returns void language plpgsql as $$
+begin
+  perform pg_temp.sign_in(uid);
+  execute stmt;
+  perform pg_temp.sign_out();
+end $$;
+
+-- ---------------------------------------------------------------- on the list
+
+select results_eq(
+  $$select code, label, office_default, tech_default from public.foundation_permissions where code = 'buy'$$,
+  $$values ('buy', 'Order and receive parts on the to-buy list', true, false)$$,
+  'buy is on the fixed list: "Order and receive parts on the to-buy list", office on, tech off');
+select results_eq(
+  $$select code from public.foundation_permissions where sort_order between 40 and 50 order by sort_order$$,
+  $$values ('stock'), ('buy'), ('billing')$$,
+  'it sits right after stock');
+select is((select version from public.module_versions where module = 'foundation'), '0.11.1',
+          'module_versions: foundation is 0.11.1 (0.11.1 the buy permission)');
+
+-- ---------------------------------------------------------------- defaults
+
+select ok(pg_temp.can(pg_temp.p('dana')),       'Dana (admin) can order and receive');
+select ok(pg_temp.can(pg_temp.p('priya')),      'Priya (office) can by default');
+select ok(not pg_temp.can(pg_temp.p('tom')),    'Tom (tech) can''t by default');
+select ok(not pg_temp.can(pg_temp.p('marcus')), 'Marcus (tech) can''t by default');
+select ok(pg_temp.can(pg_temp.p('olive')),      'Olive (Other Shop''s admin) can');
+select ok(not pg_temp.can(pg_temp.p('otto')),   'Otto (Other Shop''s tech) can''t');
+
+-- ---------------------------------------------------------------- both ways: a person's switch
+
+create temp table audit_mark as select coalesce(max(id), 0) as id from public.audit_log;
+
+select pg_temp.as_who(pg_temp.p('dana'),
+  format($$select public.foundation_set_person_permission(%L, 'buy', true)$$, pg_temp.p('tom')));
+select ok(pg_temp.can(pg_temp.p('tom')),        'Tom with the buy switch on: can (an admin can turn it on for a tech)');
+select ok(not pg_temp.can(pg_temp.p('marcus')), 'Marcus still can''t (Tom''s switch is his own)');
+
+select pg_temp.as_who(pg_temp.p('dana'),
+  format($$select public.foundation_set_person_permission(%L, 'buy', false)$$, pg_temp.p('priya')));
+select ok(not pg_temp.can(pg_temp.p('priya')),  'Priya with the buy switch off: can''t');
+
+select pg_temp.as_who(pg_temp.p('dana'),
+  format($$select public.foundation_set_person_permission(%L, 'buy', null)$$, pg_temp.p('priya')));
+select ok(pg_temp.can(pg_temp.p('priya')),      'Priya back to the default: can');
+
+select is((select count(*) from public.audit_log a
+           where a.id > (select id from audit_mark)
+             and a.table_name = 'person_permissions'
+             and a.actor_user_id = pg_temp.p('dana')
+             and a.client_id = 'd1000000-0000-4000-8000-000000000000'), 3::bigint,
+          'each change (2 switches, 1 removal) left an audit row, by Dana');
+
+-- ---------------------------------------------------------------- both ways: the shop defaults
+
+select pg_temp.as_who(pg_temp.p('dana'), $$select public.foundation_set_role_permission('tech', 'buy', true)$$);
+select ok(pg_temp.can(pg_temp.p('marcus')),     'techs'' shop default on: Marcus can');
+select ok(not pg_temp.can(pg_temp.p('otto')),   'Otto (Other Shop) still can''t: one shop''s default stays there');
+
+select pg_temp.as_who(pg_temp.p('dana'), $$select public.foundation_set_role_permission('office', 'buy', false)$$);
+select ok(not pg_temp.can(pg_temp.p('priya')),  'office shop default off: Priya can''t');
+select ok(pg_temp.can(pg_temp.p('dana')),       'an admin always can');
+
+-- ---------------------------------------------------------------- only an admin sets it
+
+select pg_temp.sign_in(pg_temp.p('priya'));
+select throws_ok(format($$select public.foundation_set_person_permission(%L, 'buy', true)$$, pg_temp.p('marcus')),
+                 '42501', 'Only an admin can change this.', 'Priya (office) can''t give buy to someone');
+select throws_ok($$select public.foundation_set_role_permission('tech', 'buy', true)$$,
+                 '42501', 'Only an admin can change this.', 'Priya can''t change the shop default');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in(pg_temp.p('olive'));
+select throws_ok(format($$select public.foundation_set_person_permission(%L, 'buy', true)$$, pg_temp.p('marcus')),
+                 '42501', null, 'Olive (Other Shop''s admin) can''t switch it for Grand River''s Marcus');
+select pg_temp.sign_out();
+
+-- ---------------------------------------------------------------- the lists show it
+
+select pg_temp.sign_in(pg_temp.p('dana'));
+select results_eq(
+  format($$select permission, label from public.foundation_person_permissions(%L) where permission in ('stock', 'buy', 'billing')$$,
+         pg_temp.p('tom')),
+  $$values ('stock', 'Receive stock, count stock, put parts on any job'),
+           ('buy', 'Order and receive parts on the to-buy list'),
+           ('billing', 'Invoices and payments: make, approve, void, record paid')$$,
+  'a person''s list carries buy, between stock and billing');
+select pg_temp.sign_out();
+
+select * from finish();
+rollback;
