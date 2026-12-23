@@ -13,8 +13,11 @@ What it checks:
   can follow it, set a password, sign in, and becomes `active`.
 - Refused: nobody signed in, the public key alone, office, tech, a disabled admin, an admin of
   a suspended business; a bad email, an empty name, an unknown role, an email already used.
-- The plan's people limit (slice 5.1): one under the limit is allowed; at the limit 409 "limit",
-  nothing made and no email sent.
+- The plan's people limit (slice 5.10): one under the limit is allowed; past the limit it's saved,
+  an overage row records it (by the admin) and the answer carries the "over_plan" sentence.
+- Cancel invite (slice 5.10): an admin cancels an invited person who never signed in: nothing is
+  left and the email can be invited again. Refused for office, tech, another business, an active
+  person, a person who has signed in, and a person with data.
 - Send invite again (slice 5.1): a second invite email; a set-password email once the first link
   was followed; refused for office, tech, another business, an active or turned-off person.
 - A forced failure at each step leaves nothing behind: no Auth user, no `users` row, no
@@ -529,8 +532,9 @@ class InviteChecks:
     # ---------------------------------------------------------------- the plan's people limit
 
     def test_invite_limit(self) -> None:
-        """SPEC "Invite limit": one under the limit is allowed; at the limit it's refused. Grand
-        River goes on a test-only plan with room for exactly one more (local only; put back)."""
+        """SPEC "Invite limit": one under the limit is allowed; past the limit it's saved, recorded
+        and the answer says so. Grand River goes on a test-only plan with room for exactly one more
+        (local only; put back)."""
         seats = int(local_sql(f"select count(*) from public.users where client_id = "
                               f"{sql_text(GRAND_RIVER)} and status in ('active', 'invited')")[0][0])
         plan = f"zz_test_limit_{secrets.token_hex(3)}"
@@ -542,14 +546,19 @@ class InviteChecks:
             code, body = self.as_admin(under, role="tech")
             self.assertEqual(code, 200, f"one under the limit must be allowed: {body}")
             self.assertEqual(self.left_behind(under)["users"], [[GRAND_RIVER, "invited", "tech"]])
+            self.assertNotIn("over_plan", body, "within the plan the answer has no over_plan")
 
-            at = new_email("limit-no")
+            at = new_email("limit-over")
             code, body = self.as_admin(at, role="tech")
-            self.assertEqual((code, body.get("step"), body.get("error")),
-                             (409, "limit", f"Your plan allows {seats + 1} people. Contact us to add more."))
-            self.assert_nothing_left(at)
-            time.sleep(2)
-            self.assertEqual(self.mail_count(at), 0, "no email goes out past the limit")
+            self.assertEqual((code, body.get("over_plan")),
+                             (200, f"You now have {seats + 2} people; your plan covers {seats + 1}. "
+                                   f"We'll contact you about your plan."))
+            self.assertEqual(self.left_behind(at)["users"], [[GRAND_RIVER, "invited", "tech"]])
+            rows = local_sql(f"select people_count, plan_max_people, by_user_id from public.foundation_plan_overages "
+                             f"where person_id = {sql_text(body['user_id'])}")
+            self.assertEqual(rows, [[str(seats + 2), str(seats + 1), self.ids[ADMIN]]],
+                             "one overage row, by the admin")
+            self.assertTrue(self.mail_links(at), "the invite email goes out past the limit too")
         finally:
             local_sql(f"update public.clients set plan_code = 'team_10' where id = {sql_text(GRAND_RIVER)};"
                       f"delete from public.plans where code = {sql_text(plan)};")
@@ -638,6 +647,71 @@ class InviteChecks:
         time.sleep(2)
         self.assertEqual(self.mail_count(email), mails, "a refused resend sent an email")
 
+    # ---------------------------------------------------------------- Cancel invite (slice 5.10)
+
+    def test_cancel_invite(self) -> None:
+        email = new_email("cancel")
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+        user_id = body["user_id"]
+        ask = {"cancel": True, "user_id": user_id}
+        for who in (OFFICE, TECH):
+            with self.subTest(who=who):
+                code, body = self.invite(ask, self.token(who))
+                self.assertEqual((code, body.get("error")), (403, ADMIN_ONLY))
+        code, body = self.invite(ask, self.token(OTHER_ADMIN))
+        self.assertEqual((code, body.get("step"), body.get("error")),
+                         (404, "cancel", "That person isn't in this business."), "another business's admin")
+        code, body = self.invite({"cancel": True, "user_id": "not-an-id"}, self.token(ADMIN))
+        self.assertEqual((code, body.get("error")), (400, "Choose the person whose invite to cancel."))
+        code, body = self.invite({"cancel": True, "user_id": self.ids[TECH]}, self.token(ADMIN))
+        self.assertEqual((code, body.get("error")),
+                         (409, "Only a person who is still invited can have the invite cancelled."), "an active person")
+        code, body = self.invite({"cancel": True, "user_id": "d2000000-0000-4000-8000-000000000002"},
+                                 self.token(ADMIN))
+        self.assertEqual((code, body.get("error")), (404, "That person isn't in this business."),
+                         "another business's person")
+        self.assertEqual(self.left_behind(email)["users"], [[GRAND_RIVER, "invited", "tech"]],
+                         "refused cancels changed nothing")
+
+        code, body = self.invite(ask, self.token(ADMIN))
+        self.assertEqual((code, body.get("ok"), body.get("cancelled"), body.get("user_id")),
+                         (200, True, True, user_id), body)
+        self.assert_nothing_left(email)
+
+        # The email is free again: the admin can invite it (the right email, in real life).
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+
+    def test_cancel_invite_refused_after_sign_in(self) -> None:
+        email = new_email("cancel-seen")
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+        links = self.mail_links(email)
+        self.assertTrue(links)
+        status, _ = self.follow(links[0])  # following the link signs them in
+        self.assertIn(status, (302, 303))
+        code, body = self.invite({"cancel": True, "user_id": body["user_id"]}, self.token(ADMIN))
+        self.assertEqual((code, body.get("step"), body.get("error")),
+                         (409, "cancel", "New Person has signed in. To change the email, contact us."))
+        self.assertEqual(self.left_behind(email)["users"], [[GRAND_RIVER, "invited", "tech"]])
+
+    def test_cancel_invite_refused_with_data(self) -> None:
+        email = new_email("cancel-data")
+        code, body = self.as_admin(email, role="tech")
+        self.assertEqual(code, 200, body)
+        user_id = body["user_id"]
+        local_sql(f"insert into public.person_menu (client_id, user_id, module_code, shown) "
+                  f"values ({sql_text(GRAND_RIVER)}, {sql_text(user_id)}, 'inventory', false)")
+        try:
+            code, body = self.invite({"cancel": True, "user_id": user_id}, self.token(ADMIN))
+            self.assertEqual((code, body.get("error")),
+                             (409, "New Person already has work or records here, so the invite can't be "
+                                   "cancelled. Turn them off instead."))
+            self.assertEqual(self.left_behind(email)["users"], [[GRAND_RIVER, "invited", "tech"]])
+        finally:
+            local_sql(f"delete from public.person_menu where user_id = {sql_text(user_id)}")
+
     def test_forced_failure_at_auth_invite_leaves_nothing(self) -> None:
         self.forced("auth_invite")
 
@@ -649,7 +723,9 @@ def remove_person(api: str, service: str, email: str) -> None:
     """Test clean-up: take away whatever a test invite made (local only)."""
     call("POST", f"{api}/rest/v1/rpc/backoffice_directory_write", service,
          {"action": "remove_login", "args": {"email": email}})
-    local_sql(f"delete from public.users where lower(email) = {sql_text(email)}")
+    local_sql(f"delete from public.foundation_plan_overages where person_id in "
+              f"(select id from public.users where lower(email) = {sql_text(email)});"
+              f"delete from public.users where lower(email) = {sql_text(email)}")
     for user in list_auth_users(api, service):
         if (user.get("email") or "").lower() == email:
             call("DELETE", f"{api}/auth/v1/admin/users/{user['id']}", service)

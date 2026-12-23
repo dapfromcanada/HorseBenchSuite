@@ -64,9 +64,9 @@ select results_eq(
   $$select code from public.foundation_permissions where sort_order between 50 and 60 order by sort_order$$,
   $$values ('billing'), ('quotes'), ('approve_quotes'), ('certifications')$$,
   'they sit right after billing');
-select is((select count(*) from public.foundation_permissions), 13::bigint, 'the list now holds 13');
-select is((select version from public.module_versions where module = 'foundation'), '0.11.0',
-          'module_versions: foundation is 0.11.0 (0.11.0 the quotes permissions)');
+select is((select count(*) from public.foundation_permissions), 14::bigint, 'the list holds 14 since slice 5.7');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
+          'module_versions: foundation is 0.14.0 (0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
 
 -- ---------------------------------------------------------------- defaults
 

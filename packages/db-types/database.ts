@@ -51,6 +51,12 @@ isOneToOne: false
       foreignKeyName: "agent_log_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -155,6 +161,12 @@ isOneToOne: false
       foreignKeyName: "ai_suggestions_decided_by_fkey"
       columns: ["decided_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -175,6 +187,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "ai_suggestions_user_id_fkey"
       columns: ["user_id"]
@@ -225,6 +243,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "assignments_user_id_fkey"
       columns: ["user_id"]
@@ -465,6 +489,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"foundation_plan_overages": {
+                  Row: {
+                    "at": string,"by_user_id": string | null,"client_id": string,"emailed_at": string | null,"id": string,"people_count": number,"person_id": string | null,"plan_max_people": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"by_user_id"?: string | null,"client_id": string,"emailed_at"?: string | null,"id"?: string,"people_count": number,"person_id"?: string | null,"plan_max_people": number
+                  }
+                  Update: {
+                    "at"?: string,"by_user_id"?: string | null,"client_id"?: string,"emailed_at"?: string | null,"id"?: string,"people_count"?: number,"person_id"?: string | null,"plan_max_people"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "foundation_plan_overages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "foundation_plan_overages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inventory_items": {
                   Row: {
                     "archived": boolean,"barcode": string | null,"category": string | null,"client_id": string,"cost_cents": number,"created_at": string,"currency": string,"id": string,"name": string,"part_number": string,"price_cents": number,"reorder_level": number,"unit": string,"updated_at": string
@@ -530,6 +580,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "inventory_moves_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "inventory_moves_by_user_id_fkey"
       columns: ["by_user_id"]
 isOneToOne: false
@@ -699,6 +755,12 @@ isOneToOne: false
       foreignKeyName: "job_checkins_reviewed_by_fkey"
       columns: ["reviewed_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_checkins_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -749,6 +811,12 @@ isOneToOne: false
       foreignKeyName: "job_checkouts_recalled_by_fkey"
       columns: ["recalled_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_checkouts_recalled_by_fkey"
+      columns: ["recalled_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -757,6 +825,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "job_checkouts_user_id_fkey"
       columns: ["user_id"]
@@ -837,6 +911,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_notes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "job_notes_user_id_fkey"
       columns: ["user_id"]
@@ -961,6 +1041,12 @@ isOneToOne: false
       foreignKeyName: "job_permits_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_permits_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1029,6 +1115,12 @@ isOneToOne: false
       foreignKeyName: "job_photos_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_photos_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1073,6 +1165,12 @@ isOneToOne: false
       foreignKeyName: "job_time_entries_entered_by_fkey"
       columns: ["entered_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_time_entries_entered_by_fkey"
+      columns: ["entered_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1093,6 +1191,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_time_entries_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "job_time_entries_user_id_fkey"
       columns: ["user_id"]
@@ -1235,6 +1339,12 @@ isOneToOne: false
       foreignKeyName: "jobs_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "jobs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1255,6 +1365,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "customers_customer_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "jobs_done_by_fkey"
       columns: ["done_by"]
@@ -1375,6 +1491,12 @@ isOneToOne: true
       foreignKeyName: "money_change_orders_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_change_orders_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1399,6 +1521,12 @@ isOneToOne: false
       foreignKeyName: "money_change_orders_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_change_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1419,6 +1547,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_change_orders_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "money_change_orders_recorded_by_fkey"
       columns: ["recorded_by"]
@@ -1511,6 +1645,12 @@ isOneToOne: false
       foreignKeyName: "money_invoices_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1531,6 +1671,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_invoices_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "money_invoices_created_by_fkey"
       columns: ["created_by"]
@@ -1571,6 +1717,12 @@ isOneToOne: false
       foreignKeyName: "money_invoices_voided_by_fkey"
       columns: ["voided_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_invoices_voided_by_fkey"
+      columns: ["voided_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1605,6 +1757,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_outside_billing_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "money_outside_billing_updated_by_fkey"
       columns: ["updated_by"]
@@ -1671,6 +1829,12 @@ isOneToOne: false
       foreignKeyName: "money_outside_costs_updated_by_fkey"
       columns: ["updated_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_outside_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -1718,6 +1882,12 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
+      foreignKeyName: "money_payments_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "money_payments_by_user_id_fkey"
       columns: ["by_user_id"]
 isOneToOne: false
@@ -1911,6 +2081,12 @@ isOneToOne: false
       foreignKeyName: "money_quote_documents_uploaded_by_fkey"
       columns: ["uploaded_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_quote_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2011,6 +2187,12 @@ isOneToOne: false
       foreignKeyName: "money_quotes_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2049,6 +2231,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "money_quotes"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "money_quotes_created_by_fkey"
       columns: ["created_by"]
@@ -2109,6 +2297,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_type_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "money_quotes_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "money_quotes_recorded_by_fkey"
       columns: ["recorded_by"]
@@ -2227,6 +2421,12 @@ isOneToOne: false
       foreignKeyName: "person_certifications_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2271,6 +2471,12 @@ isOneToOne: false
       foreignKeyName: "person_menu_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "person_menu_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2305,6 +2511,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_permissions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "person_permissions_user_id_fkey"
       columns: ["user_id"]
@@ -2533,6 +2745,12 @@ isOneToOne: false
       foreignKeyName: "work_order_documents_uploaded_by_fkey"
       columns: ["uploaded_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "work_order_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2591,6 +2809,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "work_order_people_user_id_fkey"
       columns: ["user_id"]
@@ -2657,6 +2881,12 @@ isOneToOne: false
       foreignKeyName: "work_order_vendor_costs_updated_by_fkey"
       columns: ["updated_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "work_order_vendor_costs_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2715,6 +2945,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_waits_for_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "work_order_waits_for_created_by_fkey"
       columns: ["created_by"]
@@ -2805,6 +3041,12 @@ isOneToOne: false
       foreignKeyName: "work_orders_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "work_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2852,6 +3094,12 @@ isOneToOne: false
       foreignKeyName: "agent_log_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "agent_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2884,6 +3132,12 @@ isOneToOne: false
       foreignKeyName: "ai_suggestions_decided_by_fkey"
       columns: ["decided_by"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "ai_suggestions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -2904,6 +3158,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_suggestions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "ai_suggestions_user_id_fkey"
       columns: ["user_id"]
@@ -3060,6 +3320,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"foundation_person_name_v1": {
+                  Row: {
+                    "full_name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "full_name"?: string | null,"user_id"?: string | null
+                         }
+                        Update: {
+                           "full_name"?: string | null,"user_id"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
                 },"foundation_user_v1": {
                   Row: {
                     "client_id": string,"email": string,"full_name": string,"id": string,"role": string,"status": string
@@ -3184,6 +3458,12 @@ isOneToOne: false
       foreignKeyName: "inventory_moves_by_user_id_fkey"
       columns: ["by_user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "inventory_moves_by_user_id_fkey"
+      columns: ["by_user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3266,6 +3546,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "job_checkouts_user_id_fkey"
       columns: ["user_id"]
@@ -3450,6 +3736,12 @@ isOneToOne: false
       foreignKeyName: "job_checkouts_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3537,6 +3829,12 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "money_invoices_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "money_invoices_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
@@ -3629,6 +3927,12 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "money_quotes_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "money_quotes_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
@@ -3776,6 +4080,12 @@ isOneToOne: false
       foreignKeyName: "person_certifications_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "person_certifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3804,6 +4114,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "jobs_job_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "assignments_user_id_fkey"
       columns: ["user_id"]
@@ -3876,6 +4192,12 @@ isOneToOne: true
       foreignKeyName: "assignments_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "assignments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3884,6 +4206,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["checked_out_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "job_checkouts_user_id_fkey"
       columns: ["checked_out_by"]
@@ -3944,6 +4272,12 @@ isOneToOne: false
       foreignKeyName: "work_order_people_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "foundation_user_v1"
       referencedColumns: ["id"]
     },{
@@ -3985,6 +4319,12 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "job_checkouts_user_id_fkey"
+      columns: ["checked_out_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "job_checkouts_user_id_fkey"
       columns: ["checked_out_by"]
 isOneToOne: false
@@ -4032,6 +4372,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "customers_site_v1"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_order_people_user_id_fkey"
+      columns: ["supervisor_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "work_order_people_user_id_fkey"
       columns: ["supervisor_id"]
@@ -4351,6 +4697,8 @@ isOneToOne: false
                            },
 "foundation_add_invited_user_within_plan":
 { Args: { "auth_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
+                           } |
+{ Args: { "auth_id": string,"by_user_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
                            },
 "foundation_auth_facts":
 { Args: { "auth_id": string }; Returns: {
@@ -4371,6 +4719,9 @@ isOneToOne: false
                            },
 "foundation_caller_is_person":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"foundation_cancel_invite_refusal":
+{ Args: { "client_id": string,"user_id": string }; Returns: string
                            },
 "foundation_check_new_person":
 { Args: { "auth_id": string,"email": string }; Returns: undefined
@@ -4450,6 +4801,9 @@ isOneToOne: false
               "allowed": boolean,"changeable": boolean,"choice": boolean,"label": string,"permission": string,"reason": string,"role_default": boolean
             }[]
                            },
+"foundation_plan_over_sentence":
+{ Args: { "client_id"?: string }; Returns: string
+                           },
 "foundation_plan_refusal":
 { Args: { "client_id": string }; Returns: string
                            },
@@ -4461,11 +4815,17 @@ isOneToOne: false
               "code": string,"name": string
             }[]
                            },
+"foundation_record_plan_overage":
+{ Args: { "by_user_id": string,"client_id": string,"person_id": string }; Returns: boolean
+                           },
 "foundation_register_module":
 { Args: { "code": string,"core": boolean,"name": string,"requires": (string)[] }; Returns: undefined
                            },
 "foundation_register_setup_step":
 { Args: { "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string }; Returns: undefined
+                           },
+"foundation_request_is_app":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "foundation_reset_person_menu":
 { Args: { "user_id": string }; Returns: undefined
@@ -4509,6 +4869,9 @@ isOneToOne: false
                            },
 "foundation_undo_invited_user":
 { Args: { "auth_id": string }; Returns: undefined
+                           },
+"foundation_undo_plan_overage":
+{ Args: { "person_id": string }; Returns: undefined
                            },
 "inventory_allocate":
 { Args: { "item_id": string,"job_id": string,"location_id": string,"qty": number }; Returns: string
