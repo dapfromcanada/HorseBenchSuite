@@ -1,6 +1,6 @@
 # MODULE: scheduling
 
-**Version:** 0.8.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.8.1 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
@@ -8,7 +8,8 @@ schedule change. Slice 5.1: the 'schedule' permission decides who changes the sc
 crews per work order, and certifications warn, never block. Slice 5.3: out on a tablet and recall,
 per work order. Slice 5.4: nobody on outside or client work; they show on the schedule with the
 vendor or "Client", and jobs' planning warnings. Slice 5.9: the overlap warning (one person, two
-work orders, the same day, times that overlap; warns, never blocks) ·
+work orders, the same day, times that overlap; warns, never blocks), and names on the schedule for
+everyone (`foundation_person_name_v1`) ·
 **Last verified against code:** scheduling/slice-5-9, 2026-12-23 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
@@ -38,7 +39,8 @@ certification the work order needs, valid on that day.
 | `jobs_checkout_v1` (`job_id`, `user_id`, `person_name`) | jobs | is the job out, and on whose tablet: `scheduling_assignment_v2`'s three new columns and the "Recall it first" sentence. A SQL view reads it, so jobs' Phase 2 migration must run first |
 | `jobs_mark_recalled(job_id, reason)` | jobs | called by `scheduling_recall` (reason already trimmed) |
 | `jobs` table (row lock only, inside scheduling's own security definer functions) | jobs | lock the job so two saves queue; status read for done/cancelled |
-| `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
+| `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); the Person filter's active people; the active-member check |
+| `foundation_person_name_v1` | foundation | names in `scheduling_assignment_v1`/`v2` and `scheduling_work_order_people_v1` (so `supervisor_name`, `crew_names`): own shop, the name only; a tech sees everyone's (slice 5.9, 0.8.1) |
 | `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
 | `customers_vendor_v1` | customers | slice 5.4: the vendor's name (`scheduling_work_order_v1.vendor_name`), in place of a crew on outside work |
@@ -181,8 +183,7 @@ migration's).
   start and expected times overlap (back-to-back isn't; no time on either, nothing to compare; done
   or cancelled don't count); `scheduling_work_order_v1.overlap_warnings`, and `planning_warnings`
   leaves out jobs' coming 'overlap' kind; the Schedule list and the Schedule form (work order 1,
-  after a save) show it with the other warnings. Names on the schedule wait for foundation's
-  `foundation_person_name_v1`. Tests `overlap.sql`, `overlap.test.ts`; seven version lines to 0.8.0.
+  after a save) show it with the other warnings. Tests `overlap.sql`, `overlap.test.ts`; seven version lines to 0.8.0.
   The Schedule loads only the week on show (all 342 seeded work orders took 4-5 s, mostly jobs'
   `jobs_work_order_warnings_v1` read per row, and failed the screenshots); "Week from" loads again
   quietly; the Person filter lists every active person (`foundation_user_v1`). The overlap read starts
@@ -190,3 +191,8 @@ migration's).
   Priya under 1 s) and four tech-path tests in `overlap.sql`. Loads that overlap (a week picked
   while the first load runs) show only the newest answer (`newestOnly` in `rules.ts`, used by
   `useLoad`); test `newest_load.test.ts`.
+- 2026-12-23: slice 5.9, 0.8.1: names on the schedule. `scheduling_assignment_v1`, `v2` and
+  `scheduling_work_order_people_v1` (so `supervisor_name` and `crew_names`) take names from foundation's
+  `foundation_person_name_v1` (be0cd60, merged in) in place of `foundation_user_v1`, which shows a tech
+  only themselves: a tech saw no name on 275 of the seed's rows and now sees every name, the name only.
+  Same columns. Test `person_names.sql` (14); eight version lines to 0.8.1.
