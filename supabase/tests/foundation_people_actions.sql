@@ -3,11 +3,12 @@
 --
 -- 1. The plan's people limit. A seat is a person who is active or invited; a disabled person
 --    holds none. foundation_add_invited_user_within_plan (our side, called by invite-user)
---    refuses at the limit; foundation_plan_refusal says why (or null when there's room).
+--    saves past the limit and records it (slice 5.10); foundation_plan_refusal still says when
+--    the shop is at its limit (or null when there's room).
 -- 2. foundation_set_person_role(user_id, role): admin only, own business, audited.
 -- 3. foundation_set_person_status(user_id, 'active' | 'disabled'): the same. Turning back on a
---    person who never chose a password puts them back to 'invited'; it takes a seat, so it
---    obeys the limit too.
+--    person who never chose a password puts them back to 'invited'; it takes a seat, so past
+--    the limit it is saved and recorded too (slice 5.10).
 -- 4. foundation_person_in_business(client_id, user_id): our side's lookup for "Send invite again".
 --
 -- Uses the seed: Dana (admin), Priya (office), Marcus and Tom (techs) of Grand River (8 people,
@@ -49,6 +50,7 @@ create function pg_temp.p(who text) returns uuid language sql immutable as $$
     when 'new1'   then '73000000-0000-4000-8000-000000000001'
     when 'new2'   then '73000000-0000-4000-8000-000000000002'
     when 'new3'   then '73000000-0000-4000-8000-000000000003'
+    when 'over1'  then '73000000-0000-4000-8000-000000000004'
   end::uuid
 $$;
 
@@ -65,6 +67,7 @@ update auth.users set encrypted_password = '' where id = pg_temp.p('tom');
 select pg_temp.make_auth_user(pg_temp.p('new1'), 'new1@people-actions.test');
 select pg_temp.make_auth_user(pg_temp.p('new2'), 'new2@people-actions.test');
 select pg_temp.make_auth_user(pg_temp.p('new3'), 'new3@people-actions.test');
+select pg_temp.make_auth_user(pg_temp.p('over1'), 'over1@people-actions.test');
 
 -- Our side's invite, through the limit.
 create function pg_temp.invite(who text) returns void language plpgsql as $$
@@ -101,14 +104,18 @@ select is(public.foundation_plan_refusal(pg_temp.p('gr')),
           'at the limit (9 of 9): foundation_plan_refusal says why');
 
 select pg_temp.sign_in_as('service_role');
-select throws_ok(
-  $$select public.foundation_add_invited_user_within_plan(pg_temp.p('gr'), pg_temp.p('new2'),
-      'new2@people-actions.test', 'New new2', 'tech')$$,
-  '23514', 'Your plan allows 9 people. Contact us to add more.',
-  'at the limit: the invite is refused');
+select lives_ok(
+  $$select public.foundation_add_invited_user_within_plan(pg_temp.p('gr'), pg_temp.p('over1'),
+      'over1@people-actions.test', 'New over1', 'tech')$$,
+  'past the limit (10 of 9): the invite is saved');
 select pg_temp.sign_out();
-select is((select count(*) from public.users where id = pg_temp.p('new2')), 0::bigint,
-          'the refused invite added nobody');
+select is((select status from public.users where id = pg_temp.p('over1')), 'invited',
+          'the person past the limit is added, invited');
+select is((select count(*) from public.foundation_plan_overages where person_id = pg_temp.p('over1')), 1::bigint,
+          'one overage row is written');
+-- Slice 5.10: take over1 out again, so the rest of this file runs as before.
+delete from public.foundation_plan_overages where person_id = pg_temp.p('over1');
+delete from public.users where id = pg_temp.p('over1');
 
 -- A disabled person holds no seat.
 update public.users set status = 'disabled' where id = pg_temp.p('tom');
@@ -309,20 +316,19 @@ select throws_ok($$select public.foundation_set_person_status(pg_temp.p('olive')
                  '23514', 'This business needs at least one admin.', 'the only admin can''t turn themself off');
 select pg_temp.sign_out();
 
--- Turning back on takes a seat: the limit applies. Fill Grand River's plan of 10 (Tom off).
+-- Turning back on takes a seat: past the limit it's saved and recorded. Fill Grand River's plan of 10 (Tom off).
 select lives_ok($$select pg_temp.invite('new3')$$, 'a 10th person is invited');
 select is((select count(*) from public.users where client_id = pg_temp.p('gr')
            and status in ('active', 'invited')), 10::bigint, 'Grand River: 10 people of 10, Tom off');
 select pg_temp.sign_in(pg_temp.p('dana'));
-select throws_ok($$select public.foundation_set_person_status(pg_temp.p('tom'), 'active')$$,
-                 '23514', 'Your plan allows 10 people. Contact us to add more.',
-                 'at the limit, turning someone back on is refused');
+select is(public.foundation_set_person_status(pg_temp.p('tom'), 'active'), 'invited',
+          'at the limit, turning someone back on is saved (no password yet: invited)');
 select pg_temp.sign_out();
-select is((select status from public.users where id = pg_temp.p('tom')), 'disabled', 'Tom stays off');
+select is((select status from public.users where id = pg_temp.p('tom')), 'invited', 'Tom is back: 11 people on a plan of 10');
 select pg_temp.sign_in(pg_temp.p('dana'));
 select is(public.foundation_set_person_status(pg_temp.p('new2'), 'disabled'), 'disabled', 'Dana turns off new2: a seat frees');
 select is(public.foundation_set_person_status(pg_temp.p('tom'), 'active'), 'invited',
-          'now Tom can come back (no password yet: invited)');
+          'Tom is already back on: no change (invited)');
 select pg_temp.sign_out();
 
 -- ================================================================ grants

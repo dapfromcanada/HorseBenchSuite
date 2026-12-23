@@ -137,7 +137,7 @@ class PrepareAndEnv(unittest.TestCase):
         self.assertEqual(slots.find_main(ROOT), slots.MAIN)  # same rule for this checkout
 
     def test_bad_slot_refused(self):
-        self.assertEqual(2, slots.main(["slots.py", "env", "4"]))
+        self.assertEqual(2, slots.main(["slots.py", "env", "5"]))
         self.assertEqual(2, slots.main(["slots.py", "env", "0"]))
         self.assertEqual(2, slots.main(["slots.py", "prepare", "1"]))
 
