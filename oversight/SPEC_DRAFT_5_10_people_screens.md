@@ -1,6 +1,6 @@
 # Slice 5.10 spec draft: over the plan's limit, Cancel invite, and the turn-off warning
 
-**Draft for Derek. Nothing here is built.** Written by the overseer on 2026-12-23 from Derek's
+**Approved by Derek 2026-12-23 ("Approve all three"), with the suggested small points.** Written by the overseer on 2026-12-23 from Derek's
 answers 3, 5 and 2 and their follow-up (`oversight/PHASE5_PROPOSAL_NINE_ANSWERS_2026-12-22.md`,
 parts C, F and G; `docs/DECISIONS.md` 2026-12-21 and 2026-12-22):
 - inviting past the plan's limit: **let it through and tell us**, by **email each time**;

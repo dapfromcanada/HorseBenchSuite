@@ -402,3 +402,8 @@ The full spec is `oversight/SPEC_DRAFT_5_6_billing.md`, approved by Derek on 202
 The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
 ("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
 - jobs places inventory's To buy tab on the Work order page (and on the Job page with work orders off), and adds the `to_buy` warning kind to `jobs_work_order_warnings_v1` and the tablet packet, read from `inventory_buy_v1`. Warns, never blocks. Patch version bump.
+
+## Slice 5.9: techs see names, overlap warning (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- jobs shows names from `foundation_person_name_v1` where it showed "Someone else", and passes scheduling's `overlap` warning kind through `jobs_work_order_warnings_v1` and the packet.

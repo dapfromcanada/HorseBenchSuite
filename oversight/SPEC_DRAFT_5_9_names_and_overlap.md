@@ -1,6 +1,6 @@
 # Slice 5.9 spec draft: techs see names, and the overlapping-times warning
 
-**Draft for Derek. Nothing here is built.** Written by the overseer on 2026-12-23 from Derek's
+**Approved by Derek 2026-12-23 ("Approve all three"), with the suggested small points.** Written by the overseer on 2026-12-23 from Derek's
 answers 9 and 6 (`oversight/PHASE5_PROPOSAL_NINE_ANSWERS_2026-12-22.md`, parts B and E):
 - a tech sees other people's names on jobs, **names only**;
 - one person on two work orders the same day: **warn only when the times overlap**.

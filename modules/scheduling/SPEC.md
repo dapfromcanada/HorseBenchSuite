@@ -222,3 +222,8 @@ The full spec is `oversight/SPEC_DRAFT_5_4_planning.md`, approved by Derek on 20
 The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
 ("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
 - scheduling checks that its warning marks show the new `to_buy` kind from `jobs_work_order_warnings_v1`, and changes only if they don't.
+
+## Slice 5.9: overlap warning, names (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- scheduling adds the `overlap` warning (same person, same day, start and expected time on both, times overlap; back-to-back is not; done or cancelled don't count; warns, never blocks) and shows names on the schedule.

@@ -194,3 +194,8 @@ The full spec is `oversight/SPEC_DRAFT_5_3_field_work.md`, approved by Derek on 
 The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
 ("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
 - inventory owns `inventory_buy_lines` and `inventory_buy_v1`, the request, order, receive (all-or-nothing receive and hold for the work order; fewer than ordered leaves the rest as its own ordered line) and cancel functions, and every rule in the spec's Rules table with pgTAP tests; the To buy tab piece for jobs to place and the Inventory → To buy page; everything hides with the inventory add-on off.
+
+## Slice 5.8: parts past the shelf, and Move stock (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_8_shelf_and_move_stock.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- a short shelf no longer refuses allocate or online use: saved, below zero, flagged "Count this part" until a count at that location; Move stock (`stock`, one part, two different locations, all-or-nothing pair of rows with one `transfer_id`, kinds `move_out`/`move_in`), also saved and flagged when short. Returning or using more than is held stays refused.

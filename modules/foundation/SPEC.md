@@ -635,3 +635,13 @@ The full spec is `oversight/SPEC_DRAFT_5_5_quotes.md`, approved by Derek on 2026
 The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026-12-23
 ("Approve 5.7"), with the suggested small points. It is part of this SPEC. This module's parts:
 - foundation adds the permission `buy` ("Order and receive parts on the to-buy list") to the fixed list: admin always, office on, tech off. Patch version bump.
+
+## Slice 5.9: techs see names (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- foundation offers `foundation_person_name_v1` (user_id, full_name, own shop only), in the isolation test and the every-view check; `own_only.sql` stays as it is.
+
+## Slice 5.10: over the limit, Cancel invite (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_10_people_screens.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- invite and Turn back on past the plan's limit are saved and write a `foundation_plan_overages` row (our side only); Cancel invite for an admin while the person is invited and never signed in; invite-user changes to match.

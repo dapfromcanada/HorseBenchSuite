@@ -166,3 +166,8 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. People bui
 | Person page actions | people | Change role, Turn off, Turn back on, Send invite again. Admin only. Turning off someone with scheduled work is allowed; that work shows as a problem (today's behaviour) |
 
 People's own switch-over: recording other people's certifications asks `foundation_caller_can('certifications')`. The read rule on person records (own or office) stays on the office check. Tests: each screen in light and dark on desktop, tablet and phone; Invite one under and at the plan limit; the Permissions tab read-only for office and tech; `certifications` both ways (a tech with it on is allowed, an office person with it off is refused), with the no-self-certify rule unchanged.
+
+## Slice 5.10: People screens (Derek approved 2026-12-23)
+
+The full spec is `oversight/SPEC_DRAFT_5_10_people_screens.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
+- people shows the over-the-limit sentence, the Cancel invite button and confirm box, and the turn-off box's open work order sentence (from scheduling's view).

@@ -1,6 +1,6 @@
 # Slice 5.8 spec draft: parts past the shelf, and Move stock
 
-**Draft for Derek. Nothing here is built.** Written by the overseer on 2026-12-23 from Derek's
+**Approved by Derek 2026-12-23 ("Approve all three"), with the suggested small points.** Written by the overseer on 2026-12-23 from Derek's
 answers 7 and 8 and their follow-ups (`oversight/PHASE5_PROPOSAL_NINE_ANSWERS_2026-12-22.md`,
 parts A and D; `docs/DECISIONS.md` 2026-12-21 and 2026-12-22):
 - "More parts than the shelf holds": let it through and flag "Count this part";
