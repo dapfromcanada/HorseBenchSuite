@@ -8,9 +8,9 @@
 #
 # Without -Slot: the main folder's own database; takes mail\db-lock (create-new only; waits while
 # another session holds it) and always removes it.
-# With -Slot 1, 2, 3 or auto (Derek, 2026-12-12: three test slots): the run gets its own local
+# With -Slot 1, 2, 3, 4 or auto (Derek, 2026-12-12: three test slots; 2026-12-23: a fourth): the run gets its own local
 # database (tools/slots.py: own name, own ports, own web ports) and takes mail\db-lock-slotN
-# instead, so up to three runs go at once. auto takes the first free slot and waits if all three
+# instead, so up to four runs go at once. auto takes the first free slot and waits if all four
 # are busy. The folder's tools must follow the slot (HBS_* variables); a folder that doesn't is
 # refused, never run against the wrong database. Needs Docker Desktop running. The Playwright test password comes from $env:HBS_TEST_PASSWORD
 # or the folder's ignored .env (HBS_TEST_PASSWORD=...); it is never printed.
@@ -24,7 +24,7 @@ while ($main -and -not (Test-Path (Join-Path $main "mail"))) { $main = Split-Pat
 if (-not $main) { "run_all: can't find the main folder's mail\ for the db lock"; exit 3 }
 $lock = Join-Path $main "mail\db-lock"
 $container = "supabase_db_HorseBenchSuite"
-if ($Slot -and $Slot -notin "1", "2", "3", "auto") { "run_all: -Slot must be 1, 2, 3 or auto"; exit 2 }
+if ($Slot -and $Slot -notin "1", "2", "3", "4", "auto") { "run_all: -Slot must be 1, 2, 3, 4 or auto"; exit 2 }
 if ($Slot) {
   # A folder whose web tests still use fixed ports would hit another run's server: refuse.
   $pw = Get-Content (Join-Path $Folder "apps\web\playwright.config.ts") -Raw -ErrorAction SilentlyContinue
@@ -41,7 +41,9 @@ if (-not $env:HBS_TEST_PASSWORD) {
 }
 
 function Get-Lock {
-  $choices = if ($Slot -eq "auto") { "1", "2", "3" } elseif ($Slot) { , $Slot } else { , "" }
+  # Slot 4 only for a folder whose tools/slots.py knows it (older agent copies stop at 3).
+  $four = (Get-Content (Join-Path $Folder "tools\slots.py") -Raw -ErrorAction SilentlyContinue) -match "SLOTS = \(1, 2, 3, 4\)"
+  $choices = if ($Slot -eq "auto") { if ($four) { "1", "2", "3", "4" } else { "1", "2", "3" } } elseif ($Slot) { , $Slot } else { , "" }
   while ($true) {
     foreach ($n in $choices) {
       $path = if ($n) { Join-Path $main "mail\db-lock-slot$n" } else { Join-Path $main "mail\db-lock" }
@@ -140,6 +142,9 @@ try {
   "== git status after"; git status --short
 } finally {
   if ($slotNo) {
+    # Stop the slot so an idle test database holds no memory (Derek, 2026-12-23: memory is short).
+    # The next run starts it again anyway (Use-Slot stops and starts every time).
+    npx supabase stop 2>&1 | Out-Null
     # Give the folder back its main-database settings for the agent's own use.
     foreach ($k in "SUPABASE_WORKDIR", "HBS_SUPABASE_WORKDIR", "HBS_WEB_PORT", "HBS_WEB_PORT_SELFHOSTED", "HBS_MAILPIT_URL", "HBS_DB_CONTAINER") { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
     Set-Location (Join-Path $Folder "apps\web"); npm run env:local 2>&1 | Out-Null

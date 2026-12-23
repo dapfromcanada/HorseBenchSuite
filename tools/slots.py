@@ -1,15 +1,15 @@
-"""Test slots: up to three private local databases, so full test runs don't queue behind one lock.
+"""Test slots: up to four private local databases, so full test runs don't queue behind one lock.
 
-Derek, 2026-12-12: three test slots, not one per agent (memory). The main folder's own database
+Derek, 2026-12-12: three test slots, not one per agent (memory); 2026-12-23: a fourth. The main folder's own database
 (project "HorseBenchSuite", ports 543xx) is not a slot: it stays for Derek and the overseer.
 
-A slot N (1, 2, 3) lives in <main folder>/.slots/slotN/supabase/ (gitignored). It is always a
+A slot N (1, 2, 3, 4) lives in <main folder>/.slots/slotN/supabase/ (gitignored). It is always a
 copy of the running folder's supabase/ (migrations, tests, seed, functions), with config.jsonc
 changed so the slot's stack has its own name and ports:
 
     project_id        "HBS_slotN"
-    every port        moved by port_for(): the 54xxx ones to 44xxx, 45xxx, 46xxx (api 54321 ->
-                      44321, 45321, 46321; db, shadow, mail ...), others (the 8083 inspector) + N*1000.
+    every port        moved by port_for(): the 54xxx ones to 44xxx, 45xxx, 46xxx, 47xxx (api 54321 ->
+                      44321, 45321, 46321, 47321; db, shadow, mail ...), others (the 8083 inspector) + N*1000.
                       Why below 49152: Windows hands out 49152-65535 to ordinary outgoing
                       connections, so any program can hold a port there (2026-12-13: the Claude app
                       held 56321 and slot 2 would not start).
@@ -45,7 +45,7 @@ def find_main(start: Path) -> Path:
 
 
 MAIN = find_main(Path(__file__).resolve().parent.parent)
-SLOTS = (1, 2, 3)
+SLOTS = (1, 2, 3, 4)
 COPY_DIRS = ("migrations", "tests", "seed", "functions")
 
 
