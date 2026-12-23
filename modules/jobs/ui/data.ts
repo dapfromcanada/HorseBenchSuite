@@ -298,11 +298,25 @@ const ASSIGNMENT_COLUMNS = "job_id, user_id, person_name, work_on, start_time, p
 export async function loadAssignments(jobIds?: string[]): Promise<Map<string, AssignmentView> | null> {
   let q = db().from("scheduling_assignment_v1").select(ASSIGNMENT_COLUMNS);
   if (jobIds) q = q.in("job_id", jobIds);
-  const { data, error } = await q;
+  const [{ data, error }, names] = await Promise.all([q, loadShopNames()]);
   const map = new Map<string, AssignmentView>();
   if (error) return null;
-  // A person the reader can't read (a tech, someone else's job): a plain word, and no problems.
-  for (const a of (data ?? []) as (Omit<AssignmentView, "person_name"> & { person_name: string | null })[]) map.set(a.job_id, readableAssignment(a));
+  // A person the reader can't read (a tech, someone else's job): their name from the names view
+  // (slice 5.9), and no problems.
+  for (const a of (data ?? []) as (Omit<AssignmentView, "person_name"> & { person_name: string | null })[]) map.set(a.job_id, readableAssignment(a, names));
+  return map;
+}
+
+/**
+ * Slice 5.9: everyone's name in the signed-in person's own shop, by user id
+ * (foundation_person_name_v1: names only; techs read it too). Empty when it can't be read: the
+ * screens then fall back to "Someone else".
+ */
+export async function loadShopNames(): Promise<Map<string, string>> {
+  const { data, error } = await db().from("foundation_person_name_v1").select("user_id, full_name");
+  const map = new Map<string, string>();
+  if (error) return map;
+  for (const p of (data ?? []) as { user_id: string; full_name: string }[]) map.set(p.user_id, p.full_name);
   return map;
 }
 
@@ -511,12 +525,12 @@ export async function loadActivePeople(): Promise<{ id: string; full_name: strin
   return (data ?? []) as { id: string; full_name: string }[];
 }
 
-/** People's names by id (foundation_user_v1: the office reads everyone in the business, a tech only themself). */
+/** People's names by id (slice 5.9: foundation_person_name_v1, names only, so a tech reads them too). */
 export async function loadPersonNames(ids: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   if (!ids.length) return map;
-  const { data } = await db().from("foundation_user_v1").select("id, full_name").in("id", ids);
-  for (const u of (data ?? []) as { id: string; full_name: string }[]) map.set(u.id, u.full_name);
+  const { data } = await db().from("foundation_person_name_v1").select("user_id, full_name").in("user_id", ids);
+  for (const u of (data ?? []) as { user_id: string; full_name: string }[]) map.set(u.user_id, u.full_name);
   return map;
 }
 

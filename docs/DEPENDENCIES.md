@@ -79,6 +79,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `foundation_client_v1` | foundation | `id`, `name`, `time_zone`, `currency`, `status` (the signed-in person's business only) | all modules |
 | `foundation_business_v1` | foundation | `legal_name`, `street`, `city`, `province`, `postal_code`, `country`, `phone`, `tax_number`, `tax_registered` (own business only) | `money` (invoices, tax rates), `reports` |
 | `foundation_user_v1` | foundation | `id`, `client_id`, `full_name`, `email`, `role`, `status` (own business's people only) | all modules |
+| `foundation_person_name_v1` | foundation | Slice 5.9: `user_id`, `full_name` only, every person in the caller's own shop (techs read it too); runs as owner, filters on the caller's shop | jobs (a tech's Jobs list, Job page and Time tab show names where they showed "Someone else", 2026-12-23), scheduling (the schedule's names) |
 | `people_certification_v1` | people | `user_id`, `kind_id`, `kind_name`, `issued_on`, `expires_on`, `archived` (own business only) | `jobs` (who can do a job type), `scheduling` (the "who can do this job" picker), `reports` (planned) |
 | `people_certification_kind_v1` | people | `id`, `name`, `archived` (own business only) | `jobs` (a job type's required certifications, planned) |
 | `customers_customer_v1` | customers | `id`, `name`, `contact_name`, `phone`, `email`, `archived` (own business only) | `jobs`, `money`, `reports`, `ai` (`ai_suggest_context`, as the person) |
