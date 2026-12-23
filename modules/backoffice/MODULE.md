@@ -46,7 +46,7 @@ or not ("Sign-in isn't set up yet: the directory has no default address.").
 | --- | --- | --- |
 | `foundation_create_client_rows(...)`, `foundation_undo_create_client(client_id)` | foundation | create-client steps 2 and its undo |
 | `plans` (`code`), `foundation_is_time_zone(zone)` | foundation | create-client checks the plan and time zone before anything is made |
-| `foundation_plan_overages` (unsent rows; sets `emailed_at` only), `clients` (name, plan, time zone), `users` (name, email) | foundation | overage emails, service key only |
+| `foundation_plan_overages` (claims unsent rows with `foundation_claim_overages`; sets `emailed_at`, gives back `email_claimed_at`), `clients` (name, plan, time zone), `users` (name, email) | foundation | overage emails, service key only |
 
 ## What it offers other modules
 
@@ -109,12 +109,16 @@ invite never waits for it or fails because of it). Tests: `service/tests/test_ov
 
     python modules/backoffice/service/overage_emails.py [--json] [--tries 2]
 
-- Sends one email to our address for every `foundation_plan_overages` row with `emailed_at`
-  empty, oldest first, then sets `emailed_at` on that row only if it is still empty. Already-
-  emailed rows (the seed's) are never sent.
-- A failed email is tried `--tries` times (1 to 5, default 2) and otherwise stays unsent for the
-  next run; the other rows still go. A row emailed but not marked (database error, or marked by
-  someone else meanwhile) is reported; the next run may email it again (a second email beats a
+- First claims the unsent rows, up to 500 at a time, in one atomic call:
+  `foundation_claim_overages` (foundation's; FOR UPDATE SKIP LOCKED; it stamps
+  `email_claimed_at`). Two runs at once never get the same row, so each row gets one email. A
+  claim older than 10 minutes (a run that died) is taken again.
+- Sends one email to our address for every claimed row, oldest first, then sets `emailed_at`
+  on that row only if it is still empty. Already-emailed rows (the seed's) are never sent.
+- A failed email is tried `--tries` times (1 to 5, default 2) and otherwise stays unsent; its
+  claim is given back at the end of the run, so the next run tries it at once. The other rows
+  still go. A row emailed but not marked (database error, or marked by
+  someone else meanwhile) is reported; a run after 10 minutes may email it again (a second email beats a
   missed one).
 - The email (to us, not on any screen): subject "Over plan: <shop> has N people, plan allows M";
   body: shop and id, the limit then and the plan now, people now and how many over, the person
@@ -139,7 +143,7 @@ invite never waits for it or fails because of it). Tests: `service/tests/test_ov
 | Emails stored only as keyed hashes; any case finds the same business | `directory.email_hash` | §5, §6 |
 | The lookup never shows who has an account: one row of the same shape for every email | `directory_lookup` | §3, §6, §7 |
 | Creating a business is all or nothing, and never re-sends, changes or deletes a sign-in it didn't create | `service/create_client.py` | `service/tests/test_create_client.py` (forced failure at each step; pending invitee, signed-up and bare sign-ins untouched) |
-| Our side hears about every overage: a row is marked emailed only after its email went out; a failed one stays unsent and is tried again | `service/overage_emails.py` | `service/tests/test_overage_emails.py` |
+| Our side hears about every overage: a row is marked emailed only after its email went out; a failed one stays unsent and is tried again; two runs at once never email the same row | `service/overage_emails.py` | `service/tests/test_overage_emails.py` |
 
 ## Screens
 
@@ -158,7 +162,7 @@ invite never waits for it or fails because of it). Tests: `service/tests/test_ov
 - The JWT check reads the payload's `role` only; it can't verify the signature (no secret here).
 - A known email answers a little slower than an unknown one could in theory (one more join); not measured.
 - Create-client: a business's `api_url` in the directory is `SUPABASE_URL` (one database per run); pods and moving a client come later.
-- Overage emails: nothing schedules the script yet (our side's job runner, later). Two runs at once could each email the same row; only one marks it.
+- Overage emails: nothing schedules the script yet (our side's job runner, later; go-live work). A row emailed but not marked stays claimed and may be emailed again after 10 minutes.
 - Create-client: an invite email sent at step 1 can't be recalled if a later step fails; its link then leads nowhere (tested).
 
 ## Changes
@@ -173,3 +177,6 @@ invite never waits for it or fails because of it). Tests: `service/tests/test_ov
 - 2026-12-23: slice 5.10, overage emails (`service/overage_emails.py`): one email to our side per
   unsent `foundation_plan_overages` row, then `emailed_at`; failed ones tried again;
   `service/tests/test_overage_emails.py` (10 tests, fake mailer)
+- 2026-12-23: the overage claim: rows are claimed with `foundation_claim_overages` (foundation 0.14.1)
+  before sending, so two runs never email the same row; a failed email gives its claim back;
+  4 more tests (two claims at once, two runs at once, a claim over 10 minutes, a failure frees it)

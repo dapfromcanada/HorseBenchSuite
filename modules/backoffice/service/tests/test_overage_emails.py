@@ -16,6 +16,9 @@ What it checks:
 - Rows already emailed (the seed's) are never sent again; a second run sends nothing.
 - A failed email stays unsent, is tried again in the run (--tries), and is sent by a later run.
 - A row marked by someone else while this run was sending is reported, never marked twice.
+- Two claims (or two whole runs) at once never get the same row: each row gets one email.
+- A claim under 10 minutes old is held; an older one (a run that died) is taken again; a
+  failed email gives its claim back.
 - Missing or wrong settings exit 3 and send nothing; no key or password is ever printed.
 
 Run from the repo root:  python -m unittest discover -s modules/backoffice/service/tests -v
@@ -29,6 +32,7 @@ import re
 import secrets
 import subprocess
 import sys
+import threading
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
@@ -251,6 +255,74 @@ class OverageEmails(unittest.TestCase):
         r = oe.send_all(self.settings(), FakeMailer(on_send=someone_else_marks))
         self.assertEqual((r["sent"], r["unmarked"]), ([], [row]))
         self.assertEqual(self.emailed_at(row), "2026-12-23 20:00:00+00", "the other mark was changed")
+
+    # ---------------------------------------------------------------- two runs at once
+
+    def at_once(self, *jobs):  # noqa: ANN002, ANN201
+        """Run the jobs in threads that start together; return their results in order."""
+        gate = threading.Barrier(len(jobs))
+        results: list = [None] * len(jobs)
+        errors: list = []
+
+        def go(i: int, job) -> None:  # noqa: ANN001
+            try:
+                gate.wait(timeout=30)
+                results[i] = job()
+            except Exception as exc:  # noqa: BLE001 - reported below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=go, args=(i, j)) for i, j in enumerate(jobs)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=120)
+        self.assertEqual(errors, [])
+        return results
+
+    def test_two_claims_at_once_never_get_the_same_row(self) -> None:
+        rows = [self.add_row(at=f"2026-12-23 10:{m:02d}:00+00") for m in range(20)]
+        s = self.settings()
+        for round_no in range(5):
+            with self.subTest(round=round_no):
+                a, b = self.at_once(lambda: oe.claim(s, 20), lambda: oe.claim(s, 20))
+                ids_a, ids_b = {r["id"] for r in a}, {r["id"] for r in b}
+                self.assertEqual(ids_a & ids_b, set(), "two claims got the same row")
+                self.assertEqual(ids_a | ids_b, set(rows), "every row claimed once")
+                self.assertTrue(all(r["email_claimed_at"] for r in a + b))
+            local_sql("update public.foundation_plan_overages set email_claimed_at = null where id in ("
+                      + ",".join(q(i) for i in rows) + ")")
+
+    def test_two_runs_at_once_send_each_row_exactly_once(self) -> None:
+        rows = [self.add_row(at=f"2026-12-23 11:{m:02d}:00+00") for m in range(10)]
+        one, two = FakeMailer(), FakeMailer()
+        s = self.settings()
+        self.at_once(lambda: oe.send_all(s, one), lambda: oe.send_all(s, two))
+        both = one.ids() + two.ids()
+        print(f"\n  two runs at once: {len(one.ids())} + {len(two.ids())} emails for {len(rows)} rows")
+        self.assertEqual(sorted(both), sorted(rows), "each row exactly one email")
+        self.assertTrue(all(self.emailed_at(r) for r in rows))
+
+    def test_a_claim_older_than_10_minutes_is_tried_again(self) -> None:
+        row = self.add_row()
+        s = self.settings()
+        self.assertEqual([r["id"] for r in oe.claim(s, 5)], [row])   # a run claims it, then dies
+        mailer = FakeMailer()
+        r = oe.send_all(s, mailer)
+        self.assertEqual((mailer.sent, r["found"]), ([], 0), "a fresh claim (under 10 min) is held")
+        self.assertEqual(self.emailed_at(row), "")
+
+        local_sql("update public.foundation_plan_overages"
+                  f" set email_claimed_at = now() - interval '11 minutes' where id = {q(row)}")
+        r = oe.send_all(s, mailer)
+        self.assertEqual((mailer.ids(), r["sent"]), ([row], [row]), "an old claim is taken again")
+        self.assertTrue(self.emailed_at(row))
+
+    def test_a_failed_email_gives_its_claim_back(self) -> None:
+        row = self.add_row()
+        oe.send_all(self.settings(), FakeMailer(fail=99), tries=1)
+        claimed = local_sql("select coalesce(email_claimed_at::text, 'none') from public.foundation_plan_overages"
+                            f" where id = {q(row)}")[0][0]
+        self.assertEqual(claimed, "none", "a failed row must be free for the next run")
 
     # ---------------------------------------------------------------- the script itself
 

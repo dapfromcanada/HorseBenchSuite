@@ -7,15 +7,19 @@ schedule; it is never part of an invite, so an invite never waits for it or fail
 
     python modules/backoffice/service/overage_emails.py [--json] [--tries 2]
 
+- Rows are CLAIMED first, in one atomic call (foundation_claim_overages: FOR UPDATE SKIP
+  LOCKED, stamps email_claimed_at). Two runs at once never get the same row, so it is emailed
+  once. A claim older than 10 minutes (a run that died) may be taken again.
 - A row is marked emailed only AFTER its email went out. An email that fails is tried again
-  (`--tries` times in this run) and, if it still fails, stays unsent for the next run.
-- If the mark itself fails after a good send, the row stays unsent and the next run sends it
-  again: a second email is better than a missed one.
+  (`--tries` times in this run) and, if it still fails, stays unsent and its claim is given
+  back at the end of the run, so the next run tries it at once.
+- If the mark itself fails after a good send, the row stays unsent and claimed; a run after
+  10 minutes sends it again: a second email is better than a missed one.
 - Never sends twice in one run, and never re-sends a row that is already marked.
 
 Settings, environment only (never in code or Git):
   SUPABASE_URL               the database's API address (https unless 127.0.0.1 / localhost)
-  SUPABASE_SERVICE_ROLE_KEY  the service key (reads the rows, sets emailed_at)
+  SUPABASE_SERVICE_ROLE_KEY  the service key (claims the rows, sets emailed_at)
   HBS_OVERAGE_EMAIL_TO       our address that gets the emails
   HBS_SMTP_HOST, HBS_SMTP_PORT (587), HBS_SMTP_USER, HBS_SMTP_PASSWORD, HBS_SMTP_FROM,
   HBS_SMTP_TLS ("starttls" default, "ssl", or "none" for 127.0.0.1 / localhost only)
@@ -183,11 +187,21 @@ def in_list(ids: set[str]) -> str:
     return "in.(" + ",".join(good) + ")"
 
 
-def unsent(s: dict[str, str]) -> list[dict]:
-    """Every row not yet emailed, oldest first, with the shop and the people it names."""
-    rows = read_list(s, "/rest/v1/foundation_plan_overages?emailed_at=is.null&order=at.asc,id.asc"
-                        "&select=id,client_id,person_id,people_count,plan_max_people,by_user_id,at",
-                     "the overage rows")
+CLAIM_BATCH = 500  # foundation_claim_overages takes 1 to 500
+
+
+def claim(s: dict[str, str], limit: int = CLAIM_BATCH) -> list[dict]:
+    """Claim up to `limit` unsent rows in one atomic call (foundation_claim_overages, FOR UPDATE
+    SKIP LOCKED): rows another run holds (claimed under 10 minutes ago) are never returned."""
+    code, body = call(s, "POST", "/rest/v1/rpc/foundation_claim_overages", {"p_limit": limit})
+    if code != 200 or not isinstance(body, list):
+        log(f"claiming overage rows: HTTP {code} {str(body)[:300]}")
+        raise CannotRun("Can't claim the overage rows from the database.")
+    return body
+
+
+def add_names(s: dict[str, str], rows: list[dict]) -> list[dict]:
+    """The shop and the people each row names."""
     if not rows:
         return []
     shops = {c["id"]: c for c in read_list(
@@ -217,6 +231,18 @@ def mark_emailed(s: dict[str, str], row_id: str) -> bool:
         log(f"marking {row_id} emailed: HTTP {code} {str(body)[:300]}")
         return False
     return len(body) == 1
+
+
+def release(s: dict[str, str], row: dict) -> None:
+    """Give back the claim on a row whose email failed, so the next run tries it at once.
+    Only our own claim on a still-unsent row: a newer claim by another run is left alone.
+    If this fails, the claim simply runs out after 10 minutes."""
+    stamp = urllib.parse.quote(str(row.get("email_claimed_at") or ""), safe="")
+    code, body = call(s, "PATCH",
+                      f"/rest/v1/foundation_plan_overages?id=eq.{row['id']}&emailed_at=is.null"
+                      f"&email_claimed_at=eq.{stamp}", {"email_claimed_at": None})
+    if code not in (200, 204):
+        log(f"releasing the claim on {row['id']}: HTTP {code} {str(body)[:300]}")
 
 
 # ------------------------------------------------------------------ the email
@@ -268,23 +294,35 @@ def build_email(s: dict[str, str], row: dict) -> EmailMessage:
 # ------------------------------------------------------------------ main
 
 def send_all(s: dict[str, str], mailer: Mailer, tries: int = 2) -> dict[str, object]:
-    rows = unsent(s)
+    rows: list[dict] = []
     sent, failed, unmarked = [], [], []
-    for row in rows:
-        message = build_email(s, row)
-        for attempt in range(1, tries + 1):
-            try:
-                mailer.send(message)
+    to_release: list[dict] = []
+    try:
+        while True:
+            batch = add_names(s, claim(s, CLAIM_BATCH))
+            rows += batch
+            for row in batch:
+                message = build_email(s, row)
+                for attempt in range(1, tries + 1):
+                    try:
+                        mailer.send(message)
+                        break
+                    except SendFailed as exc:
+                        log(f"row {row['id']}: try {attempt} of {tries}: {exc}")
+                else:
+                    failed.append(row["id"])
+                    to_release.append(row)
+                    continue
+                if mark_emailed(s, row["id"]):
+                    sent.append(row["id"])
+                else:
+                    unmarked.append(row["id"])
+            if len(batch) < CLAIM_BATCH:
                 break
-            except SendFailed as exc:
-                log(f"row {row['id']}: try {attempt} of {tries}: {exc}")
-        else:
-            failed.append(row["id"])
-            continue
-        if mark_emailed(s, row["id"]):
-            sent.append(row["id"])
-        else:
-            unmarked.append(row["id"])
+    finally:
+        # Released only at the end, so this run never claims its own failures again.
+        for row in to_release:
+            release(s, row)
     problems = [f"Email for overage {i} failed; it stays unsent and is tried next run." for i in failed]
     problems += [f"Overage {i} was emailed but couldn't be marked; the next run may email it again."
                  for i in unmarked]
