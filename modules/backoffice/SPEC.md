@@ -1,4 +1,6 @@
+# SPEC: module backoffice
 
+Backoffice had no SPEC.md before slice 5.10 (what it does today is in `MODULE.md`). This file starts with the 5.10 section; earlier work is described in `MODULE.md` and the phase specs.
 
 ## Slice 5.10: email for each overage (Derek approved 2026-12-23)
 
