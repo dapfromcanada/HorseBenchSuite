@@ -4,8 +4,10 @@ import {
   inviteAnswerWords,
   isActionMessage,
   isPermissionMessage,
+  countOpenWorkOrders,
   resendAnswerWords,
   type InviteInput,
+  type WorkOrderRow,
   type PermRow,
 } from "./permissionsRules";
 
@@ -316,4 +318,19 @@ export async function resendInvite(userId: string, fullName: string): Promise<st
   if (answer.ok) return answer.words;
   if (answer.refused) throw new Refused(answer.words);
   throw new Error(`invite-user resend ${status}`);
+}
+/**
+ * Slice 5.10 part G: how many work orders, not done or cancelled, the person is on as supervisor or
+ * crew, from scheduling's scheduling_work_order_v1 (docs/DEPENDENCIES.md; own business, security
+ * invoker: the admin asking reads them all). Throws when it can't be read; the Turn off box then
+ * says it couldn't check.
+ */
+export async function loadOpenWorkOrders(userId: string): Promise<number> {
+  const { data, error } = await client()
+    .from("scheduling_work_order_v1")
+    .select("work_order_id, status, supervisor_id, crew_ids")
+    .not("status", "in", "(done,cancelled)")
+    .or(`supervisor_id.eq.${userId},crew_ids.cs.{${userId}}`);
+  if (error) throw new Error(error.message);
+  return countOpenWorkOrders((data ?? []) as WorkOrderRow[], userId);
 }

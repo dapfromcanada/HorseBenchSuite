@@ -1,17 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { SelectField } from "@/components/app/ChoiceFields";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { Refused, resendInvite, setPersonRole, setPersonStatus, type Person } from "./data";
+import { loadOpenWorkOrders, Refused, resendInvite, setPersonRole, setPersonStatus, type Person } from "./data";
 import {
   INVITE_ROLES,
   personActions,
   roleSavedWords,
   statusSavedWords,
-  turnOffMessage,
+  turnOffWarning,
 } from "./permissionsRules";
 
 /**
@@ -20,6 +20,8 @@ import {
  * first; Turn back on and Send invite again just do it. Each goes through foundation, which checks
  * again (admin, same business, the last admin, the plan's people limit) and answers in its own
  * words, shown as they come. After a change the page reloads and one line says what happened.
+ * Turn off first counts the person's work orders that aren't done (slice 5.10 part G: allow and
+ * warn) and names them in the box; if they can't be checked, the box says so.
  *
  * Returns the page's buttons, the open question (if any) and that line, for PersonPage to place.
  */
@@ -40,6 +42,10 @@ export function usePersonActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [done, setDone] = useState<{ id: string; words: string } | null>(null);
+  /** The Turn off box's count: "checking", a number, or null when it couldn't be read. */
+  const [openWork, setOpenWork] = useState<number | null | "checking">("checking");
+  /** Only the newest check sets the count (an older, slower answer is dropped). */
+  const lastCheck = useRef(0);
   const screen = "Person";
   if (!person) return { buttons: null, dialog: null, notice: null };
   const actions = personActions(me, person);
@@ -79,7 +85,20 @@ export function usePersonActions({
     setDone(null);
     setRole(person.role);
     setAsking(what);
+    if (what === "off") {
+      setOpenWork("checking");
+      const ticket = ++lastCheck.current;
+      loadOpenWorkOrders(person.id).then(
+        (n) => {
+          if (ticket === lastCheck.current) setOpenWork(n);
+        },
+        () => {
+          if (ticket === lastCheck.current) setOpenWork(null);
+        },
+      );
+    }
   };
+  const checking = openWork === "checking";
 
   const buttons =
     actions.length === 0 ? null : (
@@ -131,10 +150,10 @@ export function usePersonActions({
     ) : asking === "off" ? (
       <ConfirmDialog
         title={`Turn off ${person.fullName}?`}
-        message={turnOffMessage(person.fullName)}
+        message={checking ? `Checking ${person.fullName}'s work orders…` : turnOffWarning(person.fullName, openWork)}
         confirmLabel="Turn off"
-        busyLabel="Turning off…"
-        busy={busy}
+        busyLabel={checking ? "Checking…" : "Turning off…"}
+        busy={busy || checking}
         onConfirm={() => void turn("disabled", "PERSON-OFF")}
         onCancel={() => setAsking(null)}
       >

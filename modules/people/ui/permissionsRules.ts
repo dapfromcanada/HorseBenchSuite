@@ -161,6 +161,40 @@ export function turnOffMessage(name: string): string {
   return `${name} can't sign in until an admin turns them back on. Nothing is deleted. Work scheduled for them shows as a problem.`;
 }
 
+/**
+ * The Turn off box's message (slice 5.10 part G: allow and warn). open = the person's work orders
+ * that aren't done or cancelled, as supervisor or crew; null = they couldn't be checked, so it
+ * says so rather than showing the plain box (a missing warning is worse than an extra one).
+ */
+export function turnOffWarning(name: string, open: number | null): string {
+  if (open === null) {
+    return `We couldn't check ${name}'s work orders. Any that aren't done will show as problems. Turn ${name} off?`;
+  }
+  if (open === 0) return turnOffMessage(name);
+  if (open === 1) {
+    return `${name} is on 1 work order that isn't done. It'll show as a problem until someone else is put on it. Turn ${name} off?`;
+  }
+  return `${name} is on ${open} work orders that aren't done. They'll show as problems until someone else is put on them. Turn ${name} off?`;
+}
+
+/** Rows of scheduling's scheduling_work_order_v1 (the columns the count needs). */
+export type WorkOrderRow = {
+  work_order_id: string;
+  status: string;
+  supervisor_id: string | null;
+  crew_ids: ReadonlyArray<string> | null;
+};
+
+/** How many work orders, not done or cancelled, the person is on as supervisor or crew. */
+export function countOpenWorkOrders(rows: ReadonlyArray<WorkOrderRow>, userId: string): number {
+  const open = new Set<string>();
+  for (const r of rows) {
+    if (r.status === "done" || r.status === "cancelled") continue;
+    if (r.supervisor_id === userId || (r.crew_ids ?? []).includes(userId)) open.add(r.work_order_id);
+  }
+  return open.size;
+}
+
 /** invite-user's answer to {resend: true, user_id}. */
 export function resendAnswerWords(
   status: number,
