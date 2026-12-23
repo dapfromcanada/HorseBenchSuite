@@ -68,8 +68,8 @@ select results_eq('select code from public.roles order by code',
 select results_eq('select code, price_cents, currency from public.plans order by price_cents',
                   $$values ('solo', 2500, 'CAD'), ('team_5', 5000, 'CAD'), ('team_10', 7500, 'CAD')$$,
                   'plans: solo 2500, team_5 5000, team_10 7500 cents CAD');
-select is((select version from public.module_versions where module = 'foundation'), '0.13.0',
-          'module_versions: foundation is 0.13.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check, 0.6.0 the person check, 0.7.0 own only for techs, 0.8.0 one admin check, 0.9.0 roles and switches, 0.10.0 the vendors permission, 0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
+          'module_versions: foundation is 0.14.0 (0.1.0 at Phase 0, 0.2.0 foundation_client_today, 0.3.0 audit log for admin and office, 0.4.0 menu per person, 0.5.0 the office check, 0.6.0 the person check, 0.7.0 own only for techs, 0.8.0 one admin check, 0.9.0 roles and switches, 0.10.0 the vendors permission, 0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
 
 -- ---------------------------------------------------------------- foundation_current_client_id
 

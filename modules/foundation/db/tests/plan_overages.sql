@@ -281,8 +281,8 @@ select pg_temp.sign_out();
 
 -- ================================================================ the version
 
-select is((select version from public.module_versions where module = 'foundation'), '0.13.0',
-          'module_versions: foundation is 0.13.0 (0.13.0 over the plan and Cancel invite)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
+          'module_versions: foundation is 0.14.0 (0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
 
 select * from finish();
 rollback;

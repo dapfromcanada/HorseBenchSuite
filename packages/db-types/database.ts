@@ -4824,6 +4824,9 @@ isOneToOne: false
 "foundation_register_setup_step":
 { Args: { "add_on": boolean,"after": (string)[],"module": string,"required": boolean,"screen": string,"title": string }; Returns: undefined
                            },
+"foundation_request_is_app":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "foundation_reset_person_menu":
 { Args: { "user_id": string }; Returns: undefined
                            },

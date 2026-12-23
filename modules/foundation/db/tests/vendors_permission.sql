@@ -59,8 +59,8 @@ select results_eq(
 select is((select sort_order from public.foundation_permissions where code = 'vendors'), 15,
           'it sits right after customers');
 select is((select count(*) from public.foundation_permissions), 14::bigint, 'the list holds 14 since slice 5.7');
-select is((select version from public.module_versions where module = 'foundation'), '0.13.0',
-          'module_versions: foundation is 0.13.0 (0.10.0 the vendors permission, 0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.0',
+          'module_versions: foundation is 0.14.0 (0.10.0 the vendors permission, 0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request)');
 
 -- ---------------------------------------------------------------- defaults
 
