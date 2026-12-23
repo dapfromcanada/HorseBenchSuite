@@ -18,6 +18,22 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
+-- Slice 5.8: run a save that takes a location below zero, read what it left (on hand there, the
+-- flag, the screens' sentence), then undo it, so the lines after see the same stock as before.
+create function pg_temp.short(stmt text, item uuid, loc uuid) returns text[] language plpgsql as $f$
+declare r text[];
+begin
+  begin
+    execute stmt;
+    r := array[(select v.on_hand::text from public.inventory_item_v1 v where v.id = item and v.location_id = loc),
+               (select v.warning from public.inventory_item_v1 v where v.id = item and v.location_id = loc),
+               public.inventory_shelf_words(item, loc)];
+    raise exception 'undo' using errcode = 'HB001';
+  exception when sqlstate 'HB001' then
+    null;
+  end;
+  return r;
+end $f$;
 -- Ids used below, readable by everyone in the test.
 create temp table k (name text primary key, id uuid);
 grant select, insert, update on k to public;
@@ -106,10 +122,10 @@ select is((select location_name from public.inventory_job_parts_v1 where job_id 
           'Test shelf', 'the oil came from Test shelf (where the job''s parts are)');
 select is(pg_temp.on_hand('TST-OIL', 'Test shelf'), 16.5::numeric, 'oil on hand: 16.5 L');
 
-select throws_ok(format('select public.inventory_allocate(%L, %L, 4, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('shelf')),
-                 '23514', 'Only 3 of TST-220 are in Test shelf.', 'can''t give what isn''t there');
-select throws_ok(format('select public.inventory_allocate(%L, %L, 1, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('back')),
-                 '23514', 'Only 0 of TST-220 are in Back room.', 'nothing in Back room');
+select is(pg_temp.short(format('select public.inventory_allocate(%L, %L, 4, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('shelf')), pg_temp.k('kit'), pg_temp.k('shelf')),
+          array['-1', 'Count this part: stock went below zero.', 'Saved. Count this part: Test shelf now shows -1 of TST-220.'], 'more than is there: saved, Test shelf at -1 and flagged (slice 5.8)');
+select is(pg_temp.short(format('select public.inventory_allocate(%L, %L, 1, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('back')), pg_temp.k('kit'), pg_temp.k('back')),
+          array['-1', 'Count this part: stock went below zero.', 'Saved. Count this part: Back room now shows -1 of TST-220.'], 'nothing in Back room: saved, at -1 and flagged (slice 5.8)');
 select throws_ok(format('select public.inventory_allocate(%L, %L, 0, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('shelf')),
                  '23514', 'Enter more than 0.', 'allocate 0: refused');
 select throws_ok(format('select public.inventory_allocate(%L, %L, 0.5, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('shelf')),
@@ -133,8 +149,8 @@ select is(pg_temp.allocated_on(pg_temp.k('job'), 'TST-220'), 0::numeric, 'nothin
 select results_eq(format($$select sum(qty), min(price_cents), max(price_cents) from public.inventory_job_parts_v1
                           where job_id = %L and part_number = 'TST-220' and kind = 'use'$$, pg_temp.k('job')),
                   $$values (2::numeric, 6450, 6450)$$, '2 used, at the price of the day (6450)');
-select throws_ok(format($$select public.inventory_use(%L, '[{"item_id": "%s", "qty": 3}]')$$, pg_temp.k('job'), pg_temp.k('kit')),
-                 '23514', 'Only 2 of TST-220 are in Test shelf.', 'online use can''t take stock below zero');
+select is(pg_temp.short(format($$select public.inventory_use(%L, '[{"item_id": "%s", "qty": 3}]')$$, pg_temp.k('job'), pg_temp.k('kit')), pg_temp.k('kit'), pg_temp.k('shelf')),
+          array['-1', 'Count this part: stock went below zero.', 'Saved. Count this part: Test shelf now shows -1 of TST-220.'], 'online use past the shelf: saved, at -1 and flagged (slice 5.8)');
 select throws_ok(format($$select public.inventory_use(%L, '[{"item_id": "%s", "qty": 0}]')$$, pg_temp.k('job'), pg_temp.k('kit')),
                  '23514', 'Enter more than 0.', 'use 0: refused');
 

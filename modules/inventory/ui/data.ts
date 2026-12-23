@@ -171,12 +171,14 @@ export type Move = {
   needs_review: boolean;
   by_user_id: string | null;
   at: string;
+  /** The same on both rows of one Move stock (slice 5.8), else null. */
+  transfer_id: string | null;
 };
 
 export async function loadMoves(itemId: string): Promise<Move[]> {
   const r = await db()
     .from("inventory_move_v1")
-    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at")
+    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at, transfer_id")
     .eq("item_id", itemId)
     .order("at", { ascending: false })
     .order("id");
@@ -205,6 +207,21 @@ export async function loadTimeZone(): Promise<string> {
   const row = must(r) as { time_zone: string } | null;
   if (!row) throw new Error("no business");
   return row.time_zone;
+}
+
+/**
+ * After a save that took parts out of a location (slice 5.8): "Saved. Count this part: Shop now
+ * shows -2 of SK-220." when it went below zero, else null. No location: every location of that part
+ * below zero. The save already worked, so a failure here only means no sentence.
+ */
+export async function shelfWordsAfter(itemId: string, locationId: string | null): Promise<string | null> {
+  try {
+    const { data, error } = await db().rpc("inventory_shelf_words", { item_id: itemId, location_id: locationId ?? undefined });
+    if (error) return null;
+    return typeof data === "string" && data ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- the to-buy list (slice 5.7)

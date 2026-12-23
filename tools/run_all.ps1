@@ -94,7 +94,7 @@ try {
   $cli = (npx supabase --version 2>$null | Select-Object -First 1)
   "== supabase cli"; "pinned $pin, running $cli"; if ($cli -ne $pin) { "exit 2" } else { "exit 0" }
   # Print unittest's own summary (Ran / OK / FAILED): the last lines can be other output (shell, 2026-12-17).
-  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-String '^(Ran|OK|FAILED)'; "exit $LASTEXITCODE"
+  "== tools tests"; python -m unittest discover -s tests/tools 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'; "exit $LASTEXITCODE"
   "== sync check"; python tools/sync_modules.py --check; "exit $LASTEXITCODE"
   "== check_encoding"; python tools/check_encoding.py 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
   "== check_migration_names"; python tools/check_migration_names.py --tree 2>&1 | Select-Object -Last 5; "exit $LASTEXITCODE"
@@ -123,10 +123,10 @@ try {
   Set-Location $Folder
   foreach ($d in Get-ChildItem modules\*\tests -Directory -ErrorAction SilentlyContinue) {
     if (Get-ChildItem $d.FullName -Filter "test_*.py" -ErrorAction SilentlyContinue) {
-      "== python $($d.Parent.Name)"; python -m unittest discover -s $d.FullName 2>&1 | Select-String '^(Ran|OK|FAILED)'
+      "== python $($d.Parent.Name)"; python -m unittest discover -s $d.FullName 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
     }
   }
-  "== backoffice python"; python -m unittest discover -s modules/backoffice/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED)'
+  "== backoffice python"; python -m unittest discover -s modules/backoffice/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
   "== node"; Get-ChildItem modules\*\tests\*.test.ts | ForEach-Object { "$($_.Name): " + ((node --test $_.FullName 2>&1 | Out-String) -replace '(?s).*?(pass \d+).*?(fail \d+).*', '$1 $2') }
   # The overseer's probes run on a fresh seed: reset again so Playwright's changes don't count.
   "== reset for probes"; npx supabase db reset 2>&1 | Select-Object -Last 1
@@ -140,7 +140,7 @@ try {
   }
   # The ai service's tests sign in as the seeded people, so they run on the fresh seed too.
   if (Test-Path modules/ai/service/tests) {
-    "== ai service python"; python -m unittest discover -s modules/ai/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED)'
+    "== ai service python"; python -m unittest discover -s modules/ai/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
   }
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   "== git status after"; git status --short

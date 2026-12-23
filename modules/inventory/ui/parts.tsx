@@ -76,3 +76,16 @@ export function Cell({ children, right, nowrap, testId }: { children?: ReactNode
     </td>
   );
 }
+
+/**
+ * After a save took a location below zero (slice 5.8): the database's sentence, "Saved. Count this
+ * part: Shop now shows -2 of SK-220.", in a yellow box. The words say it, not the colour alone.
+ */
+export function ShelfNote({ text, testId = "shelf-note" }: { text: string | null; testId?: string }) {
+  if (!text) return null;
+  return (
+    <p data-testid={testId} role="status" className="m-0 rounded-card border border-warning-text bg-warning-bg p-4 text-body font-medium text-warning-text">
+      {text}
+    </p>
+  );
+}
