@@ -4582,7 +4582,7 @@ isOneToOne: false
                   ]
                 },"scheduling_work_order_v1": {
                   Row: {
-                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"crew_ids": (string)[] | null,"crew_names": (string)[] | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"kind": string,"number": number,"planning_warnings": (string)[] | null,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"supervisor_id": string | null,"supervisor_name": string | null,"title": string,"vendor_id": string | null,"vendor_name": string | null,"warnings": (string)[] | null,"work_on": string | null,"work_order_id": string
+                    "checked_out": boolean | null,"checked_out_by": string | null,"checked_out_by_name": string | null,"crew_ids": (string)[] | null,"crew_names": (string)[] | null,"customer_id": string,"expected_minutes": number | null,"job_id": string,"job_number": number,"job_status": string,"job_type_id": string,"job_type_name": string,"kind": string,"number": number,"overlap_warnings": (string)[] | null,"planning_warnings": (string)[] | null,"required_kind_ids": (string)[] | null,"site_id": string,"start_time": string | null,"status": string,"supervisor_id": string | null,"supervisor_name": string | null,"title": string,"vendor_id": string | null,"vendor_name": string | null,"warnings": (string)[] | null,"work_on": string | null,"work_order_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -5849,6 +5849,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"scheduling_work_order_overlaps":
+{ Args: { "work_order_id": string }; Returns: (string)[]
+                           },
 "scheduling_work_order_warnings":
 { Args: { "work_order_id": string }; Returns: (string)[]
                            }
