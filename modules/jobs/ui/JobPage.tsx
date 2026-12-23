@@ -6,7 +6,7 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Field } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { JobPartsTab } from "@modules/inventory/ui";
+import { JobPartsTab, ToBuyTab } from "@modules/inventory/ui";
 import { JobBilling, JobChangeOrders, JobInvoice, QuotedVsActual } from "@modules/money/ui";
 import { RecallDialog } from "@modules/scheduling/ui";
 import { makeError, type AppError } from "@/lib/errors";
@@ -24,6 +24,7 @@ import {
   loadNames,
   loadQuotesRequired,
   loadTimeZone,
+  loadToBuyWarnings,
   loadPermits,
   loadWorkOrders,
   loadWorkOrdersOn,
@@ -76,6 +77,9 @@ type Data = {
   quotesRequired: boolean;
   /** Slice 5.6: money_job_billing_v1 has a row (a job from a quote, the person has 'billing'). */
   hasBilling: boolean;
+  /** Slice 5.7, work orders off and inventory on: work order 1 (for the To buy tab) and its to_buy warning. */
+  firstWorkOrder: WorkOrderRow | null;
+  toBuy: string[];
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -117,6 +121,14 @@ export function JobPage() {
     ]);
     const job = must(j) as JobRow | null;
     if (!job) return null;
+    // Slice 5.7: with work orders off, the To buy list (and its warning) is work order 1's, on this page.
+    const oneOnly = partsOn && !workOrdersOn;
+    const [firstWorkOrder, toBuy] = oneOnly
+      ? await Promise.all([
+          loadWorkOrders(job.id).then((ws) => ws.find((w) => w.number === 1) ?? null).catch(() => null),
+          loadToBuyWarnings(job.id),
+        ])
+      : [null, [] as string[]];
     return {
       job,
       names,
@@ -132,6 +144,8 @@ export function JobPage() {
       agreed: quotesRequired ? agreed : null,
       quotesRequired,
       hasBilling,
+      firstWorkOrder,
+      toBuy,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -211,6 +225,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
         </Note>
       ) : null}
       {job.status === "done" ? <WarningBox warnings={job.done_warnings ?? []} testId="job-done-warnings" /> : null}
+      {data.toBuy.length ? <WarningBox warnings={data.toBuy} testId="job-to-buy-warnings" /> : null}
       {job.status === "cancelled" ? (
         <Note testId="job-cancelled">Cancelled.{job.cancel_reason ? ` Reason: ${job.cancel_reason}` : ""}</Note>
       ) : null}
@@ -344,6 +359,23 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
                 label: "Parts",
                 content: (
                   <JobPartsTab jobId={job.id} jobNumber={job.number} status={job.status} canChange={isOffice} outOn={out ? outPerson || null : null} onChanged={refresh} />
+                ),
+              }]
+            : []),
+          // Slice 5.7: inventory's To buy list, here for work order 1 while work orders are off (on,
+          // it's on the Work order page).
+          ...(data.partsOn && data.firstWorkOrder
+            ? [{
+                id: "to-buy",
+                label: "To buy",
+                content: (
+                  <ToBuyTab
+                    workOrderId={data.firstWorkOrder.id}
+                    workOrderNumber={data.firstWorkOrder.number}
+                    jobNumber={job.number}
+                    status={data.firstWorkOrder.status}
+                    onChanged={refresh}
+                  />
                 ),
               }]
             : []),

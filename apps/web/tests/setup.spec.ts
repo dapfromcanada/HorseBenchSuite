@@ -52,9 +52,10 @@ async function signOut(page: Page) {
 /**
  * Slice 5.5: with "Quotes required" on (the default) an admin or office person (`quotes`) also has
  * Money -> Quotes, right after Money (the database's modules, then the app's one item under Money).
+ * Slice 5.7: an admin or office person (`buy`) also has Parts -> To buy, right after Parts.
  */
 function withQuotes(modules: string[]): string[] {
-  return modules.flatMap((m) => (m === "Money" ? [m, "Quotes"] : [m]));
+  return modules.flatMap((m) => (m === "Money" ? [m, "Quotes"] : m === "Parts" ? [m, "To buy"] : [m]));
 }
 
 /** The menu's words, in order. */

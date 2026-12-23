@@ -165,6 +165,49 @@ export const WORK_ORDER_WORDS = {
   settingAdmin: "You can't change the work orders setting. Only an admin can.",
 } as const;
 
+/**
+ * Supervisor and crew on the Work order page (slice 5.2 gap, overseer 2026-12-23). The words on
+ * the page; the refusals are scheduling's own (scheduling_set_supervisor, _add_crew, _remove_person).
+ */
+export const CREW_WORDS = {
+  heading: "Supervisor and crew",
+  nobody: "Nobody yet",
+  noCrew: "No crew yet.",
+  supervisor: "Supervisor",
+  setSupervisor: "Set supervisor",
+  changeSupervisor: "Change supervisor",
+  removeSupervisor: "Remove supervisor",
+  addPerson: "Add person",
+  addToCrew: "Add to crew",
+  remove: "Remove",
+  choose: "Choose a person",
+  saving: "Saving…",
+  saved: "Saved.",
+  workOrderOne: "Work order 1's supervisor is the job's assignment. Change it with Schedule or Move on the Job page.",
+  pickFirst: "Choose a person first.",
+} as const;
+
+/** A refusal from scheduling's three functions that the page shows as it comes. */
+export function isCrewMessage(m: string): boolean {
+  return (
+    isDatabaseMessage(m) ||
+    [
+      "Only an admin or office staff can change the schedule.",
+      "This record belongs to another business.",
+      "Choose today or a later day.",
+      "This person can't be scheduled.",
+      "This person isn't on this work order.",
+      "This job isn't on the schedule.",
+      "Use Schedule to change the schedule.",
+      "Outside and client work orders aren't done on our tablets. Mark it done here.",
+    ].includes(m) ||
+    /^This work order is \w+ and can't be changed\.$/.test(m) ||
+    /^This (job|work order) is out on .+'s tablet\. Recall it first\.$/.test(m) ||
+    /^.+ can't be scheduled: not an active member of this business\.$/.test(m) ||
+    /^.+ is already on this work order\.$/.test(m)
+  );
+}
+
 /** A work order's status badge: the same words and colours as a job's. */
 export function workOrderBadge(status: string): { tone: BadgeTone; label: string } {
   return statusBadge(status);

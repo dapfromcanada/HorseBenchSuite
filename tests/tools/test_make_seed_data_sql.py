@@ -36,9 +36,10 @@ def embedded(sql: str) -> list[object]:
 # data.sql's JSON values, in the order the file loads them (slice (k) added parts, the out jobs'
 # allocations and money settings; parts must load before the field work's packets). Slice 5.4 added
 # vendors after customers and the planning rows last (after the Suggest techs presses). Slice 5.5
-# added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes.
+# added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes;
+# slice 5.7 the to-buy lines after the billing.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money", "invoices", "planning", "quotes", "billing")
+            "field", "money", "invoices", "planning", "quotes", "billing", "to_buy")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -132,13 +133,36 @@ class MakeSeedDataSqlTests(unittest.TestCase):
             self.assertEqual(r["work_order"], 3)
             self.assertGreater(r["actual_cost_cents"], 0)
 
+    def test_to_buy_lines_on_open_work_orders_not_job_1050(self) -> None:
+        # Slice 5.7 (inventory's note 2026-12-23): Grand River a part ordered from its supplier and
+        # a plain-words line requested; Other Shop one line; each on an open job; never job 1050.
+        rows = sections(gen.render())["to_buy"]
+        assert isinstance(rows, list)
+        jobs = {(j["client_id"], j["number"]): j for j in gen.jobs()}
+        vendors = {(v["client_id"], v["name"]): v for v in gen.vendors()}
+        parts = {(p["client_id"], p["part_number"]) for p in gen.parts()}
+        self.assertEqual(sorted((r["client_id"][:2], r["status"], r["part_number"] is not None) for r in rows),
+                         [("d1", "ordered", True), ("d1", "requested", False), ("d2", "requested", False)])
+        for r in rows:
+            self.assertIn(jobs[(r["client_id"], r["job_number"])]["status"], ("open", "scheduled"))
+            self.assertNotEqual(r["job_number"], 1050)
+            self.assertGreater(r["qty"], 0)
+            if r["part_number"]:
+                self.assertIn((r["client_id"], r["part_number"]), parts)
+            else:
+                self.assertTrue((r["description"] or "").strip())
+            if r["vendor"]:
+                self.assertEqual(vendors[(r["client_id"], r["vendor"])]["kind"], "supplier")
+
     def test_vendors_both_shops_stored_columns_only(self) -> None:        # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.
         vendors = sections(gen.render())["vendors"]
         assert isinstance(vendors, list)
         self.assertEqual({k for v in vendors for k in v}, set(gen.VENDOR_KEYS))
         self.assertEqual(sorted((v["client_id"][:2], v["name"], v["kind"]) for v in vendors),
                          [("d1", "Bayview Concrete", "contractor"), ("d1", "Lift-Rite Cranes", "rental"),
-                          ("d1", "Northline Engineering", "engineer"), ("d2", "Harbour Rentals", "rental")])
+                          ("d1", "Northline Engineering", "engineer"),
+                          # Slice 5.7 (overseer approved 2026-12-23): the to-buy seed's supplier.
+                          ("d1", "Wellington Industrial Supply", "supplier"), ("d2", "Harbour Rentals", "rental")])
         self.assertTrue(any(v["account_number"] and v["payment_terms"] for v in vendors if v["client_id"][:2] == "d1"))
 
     def test_planning_on_open_unassigned_jobs_loaded_last(self) -> None:

@@ -1,17 +1,18 @@
 import { AiRoutes } from "@modules/ai/ui";
 import { CUSTOMERS_ROUTE, customersRoutes, VENDORS_ROUTE } from "@modules/customers/ui";
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails, ROLE_PERMISSIONS_ROUTE, RolePermissions } from "@modules/foundation/ui";
-import { InventoryRoutes } from "@modules/inventory/ui";
+import { InventoryRoutes, paths as inventoryPaths } from "@modules/inventory/ui";
 import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
 import { MONEY_QUOTES_ROUTE, MONEY_SETTINGS_ROUTE, MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
-import { FileText } from "lucide-react";
+import { FileText, ShoppingCart } from "lucide-react";
 import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppFrame, SignedOutFrame } from "@/components/app/AppFrame";
 import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { buildMenu, type MenuItem, type MyModule } from "@/components/app/menu";
+import { useBuyOffer } from "@/lib/buy";
 import { getSnapshot, subscribe } from "@/lib/offline/store";
 import { setupUnfinished, useSession } from "@/lib/session";
 import { useQuotesOffer } from "@/lib/quotes";
@@ -40,7 +41,7 @@ import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrders
  *   customers  its 11 routes (/customers, /sites/..., /equipment/...)
  *   jobs       everything under /m/jobs (Jobs, Job, Add/Edit job, Mark done, Job types)
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
- *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations)
+ *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations, To buy)
  *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
  *   ai         everything under /m/ai (Ask, and the admin's Usage); Ask talks to the AI service at
  *              VITE_HBS_AI_URL (default http://127.0.0.1:8787)
@@ -76,6 +77,8 @@ function afterSignIn(search: string): string {
 
 /** Money -> Quotes (slice 5.5), right under Money in the menu. */
 const QUOTES_ITEM: MenuItem = { label: "Quotes", to: MONEY_QUOTES_ROUTE, icon: FileText };
+/** Parts -> To buy (slice 5.7), right under Parts in the menu: every open to-buy line, by vendor. */
+const TO_BUY_ITEM: MenuItem = { label: "To buy", to: inventoryPaths.toBuy, icon: ShoppingCart };
 
 /** A module's screens, only while it is on for this business. */
 function WhenOn({ modules, code, children }: { modules: readonly MyModule[]; code: string; children: ReactNode }) {
@@ -95,6 +98,8 @@ export function App() {
   // leaving Money settings, where "Quotes required" is changed. Kept offline like Money (audit C10:
   // nobody loses an item offline that they have online).
   const quotes = useQuotesOffer(signedIn?.me.role, location.pathname === MONEY_SETTINGS_ROUTE);
+  // Parts -> To buy (slice 5.7): `buy` (lib/buy.ts); under Parts, so the add-on off hides it too.
+  const buy = useBuyOffer(signedIn?.me.role);
   // The modules' items come only from foundation_my_modules() (src/components/app/menu.ts).
   const menu = useMemo(
     () =>
@@ -104,9 +109,9 @@ export function App() {
         offline ? OFFLINE_HOMES : MODULE_HOMES,
         signedIn?.me.role,
         settings.any,
-        quotes ? { money: [QUOTES_ITEM] } : {},
+        { ...(quotes ? { money: [QUOTES_ITEM] } : {}), ...(buy ? { inventory: [TO_BUY_ITEM] } : {}) },
       ),
-    [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes],
+    [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes, buy],
   );
 
   if (state.status === "loading") {
