@@ -664,8 +664,7 @@ it in My jobs first."
    Expect: the tablet sends the work by itself; you don't have to press **Finish job** (you
    can't: the job is back with the office). The banner ends at "Online · All synced". Opening
    the job's old tablet address says "Your work on job <n> was sent. The office will review
-   it." [pending merge] (until then the words are "Job <n> was checked in. The office will
-   review it."). **My jobs** shows the job again as **Scheduled** with **Take out**.
+   it." **My jobs** shows the job again as **Scheduled** with **Take out**.
 4. As Priya, in **Jobs** filter **Status** = **Needs review**. Expect: the recalled job is listed
    with a red **Needs review** badge; its **Field work** tab shows the note exactly once. The job
    itself stays **Scheduled** (the recall stands).
@@ -877,9 +876,7 @@ no **Mark done** ("Schedule this job before marking it done."); a job out on a t
    Use an approved invoice with **no payment** on it.
 4. **BLOCK TEST: no voiding a paid invoice.** Open an invoice with a payment on it (badge
    **Paid**, like the one from 9.5).
-   Expect: no **Void** button [pending merge]. Until that is merged the button still shows:
-   press **Void**, type a reason, press **Void**, and expect it refused with: "This invoice has
-   a payment on it, so it can't be voided." Either way the badge stays **Paid**, the payment
+   Expect: no **Void** button. The badge stays **Paid**, the payment
    stays, and the job does not offer **Make invoice** again.
 5. **BLOCK TEST: a void invoice can't be changed.** On a **Void** invoice, open its payment
    address (`<app address>/m/money/invoice/<id>/payment`) and a line address
