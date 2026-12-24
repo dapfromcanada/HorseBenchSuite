@@ -5042,6 +5042,9 @@ isOneToOne: false
                            } |
 { Args: { "auth_id": string,"by_user_id": string,"client_id": string,"email": string,"full_name": string,"role": string }; Returns: undefined
                            },
+"foundation_audit_rule":
+{ Args: { "table_name": string }; Returns: string
+                           },
 "foundation_auth_facts":
 { Args: { "auth_id": string }; Returns: {
               "email": string,"has_signed_in": boolean
