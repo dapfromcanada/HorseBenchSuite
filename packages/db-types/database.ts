@@ -5976,6 +5976,9 @@ isOneToOne: false
               "person_name": string,"role": string,"user_id": string
             }[]
                            },
+"scheduling_work_order_cert_warnings":
+{ Args: { "on_day": string,"show_all": boolean,"work_order_id": string }; Returns: (string)[]
+                           },
 "scheduling_work_order_for_change":
 { Args: { "work_order_id": string }; Returns: {
               "change_order_id": string | null,

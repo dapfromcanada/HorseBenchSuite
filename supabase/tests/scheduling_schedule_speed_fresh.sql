@@ -37,6 +37,22 @@ begin
 end $$;
 grant execute on function pg_temp.week_ms() to public;
 
+-- The same select with every column really read (2026-12-24, audit D8): count(*) alone lets the
+-- planner drop the columns nobody reads, and the warnings are the costly ones.
+create function pg_temp.week_full_ms(out ms numeric, out n integer, out chars bigint) language plpgsql as $$
+declare
+  t0 timestamptz := clock_timestamp();
+  d date := public.foundation_client_today();
+begin
+  select count(*), sum(length(to_jsonb(w)::text)) into n, chars from (
+    select work_order_id, job_id, job_number, number, title, status, work_on, start_time, job_status, job_type_name,
+           customer_id, site_id, supervisor_id, supervisor_name, crew_ids, crew_names, warnings, checked_out, kind,
+           planning_warnings, vendor_name, overlap_warnings
+    from public.scheduling_work_order_v1
+    where status in ('open', 'scheduled', 'done') and work_on >= d and work_on <= d + 6) w;
+  ms := extract(epoch from clock_timestamp() - t0) * 1000;
+end $$;
+grant execute on function pg_temp.week_full_ms() to public;
 -- The seed as it is, right after a reset (no statistics yet): 220 ms before the fix, about 10 after.
 select diag('fresh: jobs last analyzed ' || coalesce(greatest(last_analyze, last_autoanalyze)::text, 'never'))
 from pg_stat_user_tables where relid = 'public.jobs'::regclass;
@@ -44,11 +60,15 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom, a tech
 select pg_temp.week_ms();  -- warm up: the first call pays for planning
 select cmp_ok((select ms from pg_temp.week_ms()), '<', 100::numeric,
   'fresh: Tom''s one-week schedule on the seed runs in under 100 ms');
+select cmp_ok((select ms from pg_temp.week_full_ms()), '<', 500::numeric,
+  'fresh: Tom''s week with every column read, warnings too, runs in under 500 ms');
 select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya, office
 select pg_temp.week_ms();
 select cmp_ok((select ms from pg_temp.week_ms()), '<', 100::numeric,
   'fresh: Priya''s one-week schedule on the seed runs in under 100 ms');
+select cmp_ok((select ms from pg_temp.week_full_ms()), '<', 500::numeric,
+  'fresh: Priya''s week with every column read, warnings too, runs in under 500 ms');
 select pg_temp.sign_out();
 
 -- 1,500 past jobs in Grand River, copied from one seeded assigned job (same customer, site, type,
@@ -85,6 +105,8 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom, a tech
 select pg_temp.week_ms();  -- warm up: the first call pays for planning
 select cmp_ok((select ms from pg_temp.week_ms()), '<', 300::numeric,
   'fresh: Tom''s one-week schedule stays under 300 ms with 1,500 more jobs and no statistics');
+select cmp_ok((select ms from pg_temp.week_full_ms()), '<', 1000::numeric,
+  'fresh: and with every column read, warnings too, under 1 s');
 select cmp_ok((select n from pg_temp.week_ms()), '>', 0, 'fresh: and it has the seed''s week');
 select pg_temp.sign_out();
 

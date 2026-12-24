@@ -106,7 +106,9 @@ select throws_ok(pg_temp.call('scheduling_set_supervisor', pg_temp.v('wo1'), pg_
 
 -- ---------------------------------------------------------------- the check across a crew: warns, never blocks
 
-select is(pg_temp.warnings(pg_temp.v('wo2')), '{}'::text[], 'work order 2, nobody on it: no warning');
+select is(pg_temp.warnings(pg_temp.v('wo2')),
+  array[format('Warning: Nobody on this work order holds Hydraulics repair and Lockout/tagout on %s.', pg_temp.words(pg_temp.today() + 3))],
+  'work order 2, nobody on it: warned (Derek 2026-12-24, D1)');
 select is((select public.scheduling_set_supervisor(pg_temp.v('wo2'), pg_temp.jordan())),
   array[format('Warning: Jordan Price can''t do this job on %s: missing Hydraulics repair and Lockout/tagout.', pg_temp.words(pg_temp.today() + 3))],
   'Jordan (neither) supervises: saved, and the warning is today''s words');
@@ -197,7 +199,10 @@ select pg_temp.sign_out();
 
 -- A past day, a done work order, a job out on a tablet.
 select pg_temp.sign_in(pg_temp.priya());
-insert into t select 'wo3', public.jobs_save_work_order(null, pg_temp.v('job'), 'Yesterday''s look', pg_temp.today() - 1, null, null, null, '{}');
+insert into t select 'wo3', public.jobs_save_work_order(null, pg_temp.v('job'), 'Yesterday''s look', null, null, null, null, '{}');
+select pg_temp.sign_out();
+update public.work_orders set work_on = pg_temp.today() - 1 where id = pg_temp.v('wo3');  -- our side: its day has passed
+select pg_temp.sign_in(pg_temp.priya());
 select throws_ok(pg_temp.call('scheduling_add_crew', pg_temp.v('wo3'), pg_temp.aaron()), '23514',
   'Choose today or a later day.', 'a work order on a past day: refused');
 select public.jobs_mark_work_order_done(pg_temp.v('wo3'));
@@ -231,7 +236,7 @@ select is((select cardinality(crew_ids) from public.scheduling_work_order_v1 whe
   'and its crew');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.8.3', 'scheduling is version 0.8.3');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.0', 'scheduling is version 0.9.0');
 
 select * from finish();
 rollback;
