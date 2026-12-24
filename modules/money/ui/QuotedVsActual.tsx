@@ -22,8 +22,8 @@ type Row = {
 /**
  * money's "Quoted vs actual" tab for jobs' Job page (slice 5.6): for a job made from a quote, one
  * row per kind (Labour, Material, Outside, Permits, Other) and Total; columns Quoted, Actual and
- * Difference. Labour shows hours too; Material shows its cost and Outside its actual vendor cost
- * only with `see_cost` (the database leaves them blank otherwise). Over and under are said in
+ * Difference. Labour shows hours too; Material shows its cost, and Outside and Permits their actual
+ * cost, only with `see_cost` (the database leaves them blank otherwise). Over and under are said in
  * words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`, when Quotes
  * required is off, or for a job with no quote.
  */

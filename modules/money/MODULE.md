@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.1 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/audit-d3, audit D3 commit (see "Changes")
+**Version:** 0.6.2 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/audit-d6, audit D6 commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -57,7 +57,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `clients.tax_registered` (inside `money_tax_registered`) and `clients.currency` | foundation | tax must match registration; settings' currency |
 | `inventory_job_parts_v1` (`job_id`, `kind`, `item_id`, `part_number`, `name`, `qty`, `price_cents`, `needs_review`) | inventory | part lines (kind `use`, not needs review), only when `foundation_module_is_on('inventory')`; agreed by mail 2026-12-09 |
 | `foundation_module_is_on`, `foundation_client_today(client_id)`, `foundation_current_client_id` | foundation | add-on check; issue day; overdue |
-| 5.6: `work_orders` (`client_id`, `kind`, number, title), `work_order_vendor_costs` (`cost_cents`), `job_permits` (`cost_cents`; asked jobs 2026-12-22), `jobs_field_work_v1` (minutes), `inventory_item_v1` (cost), `foundation_caller_can('see_cost')` | jobs, inventory, foundation | outside lines on a T&M final, Quoted vs actual |
+| 5.6: `work_orders` (`client_id`, `kind`, number, title), `work_order_vendor_costs` (`cost_cents`), `job_permits` (`job_id`) with `job_permit_costs` (`cost_cents`; see_cost only, audit D6), `jobs_field_work_v1` (minutes), `inventory_item_v1` (cost), `foundation_caller_can('see_cost')` | jobs, inventory, foundation | outside lines on a T&M final, Quoted vs actual |
 
 ## What it offers other modules
 
@@ -76,7 +76,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
-| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; costs only with see_cost) | quotes | Quoted vs actual tab |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; outside and permit actuals and every cost only with see_cost, blank without) | quotes | Quoted vs actual tab |
 | 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
@@ -227,3 +227,6 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-24: audit D3 (migration `20261224113000_money_agent_check.sql`, test `db/tests/agent.sql`): an agent can no
   longer add, rename, delete or upload quote documents, delete a draft quote or change order, or take a quote number
   directly. Drafting a quote stays open (a person approves it). Version 0.6.1 (`setup.sql`'s version check moved to match)
+- 2026-12-24: audit D6 (migration `20261224140000_money_permit_cost.sql`, test `db/tests/permit_actual.sql`): Quoted vs
+  actual reads the permit cost from jobs' `job_permit_costs` and shows it only with see_cost. Version 0.6.2 (`setup.sql`'s
+  version check moved to match)
