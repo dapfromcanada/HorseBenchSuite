@@ -399,6 +399,34 @@ class InviteChecks:
         finally:
             local_sql(f"update public.clients set status = 'active' where id = {sql_text(GRAND_RIVER)}")
 
+    def test_an_agent_with_an_admins_token_is_refused(self) -> None:
+        # Audit D3: a token marked as an agent's (hbs_agent) invites, resends and cancels nothing.
+        email = new_email("agent-target")
+        code, body = self.as_admin(email)
+        self.assertEqual(code, 200, body)
+        person = self.auth_user(email)
+        assert person is not None
+        mails = self.mail_count(email)
+        dana = sql_text(self.ids[ADMIN])
+        local_sql("update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)"
+                  f" || '{{\"hbs_agent\": true}}'::jsonb where id = {dana}")
+        try:
+            token = self.token(ADMIN)
+        finally:
+            local_sql("update auth.users set raw_app_meta_data = raw_app_meta_data - 'hbs_agent'"
+                      f" where id = {dana}")
+        fresh = new_email("by-agent")
+        self.made.append(fresh)
+        for body_in in ({"email": fresh, "full_name": "X", "role": "tech"},
+                        {"resend": True, "user_id": person["id"]},
+                        {"cancel": True, "user_id": person["id"]}):
+            with self.subTest(asked=body_in):
+                code, body = self.invite(body_in, token)
+                self.assertEqual((code, body.get("error")), (403, "A person has to do this."))
+        self.assert_nothing_left(fresh)
+        self.assertIsNotNone(self.auth_user(email), "the invited person is still there")
+        self.assertEqual(self.mail_count(email), mails, "no second invite email")
+
     # ---------------------------------------------------------------- what is asked for
 
     def test_bad_input_is_refused(self) -> None:

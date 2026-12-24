@@ -82,7 +82,7 @@ select results_eq(
     ('approve_quotes',  'Approve quotes to send',                                          false, false),
     ('billing',         'Invoices and payments: make, approve, void, record paid',        true, false),
     ('buy',             'Order and receive parts on the to-buy list',                     true, false),
-    ('certifications',  'Record other people''s certifications',                          true, false),
+    ('certifications',  'See and record other people''s certifications',                          true, false),
     ('customers',       'Add and change customers, sites, equipment; import',             true, false),
     ('jobs',            'Add and change jobs and job types; mark someone else''s job done', true, false),
     ('quotes',          'Write quotes and change orders',                                 true, false),
