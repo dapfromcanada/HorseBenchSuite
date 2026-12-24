@@ -182,11 +182,12 @@ class ChainTests(unittest.TestCase):
         # Slice 5.5: steps 14, 14a, 14b, 14c, Q-2031 for Acme (quotes), real from the start: 31 checks.
         # Slice 5.6: steps 14d, 14e, 14f, Q-2031's job billed in steps, real from the start: 34 checks.
         # Slice 5.7: step 14g, the to-buy list, real from the start: 35 checks.
+        # Slices 5.8 to 5.10: steps 15, 16, 17 (shelf, names and overlap, past the plan), real: 38 checks.
         code, result = self.run_main(self.chain())
         assert isinstance(result, dict)
         self.assertEqual((code, result["status"]), (0, "pass"))
-        self.assertEqual(result["counts"], {"checks": 35, "failed": 0, "real": 35, "stub": 0})
-        self.assertEqual(result["summary"], "35 checks, 0 failed; 35 real, 0 stub; exit 0 (all real)")
+        self.assertEqual(result["counts"], {"checks": 38, "failed": 0, "real": 38, "stub": 0})
+        self.assertEqual(result["summary"], "38 checks, 0 failed; 38 real, 0 stub; exit 0 (all real)")
         self.assertEqual(result["warnings"], [])
         by_step = {s["step"]: s["result"] for s in result["steps"]}
         self.assertEqual(by_step["4a"], "PASS")
@@ -309,9 +310,9 @@ class CompareTests(unittest.TestCase):
         # the lathe move's field work (jobs, inventory and money). Slice 5.4: 13, 13a, 13b, 13c, the
         # grinder move (customers, jobs, scheduling and money). Slice 5.5: 14, 14a, 14b, 14c, Q-2031 for Acme
         # (foundation, money and jobs). Slice 5.6: 14d, 14e, 14f, Q-2031's job billed in steps (money and jobs).
-        # Slice 5.7: 14g, the to-buy list (inventory and jobs).
+        # Slice 5.7: 14g, the to-buy list (inventory and jobs). Slices 5.8 to 5.10: 15, 16, 17.
         self.assertEqual(sorted(k for k, v in steps.USE.items() if v == "real"),
-                         ["1", "10", "11", "11a", "11b", "12", "12a", "12b", "13", "13a", "13b", "13c", "14", "14a", "14b", "14c", "14d", "14e", "14f", "14g", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p",
+                         ["1", "10", "11", "11a", "11b", "12", "12a", "12b", "13", "13a", "13b", "13c", "14", "14a", "14b", "14c", "14d", "14e", "14f", "14g", "15", "16", "17", "2", "3", "4a", "4b", "4c", "5", "5p", "6", "6p",
                           "7", "7p", "7s", "8", "8s", "9"])
         self.assertEqual(set(steps.USE), {s.id for s in steps.STEPS})
 

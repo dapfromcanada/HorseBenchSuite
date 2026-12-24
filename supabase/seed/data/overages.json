@@ -1,0 +1,22 @@
+{
+  "about": "Over the plan's limit (slice 5.10, Derek 2026-12-23; the spec's Clarified section, 2026-12-23): one foundation_plan_overages row per shop, so the client isolation test has rows in both. Each is in the past and already emailed (emailed_at set), so backoffice never sends for them. by_user_id is the shop's owner; person_id is empty (the person was not kept). Days are offsets from the seed moment.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "by_user_id": "d1000000-0000-4000-8000-000000000001",
+      "people_count": 11,
+      "plan_max_people": 10,
+      "at_day": -40,
+      "emailed_day": -40
+    },
+    {
+      "client_id": "d2000000-0000-4000-8000-000000000000",
+      "by_user_id": "d2000000-0000-4000-8000-000000000001",
+      "people_count": 6,
+      "plan_max_people": 5,
+      "at_day": -20,
+      "emailed_day": -20
+    }
+  ]
+}

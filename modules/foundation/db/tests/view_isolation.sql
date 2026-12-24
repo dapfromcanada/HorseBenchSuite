@@ -17,8 +17,10 @@ select no_plan();
 -- ---------------------------------------------------------------- the "filters itself" list
 -- Each runs as its owner on purpose (inventory hides cost and price columns the caller may not
 -- read; audit C1, security_barrier) and filters on foundation_current_client_id() itself.
+-- foundation_person_name_v1 runs as its owner so a tech can read names in their own shop (slice 5.9).
 create temp table filters_itself (view_name text primary key, id_column text, owner_table text);
 insert into filters_itself values
+  ('foundation_person_name_v1', 'user_id', 'users'),
   ('inventory_item_v1',      'id',      'inventory_items'),
   ('inventory_job_parts_v1', 'move_id', 'inventory_moves'),
   ('inventory_move_v1',      'id',      'inventory_moves');
@@ -37,7 +39,7 @@ select results_eq(
     join pg_class c on c.relname = f.view_name and c.relkind = 'v'
     join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
     order by 1$$,
-  $$values ('inventory_item_v1'), ('inventory_job_parts_v1'), ('inventory_move_v1')$$,
+  $$values ('foundation_person_name_v1'), ('inventory_item_v1'), ('inventory_job_parts_v1'), ('inventory_move_v1')$$,
   'every view on the "filters itself" list exists');
 
 select cmp_ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

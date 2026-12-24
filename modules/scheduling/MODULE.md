@@ -1,14 +1,16 @@
 # MODULE: scheduling
 
-**Version:** 0.7.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.8.3 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
 schedule change. Slice 5.1: the 'schedule' permission decides who changes the schedule. Slice 5.2:
 crews per work order, and certifications warn, never block. Slice 5.3: out on a tablet and recall,
 per work order. Slice 5.4: nobody on outside or client work; they show on the schedule with the
-vendor or "Client", and jobs' planning warnings ·
-**Last verified against code:** scheduling/slice-5-4, 2026-12-21 (see the commit)
+vendor or "Client", and jobs' planning warnings. Slice 5.9: the overlap warning (one person, two
+work orders, the same day, times that overlap; warns, never blocks), and names on the schedule for
+everyone (`foundation_person_name_v1`) ·
+**Last verified against code:** scheduling/slice-5-9, 2026-12-23 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -37,7 +39,8 @@ certification the work order needs, valid on that day.
 | `jobs_checkout_v1` (`job_id`, `user_id`, `person_name`) | jobs | is the job out, and on whose tablet: `scheduling_assignment_v2`'s three new columns and the "Recall it first" sentence. A SQL view reads it, so jobs' Phase 2 migration must run first |
 | `jobs_mark_recalled(job_id, reason)` | jobs | called by `scheduling_recall` (reason already trimmed) |
 | `jobs` table (row lock only, inside scheduling's own security definer functions) | jobs | lock the job so two saves queue; status read for done/cancelled |
-| `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); names; the active-member check |
+| `foundation_current_client_id`, `foundation_client_today()`, `foundation_user_v1`, `users` | foundation | who and which business; "today" is the shop's date (finding 54); the Person filter's active people; the active-member check |
+| `foundation_person_name_v1` | foundation | names in `scheduling_assignment_v1`/`v2` and `scheduling_work_order_people_v1` (so `supervisor_name`, `crew_names`): own shop, the name only; a tech sees everyone's (slice 5.9, 0.8.1) |
 | `foundation_caller_can('schedule')`, `foundation_caller_is_person()` | foundation | inside `scheduling_caller_can_change()`: the 'schedule' permission (slice 5.1; was `foundation_caller_is_office()`, B7), and a person, not an agent (C2). The screens ask `foundation_caller_can('schedule')` too (`useMe`) |
 | `customers_customer_v1`, `customers_site_v1` | customers | names on the Schedule list |
 | `customers_vendor_v1` | customers | slice 5.4: the vendor's name (`scheduling_work_order_v1.vendor_name`), in place of a crew on outside work |
@@ -51,7 +54,7 @@ certification the work order needs, valid on that day.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id` | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
+| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only; only for a viewer who may read that person's certifications: office, admin, the person, our side; anyone else `{}`, 0.8.2), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id` | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
 | `scheduling_assignment_v2` (0.2.0) | v1's columns (`problems` also for checked-out jobs), then `checked_out`, `checked_out_by`, `checked_out_by_name` (from `jobs_checkout_v1`; null when not out). v1 is unchanged (CONTRACTS) | scheduling's screens (slice j) |
 | `scheduling_check_assignment(job_id, on_day)` | → `kind_id`, `kind_name`, `problem`, `expires_on` (people's, in its order), `valid_from`, `user_id`, `person_name`, `message`; `not_assigned` when none; no rows = fine | `jobs_mark_done` |
 | `scheduling_assign(job_id, user_id, work_on, start_time, expected_minutes)` → id | save or move, then `jobs_mark_scheduled` (every save) | Schedule form; known answer 4a-4c |
@@ -61,6 +64,7 @@ certification the work order needs, valid on that day.
 | `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason` | Schedule form |
 | `scheduling_work_order_v1`, `scheduling_work_order_people_v1` (0.5.0) | per work order: jobs' `work_order_v1` columns, then `job_status`, `job_type_id`, `job_type_name`, `customer_id`, `site_id`, `supervisor_id`, `supervisor_name`, `crew_ids`, `crew_names`, `warnings` text[] (each "Warning: ..."), `checked_out`, `checked_out_by`, `checked_out_by_name`; people: `work_order_id`, `user_id`, `person_name`, `role`, `assigned_by`, `assigned_at` | Schedule list and form; jobs, ai, the tablet (docs/DEPENDENCIES.md) |
 | `scheduling_set_supervisor(work_order_id, user_id)`, `scheduling_add_crew(work_order_id, user_id)`, `scheduling_remove_person(work_order_id, user_id)` → warnings text[] | 'schedule'; work order 1's supervisor moves the assignment (same day) or takes the job off the schedule | jobs' Work order page |
+| `scheduling_work_order_overlaps(work_order_id)` (0.8.0) | text[]: "Sofia Duarte is also on WO 1347-2 from 9:00 to 11:00." per person and other work order whose times overlap the same day; no "Warning: " in front; '{}' = none; own business; never raises | jobs (`jobs_work_order_warnings_v1`, kind 'overlap', slice 5.9), `scheduling_work_order_v1.overlap_warnings` |
 | `scheduling_recall_work_order(work_order_id, reason)` (0.6.0) | 'schedule', a person, own business; work order 1 = `scheduling_recall`; 2 and up: "This work order isn't out on a tablet.", a reason, then `jobs_mark_work_order_recalled` | `RecallDialog` with `workOrder` (jobs' Work order page) |
 | `scheduling_work_order_warnings(work_order_id)` | → text[]: the check across everyone on it | the view |
 | `scheduling_setup_status()` | (`done` true, `missing` `{}`); no row with nobody signed in. No setup step registered | — |
@@ -174,3 +178,34 @@ migration's).
   `planning_warnings`, `vendor_id`, `vendor_name`; the Schedule list shows outside and client work on
   its day with the vendor or "Client" in the Person column, and jobs' warnings in the warning text
   and mark. Tests `outside_work.sql`, `outside_work.test.ts`; six version lines to 0.7.0 (approved)
+- 2026-12-23: slice 5.9, 0.8.0: `scheduling_work_order_overlaps(work_order_id)`: "Sofia Duarte is
+  also on WO 1347-2 from 9:00 to 11:00." for each person on two work orders the same day whose
+  start and expected times overlap (back-to-back isn't; no time on either, nothing to compare; done
+  or cancelled don't count); `scheduling_work_order_v1.overlap_warnings`, and `planning_warnings`
+  leaves out jobs' coming 'overlap' kind; the Schedule list and the Schedule form (work order 1,
+  after a save) show it with the other warnings. Tests `overlap.sql`, `overlap.test.ts`; seven version lines to 0.8.0.
+  The Schedule loads only the week on show (all 342 seeded work orders took 4-5 s, mostly jobs'
+  `jobs_work_order_warnings_v1` read per row, and failed the screenshots); "Week from" loads again
+  quietly; the Person filter lists every active person (`foundation_user_v1`). The overlap read starts
+  from the one work order (0.1-0.3 s for all rows). Tests `schedule_speed.sql` (one week as Tom and
+  Priya under 1 s) and four tech-path tests in `overlap.sql`. Loads that overlap (a week picked
+  while the first load runs) show only the newest answer (`newestOnly` in `rules.ts`, used by
+  `useLoad`); test `newest_load.test.ts`.
+- 2026-12-23: slice 5.9, 0.8.1: names on the schedule. `scheduling_assignment_v1`, `v2` and
+  `scheduling_work_order_people_v1` (so `supervisor_name` and `crew_names`) take names from foundation's
+  `foundation_person_name_v1` (be0cd60, merged in) in place of `foundation_user_v1`, which shows a tech
+  only themselves: a tech saw no name on 275 of the seed's rows and now sees every name, the name only.
+  Same columns. Test `person_names.sql` (14); eight version lines to 0.8.1.
+- 2026-12-23: slice 5.9, 0.8.2: problems only where the viewer may read them. With names showing, jobs
+  put a red Problem on other people's jobs for a tech (Tom on Aaron's 1353): people answers "missing" /
+  "not an active member" on purpose to anyone who can't read that person (C3). `scheduling_assignment_v1`
+  and `v2` now give `problems` only to office or admin, the person, or our side; anyone else `{}`.
+  Unchanged: `scheduling_check_assignment`, `scheduling_assign` (they block or send work to review),
+  `scheduling_people_for_job`, `scheduling_who_can_do`, `scheduling_work_order_warnings` (definer; the
+  crew's warnings for everyone, 5.2). Test `cert_visibility.sql` (12); nine version lines to 0.8.2.
+- 2026-12-23: 0.8.3: Tom's "My schedule" stayed on "Loading…" in the full run (menu-prices.spec.ts).
+  Jobs' `work_order_v1` reads `scheduling_assignment_v1` once per work order; with no planner statistics
+  (a reset, a new shop) the planner walked every job for each work order (352 x 360 on the seed:
+  275 ms). `scheduling_assignment_v1` and `v2` now start from the assignment and read its one job by key
+  (a lateral lookup behind `offset 0`): Tom's week 55-67 ms on a fresh seed. Same columns, rows and
+  rules. Test `schedule_speed_fresh.sql` (6); ten version lines to 0.8.3.

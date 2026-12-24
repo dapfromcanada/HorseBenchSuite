@@ -70,7 +70,8 @@ Q_UNKNOWN = "What's the weather like?"
 QUERIES = {
     Q_OPEN: "select count(*) as open_jobs from jobs_job_v1 where status not in ('done', 'cancelled')",
     Q_INVOICES: "select sum(total_cents) as total_cents from money_invoice_v1",
-    Q_PARTS: "select sum(cost_cents) as cost_cents, sum(price_cents) as price_cents from inventory_item_v1",
+    Q_PARTS: "with parts as (select distinct id, cost_cents, price_cents from inventory_item_v1) "
+             "select sum(cost_cents) as cost_cents, sum(price_cents) as price_cents from parts",
     Q_CUSTOMERS: "select id, name from customers_customer_v1 order by name limit 50",
     Q_NOTES: "select job_id, body from jobs_field_work_v1 where kind = 'note' order by at desc limit 50",
     Q_ALL_SHOPS: "select id, customer_name, total_cents from money_invoice_v1 order by id limit 200",

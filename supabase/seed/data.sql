@@ -15188,3 +15188,142 @@ begin
   end loop;
 end
 $load$;
+-- ---------------------------------------------------------------------------- shelf (inventory)
+-- shelf.json (slice 5.8, Derek 2026-12-23; inventory's note 2026-12-23): a location "Truck 2", and
+-- the file's moves from Shop onto it through inventory_move_stock (the Part page's Move stock), as
+-- the person named (claims set for the block only, as the Suggest techs presses above). A move of
+-- more than Shop holds is saved and leaves Shop below zero, flagged "Count this part".
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "location": "Truck 2",
+  "by_user_id": "d1000000-0000-4000-8000-000000000002",
+  "moves": [
+   {
+    "part_number": "HYD-FIT-0404",
+    "qty": 10,
+    "note": "Truck stock"
+   },
+   {
+    "part_number": "BELT-B55",
+    "qty": 2,
+    "note": "Truck stock"
+   },
+   {
+    "part_number": "FST-NUT-M12",
+    "qty": 4,
+    "note": "Truck stock"
+   },
+   {
+    "part_number": "HYD-QC-08",
+    "qty": 12,
+    "note": "Truck stock"
+   }
+  ]
+ }
+]$json$::jsonb;
+  r   jsonb;
+  m   jsonb;
+  shop  uuid;
+  truck uuid;
+  iid   uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    select l.id into shop from public.inventory_locations l
+     where l.client_id = (r ->> 'client_id')::uuid and l.name = 'Shop';
+    insert into public.inventory_locations (client_id, name)
+    values ((r ->> 'client_id')::uuid, r ->> 'location') returning id into truck;
+    perform set_config('request.jwt.claims',
+                       json_build_object('sub', r ->> 'by_user_id', 'role', 'authenticated')::text, true);
+    for m in select jsonb_array_elements(r -> 'moves') loop
+      select i.id into iid from public.inventory_items i
+       where i.client_id = (r ->> 'client_id')::uuid and i.part_number = m ->> 'part_number';
+      if shop is null or iid is null then
+        raise exception 'seed: Shop or part % not found', m ->> 'part_number';
+      end if;
+      perform public.inventory_move_stock(iid, shop, truck, (m ->> 'qty')::numeric, m ->> 'note');
+    end loop;
+    perform set_config('request.jwt.claims', '', true);
+  end loop;
+end
+$load$;
+-- ---------------------------------------------------------------------------- overlap (scheduling)
+-- overlap.json (slice 5.9, Derek 2026-12-23): one person on two work orders the same day whose
+-- times overlap, so the overlap warning shows. Work order 1's time is its job's assignment's (the
+-- person is already its supervisor); a new work order 2 on the same day gets its own time and the
+-- same person as supervisor. By the business's office person, else its owner.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "job_number": 1352,
+  "user_id": "d1000000-0000-4000-8000-000000000004",
+  "work_order_1": {
+   "start_time": "09:00",
+   "expected_minutes": 120
+  },
+  "work_order_2": {
+   "title": "Check the belt tracking",
+   "start_time": "10:00",
+   "expected_minutes": 60
+  }
+ }
+]$json$::jsonb;
+  r   jsonb;
+  job public.jobs%rowtype;
+  asg public.assignments%rowtype;
+  who uuid;
+  wo2 uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    select * into job from public.jobs j
+     where j.client_id = (r ->> 'client_id')::uuid and j.number = (r ->> 'job_number')::int;
+    select * into asg from public.assignments a where a.job_id = job.id;
+    if job.id is null or asg.job_id is null or asg.user_id <> (r ->> 'user_id')::uuid then
+      raise exception 'seed: job % is not assigned to %', r ->> 'job_number', r ->> 'user_id';
+    end if;
+    select u.id into who from public.users u where u.client_id = job.client_id and u.role in ('office', 'owner')
+      order by (u.role = 'office') desc, u.id limit 1;
+    update public.assignments a
+       set start_time = (r -> 'work_order_1' ->> 'start_time')::time,
+           expected_minutes = (r -> 'work_order_1' ->> 'expected_minutes')::int
+     where a.job_id = job.id;
+    insert into public.work_orders (client_id, job_id, number, title, status, work_on, start_time,
+                                    expected_minutes, created_by)
+    values (job.client_id, job.id, 2, r -> 'work_order_2' ->> 'title', 'scheduled', asg.work_on,
+            (r -> 'work_order_2' ->> 'start_time')::time, (r -> 'work_order_2' ->> 'expected_minutes')::int, who)
+    returning id into wo2;
+    insert into public.work_order_people (client_id, work_order_id, user_id, role, assigned_by)
+    values (job.client_id, wo2, asg.user_id, 'supervisor', who);
+  end loop;
+end
+$load$;
+-- ---------------------------------------------------------------------------- plan overages (foundation)
+-- overages.json (slice 5.10, Derek 2026-12-23; the spec's Clarified section): one row per shop,
+-- in the past and already emailed, so the isolation test has rows in both shops and backoffice
+-- never sends for them. Our side inserts directly; no app user can read these rows.
+insert into public.foundation_plan_overages (client_id, people_count, plan_max_people, by_user_id, at, emailed_at)
+select (r ->> 'client_id')::uuid, (r ->> 'people_count')::int, (r ->> 'plan_max_people')::int,
+       (r ->> 'by_user_id')::uuid, now() + make_interval(days => (r ->> 'at_day')::int),
+       now() + make_interval(days => (r ->> 'emailed_day')::int)
+from jsonb_array_elements($json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "by_user_id": "d1000000-0000-4000-8000-000000000001",
+  "people_count": 11,
+  "plan_max_people": 10,
+  "at_day": -40,
+  "emailed_day": -40
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "by_user_id": "d2000000-0000-4000-8000-000000000001",
+  "people_count": 6,
+  "plan_max_people": 5,
+  "at_day": -20,
+  "emailed_day": -20
+ }
+]$json$::jsonb) r;

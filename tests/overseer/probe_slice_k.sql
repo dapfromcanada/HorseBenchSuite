@@ -148,7 +148,25 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 insert into kv values ('sk_before', (select on_hand from public.inventory_item_v1 where id=(select sk220 from k) and location_id=(select shop from k))::text);
 select pg_temp.expect_refused('allocate to a job out on a tablet', $q$select public.inventory_allocate((select out1350 from k),(select sk220 from k),1,(select shop from k))$q$);
-select pg_temp.expect_refused('allocate more than on hand', $q$select public.inventory_allocate((select sched from k),(select sk220 from k),100000,(select shop from k))$q$);
+-- Slice 5.8 (Derek 2026-12-23): a short shelf is saved and flagged "Count this part", not refused.
+-- The step is undone (raise and catch) so the later on-hand checks see the same stock as before;
+-- the results are written after the undo so they stay.
+do $do$
+declare below bigint := -1; flagged bigint := -1; err text := null;
+begin
+  begin
+    perform public.inventory_allocate((select sched from k),(select sk220 from k),100000,(select shop from k));
+    select count(*) filter (where on_hand < 0), count(*) filter (where warning like 'Count this part%')
+      into below, flagged
+      from public.inventory_item_v1 where id=(select sk220 from k) and location_id=(select shop from k);
+    raise exception 'probe undo';
+  exception when others then
+    if sqlerrm <> 'probe undo' then err := sqlerrm; end if;
+  end;
+  insert into probe_result (check_name, ok, detail) values
+    ('allocate more than on hand is saved: shop now below zero', err is null and below = 1, coalesce('error: ' || err, format('got %s, want 1', below))),
+    ('the short part is flagged Count this part', err is null and flagged = 1, coalesce('error: ' || err, format('got %s, want 1', flagged)));
+end $do$;
 select pg_temp.expect_refused('half of an each item', $q$select public.inventory_allocate((select sched from k),(select sk220 from k),0.5,(select shop from k))$q$);
 select pg_temp.expect_refused('allocate to a done job', $q$select public.inventory_allocate((select done3 from k),(select sk220 from k),1,(select shop from k))$q$);
 select public.inventory_allocate((select sched from k),(select sk220 from k),1,(select shop from k));

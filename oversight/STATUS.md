@@ -3,7 +3,7 @@
 Kept by the overseer (see `LEAD.md`). Marks: **not started**, **in progress**, **done**,
 **blocked**. Every change gets the date and one line of why.
 
-**Last updated:** 2026-12-23 (rough progress, overseer's estimate [inference]: about 82% of the whole plan. Phases 0 to 4 done. Phase 5 slices 5.1 to 5.7 done and merged: 5.7 is the to-buy list per work order (overseer run 56: tools 231 OK, pgTAP 6253 pass with isolation, seed 265/0, known answer 35/0 all real, probes 0 failed, Playwright 465 passed + 7 failed that were all approved menu shots or the known phone date fault P5-7, then the 6 desktop shots 8/8 on the final baselines). 5.8 (parts past the shelf; Move stock), 5.9 (names; overlap warning) and 5.10 (plan limit emails; Cancel invite) are built in their modules plus the "our side" hardening (P5-3); shell is joining them for one merge run. Setup wizard at the end of the plan. Phase 4 Fable audit waits for Derek; go-live not started)
+**Last updated:** 2026-12-23 (rough progress, overseer's estimate [inference]: about 86% of the whole plan. Phases 0 to 4 done. Phase 5's slices 5.1 to 5.10 all done and merged: 5.8 parts past the shelf and Move stock, 5.9 names and the overlap warning, 5.10 plan limit emails and Cancel invite, plus the "our side" hardening (P5-3). Overseer run 58 on the merged tree: tools 234 OK, pgTAP 6620 pass with isolation, seed 274/0, known answer 38/0 all real, every probe 0 failed, node 257/0, Python foundation 45, jobs 7, backoffice 36, ai 71 OK, Playwright 486 passed, 0 failed. Next: the Phase 4 Fable audit (waits for Derek), then Phase 6. Setup wizard at the end of the plan; go-live not started)
 
 ## Rules to go over with Derek after the Phase 4 testing
 

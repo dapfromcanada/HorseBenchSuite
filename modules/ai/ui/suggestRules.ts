@@ -80,6 +80,37 @@ export function hhmm(t: string | null): string {
   return t ? t.slice(0, 5) : "";
 }
 
+/** The fields the Suggest techs list sorts on. */
+export type SuggestionOrderKey = {
+  id: string;
+  work_on: string;
+  start_time: string | null;
+  job_number: number | null;
+  person_name: string | null;
+};
+
+function compareText(a: string | null, b: string | null): number {
+  const x = a ?? "";
+  const y = b ?? "";
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/**
+ * The list's order: day, then start time, then job number, then person, then the suggestion's
+ * id, so two suggestions never swap places between loads (AUDIT_LOG P5-8). A missing value
+ * sorts first.
+ */
+export function orderSuggestions<T extends SuggestionOrderKey>(rows: readonly T[]): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      compareText(a.work_on, b.work_on) ||
+      compareText(a.start_time, b.start_time) ||
+      (a.job_number ?? -1) - (b.job_number ?? -1) ||
+      compareText(a.person_name, b.person_name) ||
+      compareText(a.id, b.id),
+  );
+}
+
 /** What the service answers (POST /suggest). */
 export type SuggestReply = {
   status: "suggested" | "over_allowance" | "error" | "not_asked";

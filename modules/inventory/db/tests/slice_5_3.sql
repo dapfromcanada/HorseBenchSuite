@@ -25,6 +25,22 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
 end $$;
 
+-- Slice 5.8: run a save that takes a location below zero, read what it left (on hand there, the
+-- flag, the screens' sentence), then undo it, so the lines after see the same stock as before.
+create function pg_temp.short(stmt text, item uuid, loc uuid) returns text[] language plpgsql as $f$
+declare r text[];
+begin
+  begin
+    execute stmt;
+    r := array[(select v.on_hand::text from public.inventory_item_v1 v where v.id = item and v.location_id = loc),
+               (select v.warning from public.inventory_item_v1 v where v.id = item and v.location_id = loc),
+               public.inventory_shelf_words(item, loc)];
+    raise exception 'undo' using errcode = 'HB001';
+  exception when sqlstate 'HB001' then
+    null;
+  end;
+  return r;
+end $f$;
 create temp table k (name text primary key, id uuid);
 grant select, insert on k to public;
 create function pg_temp.k(n text) returns uuid language sql as $$ select id from k where name = n $$;
@@ -96,8 +112,8 @@ select throws_ok(format($$ select public.inventory_allocate_work_order(%L, %L, 1
   '42501', 'That part isn''t in this business.', 'another business''s work order is refused');
 select throws_ok(format($$ select public.inventory_allocate_work_order(%L, %L, 1, %L) $$, gen_random_uuid(), pg_temp.k('part'), pg_temp.k('shelf')),
   '42501', 'That part isn''t in this business.', 'a work order that doesn''t exist is refused');
-select throws_ok(format($$ select public.inventory_allocate_work_order(%L, %L, 99, %L) $$, pg_temp.k('wo2'), pg_temp.k('part'), pg_temp.k('shelf')),
-  '23514', 'Only 14 of WO-SK are in WO shelf.', 'not that many on hand: today''s words');
+select is(pg_temp.short(format($$ select public.inventory_allocate_work_order(%L, %L, 99, %L) $$, pg_temp.k('wo2'), pg_temp.k('part'), pg_temp.k('shelf')), pg_temp.k('part'), pg_temp.k('shelf')),
+  array['-85', 'Count this part: stock went below zero.', 'Saved. Count this part: WO shelf now shows -85 of WO-SK.'], 'more than is on hand: saved, at -85 and flagged (slice 5.8)');
 -- A move can't name a work order of another job.
 select pg_temp.sign_out();
 select throws_ok(format($$ insert into public.inventory_moves (client_id, item_id, kind, qty, location_id, job_id, work_order_id)

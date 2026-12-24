@@ -1,0 +1,20 @@
+{
+  "about": "Overlapping times (slice 5.9, Derek 2026-12-23): one Grand River person on two work orders the same day whose times overlap, so scheduling's overlap warning shows on both in the screenshots. Sofia Duarte's scheduled job 1352: its assignment (work order 1) gets a start time and an expected time, and a new work order 2 on the same day, with Sofia as its supervisor, starts inside that time. Other Shop has none. Times are the shop's clock; the day is the job's assignment day.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "job_number": 1352,
+      "user_id": "d1000000-0000-4000-8000-000000000004",
+      "work_order_1": {
+        "start_time": "09:00",
+        "expected_minutes": 120
+      },
+      "work_order_2": {
+        "title": "Check the belt tracking",
+        "start_time": "10:00",
+        "expected_minutes": 60
+      }
+    }
+  ]
+}

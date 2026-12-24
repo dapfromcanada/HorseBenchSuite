@@ -9,6 +9,8 @@
     "all proposed": true,
     "each pick can do that job on that day": true,
     "approved one": {
+      "job": 1341,
+      "person": "Aaron Little",
       "answer": "approved",
       "suggestion": "approved",
       "job status": "scheduled",

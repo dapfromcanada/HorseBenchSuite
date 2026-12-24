@@ -53,7 +53,7 @@ LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
 ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
               "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json",
-              "to_buy.json"]
+              "to_buy.json", "overlap.json", "overages.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -299,6 +299,8 @@ def check_database(c: Checks) -> None:
     check_quotes(c)
     check_outside_billing(c)
     check_to_buy(c)
+    check_overlap(c)
+    check_overages(c)
     check_directory(c, api, _anon)
 
 
@@ -704,7 +706,9 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
 # Phase 3 slice (k), agreed with inventory 2026-12-09: Grand River's 40 parts in "Shop", on hand =
 # parts.json stock; the out jobs' parts allocated from Shop; Other Shop (inventory off) has none.
 INVENTORY_TABLES = ("inventory_items", "inventory_locations", "inventory_moves")
-LOW_FLAGS = 9  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level
+LOW_FLAGS = 13  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level;
+# slice 5.8: low is per location row, so Truck 2's BELT-B55, FST-NUT-M12 and HYD-FIT-0404 and Shop's
+# HYD-QC-08 (-2, moved past the shelf) add 4 (overseer approved, 2026-12-23)
 
 
 def inventory_sql() -> str:
@@ -726,6 +730,14 @@ def inventory_sql() -> str:
         " join public.clients cl on cl.id = m.client_id"
         " left join public.inventory_locations l on l.id = m.location_id"
         " left join public.jobs j on j.id = m.job_id left join public.users u on u.id = m.by_user_id;\n"
+        # Slice 5.8: the move pairs, with the note (reason), by whom and the transfer id.
+        "select 'pair', m.client_id, m.kind, i.part_number, trim_scale(m.qty)::text, l.name,"
+        " '', coalesce(u.role, ''), coalesce((u.client_id = m.client_id)::text, ''), '', '',"
+        " (m.checkin_id is null and m.price_cents is null and not m.needs_review)::text,"
+        " m.by_user_id::text, coalesce(m.reason, ''), coalesce(m.transfer_id::text, '')"
+        " from public.inventory_moves m join public.inventory_items i on i.id = m.item_id"
+        " left join public.inventory_locations l on l.id = m.location_id"
+        " left join public.users u on u.id = m.by_user_id where m.kind in ('move_out', 'move_in');\n"
         "select 'packet', co.client_id, j.number::text, co.state, (co.packet ? 'parts')::text,"
         " coalesce((select string_agg(a ->> 'part_number' || ' x' || (a ->> 'qty'), ',' order by a ->> 'part_number')"
         "  from jsonb_array_elements(co.packet -> 'parts' -> 'allocated') a), ''),"
@@ -754,13 +766,28 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
     c.that(len(parts) == 40 and items == want_items,
            f"database: Grand River's 40 parts must match parts.json ({len(items)} found, "
            f"{len(items ^ want_items)} differ)")
-    c.that(sorted(tuple(r[1:4]) for r in rows if r[0] == "loc") == [(GR, "Shop", "false")],
-           "database: Grand River must have one location, Shop")
+    shelf = make_seed_data_sql.shelf()
+    want_locs = sorted([(GR, "Shop", "false")] + [(s["client_id"], s["location"], "false") for s in shelf])
+    c.that(sorted(tuple(r[1:4]) for r in rows if r[0] == "loc") == want_locs,
+           "database: Grand River must have two locations, Shop and shelf.json's Truck 2")
 
     moves = [r for r in rows if r[0] == "move"]
-    c.that(all(r[5] == "Shop" and r[7] == "office" and r[8] == "true" and r[11] == "true" for r in moves),
-           "database: every seeded move must be at Shop, by the business's office person, with no "
-           "check-in, price or reason")
+    c.that(all(r[5] == "Shop" and r[7] == "office" and r[8] == "true" and r[11] == "true"
+               for r in moves if r[2] in ("receive", "allocate")),
+           "database: every seeded receive and allocate must be at Shop, by the business's office person, "
+           "with no check-in, price or reason")
+    # Slice 5.8: shelf.json's moves, each a move_out at Shop and a move_in at the truck, one transfer id.
+    want_pairs = sorted((s["client_id"], k, m["part_number"], str(m["qty"]), loc, m["note"], s["by_user_id"])
+                        for s in shelf for m in s["moves"]
+                        for k, loc in (("move_out", "Shop"), ("move_in", s["location"])))
+    got_pairs = sorted(tuple(r[1:6]) + (r[13], r[12]) for r in rows if r[0] == "pair")
+    c.that(got_pairs == want_pairs, f"database: Truck 2's moves should be {want_pairs}, are {got_pairs}")
+    pair_moves = [r for r in rows if r[0] == "pair"]
+    transfers = Counter(r[14] for r in pair_moves)
+    c.that(all(r[7] == "office" and r[8] == "true" and r[11] == "true" for r in pair_moves)
+           and len(transfers) == len(pair_moves) // 2 and set(transfers.values()) <= {2} and "" not in transfers,
+           "database: each Truck 2 move must be by the office person of the business, with no check-in or "
+           "price, its two rows sharing one transfer id")
     alloc_by_part: Counter = Counter()
     for a in held:
         alloc_by_part[(a["client_id"], a["part_number"])] += a["qty"]
@@ -777,7 +804,8 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
     got_alloc = sorted((r[1], r[3], r[4], r[6], r[9], r[10]) for r in moves if r[2] == "allocate")
     c.that(want_alloc == got_alloc and len(held) > 0,
            f"database: allocations should be {want_alloc}, are {got_alloc}")
-    c.that({r[2] for r in moves} <= {"receive", "allocate"}, "database: the seed makes only receive and allocate moves")
+    c.that({r[2] for r in moves} <= {"receive", "allocate", "move_out", "move_in"},
+           "database: the seed makes only receive, allocate and (Truck 2) move_out and move_in moves")
 
     # The out jobs carry their parts in the packet, as jobs_check_out does when the add-on is on.
     packets = [r for r in rows if r[0] == "packet"]
@@ -1062,6 +1090,64 @@ def check_to_buy(c: Checks) -> None:
     c.that({r[0] for r in got} == {GR, OS}, "database: both businesses should have to-buy lines")
     none = [r[0] for r in rows if len(r) == 1]
     c.that(none == ["0"], f"database: job 1050 work order 5 should have no to-buy lines, has {none}")
+
+
+def check_overlap(c: Checks) -> None:
+    """overlap.json (slice 5.9): the person is supervisor on work orders 1 and 2 of the job, the same
+    day, with the file's times, neither done or cancelled, and the two times overlap. Nobody else
+    in either shop is on two work orders whose times overlap."""
+    rows = local_sql(
+        "with t as ("
+        " select w.client_id, j.number as job, w.number as wo, p.user_id, w.status,"
+        "  case when w.number = 1 and a.job_id is not null then a.work_on else w.work_on end as day,"
+        "  case when w.number = 1 and a.job_id is not null then a.start_time else w.start_time end as starts,"
+        "  case when w.number = 1 and a.job_id is not null then a.expected_minutes else w.expected_minutes end as mins"
+        " from public.work_orders w join public.jobs j on j.id = w.job_id"
+        " join public.work_order_people p on p.work_order_id = w.id and p.role = 'supervisor'"
+        " left join public.assignments a on a.job_id = w.job_id"
+        " where w.status not in ('done', 'cancelled'))"
+        " select 'wo', client_id::text, job::text, wo::text, user_id::text, to_char(starts, 'HH24:MI'),"
+        "  coalesce(mins, 0)::text, day::text from t where starts is not null and mins is not null"
+        "  order by client_id, job, wo;\n"
+        "with t as ("
+        " select w.id, w.client_id, p.user_id,"
+        "  case when w.number = 1 and a.job_id is not null then a.work_on else w.work_on end as day,"
+        "  case when w.number = 1 and a.job_id is not null then a.start_time else w.start_time end as starts,"
+        "  case when w.number = 1 and a.job_id is not null then a.expected_minutes else w.expected_minutes end as mins"
+        " from public.work_orders w join public.work_order_people p on p.work_order_id = w.id"
+        " left join public.assignments a on a.job_id = w.job_id"
+        " where w.status not in ('done', 'cancelled'))"
+        " select 'pair', x.client_id::text, x.user_id::text from t x join t y"
+        "  on y.user_id = x.user_id and y.id <> x.id and y.day = x.day"
+        "  and x.day + x.starts < y.day + y.starts + make_interval(mins => y.mins)"
+        "  and y.day + y.starts < x.day + x.starts + make_interval(mins => x.mins);\n")
+    for r in make_seed_data_sql.overlap():
+        mine = [x for x in rows if x[0] == "wo" and x[1] == r["client_id"] and x[2] == str(r["job_number"])]
+        want = [[r["client_id"], str(r["job_number"]), "1", r["user_id"], r["work_order_1"]["start_time"],
+                 str(r["work_order_1"]["expected_minutes"])],
+                [r["client_id"], str(r["job_number"]), "2", r["user_id"], r["work_order_2"]["start_time"],
+                 str(r["work_order_2"]["expected_minutes"])]]
+        c.that([x[1:7] for x in mine] == want and len({x[7] for x in mine}) == 1,
+               f"database: job {r['job_number']} work orders 1 and 2 should be {want} on one day, are {mine}")
+    pairs = {(x[1], x[2]) for x in rows if x[0] == "pair"}
+    want_pairs = {(r["client_id"], r["user_id"]) for r in make_seed_data_sql.overlap()}
+    c.that(pairs == want_pairs, f"database: only {sorted(want_pairs)} should have overlapping work orders, "
+           f"found {sorted(pairs)}")
+
+
+def check_overages(c: Checks) -> None:
+    """overages.json (slice 5.10): one past, already-emailed plan overage per shop, by its owner,
+    over its count; backoffice has nothing to send."""
+    rows = local_sql(
+        "select o.client_id::text, o.people_count::text, o.plan_max_people::text, o.by_user_id::text,"
+        " (o.at < now())::text, (o.emailed_at is not null)::text, (u.client_id = o.client_id)::text"
+        " from public.foundation_plan_overages o left join public.users u on u.id = o.by_user_id"
+        " order by o.client_id;\n")
+    want = sorted([r["client_id"], str(r["people_count"]), str(r["plan_max_people"]), r["by_user_id"],
+                   "true", "true", "true"] for r in make_seed_data_sql.overages())
+    c.that(sorted(rows) == want, f"database: plan overages should be {want}, are {rows}")
+    c.that({r[0] for r in rows} == {GR, OS}, "database: both businesses should have a plan overage row")
+    c.that(all(int(r[1]) > int(r[2]) for r in rows), "database: each overage must be over the plan")
 
 
 def check_ai(c: Checks) -> None:

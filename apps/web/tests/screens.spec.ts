@@ -95,10 +95,19 @@ async function daysAndDateFields(page: Page) {
   await page.evaluate(() => {
     // Real month names only: "Pit 2, 1450 Haldimand Rd" (a site and a street number) isn't a date.
     const date = /\b(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), )?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}\b/g;
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.nodeValue && date.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(date, "[date]");
-      date.lastIndex = 0;
+    const swap = () => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.nodeValue && date.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(date, "[date]");
+        date.lastIndex = 0;
+      }
+    };
+    swap();
+    // A redraw after this (my jobs reloads its list) would bring the real date back: keep swapping.
+    const w = window as unknown as { hbsDateWatch?: MutationObserver };
+    if (!w.hbsDateWatch) {
+      w.hbsDateWatch = new MutationObserver(swap);
+      w.hbsDateWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
     }
   });
   // The error box's details hold the clock time it happened: always masked.
@@ -669,7 +678,8 @@ for (const scheme of SCHEMES) {
       await signInAs(page, PEOPLE.dana.email);
       await page.goto("/m/inventory/setup");
       await settle(page, "screen-parts-setup");
-      await expect(page.getByTestId(touch() ? "location-card" : "location-row")).toHaveCount(1);
+      // Shop and the seed's Truck 2 (slice 5.8, shelf.json).
+      await expect(page.getByTestId(touch() ? "location-card" : "location-row")).toHaveCount(2);
       await expect(page).toHaveScreenshot(`parts-setup-${scheme}.png`, { fullPage: true });
     });
 

@@ -1,0 +1,25 @@
+{
+  "step": "16",
+  "title": "Names and overlap: Marcus sees Sofia's name; two overlapping work orders warn, moved apart they don't",
+  "source": "oversight/SPEC_DRAFT_5_9_names_and_overlap.md \"Fake shop\" (Derek approved 2026-12-23). The overlap job is a new one like 14g's; its number reads <job>",
+  "answer": {
+    "1 Marcus reads the Jobs list": {
+      "job": 1352,
+      "name shown": "Sofia Duarte",
+      "names view columns": ["full_name", "user_id"],
+      "Sofia's users rows he reads": 0
+    },
+    "2 Sofia on both, 9:00-11:00 and 10:00-11:00": {
+      "WO 1": ["Sofia Duarte is also on WO <job>-2 from 10:00 to 11:00."],
+      "WO 2": ["Sofia Duarte is also on WO <job>-1 from 9:00 to 11:00."]
+    },
+    "3 work order 2 moved to 11:00": {
+      "WO 1": [],
+      "WO 2": []
+    },
+    "4 Olive": {
+      "Grand River names she sees": 0,
+      "names she sees": ["Olive Other", "Otto Other"]
+    }
+  }
+}

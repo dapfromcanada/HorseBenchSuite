@@ -154,6 +154,9 @@ select public.scheduling_assign((select id from pj where k='e'), 'd1000000-0000-
 select public.scheduling_cancel_job((select id from pj where k='e'), 'probe cancel');
 select pg_temp.expect_text('Cancel scheduled job: cancelled, assignment removed', $q$select status || ':' || (select count(*) from public.assignments where job_id=(select id from pj where k='e')) from public.jobs where id=(select id from pj where k='e')$q$, 'cancelled:0');
 reset role;
+-- Clear Priya's claims too: since foundation 0.14.0 a request carrying an app user's claims counts
+-- as that user even as postgres, so the setup below must run with no claims (as our side).
+select set_config('request.jwt.claims', '', true);
 
 -- ---- Time zone: the shop's date, not UTC's ----
 -- Kiritimati is UTC+14 and Pago Pago UTC-11: at any moment at least one is on another date than UTC.
@@ -164,12 +167,14 @@ select pg_temp.expect_refused('Kiritimati: the shop''s yesterday is refused', $q
 select pg_temp.expect_text('Kiritimati: the shop''s today is allowed', $q$select (public.scheduling_assign((select id from pj where k='c'), 'd1000000-0000-4000-8000-000000000005', (now() at time zone 'Pacific/Kiritimati')::date) is not null)::text$q$, 'true');
 select public.scheduling_unassign((select id from pj where k='c'));
 reset role;
+select set_config('request.jwt.claims', '', true);
 update public.clients set time_zone='Pacific/Pago_Pago' where id='d1000000-0000-4000-8000-000000000000';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 select pg_temp.expect_refused('Pago Pago: the shop''s yesterday is refused', $q$select public.scheduling_assign((select id from pj where k='c'), 'd1000000-0000-4000-8000-000000000005', (now() at time zone 'Pacific/Pago_Pago')::date - 1)$q$);
 select pg_temp.expect_text('Pago Pago: the shop''s today is allowed', $q$select (public.scheduling_assign((select id from pj where k='c'), 'd1000000-0000-4000-8000-000000000005', (now() at time zone 'Pacific/Pago_Pago')::date) is not null)::text$q$, 'true');
 reset role;
+select set_config('request.jwt.claims', '', true);
 update public.clients set time_zone=(select gr_zone from ids) where id='d1000000-0000-4000-8000-000000000000';
 
 -- ---- As Marcus (tech) ----

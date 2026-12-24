@@ -1,0 +1,34 @@
+{
+  "step": "17",
+  "title": "Past the plan: invite saved and emailed to us, invite cancelled, Marcus's open work counted",
+  "source": "oversight/SPEC_DRAFT_5_10_people_screens.md \"Fake shop\" (Derek approved 2026-12-23). Grand River on a test-only plan of exactly its 8 people for the step, team_10 put back after",
+  "answer": {
+    "1 Dana invites past the plan": {
+      "person": {"name": "Sam Rivera", "status": "invited"},
+      "sentence": "You now have 9 people; your plan covers 8. We'll contact you about your plan.",
+      "overage rows (people, plan, emailed)": [["9", "8", "false"]],
+      "overage email run": {
+        "exit": 0,
+        "emails": 1,
+        "subject": ["Over plan: Grand River Machine & Repair has 9 people, plan allows 8"],
+        "to": ["plans@horsebenchsuite.test"]
+      },
+      "overage rows after the run": [["9", "8", "true"]]
+    },
+    "2 Dana cancels the invite": {
+      "answer ok": true,
+      "users rows": 0,
+      "sign-ins": 0,
+      "directory logins": 0
+    },
+    "3 Turn off Marcus, cancelled": {
+      "open work orders": 2,
+      "Marcus still": "active"
+    },
+    "4 overage rows read": {
+      "Olive": 0,
+      "Dana": 0
+    },
+    "plan put back": "team_10"
+  }
+}
