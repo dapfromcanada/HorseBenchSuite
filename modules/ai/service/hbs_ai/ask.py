@@ -34,7 +34,7 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 
 from . import guard
-from .budget import Budget, Refused
+from .budget import Budget, CantCheck, Refused
 from .models import NONE, Model, ModelFailed
 from .settings import Settings
 from .supabase import Api, ApiError
@@ -236,6 +236,8 @@ class Asker:
             reply = self.model.write_query(q, catalog_text, hold=hold)
         except Refused as e:
             return finish("over_allowance", e.message, reason="this month's allowance can't cover it")
+        except CantCheck as e:
+            return finish("error", MSG_BROKEN, reason=str(e))
         except ModelFailed as e:
             return finish("error", MSG_BROKEN, reason=str(e))
         tin, tout = tin + reply.input_tokens, tout + reply.output_tokens
@@ -277,6 +279,8 @@ class Asker:
         except Refused as e:
             return finish("over_allowance", e.message, sql=sql, row_count=len(result),
                           reason="this month's allowance can't cover it")
+        except CantCheck as e:
+            return finish("error", MSG_BROKEN, sql=sql, row_count=len(result), reason=str(e))
         except ModelFailed as e:
             return finish("error", MSG_BROKEN, sql=sql, row_count=len(result), reason=str(e))
         tin, tout = tin + worded.input_tokens, tout + worded.output_tokens

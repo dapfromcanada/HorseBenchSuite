@@ -30,7 +30,9 @@ function dates(page: Page) {
  * so a masked date that grows a digit ("Dec 30" to "Dec 31" doesn't, "Dec 9" to "Dec 10" does, and
  * letters differ in width) moved the columns by a pixel and the image passed or failed by the day.
  * Every shown date is first written as one fixed date, kept so after a redraw, then masked as before:
- * the layout no longer depends on the day the seed loaded.
+ * the layout no longer depends on the day the seed loaded. The overseer then moved People, Add
+ * certification, the Permissions tab and the Training matrix to it too, then Job, Add job and the
+ * Ask and Usage shots (2026-12-24): no screen test masks a date by its real text any more.
  */
 async function fixedDates(page: Page) {
   await page.evaluate(() => {
@@ -330,7 +332,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/people");
       await settle(page, "screen-people");
       await expect(page.getByText("Tom Kowalczyk").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`people-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`people-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`person (${scheme})`, async ({ page }) => {
@@ -346,7 +348,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/people/person/${TOM_ID}/add`);
       await settle(page, "screen-cert-form");
       await expect(page.locator("#cert-kind")).toBeVisible();
-      await expect(page).toHaveScreenshot(`cert-form-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`cert-form-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     // People's slice 5.1 screens, as Dana (the admin): Tom's Person page with the admin's action
@@ -367,7 +369,7 @@ for (const scheme of SCHEMES) {
       await page.getByRole("tab", { name: "Permissions" }).click();
       await expect(page.getByRole("tab", { name: "Permissions" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByTestId("permission-row").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-permissions-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`person-permissions-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`invite person (${scheme})`, async ({ page }) => {
@@ -383,7 +385,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/people/matrix");
       await settle(page, "screen-matrix");
       await expect(page.getByText("Tom Kowalczyk").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`matrix-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`matrix-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`customers (${scheme})`, async ({ page }) => {
@@ -435,7 +437,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/jobs/job/${await jobId(1341)}`);
       await settle(page, "screen-job");
       await expect(page.getByTestId("job-description")).toHaveText("Manual machining: Roller conveyor R-12");
-      await expect(page).toHaveScreenshot(`job-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`job-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`add job (${scheme})`, async ({ page }) => {
@@ -443,7 +445,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/jobs/new");
       await settle(page, "screen-job-form");
       await expect(page.getByRole("button", { name: "Save job" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`job-form-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`job-form-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`job types (${scheme})`, async ({ page }) => {
@@ -954,7 +956,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-ai-ask");
       await expect(page.getByTestId("ai-past")).toBeVisible();
       await expect(page.getByTestId("ai-used")).toBeVisible();
-      await expect(page).toHaveScreenshot(`ask-empty-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`ask-empty-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
 
       await page.getByLabel("Your question").fill(OPEN_JOBS);
       await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -963,12 +965,12 @@ for (const scheme of SCHEMES) {
       await expect(page.getByTestId("ai-how")).toBeVisible();
       await expect(page.getByTestId("ai-past")).toContainText(OPEN_JOBS);
       await page.evaluate(() => document.fonts.ready);
-      await expect(page).toHaveScreenshot(`ask-answered-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`ask-answered-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
 
       await page.getByRole("button", { name: "See usage" }).click();
       await settle(page, "screen-ai-usage");
       await expect(page.getByTestId("screen-ai-usage")).toContainText(PEOPLE.dana.name);
-      await expect(page).toHaveScreenshot(`usage-admin-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`usage-admin-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
 
       await page.getByRole("button", { name: "Back to Ask" }).click();
       await settle(page, "screen-ai-ask");
@@ -976,7 +978,7 @@ for (const scheme of SCHEMES) {
       try {
         await expect(page.getByText("Asking needs a connection.")).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        await expect(page).toHaveScreenshot(`ask-offline-${scheme}.png`, { fullPage: true, mask: dates(page) });
+        await expect(page).toHaveScreenshot(`ask-offline-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
       } finally {
         await context.setOffline(false);
       }

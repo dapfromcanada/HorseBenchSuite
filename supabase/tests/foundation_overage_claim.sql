@@ -120,8 +120,8 @@ select throws_ok($$select * from public.foundation_claim_overages(null)$$, '2202
                  'no limit is refused');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'foundation'), '0.14.2',
-          'module_versions: foundation is 0.14.2 (0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim, 0.14.2 audit rows follow permissions)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.4',
+          'module_versions: foundation is 0.14.4 (0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim, 0.14.2 audit rows follow permissions, 0.14.3 every change needs a person, 0.14.4 certification audit rows)');
 
 select * from finish();
 rollback;
