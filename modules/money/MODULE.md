@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.0 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/slice-5-6, slice 5.6 commit (see "Changes")
+**Version:** 0.6.1 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/audit-d3, audit D3 commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -92,6 +92,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | Locked: "An approved invoice can't be changed. Void it and make a new one." | invoice and line rules (our side too) | rules.sql |
 | "A person has to approve this invoice." | `money_approve` (`money_caller_is_person`) | rules.sql |
 | "A person has to do this." (C2): every other change (settings, draft, lines, delete draft, void, payments) refuses an app caller with the agent mark (`hbs_agent`); the office check comes first | `money_require_person()` (asks `foundation_caller_is_person()`) inside `money_office_client()` and `money_require_office()` | person.sql |
+| Quotes and agents (audit D3): "A person has to do this." for an app caller with the agent mark on quote documents (add, rename, delete, and the file upload), deleting a draft quote or change order, and calling `money_take_quote_number` directly. An agent may still write a draft quote or change order (fields, lines, expected work orders, copy): a person approves it. Every app-callable money function that changes data is on a checked list | trigger `money_person` (`money_person_rules`), `money_take_quote_number`, storage policy `money_quote_documents_add` | agent.sql |
 | "This invoice has nothing to bill." | `money_approve`; invoice rule | rules.sql |
 | "Enter more than 0." / "A price can't be below 0." / "Say what this line is for." | line rule | rules.sql |
 | "Say why you're voiding it." / "Drafts can be deleted instead." | `money_void`; invoice rule | rules.sql |
@@ -223,3 +224,6 @@ new images; not run on this branch (routes not wired here).
   outside billing and actual cost, default markup, `money_job_billing_v1`, `money_quoted_vs_actual_v1`; screens
   (`JobBilling`, step forms, `QuotedVsActual`, `OutsideBilling`, badges, print titles, settings field). A job with
   no quote bills as before. Version 0.6.0 (`setup.sql`'s version check moved to match)
+- 2026-12-24: audit D3 (migration `20261224113000_money_agent_check.sql`, test `db/tests/agent.sql`): an agent can no
+  longer add, rename, delete or upload quote documents, delete a draft quote or change order, or take a quote number
+  directly. Drafting a quote stays open (a person approves it). Version 0.6.1 (`setup.sql`'s version check moved to match)
