@@ -24,4 +24,4 @@
 
 ## Module-specific rules
 
-- A job can't be assigned to a person missing a certification its job type requires, checked against the job date.
+- A person missing a certification the work order needs (checked against its day) can be assigned, with a warning, never a block (slice 5.2; Derek 2026-12-24). A named certification problem is shown only to an admin, the person themself and people with the certifications permission.

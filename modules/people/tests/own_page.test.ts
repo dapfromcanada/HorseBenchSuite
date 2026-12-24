@@ -2,7 +2,8 @@
 // Run: node --test modules/people/tests/own_page.test.ts   (Node 24 runs .ts as is)
 //
 // 6. Your own person page offers no Add certification / Change / Delete: the database refuses them
-//    ("You can't enter your own certification..."), except for a solo shop's admin, who may.
+//    ("You can't enter your own certification..."), except for an admin, who may at any time
+//    (Derek, 2026-12-24, audit D9: "Admin is god"; before, only a solo shop's admin).
 // 7. A tech reads only their own certifications (C3), so the Certification types list can't count
 //    the shop's holders for them: it says whether they hold it instead.
 
@@ -19,8 +20,9 @@ const grandRiver = [
   { id: TOM, role: "tech", status: "active" },
 ];
 
-test("Dana (admin) gets no certification buttons on her own page while others are active", () => {
-  assert.equal(canChangeCertsOf({ role: "owner", userId: DANA }, DANA, grandRiver), false);
+test("Dana (admin) gets the certification buttons on their own page, whoever else is active", () => {
+  assert.equal(canChangeCertsOf({ role: "owner", userId: DANA }, DANA, grandRiver), true);
+  assert.equal(canChangeCertsOf({ role: "owner", userId: DANA }, DANA, grandRiver, true), true);
 });
 
 test("Priya (office) gets no certification buttons on her own page", () => {

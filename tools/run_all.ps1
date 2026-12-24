@@ -45,6 +45,10 @@ function Get-Lock {
   $four = (Get-Content (Join-Path $Folder "tools\slots.py") -Raw -ErrorAction SilentlyContinue) -match "SLOTS = \(1, 2, 3, 4\)"
   $choices = if ($Slot -eq "auto") { if ($four) { "1", "2", "3", "4" } else { "1", "2", "3" } } elseif ($Slot) { , $Slot } else { , "" }
   while ($true) {
+    # Don't start another test database when memory is short (Derek, 2026-12-24: four runs at once
+    # left 1.6 GB of 32 GB free and screen tests timed out). Each run needs about 4 to 5 GB.
+    $freeGb = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+    if ($freeGb -lt 6) { "waiting: only {0:N1} GB of memory free (need 6)" -f $freeGb; Start-Sleep 60; continue }
     foreach ($n in $choices) {
       $path = if ($n) { Join-Path $main "mail\db-lock-slot$n" } else { Join-Path $main "mail\db-lock" }
       try {

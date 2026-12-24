@@ -25,6 +25,36 @@ function dates(page: Page) {
   return [page.getByText(/\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/)];
 }
 
+/**
+ * Audit D8 (2026-12-24): the Person page's Issued and Expires columns are as wide as their dates,
+ * so a masked date that grows a digit ("Dec 30" to "Dec 31" doesn't, "Dec 9" to "Dec 10" does, and
+ * letters differ in width) moved the columns by a pixel and the image passed or failed by the day.
+ * Every shown date is first written as one fixed date, kept so after a redraw, then masked as before:
+ * the layout no longer depends on the day the seed loaded.
+ */
+async function fixedDates(page: Page) {
+  await page.evaluate(() => {
+    const date = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}\b/g;
+    const swap = () => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.nodeValue && date.test(n.nodeValue)) {
+          const fixed = n.nodeValue.replace(date, "Jan 1, 2000");
+          if (fixed !== n.nodeValue) n.nodeValue = fixed;
+        }
+        date.lastIndex = 0;
+      }
+    };
+    swap();
+    const w = window as unknown as { hbsFixedDateWatch?: MutationObserver };
+    if (!w.hbsFixedDateWatch) {
+      w.hbsFixedDateWatch = new MutationObserver(swap);
+      w.hbsFixedDateWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    }
+  });
+  return dates(page);
+}
+
 async function customerId(name: string): Promise<string> {
   const r = await api(`/rest/v1/customers?select=id&name=eq.${encodeURIComponent(name)}`, { key: "service" });
   const rows = r.body as { id: string }[];
@@ -308,7 +338,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/people/person/${TOM_ID}`);
       await settle(page, "screen-person");
       await expect(page.getByText("Lockout/tagout").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`person-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`add certification (${scheme})`, async ({ page }) => {
@@ -327,7 +357,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-person");
       await expect(page.getByText("Lockout/tagout").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Change role" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-admin-${scheme}.png`, { fullPage: true, mask: dates(page) });
+      await expect(page).toHaveScreenshot(`person-admin-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
     });
 
     test(`person, the Permissions tab (${scheme})`, async ({ page }) => {
