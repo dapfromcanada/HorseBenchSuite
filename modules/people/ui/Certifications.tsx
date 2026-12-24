@@ -52,6 +52,7 @@ export function Certifications() {
   const notReady = NotReady({ loaded, retry: () => void reload() });
   const ready = loaded.status === "ready" ? loaded : null;
   const kinds = ready?.m.kinds ?? [];
+  const seesOthers = ready?.m.certsOn ?? false;
   const holders = (k: Kind) =>
     ready ? ready.m.certs.filter((c) => c.kindId === k.id && validOn(c.issuedOn, c.expiresOn, ready.today)).length : 0;
   const archiveButton = (k: Kind) =>
@@ -104,12 +105,12 @@ export function Certifications() {
         ) : undefined)
       }
       table={
-        <ListTable head={editor ? ["Name", "Status", holdersHead(me?.role), ""] : ["Name", "Status", holdersHead(me?.role)]}>
+        <ListTable head={editor ? ["Name", "Status", holdersHead(me?.role, seesOthers), ""] : ["Name", "Status", holdersHead(me?.role, seesOthers)]}>
           {kinds.map((k) => (
             <tr key={k.id} data-testid="kind-row">
               <ListCell>{k.name}</ListCell>
               <ListCell>{badge(k)}</ListCell>
-              <ListCell className="text-right">{holdersCell(me?.role, holders(k))}</ListCell>
+              <ListCell className="text-right">{holdersCell(me?.role, holders(k), seesOthers)}</ListCell>
               {editor ? <ListCell className="text-right">{archiveButton(k)}</ListCell> : null}
             </tr>
           ))}
@@ -123,7 +124,7 @@ export function Certifications() {
               testId="kind-card"
               title={k.name}
               badge={badge(k)}
-              facts={holdersWords(me?.role, holders(k))}
+              facts={holdersWords(me?.role, holders(k), seesOthers)}
               actions={archiveButton(k)}
             />
           ))}
