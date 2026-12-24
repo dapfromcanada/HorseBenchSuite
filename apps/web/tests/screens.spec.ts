@@ -169,7 +169,7 @@ async function fullShot(page: Page, name: string, options: { mask?: Locator[] } 
   try {
     await expect(page).toHaveScreenshot(name, { fullPage: true, ...options });
   } finally {
-    await grow.evaluate((el) => el.remove());
+    await grow.evaluate((el) => (el as Element).remove());
   }
 }
 
