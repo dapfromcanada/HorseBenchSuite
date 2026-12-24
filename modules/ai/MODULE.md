@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
-**Last verified against code:** Ask counts each part once, on `ai/parts-once` (2026-12-23)
+**Last verified against code:** audit D4, the guard's brackets and casts and the plain-SQL time limit, on `ai/guard-d4` (2026-12-24)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -74,9 +74,9 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | Allowance written only by our side: "Add-ons are turned on by HorseBenchSuite. Ask us to add it." (also from inside a definer function: `foundation_request_is_app()`) | `ai_settings_rules` trigger | `ai.sql`, `ai_our_side.sql` |
 | A tech reads only their own questions | restrictive policy `ai_log_own_or_office` | `ai.sql` |
 | No price, no cost: a model without a price is refused (22023) | `ai_log_question` | `ai.sql` |
-| Read-only, clean views only: one SELECT over the catalog's views; refused queries are logged 'refused' and the person sees "I couldn't answer that one. Try asking it another way." | the guard (`service/hbs_ai/guard.py`, an allow list) | `test_guard.py` (100+ cases), `test_ask.py` |
+| Read-only, clean views only: one SELECT over the catalog's views; refused queries are logged 'refused' and the person sees "I couldn't answer that one. Try asking it another way." | the guard (`service/hbs_ai/guard.py`, an allow list; a bracket after FROM is a sub-query or a bracketed join whose names are checked; `cast(x as type)` uses the type list) | `test_guard.py` (100+ cases), `test_guard_d4.py`, `test_ask.py` |
 | As the person: their token, read-only, their row rules; nothing they can see → "I couldn't find anything you can see about that." | `ai_run_query` (security invoker; GET = read-only; refuses read-write) | `ai_run_query.sql`, `test_ask.py` (Tom: no invoice or part figures; Dana: both; Other Shop: never Grand River) |
-| Time and size: over 5 s or over 200 rows → "That question is too big. Try narrowing it, for example to one month." | `ai_run_query` (`statement_timeout = 5s`, 201 rows max) and the service | `ai_run_query.sql`, `test_ask.py` |
+| Time and size: over 5 s or over 200 rows → "That question is too big. Try narrowing it, for example to one month." | `ai_run_query` (`statement_timeout = 5s`, started by the API; `transaction_timeout = 6s`, a backstop that also stops a plain-SQL call and ends that connection; 201 rows max) and the service | `ai_run_query.sql`, `test_ask.py`, `test_run_query_limit.py` |
 | Everything is logged: one `agent_log` row per question that passes the sign-in check (over the allowance too, cost 0); no log, no answer | the service (`ask.py`) | `test_ask.py` |
 | Data is data: the model has no tools, writes one query before it sees any data; its answer is shown, never run | the service | `test_ask.py` (the planted note) |
 | The key stays ours: from the service's environment only; scrubbed from every answer, query and reason before they are shown or logged | `settings.py`, `ask.py` | `test_ask.py` (a made-up key never leaks) |
@@ -140,6 +140,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-24: audit D4: the guard checks the names inside a bracketed join after FROM (`(users u cross join ai_jobs j)` passed before) and the type in `cast(x as type)`; `ai_run_query` gains `transaction_timeout = 6s` (migration `20261224090100_ai_run_query_backstop.sql`), so a plain-SQL call stops by 6 s, not only an API call at 5 s; tests `test_guard_d4.py` (2), `test_run_query_limit.py` (2)
 - 2026-12-23: Ask counts each part once: inventory_item_v1 is one row per part per stock location, so the query rules (`models.py`) and the catalog's words (migration `20261223200100_ai_parts_once.sql`) tell the model to start from `select distinct id, cost_cents, price_cents`; the fake's fixed question "What do our parts cost?" does; test `service/tests/test_parts_once.py` (5); `test_ask.py`'s fake parts query changed to match
 - 2026-12-23: Suggest techs keeps a fixed order: day, start time, job number, person name, then the suggestion's id (`orderSuggestions` in `ui/suggestRules.ts`), so tied suggestions no longer swap places between loads (AUDIT_LOG P5-8); test `tests/suggestOrder.test.ts` (3)
 - 2026-12-23: our side from the request, not current_user (AUDIT_LOG P5-3): `agent_log_rules`, `ai_settings_rules` and adding to `ai_suggestions` use foundation's `foundation_request_is_app()`, so an app user is refused even inside a security definer function (migration `20261223120100_ai_our_side.sql`; same words; version unchanged); test `ai_our_side.sql`. `ai_settings_rules` and `ai_suggestions_rules` weren't in the request but had the same flaw
