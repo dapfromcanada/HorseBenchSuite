@@ -675,14 +675,18 @@ export const PERMIT_STATUSES: { id: PermitStatus; label: string }[] = [
   { id: "approved", label: "Approved" },
 ];
 
-/** job_permits, with the work orders that need each one. */
+/**
+ * job_permits, with the work orders that need each one. cost_cents (audit D6, 2026-12-24) comes
+ * from job_permit_costs, read only with see_cost: undefined when the person can't see costs, null
+ * when there is none.
+ */
 export type PermitRow = {
   id: string;
   job_id: string;
   kind: string;
   issued_by: string | null;
   number: string | null;
-  cost_cents: number | null;
+  cost_cents: number | null | undefined;
   status: PermitStatus;
   valid_from: string | null;
   valid_to: string | null;
@@ -692,18 +696,32 @@ export type PermitRow = {
 
 /** One job's permits a person may read (a tech: only those of work orders they're on). */
 export async function loadPermits(jobId: string): Promise<PermitRow[]> {
-  const rows = (must(
-    await db()
+  const [rowsAnswer, seesCost] = await Promise.all([
+    db()
       .from("job_permits")
-      .select("id, job_id, kind, issued_by, number, cost_cents, status, valid_from, valid_to, notes")
+      .select("id, job_id, kind, issued_by, number, status, valid_from, valid_to, notes")
       .eq("job_id", jobId)
       .order("created_at"),
-  ) ?? []) as Omit<PermitRow, "work_order_ids">[];
+    loadSeesCost(),
+  ]);
+  const rows = (must(rowsAnswer) ?? []) as Omit<PermitRow, "work_order_ids" | "cost_cents">[];
   if (!rows.length) return [];
-  const links = (must(
-    await db().from("job_permit_work_orders").select("permit_id, work_order_id").in("permit_id", rows.map((r) => r.id)),
-  ) ?? []) as { permit_id: string; work_order_id: string }[];
-  return rows.map((r) => ({ ...r, work_order_ids: links.filter((l) => l.permit_id === r.id).map((l) => l.work_order_id) }));
+  const ids = rows.map((r) => r.id);
+  const [linksAnswer, costsAnswer] = await Promise.all([
+    db().from("job_permit_work_orders").select("permit_id, work_order_id").in("permit_id", ids),
+    seesCost ? db().from("job_permit_costs").select("permit_id, cost_cents").in("permit_id", ids) : null,
+  ]);
+  const links = (must(linksAnswer) ?? []) as { permit_id: string; work_order_id: string }[];
+  const costs = new Map(
+    ((costsAnswer ? must(costsAnswer) : null) ?? ([] as { permit_id: string; cost_cents: number }[])).map(
+      (c: { permit_id: string; cost_cents: number }) => [c.permit_id, c.cost_cents] as const,
+    ),
+  );
+  return rows.map((r) => ({
+    ...r,
+    cost_cents: seesCost ? (costs.get(r.id) ?? null) : undefined,
+    work_order_ids: links.filter((l) => l.permit_id === r.id).map((l) => l.work_order_id),
+  }));
 }
 
 /** A short-lived link to show a photo from the job-photos folder (row rules: own business only). */
