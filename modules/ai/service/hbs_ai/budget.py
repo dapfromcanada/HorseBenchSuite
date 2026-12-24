@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable
 
+from .supabase import ApiError
+
 PER_MINUTE = 10
 WINDOW = 60.0
 ALLOWANCE_WORDS = "Your shop has used this month's AI allowance. It resets on {}. Your admin can see the usage."
@@ -40,6 +42,12 @@ class Refused(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+class CantCheck(Exception):
+    """The allowance or the model's price couldn't be read (an unreachable or overloaded API, or no
+    price): the call doesn't go ahead. The caller ends the question as "error" and logs what it
+    already spent, so that cost still counts (overseer 2026-12-24)."""
 
 
 def date_words(iso: str) -> str:
@@ -107,10 +115,13 @@ class Budget:
         with self._lock:
             if model in self._prices:
                 return self._prices[model]
-        rows = self.api.select_as_service(
-            f"ai_model_prices?select=input_cents_per_million,output_cents_per_million&model=eq.{model}")
+        try:
+            rows = self.api.select_as_service(
+                f"ai_model_prices?select=input_cents_per_million,output_cents_per_million&model=eq.{model}")
+        except ApiError as e:
+            raise CantCheck(f"the model's price couldn't be read (HTTP {e.status} {e.code})") from None
         if not isinstance(rows, list) or len(rows) != 1:
-            raise Refused("AI help isn't working right now. Try again later.")
+            raise CantCheck("the model has no price")
         p = (int(rows[0]["input_cents_per_million"]), int(rows[0]["output_cents_per_million"]))
         with self._lock:
             self._prices[model] = p
@@ -144,8 +155,11 @@ class Budget:
 
     def _left(self, token: str) -> tuple[int, str]:
         """This month's room, fresh, as the person (ai_my_usage: the shop's own numbers)."""
-        rows = self.api.rpc_as_person(token, "ai_my_usage")
+        try:
+            rows = self.api.rpc_as_person(token, "ai_my_usage")
+        except ApiError as e:
+            raise CantCheck(f"the allowance couldn't be read (HTTP {e.status} {e.code})") from None
         if not isinstance(rows, list) or len(rows) != 1:
-            raise Refused("AI help isn't working right now. Try again later.")
+            raise CantCheck("the allowance couldn't be read (no usage row)")
         r = rows[0]
         return int(r["allowance_cents"]) - int(r["used_cents"]), str(r["resets_on"])
