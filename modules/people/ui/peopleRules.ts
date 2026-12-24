@@ -195,6 +195,29 @@ export function holdingSummary(rows: ReadonlyArray<{ issuedOn: string; expiresOn
   return parts.join(", ");
 }
 
+/**
+ * Whether someone sees a person's certifications: their own, or anyone's with the certifications
+ * permission (an admin always has it). Derek, 2026-12-24, audit D5: they are personal. The database
+ * hides the rows (people_own_only); the screens say so instead of "No certifications".
+ */
+export function canReadCertsOf(me: { userId: string } | null | undefined, personId: string, certsOn: boolean): boolean {
+  return Boolean(me) && (certsOn || me?.userId === personId);
+}
+export function certSummary(
+  readable: boolean,
+  rows: ReadonlyArray<{ issuedOn: string; expiresOn: string | null }>,
+  today: string,
+): string {
+  return readable ? holdingSummary(rows, today) : "Not shown";
+}
+export function hiddenCertsMessage(fullName: string): string {
+  return `You can't see ${fullName}'s certifications. Ask an admin to turn it on for you.`;
+}
+/** The matrix's "Show only expired or expiring" with nothing to show. */
+export function noProblemsMessage(seesOthers: boolean): string {
+  return seesOthers ? "No one has an expired or expiring certification." : "You have no expired or expiring certification.";
+}
+
 /** "valid today" for the Certifications list's count of holders. */
 export function validOn(issuedOn: string, expiresOn: string | null, day: string): boolean {
   return issuedOn <= day && (expiresOn === null || day <= expiresOn);
@@ -293,19 +316,20 @@ export function canChangeCertsOf(
 }
 
 /**
- * Certification types' holder column. Admin and office read everyone's certifications, so they
- * see the shop's count. A tech reads only their own (C3), so a count would look shop-wide but
- * only ever be 0 or 1: they see whether they hold it (Derek, 2026-12-18, X9).
+ * Certification types' holder column. Someone who reads everyone's certifications sees the shop's
+ * count. Anyone else reads only their own, so a count would look shop-wide but only ever be 0 or
+ * 1: they see whether they hold it (Derek, 2026-12-18, X9). seesOthers is the certifications
+ * permission (audit D5); left out, the role decides, as its default does.
  */
-export function holdersHead(role: string | null | undefined): string {
-  return canEdit(role) ? "People holding it (valid today)" : "You hold it (valid today)";
+export function holdersHead(role: string | null | undefined, seesOthers: boolean = canEdit(role)): string {
+  return seesOthers ? "People holding it (valid today)" : "You hold it (valid today)";
 }
-export function holdersCell(role: string | null | undefined, count: number): string {
-  if (canEdit(role)) return String(count);
+export function holdersCell(role: string | null | undefined, count: number, seesOthers: boolean = canEdit(role)): string {
+  if (seesOthers) return String(count);
   return count > 0 ? "Yes" : "No";
 }
-export function holdersWords(role: string | null | undefined, count: number): string {
-  if (canEdit(role)) return `${count} holding it (valid today)`;
+export function holdersWords(role: string | null | undefined, count: number, seesOthers: boolean = canEdit(role)): string {
+  if (seesOthers) return `${count} holding it (valid today)`;
   return count > 0 ? "You hold it (valid today)" : "You don't hold it today";
 }
 

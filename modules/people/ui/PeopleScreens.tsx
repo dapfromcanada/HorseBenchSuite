@@ -16,7 +16,22 @@ import { PersonMenu } from "./PersonMenu";
 import { usePersonActions } from "./PersonActions";
 import { PersonPermissions } from "./PersonPermissions";
 import { canInvite } from "./permissionsRules";
-import { canChangeCertsOf, canEdit, canSetMenu, certBadge, certState, holdingSummary, matrixBadge, personBadge, roleWords, showDay, visiblePeople } from "./peopleRules";
+import {
+  canChangeCertsOf,
+  canEdit,
+  canReadCertsOf,
+  canSetMenu,
+  certBadge,
+  certState,
+  certSummary,
+  hiddenCertsMessage,
+  matrixBadge,
+  noProblemsMessage,
+  personBadge,
+  roleWords,
+  showDay,
+  visiblePeople,
+} from "./peopleRules";
 import { paths } from "./paths";
 import { NotReady, useMatrix, useMe } from "./useMatrix";
 
@@ -40,7 +55,14 @@ export function PeopleList() {
     const q = search.trim().toLowerCase();
     return visiblePeople(loaded.m.people, me.role, me.userId)
       .filter((p) => !q || p.fullName.toLowerCase().includes(q))
-      .map((p) => ({ p, summary: holdingSummary(loaded.m.certs.filter((c) => c.userId === p.id), loaded.today) }));
+      .map((p) => ({
+        p,
+        summary: certSummary(
+          canReadCertsOf(me, p.id, loaded.m.certsOn),
+          loaded.m.certs.filter((c) => c.userId === p.id),
+          loaded.today,
+        ),
+      }));
   }, [loaded, me, search]);
 
   const notReady = NotReady({ loaded, retry: () => void reload() });
@@ -221,8 +243,11 @@ export function PersonPage() {
     </ConfirmDialog>
   ) : null;
 
+  const readable = canReadCertsOf(me, person.id, loaded.m.certsOn);
   const list =
-    certs.length === 0 ? (
+    !readable ? (
+      <FormMessage>{hiddenCertsMessage(person.fullName)}</FormMessage>
+    ) : certs.length === 0 ? (
       <FormMessage>
         {changer
           ? `${person.fullName} holds no certifications yet. Add the first one.`
@@ -284,7 +309,7 @@ export function PersonPage() {
         }
         facts={[
           { label: "Role", value: roleWords(person.role) },
-          { label: "Certifications", value: holdingSummary(certs, loaded.today) },
+          { label: "Certifications", value: certSummary(readable, certs, loaded.today) },
         ]}
         tabs={[
           { id: "certifications", label: "Certifications", content: list },
@@ -300,7 +325,8 @@ export function PersonPage() {
 /**
  * Training matrix (List page): one row per person, one column per kind in use, each cell Valid /
  * Expires soon / Expired, blank when not held. On touch, one card per person listing what they
- * hold. Filter: show only expired or expiring. A tech sees only their own row.
+ * hold. Filter: show only expired or expiring. Someone who can't see other people's certifications
+ * (a tech, or an office person with the permission off; audit D5) sees only their own row.
  */
 export function TrainingMatrix() {
   const { me } = useMe();
@@ -316,6 +342,7 @@ export function TrainingMatrix() {
   };
   const people = ready && me
     ? visiblePeople(ready.m.people, me.role, me.userId)
+        .filter((p) => canReadCertsOf(me, p.id, ready.m.certsOn))
         .map((p) => ({
           p,
           certs: ready.m.certs.filter((c) => c.userId === p.id && kinds.some((k) => k.id === c.kindId)),
@@ -334,7 +361,7 @@ export function TrainingMatrix() {
     (kinds.length === 0 ? (
       <FormMessage>No certification types yet. Add them under Certification types.</FormMessage>
     ) : people.length === 0 ? (
-      <FormMessage>{onlyProblems ? "No one has an expired or expiring certification." : "No people yet."}</FormMessage>
+      <FormMessage>{onlyProblems ? noProblemsMessage(ready?.m.certsOn ?? false) : "No people yet."}</FormMessage>
     ) : undefined);
 
   return (
