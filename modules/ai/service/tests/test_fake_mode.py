@@ -19,7 +19,7 @@ from hbs_ai.settings import Settings, SettingsError  # noqa: E402
 
 VIEWS = frozenset({
     "jobs_job_v1", "customers_customer_v1", "money_invoice_v1",
-    "people_certification_v1", "foundation_user_v1",
+    "people_certification_v1", "foundation_user_v1", "inventory_item_v1",
 })
 
 
