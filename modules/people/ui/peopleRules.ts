@@ -19,7 +19,7 @@ export const MESSAGES = {
   noDelete: "Certifications can't be deleted. Archive it instead.",
   otherBusiness: "This record belongs to another business.",
   turnedOff: "People isn't turned on for this business.",
-  /** Migration 20261216120300_people_no_self_certify.sql (Derek, E1: only a solo shop's admin). */
+  /** Migration 20261224130500_people_admin_self_certify.sql (everyone but an admin; Derek, D9). */
   notOwn: "You can't enter your own certification. Ask another Admin or office person.",
   /** The screen's own: the kind list is a choice, and the database needs one. */
   needsKind: "Choose a certification.",
@@ -274,9 +274,9 @@ export function canEdit(role: string | undefined | null): boolean {
 /**
  * Whether the screens offer Add certification / Change / Delete on a person's page. Admin and
  * office, but not on their own page: the database refuses that ("You can't enter your own
- * certification..."), except for an admin who is the only active person in the business (migration
- * 20261216120300_people_no_self_certify.sql). Derek, 2026-12-18 (X9): don't show buttons that
- * always fail.
+ * certification..."), except for an admin, who may at any time (Derek, 2026-12-24, audit D9:
+ * "Admin is god"; migration 20261224130500_people_admin_self_certify.sql). Derek, 2026-12-18 (X9):
+ * don't show buttons that always fail. Who else is in the business (`_people`) no longer matters.
  *
  * certsOn (Phase 5 slice 5.1): the signed-in person's `certifications` permission
  * (foundation_caller_can), when known. Left out, the role decides, as before.
@@ -284,12 +284,12 @@ export function canEdit(role: string | undefined | null): boolean {
 export function canChangeCertsOf(
   me: { role: string; userId: string } | null | undefined,
   personId: string,
-  people: ReadonlyArray<{ id: string; role: string; status: string }>,
+  _people: ReadonlyArray<{ id: string; role: string; status: string }>,
   certsOn?: boolean,
 ): boolean {
   if (!me || !(certsOn ?? canEdit(me.role))) return false;
   if (me.userId !== personId) return true;
-  return me.role === "owner" && people.filter((p) => p.status === "active").length === 1;
+  return me.role === "owner";
 }
 
 /**
