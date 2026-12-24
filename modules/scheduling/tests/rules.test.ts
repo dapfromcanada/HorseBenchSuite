@@ -13,12 +13,14 @@ import {
   checkSchedule,
   dateWords,
   dayHeading,
+  everyoneLabel,
   filterRows,
   groupByDay,
   isDatabaseMessage,
   MESSAGES,
   minutesToWords,
   outSentence,
+  personLabel,
   problemList,
   problemSentence,
   readHoursMinutes,
@@ -128,4 +130,16 @@ test("slice 5.1: an office person switched off for 'schedule' gets the database'
   assert.equal(MESSAGES.switchedOff, "You can't change the schedule. Ask an admin to turn it on for you.");
   assert.ok(isDatabaseMessage(MESSAGES.switchedOff));
   assert.equal(MESSAGES.changers, "Only an admin or office staff can change the schedule.");
+});
+
+test("the Person list says who can't, and why only when the database gives the reason (D5)", () => {
+  const tom = { person_name: "Tom Kowalczyk", can_do: true, reason: null };
+  const why = { person_name: "Jordan Price", can_do: false, reason: "missing Welding" };
+  const hidden = { ...why, reason: null };
+  assert.equal(personLabel(tom), "Tom Kowalczyk");
+  assert.equal(personLabel(why), "Jordan Price: can't (missing Welding)");
+  assert.equal(personLabel(hidden), "Jordan Price: can't do this job");
+  assert.equal(everyoneLabel([tom, why]), "Show everyone, with the reason they can't");
+  assert.equal(everyoneLabel([tom, hidden]), "Show everyone");
+  assert.equal(everyoneLabel([]), "Show everyone, with the reason they can't");
 });
