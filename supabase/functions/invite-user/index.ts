@@ -23,6 +23,8 @@
 //
 // Who may call: only an active admin (role code `owner`) of an active business, checked with
 // foundation_client_is_owner. The business is the caller's own, never taken from the request.
+// And a person, not an AI agent with an admin's token (audit D3): foundation_caller_is_person,
+// asked with the caller's own token. Anything but a plain yes is refused.
 //
 // Steps, all or nothing:
 //   1. Supabase Auth admin: create the sign-in (refused if the email has ANY Auth user: pending
@@ -45,6 +47,7 @@
 // key never leaves this function.
 
 const ADMIN_ONLY = "Only an admin can invite people.";
+const PERSON_ONLY = "A person has to do this.";
 // The same answer whether the email is in this business, another one, or none: no probing.
 const CANT_INVITE = "This email can't be invited. Contact HorseBenchSuite if this is wrong.";
 const ROLES = new Set(["owner", "office", "tech"]);
@@ -319,6 +322,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return refuse(403, "caller", ADMIN_ONLY, appUrl);
   }
   const clientId: string = row.client_id; // the caller's business, never the request's
+  const person = await api("/rest/v1/rpc/foundation_caller_is_person", {
+    method: "POST", body: {}, bearer: token, apikey: Deno.env.get("SUPABASE_ANON_KEY")!,
+  });
+  if (person.status !== 200 || person.body !== true) return refuse(403, "caller", PERSON_ONLY, appUrl);
 
   // ---- what to invite
   let input: any;

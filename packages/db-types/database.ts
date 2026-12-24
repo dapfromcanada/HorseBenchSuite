@@ -5146,6 +5146,9 @@ isOneToOne: false
 "foundation_permission_code":
 { Args: { "permission": string }; Returns: string
                            },
+"foundation_person_admin_client":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "foundation_person_can":
 { Args: { "client_id": string,"permission": string,"user_id": string }; Returns: boolean
                            },
