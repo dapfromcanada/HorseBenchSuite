@@ -1,6 +1,6 @@
--- Nobody adds, changes or removes their own certification, except an Admin who is the only active
--- person in the business (a solo shop). Derek, exploratory pass E1 (2026-12-12): "Only a solo
--- shop's admin". modules/people/SPEC.md, Changes. Everything is rolled back.
+-- Nobody adds, changes or removes their own certification, except an Admin, at any time (Derek,
+-- 2026-12-24, audit D9: "Admin is god"; it replaces E1's "only a solo shop's admin", 2026-12-12).
+-- Every such change is in the audit log. An agent is still refused. Everything is rolled back.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -86,21 +86,36 @@ select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- Dana (admin), others active
 
-select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+-- An agent with Dana's token first: refused (a person makes every change, C2 and audit D3).
+select set_config('request.jwt.claims',
+                  json_build_object('sub', 'd1000000-0000-4000-8000-000000000001', 'role', 'authenticated',
+                                    'hbs_agent', true)::text, true);
+set local role authenticated;
 select throws_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
     select 'd1000000-0000-4000-8000-000000000001', weld, day from ids$$,
-  '42501', 'You can''t enter your own certification. Ask another Admin or office person.',
-  'Dana (admin) can''t add their own certification while others are active');
+  '42501', 'A person has to do this.', 'an agent with Dana''s token can''t add Dana''s certification');
 select throws_ok(
   $$update public.person_certifications set expires_on = (select day from ids) + 3650
     where id = (select dana_fork from rows)$$,
-  '42501', 'You can''t enter your own certification. Ask another Admin or office person.',
-  'Dana can''t change their own certification while others are active');
+  '42501', 'A person has to do this.', 'an agent with Dana''s token can''t change Dana''s certification');
 select throws_ok(
   $$delete from public.person_certifications where id = (select dana_fork from rows)$$,
-  '42501', 'You can''t enter your own certification. Ask another Admin or office person.',
-  'Dana can''t remove their own certification while others are active');
+  '42501', 'A person has to do this.', 'an agent with Dana''s token can''t remove Dana''s certification');
+select pg_temp.sign_out();
+
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+select lives_ok(
+  $$insert into public.person_certifications (user_id, kind_id, issued_on)
+    select 'd1000000-0000-4000-8000-000000000001', weld, day from ids$$,
+  'Dana (admin) adds their own certification while others are active');
+select lives_ok(
+  $$update public.person_certifications set expires_on = (select day from ids) + 3650
+    where user_id = 'd1000000-0000-4000-8000-000000000001' and kind_id = (select weld from ids)$$,
+  'Dana changes their own certification while others are active');
+select lives_ok(
+  $$delete from public.person_certifications where id = (select dana_fork from rows)$$,
+  'Dana removes their own certification while others are active');
 select lives_ok(
   $$insert into public.person_certifications (user_id, kind_id, issued_on)
     select 'd1000000-0000-4000-8000-000000000002', weld, day from ids$$,
@@ -113,11 +128,21 @@ select lives_ok(
   'Dana removes Priya''s certification');
 select pg_temp.sign_out();
 
-select is((select count(*) from public.person_certifications
-           where user_id = 'd1000000-0000-4000-8000-000000000001'), 1::bigint,
-          'Dana''s own certifications are as they were');
-select is((select expires_on from public.person_certifications where id = (select dana_fork from rows)),
-          null::date, 'Dana''s own Forklift dates are unchanged');
+select results_eq(
+  $$select kind_id, expires_on from public.person_certifications
+    where user_id = 'd1000000-0000-4000-8000-000000000001'$$,
+  $$select weld, day + 3650 from ids$$,
+  'Dana now holds Welding, with the changed date, and no Forklift');
+select results_eq(
+  $$select a.action from public.audit_log a
+    where a.table_name = 'person_certifications'
+      and a.actor_user_id = 'd1000000-0000-4000-8000-000000000001'
+      and (a.row_id::text = (select dana_fork::text from rows)
+           or a.row_id::text = (select c.id::text from public.person_certifications c
+                                where c.user_id = 'd1000000-0000-4000-8000-000000000001'))
+    group by a.action order by lower(a.action)$$,
+  $$select t.op from (values ('delete'), ('insert'), ('update')) t(op)$$,
+  'Dana''s add, change and remove of their own certification are in the audit log, under Dana');
 
 -- ---------------------------------------------------------------- a solo shop's admin
 
