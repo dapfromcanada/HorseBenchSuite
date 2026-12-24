@@ -165,7 +165,7 @@ Full draft as approved: `oversight/SPEC_DRAFT_5_1_roles_switches.md`. People bui
 | People, Invite person | people | Name, email, role. Past the plan's people limit it refuses: "Your plan allows 10 people. Contact us to add more." |
 | Person page actions | people | Change role, Turn off, Turn back on, Send invite again. Admin only. Turning off someone with scheduled work is allowed; that work shows as a problem (today's behaviour) |
 
-People's own switch-over: recording other people's certifications asks `foundation_caller_can('certifications')`. The read rule on person records (own or office) stays on the office check. Tests: each screen in light and dark on desktop, tablet and phone; Invite one under and at the plan limit; the Permissions tab read-only for office and tech; `certifications` both ways (a tech with it on is allowed, an office person with it off is refused), with the no-self-certify rule unchanged.
+People's own switch-over: recording other people's certifications asks `foundation_caller_can('certifications')`. The read rule on person records (own or office) stays on the office check. Since 2026-12-24 (Derek's D5 answer, overseer) reading another person's certifications needs `certifications` (admins always have it); everyone reads their own; without it the screens say "Not shown" and "You can't see <name>'s certifications. Ask an admin to turn it on for you." Tests: each screen in light and dark on desktop, tablet and phone; Invite one under and at the plan limit; the Permissions tab read-only for office and tech; `certifications` both ways (a tech with it on is allowed, an office person with it off is refused), with the no-self-certify rule unchanged.
 
 ## Slice 5.10: People screens (Derek approved 2026-12-23)
 
