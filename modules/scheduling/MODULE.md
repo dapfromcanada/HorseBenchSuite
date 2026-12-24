@@ -1,6 +1,6 @@
 # MODULE: scheduling
 
-**Version:** 0.9.0 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.9.1 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
@@ -54,14 +54,14 @@ certification the work order needs, valid on that day.
 
 | View or function | Columns or inputs | Who uses it |
 | --- | --- | --- |
-| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only; only for a viewer who may know that person's certification problems: an admin, office with the `certifications` permission, the person, our side; anyone else `{}`, 0.9.0), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id` | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
+| `scheduling_assignment_v1` | `job_id`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `problems` text[] (live phrases; `{}` = fine; open and scheduled jobs only; only for a viewer who may know that person's certification problems: an admin, anyone with the `certifications` permission, the person, our side; anyone else `{}`, 0.9.1), `job_number`, `job_status`, `job_type_id`, `job_type_name`, `usual_labour_minutes`, `customer_id`, `site_id` | jobs (Jobs list, Job page, mark scheduled / unscheduled), reports |
 | `scheduling_assignment_v2` (0.2.0) | v1's columns (`problems` also for checked-out jobs), then `checked_out`, `checked_out_by`, `checked_out_by_name` (from `jobs_checkout_v1`; null when not out). v1 is unchanged (CONTRACTS) | scheduling's screens (slice j) |
 | `scheduling_check_assignment(job_id, on_day)` | → `kind_id`, `kind_name`, `problem`, `expires_on` (people's, in its order), `valid_from`, `user_id`, `person_name`, `message`; `not_assigned` when none; no rows = fine | `jobs_mark_done` |
 | `scheduling_assign(job_id, user_id, work_on, start_time, expected_minutes)` → id | save or move, then `jobs_mark_scheduled` (every save) | Schedule form; known answer 4a-4c |
 | `scheduling_unassign(job_id)`, `scheduling_cancel_job(job_id, reason)` | take off (then `jobs_mark_unscheduled`); cancel (take off, then `jobs_cancel`) | jobs' Job page |
 | `scheduling_recall(job_id, reason)` | admin / office; job `checked_out`; reason required; then `jobs_mark_recalled` (job back to scheduled, same person and day) | `RecallDialog` (on jobs' Job page) |
 | `scheduling_out_sentence(job_id)` | "This job is out on <name>'s tablet. Recall it first." or null | the three writers (internal helper) |
-| `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason` | Schedule form |
+| `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason`. Everyone for someone with `schedule` (or office with `certifications`), else only themself; `can_do` is always true to the facts; `reason` only for those who may know it (null otherwise, except "not an active member of this business") (0.9.1) | Schedule form; ai's Suggest techs |
 | `scheduling_work_order_v1`, `scheduling_work_order_people_v1` (0.5.0) | per work order: jobs' `work_order_v1` columns, then `job_status`, `job_type_id`, `job_type_name`, `customer_id`, `site_id`, `supervisor_id`, `supervisor_name`, `crew_ids`, `crew_names`, `warnings` text[] (each "Warning: ..."), `checked_out`, `checked_out_by`, `checked_out_by_name`; people: `work_order_id`, `user_id`, `person_name`, `role`, `assigned_by`, `assigned_at` | Schedule list and form; jobs, ai, the tablet (docs/DEPENDENCIES.md) |
 | `scheduling_set_supervisor(work_order_id, user_id)`, `scheduling_add_crew(work_order_id, user_id)`, `scheduling_remove_person(work_order_id, user_id)` → warnings text[] | 'schedule'; work order 1's supervisor moves the assignment (same day) or takes the job off the schedule | jobs' Work order page |
 | `scheduling_work_order_overlaps(work_order_id)` (0.8.0) | text[]: "Sofia Duarte is also on WO 1347-2 from 9:00 to 11:00." per person and other work order whose times overlap the same day; no "Warning: " in front; '{}' = none; own business; never raises | jobs (`jobs_work_order_warnings_v1`, kind 'overlap', slice 5.9), `scheduling_work_order_v1.overlap_warnings` |
@@ -96,7 +96,7 @@ certification the work order needs, valid on that day.
 | Screen | Layout (list, detail, form, dashboard) | File in `ui/` |
 | --- | --- | --- |
 | Schedule (office) / My schedule (tech, own rows, read-only): 7 days from today by default, by day then time; search; filters person, week from, problems only; red "Problem" badge; amber "Out" status badge for a job out on a tablet (reads `scheduling_assignment_v2`). With work orders on (jobs' setting, the default): one row per work order with a day and someone on it (`scheduling_work_order_v1`): "Work order 1: Hydraulic pump rebuild" under the job, the supervisor and "Crew: ...", amber "Warning" badge and the warning sentences, the badge is the work order's own status ("Out" while that work order is on a tablet, slice 5.3), "Warnings only" filter; outside and client work orders with a day show too (slice 5.4), with the vendor's name or "Client" in the Person column, and jobs' planning warnings join the warning text and mark ("Warning: " in front); person and My schedule match the supervisor or the crew. Off: as before. Office view only: ai's "Suggest techs" panel under the search row (it hides itself for techs and with AI off); after an approval the list reloads quietly (`refresh`, no "Loading…", so the panel keeps its other suggestions) | List page | `ScheduleList.tsx` |
-| Schedule a job / Move job: day, person (who can do it; "show everyone" with the reason), start time, expected time (usual time shown). Saved with warnings: a yellow box, "Saved." and the warnings, "Back to job". A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
+| Schedule a job / Move job: day, person (who can do it; "Show everyone, with the reason they can't"; without the `certifications` permission "Show everyone", and "Jordan Price: can't do this job" with no reason), start time, expected time (usual time shown). Saved with warnings: a yellow box, "Saved." and the warnings, "Back to job". A job out on a tablet: only the error box ("This job is out on Marcus Bell's tablet. Recall it first.") and Back to job | Form | `ScheduleForm.tsx` |
 | Recall dialog (jobs' Job page renders it behind its "Recall" button; with `workOrder` it recalls one work order: "Recall work order 2 of job 1356 from Tom Kowalczyk's tablet?", `scheduling_recall_work_order`): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
 Routes (`index.tsx`, `SchedulingRoutes` under `/m/scheduling/*`): `/m/scheduling`,
@@ -216,3 +216,5 @@ migration's).
   the schedule already refuse an agent; `cert_privacy.sql` now reads the list from the database, so a new one
   can't be missed. New `scheduling_work_order_cert_warnings` for jobs. The speed tests also time the week
   with every column read (`count(*)` alone let the planner skip the warnings; audit D8).
+- 2026-12-24: 0.9.1, the Schedule form's part of D5, with people's 0.7.0 (merge them together): who can do a
+  job without saying why. `scheduling_people_for_job` is security definer. Test `who_can_do.sql`.

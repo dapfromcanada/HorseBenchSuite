@@ -5888,6 +5888,9 @@ isOneToOne: false
               "expires_on": string,"kind_id": string,"kind_name": string,"problem": string
             }[]
                            },
+"people_person_is_active":
+{ Args: { "user_id": string }; Returns: boolean
+                           },
 "people_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]

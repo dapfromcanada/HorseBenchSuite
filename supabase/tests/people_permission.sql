@@ -77,9 +77,9 @@ select throws_ok(
   $$update public.people_settings set tracks_certifications = false where id = (select settings from ids)$$,
   '42501', 'Only an admin or office staff can change certifications.',
   'Tom can''t turn the certification check off (it stays admin and office)');
-select is((select count(*) from public.person_certifications
-           where user_id = 'd1000000-0000-4000-8000-000000000003'), 0::bigint,
-          'Tom still reads only their own certifications (the read rule stays own or office)');
+select ok((select count(*) from public.person_certifications
+           where user_id = 'd1000000-0000-4000-8000-000000000003') > 0,
+          'Tom reads Marcus''s certifications too (reading them needs the permission; Derek, D5)');
 select pg_temp.sign_out();
 
 select is((select count(*) from public.person_certifications
@@ -113,22 +113,23 @@ select throws_ok(
     select 'd1000000-0000-4000-8000-000000000006', weld, day from ids$$,
   '42501', 'You can''t record certifications. Ask an admin to turn it on for you.',
   'Priya (office, switched off) can''t record Aaron''s certification');
-select throws_ok(
-  $$update public.person_certifications set note = 'checked' where id = (select tom_fork from rows)$$,
-  '42501', 'You can''t record certifications. Ask an admin to turn it on for you.',
-  'Priya can''t change Tom''s certification');
-select throws_ok(
-  $$delete from public.person_certifications where id = (select tom_fork from rows)$$,
-  '42501', 'You can''t record certifications. Ask an admin to turn it on for you.',
-  'Priya can''t remove Tom''s certification');
-select ok((select count(*) from public.person_certifications
-           where user_id = 'd1000000-0000-4000-8000-000000000005') > 0,
-          'Priya still reads Tom''s certifications (the read rule stays office)');
+-- Priya can't see Tom's row any more (D5), so changing or removing it matches nothing.
+select is_empty(
+  $$update public.person_certifications set note = 'checked' where id = (select tom_fork from rows) returning id$$,
+  'Priya can''t change Tom''s certification (it matches no row)');
+select is_empty(
+  $$delete from public.person_certifications where id = (select tom_fork from rows) returning id$$,
+  'Priya can''t remove Tom''s certification (it matches no row)');
+select is((select count(*) from public.person_certifications
+           where user_id = 'd1000000-0000-4000-8000-000000000005'), 0::bigint,
+          'Priya no longer reads Tom''s certifications (reading them needs the permission; Derek, D5)');
 select lives_ok(
   $$insert into public.certification_kinds (name) values ('Rigging')$$,
   'Priya still adds to the certification list (it stays admin and office)');
 select pg_temp.sign_out();
 
+select is((select count(*) from public.person_certifications where id = (select tom_fork from rows)), 1::bigint,
+          'Tom''s Forklift is still there');
 select is((select note from public.person_certifications where id = (select tom_fork from rows)),
           null::text, 'Tom''s Forklift is unchanged');
 

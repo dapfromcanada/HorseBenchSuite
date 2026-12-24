@@ -570,7 +570,7 @@ flips changes anything.
 | `schedule` | Assign people, move and recall work | on | on | off |
 | `stock` | Receive stock, count stock, put parts on any job | on | on | off |
 | `billing` | Invoices and payments: make, approve, void, record paid | on | on | off |
-| `certifications` | Record other people's certifications (never your own: unchanged) | on | on | off |
+| `certifications` | See and record other people's certifications (never your own: unchanged; seeing them needs it since 2026-12-24, Derek's D5 answer, label reworded by the overseer) | on | on | off |
 | `see_others_time` | Read other people's time entries | on | on | off |
 | `see_sale_prices` | See part sale prices | on | on | shop setting (today's "Techs can see part prices") |
 | `see_cost` | See part cost | on | on | off |

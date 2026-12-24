@@ -128,8 +128,6 @@ select is((select count(*) from public.scheduling_assignment_v2 where cardinalit
 select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.marcus());
 select is(pg_temp.fn('dated'), pg_temp.named(), 'Marcus, certifications on: named');
-select is((select count(*) from public.scheduling_assignment_v1 where cardinality(problems) > 0 and user_id <> pg_temp.marcus()), 0::bigint,
-  'but no false "missing" on the assignment view (people''s row rule still hides the rows from him)');
 select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.dana());
 select public.foundation_set_person_permission(pg_temp.priya(), 'certifications', null);
@@ -188,7 +186,7 @@ select throws_ok(call, '42501', 'A person has to do this.', name || ': an admin'
 select pg_temp.sign_out();
 select is(pg_temp.people(pg_temp.v('undated')), 'nobody', 'and nothing changed');
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.0', 'scheduling is version 0.9.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'scheduling is version 0.9.1');
 
 select * from finish();
 rollback;
