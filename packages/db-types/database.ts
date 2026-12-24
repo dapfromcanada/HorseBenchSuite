@@ -1127,6 +1127,38 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"job_permit_costs": {
+                  Row: {
+                    "client_id": string,"cost_cents": number,"permit_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"cost_cents": number,"permit_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"cost_cents"?: number,"permit_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_permit_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_permit_costs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_permit_costs_permit_id_fkey"
+      columns: ["permit_id"]
+isOneToOne: true
+      referencedRelation: "job_permits"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"job_permit_work_orders": {
                   Row: {
                     "client_id": string,"created_at": string,"id": string,"permit_id": string,"work_order_id": string
