@@ -1,7 +1,8 @@
 -- A person changes prices (audit C2; foundation SPEC "A person approves", Derek 2026-12-12).
 -- A token with the agent mark (hbs_agent: true, top level or in app_metadata) can't change a
 -- part's cost or price, in the table or by import, nor the "techs see prices" switch:
--- "A person has to do this." (42501). Everything else an office agent did before still works.
+-- "A person has to do this." (42501). Since audit D3 (Derek 2026-12-24) it can't change a part at all;
+-- the import preview still works. person_everywhere.sql covers the rest.
 -- Without the mark, the same people do the same changes as today. Everything is rolled back.
 
 begin;
@@ -53,12 +54,12 @@ select throws_ok($$ select * from public.inventory_import((select rows from agen
   '42501', 'A person has to do this.', 'agent: importing parts with a cost and price is refused');
 
 -- Not money: these work as before.
-select lives_ok($$ update public.inventory_items set name = name || ' ' where id = (select id from k where name = 'belt') $$,
-  'agent: changing a part''s name still works (not money)');
-select lives_ok($$ update public.inventory_items set price_cents = (select price from was) where id = (select id from k where name = 'belt') $$,
-  'agent: saving a part with its price unchanged still works');
-select lives_ok($$ insert into public.inventory_items (part_number, name, unit) values ('AGT-3', 'Agent part, no price', 'each') $$,
-  'agent: a new part with no cost or price still works');
+select throws_ok($$ update public.inventory_items set name = name || ' ' where id = (select id from k where name = 'belt') $$,
+  '42501', 'A person has to do this.', 'agent: changing a part''s name is refused (D3)');
+select throws_ok($$ update public.inventory_items set price_cents = (select price from was) where id = (select id from k where name = 'belt') $$,
+  '42501', 'A person has to do this.', 'agent: saving a part, price unchanged, is refused (D3)');
+select throws_ok($$ insert into public.inventory_items (part_number, name, unit) values ('AGT-3', 'Agent part, no price', 'each') $$,
+  '42501', 'A person has to do this.', 'agent: a new part with no cost or price is refused (D3)');
 select lives_ok($$ select * from public.inventory_import((select rows from agent_file), false) $$,
   'agent: the import preview (saves nothing) still works');
 

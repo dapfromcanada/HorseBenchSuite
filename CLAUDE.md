@@ -11,7 +11,8 @@ builds, tests and reports.
 When in doubt, block and say why. A wrong "OK" is worse than an error.
 Planning items and certifications **warn, never block** (Derek, 2026-12-19, Phase 5 proposal):
 a work order states the certifications it needs, and the app warns when nobody on the crew holds
-one. Until Phase 5 slice 5.2 is built, today's certification block stays as it is.
+one. Built in slice 5.2. Who signs off certified work also gets a warning, never a block (Derek,
+2026-12-24). Every change an AI agent makes needs a person's OK (Derek, 2026-12-24).
 
 ---
 

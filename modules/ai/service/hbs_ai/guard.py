@@ -150,6 +150,7 @@ class _Frame:
     in_with: bool = False   # top level, inside WITH a AS (...), b AS (...)
     expect_cte: bool = False
     bracket: str = ""       # the opener of this frame: ( or [
+    cast: bool = False      # opened by cast(: the word after AS must be a type from TYPES
 
 
 def check(sql: str, views: set[str] | frozenset[str]) -> str:
@@ -192,6 +193,11 @@ def check(sql: str, views: set[str] | frozenset[str]) -> str:
             calls = nxt is not None and nxt.kind == "punct" and nxt.text == "("
             dotted = nxt is not None and nxt.kind == "punct" and nxt.text == "."
 
+            if frame.cast and prev.kind == "word" and prev.text == "as":
+                # cast(x AS type): the same type list as ::type, a bare name, no size.
+                if w not in TYPES or dotted or calls:
+                    raise Refused(f"the type {w} isn't allowed")
+                continue
             if frame.expect_cte and len(stack) == 1:
                 if w in KEYWORDS or calls or dotted:
                     raise Refused("WITH must be followed by a name, then AS (")
@@ -249,16 +255,25 @@ def check(sql: str, views: set[str] | frozenset[str]) -> str:
             p = tok.text
             if p in "([":
                 is_func = p == "[" or (prev.kind == "word" and prev.text in FUNCTIONS)
+                joined = False
                 if frame.expect_rel:
                     if p == "[":
                         raise Refused("FROM must name a view")
-                    frame.expect_rel = False  # a sub-query in FROM
-                stack.append(_Frame(func=is_func))
+                    frame.expect_rel = False
+                    # A bracket in FROM is a sub-query (SELECT, WITH or VALUES first) or else a
+                    # bracketed join, whose first name is checked like any other (audit D4).
+                    joined = nxt is None or nxt.kind != "word" or nxt.text not in ("select", "with", "values")
+                stack.append(_Frame(func=is_func, in_from=joined, expect_rel=joined))
                 stack[-1].bracket = p
+                stack[-1].cast = p == "(" and prev.kind == "word" and prev.text == "cast"
                 continue
             if p in ")]":
                 if len(stack) == 1 or stack[-1].bracket != {")": "(", "]": "["}[p]:
                     raise Refused(f"a {p} has no matching opener")
+                if frame.expect_rel:
+                    raise Refused("FROM must name a view")
+                if frame.cast and prev.kind == "word" and prev.text == "as":
+                    raise Refused("a cast must name a type")
                 stack.pop()
                 if len(stack) == 1 and pending_cte:
                     ctes.add(pending_cte)

@@ -65,8 +65,8 @@ select results_eq(
   $$values ('billing'), ('quotes'), ('approve_quotes'), ('certifications')$$,
   'they sit right after billing');
 select is((select count(*) from public.foundation_permissions), 14::bigint, 'the list holds 14 since slice 5.7');
-select is((select version from public.module_versions where module = 'foundation'), '0.14.1',
-          'module_versions: foundation is 0.14.1 (0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim)');
+select is((select version from public.module_versions where module = 'foundation'), '0.14.4',
+          'module_versions: foundation is 0.14.4 (0.11.0 the quotes permissions, 0.11.1 the buy permission, 0.12.0 the names view, 0.13.0 over the plan and Cancel invite, 0.14.0 our side from the request, 0.14.1 the overage claim, 0.14.2 audit rows follow permissions, 0.14.3 every change needs a person, 0.14.4 certification audit rows)');
 
 -- ---------------------------------------------------------------- defaults
 
@@ -150,7 +150,7 @@ select results_eq(
   $$values ('billing', 'Invoices and payments: make, approve, void, record paid'),
            ('quotes', 'Write quotes and change orders'),
            ('approve_quotes', 'Approve quotes to send'),
-           ('certifications', 'Record other people''s certifications')$$,
+           ('certifications', 'See and record other people''s certifications')$$,
   'a person''s list carries both, between billing and certifications');
 select pg_temp.sign_out();
 

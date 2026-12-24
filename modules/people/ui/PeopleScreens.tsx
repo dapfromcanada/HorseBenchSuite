@@ -189,7 +189,7 @@ export function PersonPage() {
     }
   };
   // Whoever may record certifications (the `certifications` permission), but not on their own
-  // page (the database refuses it), except a solo admin.
+  // page (the database refuses it), except an admin (Derek, 2026-12-24, audit D9).
   const changer = canChangeCertsOf(me, person.id, loaded.m.people, loaded.m.certsOn);
   const rowButtons = (c: Cert) =>
     changer ? (
