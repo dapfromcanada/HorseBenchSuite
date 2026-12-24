@@ -185,7 +185,7 @@ select pg_temp.sign_in(pg_temp.tom());
 select is(pg_temp.my_week(pg_temp.tom()), array[1354], 'tech path: Tom reads his own week, job 1354');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.8.3', 'version: scheduling 0.8.3');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.0', 'version: scheduling 0.9.0');
 
 select * from finish();
 rollback;
