@@ -26,7 +26,7 @@ import sys
 from dataclasses import asdict, dataclass
 
 from .ask import (ALLOWANCE_PREFIX, MSG_AI_OFF, MSG_BROKEN, MSG_SIGN_IN, MSG_TOO_FAST, UUID)
-from .budget import Budget, Refused
+from .budget import Budget, CantCheck, Refused
 from .models import Model, ModelFailed
 from .settings import Settings
 from .supabase import Api, ApiError
@@ -266,6 +266,8 @@ class Suggester:
             reply = self.model.pick_techs(context, hold=hold)
         except Refused as e:
             return logged("over_allowance", e.message)
+        except CantCheck as e:
+            return logged("error", MSG_BROKEN, service_reasons=[str(e)])
         except ModelFailed:
             return logged("error", MSG_BROKEN)
         tokens = (reply.input_tokens, reply.output_tokens)
