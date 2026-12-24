@@ -21,7 +21,7 @@ import {
   type PersonOption,
 } from "./data";
 import { schedulingPaths } from "./paths";
-import { checkSchedule, MESSAGES, minutesToWords, outSentence, problemList, readHoursMinutes, type ScheduleFields } from "./rules";
+import { checkSchedule, everyoneLabel, MESSAGES, minutesToWords, outSentence, personLabel, problemList, readHoursMinutes, type ScheduleFields } from "./rules";
 
 type Job = { id: string; number: number; status: string; job_type_id: string; job_type_name: string };
 type Data = { job: Job; usual: number | null; current: AssignmentRow | null; today: string };
@@ -29,7 +29,8 @@ type Data = { job: Job; usual: number | null; current: AssignmentRow | null; tod
 /**
  * Schedule a job (SPEC "Screens": Form, opened from jobs' Job page). Person: only the people who
  * can do this job on the chosen day (scheduling_who_can_do, through scheduling_people_for_job);
- * "Show everyone" lists the rest too, each with the reason they can't. Day (today or later, the
+ * "Show everyone" lists the rest too, each with the reason they can't, if this viewer may know it (an
+ * admin, or the certifications permission; Derek 2026-12-24). Day (today or later, the
  * shop's date), start time (optional), expected time (optional; shows the job type's usual time,
  * never saved as a guess). Save runs the full check in the database (scheduling_assign) and shows
  * any refusal, word for word, in the error box. An assigned job opens with its assignment: saving
@@ -142,7 +143,7 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
   const set = (k: keyof ScheduleFields, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const touch = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
   const shown = (people ?? []).filter((p) => everyone || p.can_do || p.user_id === form.userId);
-  const options = shown.map((p) => ({ value: p.user_id, label: p.can_do ? p.person_name : `${p.person_name}: can't (${p.reason ?? ""})` }));
+  const options = shown.map((p) => ({ value: p.user_id, label: personLabel(p) }));
   const nobody = people !== null && !people.some((p) => p.can_do);
 
   const submit = async () => {
@@ -238,7 +239,7 @@ function ScheduleFormView({ testId, data, business }: { testId: string; data: Da
         onBlur={touch("userId")}
         onChange={(e) => set("userId", e.target.value)}
       />
-      <CheckboxField id="schedule-everyone" label="Show everyone, with the reason they can't" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
+      <CheckboxField id="schedule-everyone" label={everyoneLabel(people ?? [])} checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
       <Field id="schedule-start" label="Start time (optional)" type="time" value={form.startTime} onChange={(e) => set("startTime", e.target.value)} />
       <div className="flex flex-wrap gap-4">
         <Field

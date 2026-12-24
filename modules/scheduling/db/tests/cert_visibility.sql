@@ -91,7 +91,7 @@ select is((select count(*) from public.scheduling_assignment_v1 where job_id = p
 select pg_temp.sign_out();
 
 -- 6. Version.
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.0', 'version: scheduling 0.9.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'version: scheduling 0.9.1');
 
 select * from finish();
 rollback;

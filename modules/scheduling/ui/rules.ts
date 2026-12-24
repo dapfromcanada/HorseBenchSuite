@@ -175,6 +175,20 @@ export function checkSchedule(f: ScheduleFields, today: string): Partial<Record<
   };
 }
 
+/** Someone in the form's Person list. reason is null for a person who can't when this viewer may not know why (D5). */
+export type PersonChoice = { person_name: string; can_do: boolean; reason: string | null };
+
+/** "Tom Kowalczyk", "Jordan Price: can't (missing Welding)", or without the reason "Jordan Price: can't do this job". */
+export function personLabel(p: PersonChoice): string {
+  if (p.can_do) return p.person_name;
+  return p.reason ? `${p.person_name}: can't (${p.reason})` : `${p.person_name}: can't do this job`;
+}
+
+/** The checkbox's words: it promises a reason only when every reason is given. */
+export function everyoneLabel(people: readonly PersonChoice[]): string {
+  return people.some((p) => !p.can_do && !p.reason) ? "Show everyone" : "Show everyone, with the reason they can't";
+}
+
 /** Every problem in the form, in field order, for the error box on Save. */
 export function problemList(problems: Partial<Record<string, string | null>>): string[] {
   return Object.values(problems).filter((p): p is string => typeof p === "string");
