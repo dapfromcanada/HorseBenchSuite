@@ -198,7 +198,7 @@ select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- version
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.8.2', 'scheduling is version 0.8.2');
+select is((select version from public.module_versions where module = 'scheduling'), '0.8.3', 'scheduling is version 0.8.3');
 
 select * from finish();
 rollback;

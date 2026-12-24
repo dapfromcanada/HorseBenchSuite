@@ -1,6 +1,6 @@
 # MODULE: scheduling
 
-**Version:** 0.8.2 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.8.3 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
@@ -203,3 +203,9 @@ migration's).
   Unchanged: `scheduling_check_assignment`, `scheduling_assign` (they block or send work to review),
   `scheduling_people_for_job`, `scheduling_who_can_do`, `scheduling_work_order_warnings` (definer; the
   crew's warnings for everyone, 5.2). Test `cert_visibility.sql` (12); nine version lines to 0.8.2.
+- 2026-12-23: 0.8.3: Tom's "My schedule" stayed on "Loading…" in the full run (menu-prices.spec.ts).
+  Jobs' `work_order_v1` reads `scheduling_assignment_v1` once per work order; with no planner statistics
+  (a reset, a new shop) the planner walked every job for each work order (352 x 360 on the seed:
+  275 ms). `scheduling_assignment_v1` and `v2` now start from the assignment and read its one job by key
+  (a lateral lookup behind `offset 0`): Tom's week 55-67 ms on a fresh seed. Same columns, rows and
+  rules. Test `schedule_speed_fresh.sql` (6); ten version lines to 0.8.3.
