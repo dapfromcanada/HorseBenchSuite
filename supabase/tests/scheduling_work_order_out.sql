@@ -136,7 +136,7 @@ select is((select status from public.jobs where id = pg_temp.v('job')), 'schedul
 select is((pg_temp.row(pg_temp.v('wo1'))).supervisor_name, 'Aaron Little', 'same person');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.7.0', 'scheduling is version 0.7.0');
+select is((select version from public.module_versions where module = 'scheduling'), '0.8.1', 'scheduling is version 0.8.1');
 
 select * from finish();
 rollback;

@@ -37,9 +37,11 @@ def embedded(sql: str) -> list[object]:
 # allocations and money settings; parts must load before the field work's packets). Slice 5.4 added
 # vendors after customers and the planning rows last (after the Suggest techs presses). Slice 5.5
 # added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes;
-# slice 5.7 the to-buy lines after the billing.
+# slice 5.7 the to-buy lines after the billing; slices 5.8 to 5.10 Truck 2's moves, the overlapping
+# work orders and the plan overages, last, in that order.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
-            "field", "money", "invoices", "planning", "quotes", "billing", "to_buy")
+            "field", "money", "invoices", "planning", "quotes", "billing", "to_buy", "shelf", "overlap",
+            "overages")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -153,6 +155,47 @@ class MakeSeedDataSqlTests(unittest.TestCase):
                 self.assertTrue((r["description"] or "").strip())
             if r["vendor"]:
                 self.assertEqual(vendors[(r["client_id"], r["vendor"])]["kind"], "supplier")
+
+    def test_shelf_truck_moves_one_past_the_shelf(self) -> None:
+        # Slice 5.8 (inventory's note 2026-12-23): Grand River's Truck 2, moves of parts it has,
+        # and exactly one move of more than the part's stock (Shop left below zero, flagged).
+        rows = sections(gen.render())["shelf"]
+        assert isinstance(rows, list)
+        self.assertEqual([(r["client_id"][:2], r["location"]) for r in rows], [("d1", "Truck 2")])
+        stock = {(p["client_id"], p["part_number"]): p["stock"] for p in gen.parts()}
+        moves = rows[0]["moves"]
+        self.assertTrue(all((rows[0]["client_id"], m["part_number"]) in stock and m["qty"] > 0 for m in moves))
+        past = [m["part_number"] for m in moves if m["qty"] > stock[(rows[0]["client_id"], m["part_number"])]]
+        self.assertEqual(past, ["HYD-QC-08"])
+
+    def test_overlap_two_work_orders_same_person_times_overlap(self) -> None:
+        # Slice 5.9: Sofia's scheduled job 1352, WO 1 at 9:00 for 120 min, WO 2 at 10:00 for 60.
+        rows = sections(gen.render())["overlap"]
+        assert isinstance(rows, list)
+        jobs = {(j["client_id"], j["number"]): j for j in gen.load("jobs")}
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        job = jobs[(r["client_id"], r["job_number"])]
+        self.assertEqual((job["status"], job["assigned_user_id"]), ("scheduled", r["user_id"]))
+
+        def minutes(t: str) -> int:
+            h, m = t.split(":")
+            return int(h) * 60 + int(m)
+
+        a, b = r["work_order_1"], r["work_order_2"]
+        self.assertLess(minutes(a["start_time"]), minutes(b["start_time"]) + b["expected_minutes"])
+        self.assertLess(minutes(b["start_time"]), minutes(a["start_time"]) + a["expected_minutes"])
+
+    def test_overages_one_per_shop_already_emailed(self) -> None:
+        # Slice 5.10 (the spec's Clarified section): one past, emailed row per shop, over the plan.
+        rows = sections(gen.render())["overages"]
+        assert isinstance(rows, list)
+        self.assertEqual(sorted(r["client_id"][:2] for r in rows), ["d1", "d2"])
+        for r in rows:
+            self.assertGreater(r["people_count"], r["plan_max_people"])
+            self.assertLess(r["at_day"], 0)
+            self.assertIsNotNone(r["emailed_day"])
+            self.assertEqual(r["by_user_id"][:2], r["client_id"][:2])
 
     def test_vendors_both_shops_stored_columns_only(self) -> None:        # Slice 5.4 (customers' note 2026-12-21): Grand River's 3 spec vendors and 1 at Other Shop.
         vendors = sections(gen.render())["vendors"]

@@ -22,13 +22,16 @@ import {
   type Location,
   type Move,
 } from "./data";
-import { Cell, Note, NotReady, PartBadges, SmallTable } from "./parts";
+import { Cell, Note, NotReady, PartBadges, ShelfNote, SmallTable } from "./parts";
 import { paths } from "./paths";
 import {
+  canMoveStock,
   categoryWords,
   dateWords,
+  historyLines,
   jobParts,
   moneyWords,
+  movedWords,
   MOVE_WORDS,
   moveQtyWords,
   OneAtATime,
@@ -40,6 +43,7 @@ import {
   UNITS,
   type Part,
 } from "./rules";
+import { MoveStockDialog } from "./MoveStockDialog";
 import { StockDialog } from "./StockDialog";
 
 type Data = {
@@ -98,7 +102,9 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
   const me = useMe();
   const canStock = useCanStock();
   const navigate = useNavigate();
-  const [dialog, setDialog] = useState<null | "receive" | "count" | "archive">(null);
+  const [dialog, setDialog] = useState<null | "receive" | "count" | "archive" | "move">(null);
+  // After a Move stock took the "from" location below zero: the database's sentence (slice 5.8).
+  const [shelf, setShelf] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [backError, setBackError] = useState<AppError | null>(null);
@@ -130,6 +136,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
     }
   };
   const can = new Set(partActions({ archived: part.archived, canChange: me.canChange, canStock }));
+  const canMove = canMoveStock({ archived: part.archived, canStock });
 
   const onHand = (
     <div className="flex flex-col gap-6">
@@ -142,7 +149,14 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
         <SmallTable head={["Location", "On hand", "Allocated"]} right={[1, 2]} testId="part-places">
           {part.places.map((p) => (
             <tr key={p.locationId} data-testid="part-place">
-              <Cell>{p.name}</Cell>
+              <Cell>
+                {p.name}
+                {p.warning ? (
+                  <span data-testid="part-place-flag" className="ml-2 font-medium text-danger-text">
+                    {SCREEN_WORDS.countThisPart}
+                  </span>
+                ) : null}
+              </Cell>
               <Cell right>{qtyWords(p.onHand, part.unit)}</Cell>
               <Cell right>{p.allocated ? qtyWords(p.allocated, part.unit) : ""}</Cell>
             </tr>
@@ -175,14 +189,20 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
 
   const history = data.moves.length ? (
     <SmallTable head={["Day", "What", "Quantity", "Location", "Job", "By", "Reason"]} right={[2]} testId="part-history">
-      {data.moves.map((m) => {
+      {historyLines(data.moves, locationName).map(({ key, move: m, moved }) => {
         const job = m.job_id ? data.jobs.get(m.job_id) : undefined;
         return (
-          <tr key={m.id} data-testid="part-move">
+          <tr key={key} data-testid="part-move">
             <Cell nowrap>{dateWords(shopDay(m.at, data.timeZone))}</Cell>
-            <Cell>{m.needs_review ? `${MOVE_WORDS[m.kind]} (needs review)` : MOVE_WORDS[m.kind]}</Cell>
-            <Cell right>{moveQtyWords(m.kind, m.qty, part.unit)}</Cell>
-            <Cell>{locationName(m.location_id)}</Cell>
+            <Cell>
+              {moved
+                ? movedWords(m.qty, part.unit, moved.from, moved.to)
+                : m.needs_review
+                  ? `${MOVE_WORDS[m.kind]} (needs review)`
+                  : MOVE_WORDS[m.kind]}
+            </Cell>
+            <Cell right>{moved ? "" : moveQtyWords(m.kind, m.qty, part.unit)}</Cell>
+            <Cell>{moved ? "" : locationName(m.location_id)}</Cell>
             <Cell>
               {m.job_id ? (
                 <Link to={paths.job(m.job_id)} className="text-text underline underline-offset-4">
@@ -207,7 +227,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
         badge={<PartBadges part={part} />}
         testId="screen-part"
         actions={
-          can.size ? (
+          can.size || canMove ? (
             <>
               {can.has("bringBack") ? (
                 <Button variant="main" disabled={busy} onClick={() => void gate.current.run(() => archive(false))}>
@@ -228,6 +248,11 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
               {can.has("edit") ? (
                 <Button variant="neutral" onClick={() => void navigate(paths.editPart(part.id))}>
                   Edit
+                </Button>
+              ) : null}
+              {canMove ? (
+                <Button variant="neutral" onClick={() => setDialog("move")}>
+                  Move stock
                 </Button>
               ) : null}
               {can.has("count") ? (
@@ -260,6 +285,11 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           { id: "history", label: "History", content: history },
         ]}
       />
+      {shelf ? (
+        <div className="mt-6">
+          <ShelfNote text={shelf} />
+        </div>
+      ) : null}
       {backError ? (
         <div className="mt-6" data-testid="part-bring-back-error">
           <ErrorBox error={backError} />
@@ -272,6 +302,18 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           locations={locations}
           onSaved={() => {
             setDialog(null);
+            refresh();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "move" ? (
+        <MoveStockDialog
+          part={part}
+          locations={locations}
+          onSaved={(sentence) => {
+            setDialog(null);
+            setShelf(sentence);
             refresh();
           }}
           onClose={() => setDialog(null)}

@@ -4,10 +4,17 @@
 // Called by the app with the signed-in person's token:
 //   POST /functions/v1/invite-user   { "email": "...", "full_name": "...", "role": "owner" | "office" | "tech" }
 //   POST /functions/v1/invite-user   { "resend": true, "user_id": "<uuid>" }   (Send invite again)
+//   POST /functions/v1/invite-user   { "cancel": true, "user_id": "<uuid>" }   (Cancel invite)
 //
-// The plan's people limit (slice 5.1): before anything is made, and again in step 2 under a lock
-// (foundation_add_invited_user_within_plan), so two admins can't both take the last seat. At the
-// limit: 409, step "limit", "Your plan allows 10 people. Contact us to add more."
+// The plan's people limit (slice 5.10, Derek 2026-12-23): past the limit the invite is saved, and
+// step 2 (foundation_add_invited_user_within_plan, under a lock) writes an overage row for our
+// side. The answer then carries "over_plan": "You now have 11 people; your plan covers 10. We'll
+// contact you about your plan." Within the plan there is no "over_plan".
+//
+// Cancel invite (slice 5.10): only for a person of the caller's business who is still invited,
+// has never signed in and has no data (foundation_cancel_invite_refusal says why not). Then our
+// side's undo, in its order: directory login (hosted), foundation_undo_invited_user, Auth user.
+// The email is free again. The overage row, if any, stays: the shop did go over.
 //
 // Send invite again: only for a person of the caller's business who is still invited. A new
 // invite email if they never followed the first link; if they followed it but never chose a
@@ -21,10 +28,12 @@
 //   1. Supabase Auth admin: create the sign-in (refused if the email has ANY Auth user: pending
 //      invite, any business, or none), then send the invite for THAT user only
 //      (link -> <HBS_APP_URL>/set-password?kind=invite)
-//   2. foundation_add_invited_user(...)                         -> the users row (invited)
+//   2. foundation_add_invited_user_within_plan(..., by_user_id)  -> the users row (invited), and
+//      the overage row if this leaves the shop over its plan
 //   3. backoffice_directory_write('add_login', ...)             -> hosted mode only
 // If a step fails, what's done is undone in this order: directory login (never needed: step 3
-// is last), foundation_undo_invited_user, then delete the Auth user. The answer names the step.
+// is last), the overage row (foundation_undo_plan_overage), foundation_undo_invited_user, then
+// delete the Auth user. The answer names the step.
 // Only an Auth user created by THIS call is ever undone; an existing one is never invited again,
 // changed or deleted. Raw Auth or database messages go to the server log, never the answer.
 //
@@ -44,12 +53,14 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 type Settings = { mode: "hosted" | "self-hosted"; appUrl: string };
 const NOT_HERE = "That person isn't in this business.";
 const NOT_INVITED = "Only a person who is still invited can get the invite again.";
+const CANT_CANCEL = "The invite couldn't be cancelled.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// The database's own limit sentence (foundation_plan_refusal); nothing else is passed on.
-const LIMIT = /^Your plan allows \d+ (person|people)\. Contact us to add more\.$/;
+// The database's own over-the-plan sentence (foundation_plan_over_sentence); nothing else is
+// passed on.
+const OVER = /^You now have \d+ people; your plan covers \d+\. We'll contact you about your plan\.$/;
 
-type Step = "settings" | "caller" | "input" | "limit" | "auth_invite" | "add_user" | "directory" |
-  "resend";
+type Step = "settings" | "caller" | "input" | "auth_invite" | "add_user" | "directory" |
+  "resend" | "cancel";
 
 function readSettings(): Settings | string {
   const mode = (Deno.env.get("HBS_MODE") ?? "").trim();
@@ -139,6 +150,12 @@ async function hasSignIn(email: string): Promise<boolean> {
 async function undo(done: { authId?: string; usersRow?: boolean }): Promise<string[]> {
   const left: string[] = [];
   if (done.usersRow && done.authId) {
+    // The invite didn't happen, so we're not told it went over the plan (design point B).
+    const o = await rpc("foundation_undo_plan_overage", { person_id: done.authId });
+    if (o.status >= 300) {
+      console.error(`invite-user: undo overage row ${done.authId}: ${message(o.body)}`);
+      left.push("overage row");
+    }
     const r = await rpc("foundation_undo_invited_user", { auth_id: done.authId });
     if (r.status >= 300) {
       console.error(`invite-user: undo users row ${done.authId}: ${message(r.body)}`);
@@ -168,6 +185,66 @@ async function failed(step: Step, error: string, detail: string,
                   { left_behind: left });
   }
   return refuse(status, step, error, appUrl);
+}
+
+// Cancel invite: the caller is already checked (an active admin of clientId).
+async function cancel(input: any, clientId: string, settings: Settings): Promise<Response> {
+  const appUrl = settings.appUrl;
+  const userId = String(input?.user_id ?? "").trim();
+  if (!UUID.test(userId)) {
+    return refuse(400, "input", "Choose the person whose invite to cancel.", appUrl);
+  }
+  const why = await rpc("foundation_cancel_invite_refusal", { client_id: clientId, user_id: userId });
+  if (why.status !== 200) {
+    console.error(`invite-user: cancel check failed: HTTP ${why.status} ${message(why.body)}`);
+    return refuse(502, "cancel", CANT_CANCEL, appUrl);
+  }
+  if (typeof why.body === "string") {
+    // Another business's person and nobody get the same answer: no probing.
+    return refuse(why.body === NOT_HERE ? 404 : 409, "cancel", why.body, appUrl);
+  }
+  const found = await rpc("foundation_person_in_business", { client_id: clientId, user_id: userId });
+  const person = found.status === 200 && Array.isArray(found.body) ? found.body[0] : null;
+  if (!person) {
+    console.error(`invite-user: cancel lookup failed: HTTP ${found.status} ${message(found.body)}`);
+    return refuse(502, "cancel", CANT_CANCEL, appUrl);
+  }
+  const email = String(person.email ?? "").trim().toLowerCase();
+
+  // 1. the directory login (hosted only). Already missing is fine: nothing to take back.
+  let loginRemoved = false;
+  if (settings.mode === "hosted") {
+    const out = await rpc("backoffice_directory_write", { action: "remove_login", args: { email } });
+    if (out.status >= 300 && out.body?.code !== "P0002") {
+      console.error(`invite-user: cancel, directory: ${message(out.body)}`);
+      return refuse(502, "cancel", CANT_CANCEL, appUrl);
+    }
+    loginRemoved = out.status < 300;
+  }
+  // 2. the person (it checks again: still invited, never signed in, no data)
+  const gone = await rpc("foundation_undo_invited_user", { auth_id: userId });
+  if (gone.status >= 300) {
+    console.error(`invite-user: cancel, undo person: ${message(gone.body)}`);
+    if (loginRemoved) {
+      const back = await rpc("backoffice_directory_write", {
+        action: "add_login", args: { client_id: clientId, email },
+      });
+      if (back.status >= 300) {
+        console.error(`invite-user: cancel, directory login not put back: ${message(back.body)}`);
+        return refuse(500, "cancel", `${CANT_CANCEL} Undo incomplete: directory login.`, appUrl,
+                      { left_behind: ["directory login"] });
+      }
+    }
+    return refuse(502, "cancel", CANT_CANCEL, appUrl);
+  }
+  // 3. the sign-in
+  const auth = await api(`/auth/v1/admin/users/${userId}`, { method: "DELETE" });
+  if (auth.status >= 300) {
+    console.error(`invite-user: cancel, Auth user ${userId}: HTTP ${auth.status} ${message(auth.body)}`);
+    return refuse(500, "cancel", `${CANT_CANCEL} Undo incomplete: Auth user.`, appUrl,
+                  { left_behind: ["Auth user"] });
+  }
+  return answer(200, { ok: true, cancelled: true, user_id: userId }, appUrl);
 }
 
 // Send invite again: the caller is already checked (an active admin of clientId).
@@ -251,6 +328,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return refuse(400, "input", "Send the email, full name and role as JSON.", appUrl);
   }
   if (input?.resend === true) return await resend(input, clientId, settings);
+  if (input?.cancel === true) return await cancel(input, clientId, settings);
 
   const email = String(input?.email ?? "").trim().toLowerCase();
   const fullName = String(input?.full_name ?? "").trim();
@@ -263,20 +341,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   if (!ROLES.has(role)) return refuse(400, "input", "Choose a role: Admin, Office or Tech.", appUrl);
 
-  // ---- the plan's people limit, before any sign-in is made or email sent (checked again in
-  // step 2, under a lock)
-  const room = await rpc("foundation_plan_refusal", { client_id: clientId });
-  if (room.status !== 200) {
-    return failed("limit", "The invite couldn't be sent (checking the plan's limit).",
-                  `HTTP ${room.status} ${message(room.body)}`, {}, settings.appUrl);
-  }
-  if (typeof room.body === "string") {
-    if (!LIMIT.test(room.body)) {
-      return failed("limit", "The invite couldn't be sent (checking the plan's limit).",
-                    `unexpected answer: ${room.body}`, {}, settings.appUrl);
-    }
-    return refuse(409, "limit", room.body, appUrl);
-  }
 
   // ---- step 1a: create the sign-in. Auth's unique email makes this the one atomic check: if
   // the email has any Auth user (another business's pending invitee, our own, one with no users
@@ -309,15 +373,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
                   `HTTP ${invited.status} ${message(invited.body)}`, { authId }, settings.appUrl);
   }
 
-  // ---- step 2: the users row, inside the plan's limit
+  // ---- step 2: the users row; past the plan it's saved and recorded (overage row, by the caller)
   const added = await rpc("foundation_add_invited_user_within_plan", {
-    client_id: clientId, auth_id: authId, email, full_name: fullName, role,
+    client_id: clientId, auth_id: authId, email, full_name: fullName, role, by_user_id: callerId,
   });
-  if (added.status >= 300 && added.body?.code === "23514" && LIMIT.test(message(added.body))) {
-    // Another admin took the last seat a moment ago: undo ours, say why.
-    return failed("limit", message(added.body), "the plan's limit was reached during the invite",
-                  { authId }, settings.appUrl, 409);
-  }
   if (added.status >= 300) {
     return failed("add_user", "The person couldn't be added (step 2: add the person).",
                   message(added.body), { authId }, settings.appUrl);
@@ -334,6 +393,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
-  return answer(200, { ok: true, user_id: authId, email, role, mode: settings.mode },
+  // ---- over the plan? The invite is done either way; the sentence is only told.
+  const extra: Record<string, unknown> = {};
+  const over = await rpc("foundation_plan_over_sentence", { client_id: clientId });
+  if (over.status === 200 && typeof over.body === "string" && OVER.test(over.body)) {
+    extra.over_plan = over.body;
+  } else if (over.status !== 200 || over.body !== null) {
+    console.error(`invite-user: over-the-plan sentence: HTTP ${over.status} ${message(over.body)}`);
+  }
+
+  return answer(200, { ok: true, user_id: authId, email, role, mode: settings.mode, ...extra },
                 settings.appUrl);
 });

@@ -80,6 +80,9 @@ USE: dict[str, str] = {
     "14e": "real",  # money, slice 5.6: progress 1, 40% of $21,150.00; past the agreed total refused
     "14f": "real",  # money and jobs, slice 5.6: final $7,305.00 + 13%; together $23,899.50; Other Shop sees none
     "14g": "real",  # inventory and jobs, slice 5.7: to-buy lines, the warning, receive holds 8 anchors
+    "15": "real",   # inventory, slice 5.8: Move stock to Truck 2, held past the shelf and flagged, counted
+    "16": "real",   # foundation, jobs and scheduling, slice 5.9: a tech sees names; the overlap warning
+    "17": "real",   # foundation, people and backoffice, slice 5.10: past the plan, Cancel invite, turn-off count
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -1081,8 +1084,10 @@ def real_suggest_techs(ctx: Context) -> dict:
     result = Suggester(settings, FakeModel(DEFAULT_MODEL, {})).suggest(priya.token)
     if result.status != "suggested" or not result.agent_log_id:
         raise StepFailed(f"the press gave {result.status}: {result.message}")
-    rows_ = priya.get("ai_suggestion_v1?select=id,job_id,user_id,person_name,work_on,status"
-                      f"&agent_log_id=eq.{result.agent_log_id}&order=work_on,start_time,id")
+    # A fixed order: suggestions often share a day and start time, and a tie broken by the random id
+    # approved a different person from run to run (step 17's count for Marcus moved; 2026-12-23).
+    rows_ = priya.get("ai_suggestion_v1?select=id,job_id,job_number,user_id,person_name,work_on,status"
+                      f"&agent_log_id=eq.{result.agent_log_id}&order=work_on,start_time,job_number,person_name")
     counted = COUNT_LINE.match(result.message)
 
     open_jobs = {r["id"] for r in priya.get("jobs_job_v1?select=id&status=eq.open")}
@@ -1130,6 +1135,8 @@ def real_suggest_techs(ctx: Context) -> dict:
         "all proposed": all(r["status"] == "proposed" for r in rows_),
         "each pick can do that job on that day": can_do,
         "approved one": {
+            "job": first["job_number"],
+            "person": first["person_name"],
             "answer": body[0]["status"] if code == 200 and isinstance(body, list) and body else f"HTTP {code}",
             "suggestion": decided["status"],
             "job status": job["status"],
@@ -2206,6 +2213,369 @@ def real_to_buy(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.8 (Derek approved 2026-12-23, oversight/SPEC_DRAFT_5_8_shelf_and_move_stock.md
+# "Fake shop"): parts past the shelf, and Move stock.
+#   1. Priya moves 4 x SK-220 from Shop to Truck 2 (the seed's truck): Shop -4, Truck 2 +4, the
+#      shop's total the same.
+#   2. Priya holds more SK-220 for a work order (14g's) than Shop has, by 1: saved, Shop shows -1,
+#      SK-220 flagged, and the Part page's sentence.
+#   3. Priya counts SK-220 at Shop (0 on the shelf): the flag clears.
+#   4. Tom (tech, no `stock`) can't move stock; Olive (Other Shop) sees none of it and can't either.
+# Calls are the screens' own: inventory_move_stock, inventory_allocate_work_order,
+# inventory_shelf_words, and the Count form's inventory_moves insert.
+# ---------------------------------------------------------------------------------------------
+
+SHELF_PART = "SK-220"
+TRUCK = "Truck 2"
+SHELF_MOVE = 4
+
+
+def shelf_rows(s: Session) -> dict[str, dict]:
+    """SK-220 by location: on hand and the flag (inventory_item_v1)."""
+    return {r["location_name"]: {"on hand": whole(r["on_hand"]), "flag": r.get("warning")}
+            for r in s.get(f"inventory_item_v1?select=location_name,on_hand,warning&part_number=eq.{SHELF_PART}")
+            if r.get("location_name")}
+
+
+def shelf_total(rows_: dict[str, dict]) -> int | float:
+    return whole(sum(Decimal(str(v["on hand"])) for v in rows_.values()))
+
+
+def real_shelf_and_move(ctx: Context) -> dict:
+    priya = office(ctx)
+    item = one(priya.get(f"inventory_item_v1?select=id&part_number=eq.{SHELF_PART}&location_name=eq.Shop"),
+               SHELF_PART)["id"]
+    locs = {r["name"]: r["id"] for r in priya.get("inventory_locations?select=id,name")}
+    if "Shop" not in locs or TRUCK not in locs:
+        raise StepFailed(f"Shop or {TRUCK} is missing: {sorted(locs)}")
+    before = shelf_rows(priya)
+
+    # 1. Move 4 onto the truck.
+    moved_words = must(*priya.rpc("inventory_move_stock", {"item_id": item, "from_location_id": locs["Shop"],
+                                                           "to_location_id": locs[TRUCK], "qty": SHELF_MOVE,
+                                                           "note": None}), "moving SK-220 to the truck")
+    after_move = shelf_rows(priya)
+    names = {v: k for k, v in locs.items()}
+    history = [{**r, "location_name": names.get(r["location_id"], "?")} for r in priya.get(
+        f"inventory_move_v1?select=kind,qty,location_id,transfer_id&item_id=eq.{item}&kind=in.(move_out,move_in)")]
+    moved = {
+        "Shop change": whole(Decimal(str(after_move["Shop"]["on hand"])) - Decimal(str(before["Shop"]["on hand"]))),
+        "Truck 2 change": whole(Decimal(str(after_move.get(TRUCK, {}).get("on hand", 0)))
+                                - Decimal(str(before.get(TRUCK, {}).get("on hand", 0)))),
+        "shop total change": whole(Decimal(str(shelf_total(after_move))) - Decimal(str(shelf_total(before)))),
+        "answer": moved_words,
+        "history rows": sorted([r["kind"], r["location_name"], whole(r["qty"])] for r in history),
+        "one move id": len({r["transfer_id"] for r in history}) == 1,
+    }
+
+    # 2. Hold one more than Shop has for 14g's work order.
+    shop_now = Decimal(str(after_move["Shop"]["on hand"]))
+    hold = whole(shop_now + 1)
+    must(*priya.rpc("inventory_allocate_work_order", {"work_order_id": buy_wo(ctx), "item_id": item,
+                                                      "qty": hold, "location_id": locs["Shop"]}),
+         "holding more than Shop has")
+    words = must(*priya.rpc("inventory_shelf_words", {"item_id": item, "location_id": locs["Shop"]}),
+                 "the shelf sentence")
+    held = shelf_rows(priya)
+    past = {"held more than Shop had, by": 1, "Shop": held["Shop"], "sentence": words}
+
+    # 3. Count Shop: 0 on the shelf.
+    code, answer = priya.insert_only("inventory_moves", {"item_id": item, "kind": "count",
+                                                         "qty": -float(held["Shop"]["on hand"]),
+                                                         "location_id": locs["Shop"], "reason": "Counted the shelf"})
+    if code >= 300:
+        raise StepFailed(f"counting SK-220 at Shop gave HTTP {code}: {answer}")
+    counted = shelf_rows(priya)["Shop"]
+
+    # 4. Tom and Olive.
+    tom = sign_in(ctx, TOM, ctx.password)
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    move = {"item_id": item, "from_location_id": locs["Shop"], "to_location_id": locs[TRUCK], "qty": 1, "note": None}
+    return {
+        "1 moved 4 to Truck 2": moved,
+        "2 held past the shelf": past,
+        "3 counted": counted,
+        "4 Tom moves": refused(*tom.rpc("inventory_move_stock", move), "Tom moving stock"),
+        "4 Olive": {
+            "SK-220 rows she sees": len(olive.get(f"inventory_item_v1?select=part_number&part_number=eq.{SHELF_PART}")),
+            "Grand River locations she sees": len(olive.get("inventory_locations?select=id")),
+            "moves": refused(*olive.rpc("inventory_move_stock", move), "Olive moving Grand River's stock"),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.9 (Derek approved 2026-12-23, oversight/SPEC_DRAFT_5_9_names_and_overlap.md
+# "Fake shop"): techs see names, and the overlapping-times warning.
+#   1. Marcus (tech) reads the Jobs list: Sofia's name on her job (job 1352 in the seed), not her
+#      email (her users row stays closed to him; the names view has a name and nothing else).
+#   2. Priya puts Sofia on two work orders on one day, 9:00 for 2 hours and 10:00 for 1 hour, on a
+#      new job like 14g's: both saved, both show the overlap warning.
+#   3. Priya moves the second to 11:00: the warning is gone from both.
+#   4. Olive (Other Shop) sees none of Grand River's names.
+# Calls are the screens' own: scheduling_assign, jobs_save_work_order, scheduling_set_supervisor;
+# the Jobs list's scheduling_assignment_v1 plus foundation_person_name_v1.
+# ---------------------------------------------------------------------------------------------
+
+SOFIA = "Sofia Duarte"
+SOFIA_JOB = 1352  # her scheduled job in the seed (jobs.json)
+OVERLAP_DAY = BUY_DAY + 7  # today + 35: after every seeded and earlier step's day for Sofia
+OVERLAP_TITLES = ("Lift and set", "Level and grout")
+
+
+def overlap_warnings(s: Session, wo: str) -> list[str]:
+    return [r["message"] for r in s.get(f"jobs_work_order_warnings_v1?select=message,position"
+                                        f"&work_order_id=eq.{wo}&kind=eq.overlap&order=position")]
+
+
+def real_names_and_overlap(ctx: Context) -> dict:
+    today = shop_today()
+    priya = office(ctx)
+    sofia_id = person_id(priya, SOFIA)
+
+    # 1. Marcus reads the Jobs list (assignments, then the names view for people he can't read).
+    marcus = sign_in(ctx, MARCUS, ctx.password)
+    job = one(marcus.get(f"jobs_job_v1?select=id&number=eq.{SOFIA_JOB}"), f"job {SOFIA_JOB}")
+    asg = one(marcus.get(f"scheduling_assignment_v1?select=user_id,person_name&job_id=eq.{job['id']}"),
+              f"job {SOFIA_JOB}'s assignment")
+    names = {r["user_id"]: r for r in marcus.get("foundation_person_name_v1?select=*")}
+    shown = asg["person_name"] or (names.get(asg["user_id"]) or {}).get("full_name") or "Someone else"
+    marcus_sees = {
+        "job": SOFIA_JOB,
+        "name shown": shown,
+        "names view columns": sorted(names.get(sofia_id, {}).keys()),
+        "Sofia's users rows he reads": len(marcus.get(f"users?select=email&id=eq.{sofia_id}")),
+    }
+
+    # 2. Priya puts Sofia on two work orders the same day.
+    lathe = one(priya.get(f"jobs?select=customer_id,site_id,equipment_id,job_type_id&id=eq.{lathe_job(ctx)}"),
+                "the lathe move job")
+    job_id = must(*priya.insert("jobs?select=id", {**lathe, "description": "Overlap check: CNC lathe L-3"}),
+                  "adding the job")[0]["id"]
+    on = (today + timedelta(days=OVERLAP_DAY)).isoformat()
+    first = one(priya.get(f"work_order_v1?select=id&job_id=eq.{job_id}&number=eq.1"), "work order 1")["id"]
+    must(*priya.rpc("jobs_save_work_order", {
+        "work_order_id": first, "job_id": job_id, "title": OVERLAP_TITLES[0], "work_on": None,
+        "start_time": None, "expected_minutes": None, "notes": None, "kind_ids": []}), "titling work order 1")
+    must(*priya.rpc("scheduling_assign", {"job_id": job_id, "user_id": sofia_id, "work_on": on,
+                                          "start_time": "09:00", "expected_minutes": 120}),
+         "putting Sofia on work order 1, 9:00 for 2 hours")
+    second = str(must(*priya.rpc("jobs_save_work_order", {
+        "work_order_id": None, "job_id": job_id, "title": OVERLAP_TITLES[1], "work_on": on,
+        "start_time": "10:00", "expected_minutes": 60, "notes": None, "kind_ids": []}), "adding work order 2"))
+    must(*priya.rpc("scheduling_set_supervisor", {"work_order_id": second, "user_id": sofia_id}),
+         "putting Sofia on work order 2, 10:00 for 1 hour")
+    numbers = {r["id"]: r["number"] for r in priya.get(f"work_order_v1?select=id,number&job_id=eq.{job_id}")}
+    job_number = one(priya.get(f"jobs?select=number&id=eq.{job_id}"), "the job")["number"]
+
+    def warned() -> dict:
+        return {f"WO {numbers[w]}": [m.replace(f"WO {job_number}-", "WO <job>-") for m in overlap_warnings(priya, w)]
+                for w in (first, second)}
+
+    both = warned()
+
+    # 3. Priya moves the second to 11:00 (back-to-back: no overlap).
+    must(*priya.rpc("jobs_save_work_order", {
+        "work_order_id": second, "job_id": job_id, "title": OVERLAP_TITLES[1], "work_on": on,
+        "start_time": "11:00", "expected_minutes": 60, "notes": None, "kind_ids": []}), "moving work order 2 to 11:00")
+    moved = warned()
+
+    # 4. Other Shop.
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    olive_names = olive.get("foundation_person_name_v1?select=user_id,full_name")
+    return {
+        "1 Marcus reads the Jobs list": marcus_sees,
+        "2 Sofia on both, 9:00-11:00 and 10:00-11:00": both,
+        "3 work order 2 moved to 11:00": moved,
+        "4 Olive": {
+            "Grand River names she sees": sum(1 for r in olive_names if r["user_id"].startswith("d1")),
+            "names she sees": sorted(r["full_name"] for r in olive_names),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 5 slice 5.10 (Derek approved 2026-12-23, oversight/SPEC_DRAFT_5_10_people_screens.md
+# "Fake shop"): past the plan's limit, Cancel invite, and the turn-off warning.
+#   1. Dana invites one person past the plan: saved, the sentence, one overage row; backoffice's
+#      overage email run, with a fake mailer, sends one email.
+#   2. Dana cancels that invite before it's accepted: the person and the sign-in are gone.
+#   3. Dana opens Turn off for Marcus: the box counts his open work orders. She cancels.
+#   4. Olive (Other Shop) can't read the overage row.
+# As the spec says, the test puts Grand River on a test-only plan exactly at its people count (our
+# side, as postgres), and puts team_10 back afterwards. The invite and the cancel go through
+# foundation's real invite-user function, served locally with a temporary settings file (as
+# foundation's own test does). The fake mailer only keeps the messages; nothing is sent anywhere.
+# ---------------------------------------------------------------------------------------------
+
+OVER_PLAN_NAME = "Sam Rivera"
+OVER_PLAN_EMAIL = "sam.rivera@grandriver.test"
+OUR_OVERAGE_ADDRESS = "plans@horsebenchsuite.test"
+OVERAGE_EMAILS = ROOT / "modules" / "backoffice" / "service" / "overage_emails.py"
+
+
+class InviteFunction:
+    """`npx supabase functions serve --env-file <temp file>` (hosted mode), stopped on exit."""
+
+    def __enter__(self) -> "InviteFunction":
+        import shutil
+        import tempfile
+        import threading
+        self.folder = tempfile.mkdtemp(prefix="hbs-ka-invite-")
+        env_file = Path(self.folder) / "functions.env"
+        env_file.write_text(f"HBS_MODE=hosted\nHBS_APP_URL={APP_URL}\n", encoding="ascii")
+        npx = shutil.which("npx")
+        if not npx:
+            raise CannotRun("npx not found (needed to serve invite-user)")
+        self.proc = subprocess.Popen([npx, "--yes", "supabase", "functions", "serve", "--env-file", str(env_file)],
+                                     cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, encoding="utf-8", errors="replace")
+        self.ready = threading.Event()
+        self.log: list[str] = []
+
+        def pump() -> None:
+            try:
+                for line in self.proc.stdout:  # type: ignore[union-attr]
+                    self.log.append(line)
+                    if "Serving functions on" in line:
+                        self.ready.set()
+            except (OSError, ValueError):
+                pass
+
+        threading.Thread(target=pump, daemon=True).start()
+        if not self.ready.wait(600):
+            self.__exit__()
+            raise StepFailed("invite-user did not start: " + "".join(self.log[-10:]))
+        time.sleep(2)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        import shutil
+        if self.proc.poll() is None:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True)
+            else:
+                self.proc.terminate()
+            try:
+                self.proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+class KeptMail:
+    """backoffice's Mailer, for tests: keeps each message, sends nothing."""
+
+    def __init__(self, _settings: dict) -> None:
+        self.messages: list = []
+
+    def send(self, message: object) -> None:
+        self.messages.append(message)
+
+
+def run_overage_emails(ctx: Context) -> tuple[int, list]:
+    """backoffice's overage email run, with KeptMail. Settings in its environment argument only."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("hbs_overage_emails", OVERAGE_EMAILS)
+    if spec is None or spec.loader is None:
+        raise CannotRun("can't load backoffice's overage_emails.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    kept: list[KeptMail] = []
+
+    def make(s: dict) -> KeptMail:
+        kept.append(KeptMail(s))
+        return kept[-1]
+
+    env = {"SUPABASE_URL": ctx.api, "SUPABASE_SERVICE_ROLE_KEY": ctx.service,
+           "HBS_OVERAGE_EMAIL_TO": OUR_OVERAGE_ADDRESS, "HBS_SMTP_HOST": "127.0.0.1",
+           "HBS_SMTP_FROM": OUR_OVERAGE_ADDRESS, "HBS_SMTP_TLS": "none"}
+    code, _ = mod.run([], env=env, make_mailer=make)
+    return code, (kept[0].messages if kept else [])
+
+
+def overages_for(person: str | None = None) -> list[list[str]]:
+    where = f"client_id = {sql_text(GRAND_RIVER)}"
+    if person:
+        where += f" and person_id = {sql_text(person)}"
+    return local_sql("select people_count::text, plan_max_people::text, (emailed_at is not null)::text "
+                     f"from public.foundation_plan_overages where {where} and at > now() - interval '1 hour'")
+
+
+def real_over_plan(ctx: Context) -> dict:
+    if not ctx.service:
+        raise CannotRun("step 17 needs the local stack's service key (our side's overage email run)")
+    dana = sign_in(ctx, GR_OWNER, ctx.password)
+    fn = f"{ctx.api}/functions/v1/invite-user"
+    seats = int(local_sql(f"select count(*) from public.users where client_id = {sql_text(GRAND_RIVER)} "
+                          "and status in ('active', 'invited')")[0][0])
+    plan = "zz_known_answer_limit"
+    old_plan = local_sql(f"select plan_code from public.clients where id = {sql_text(GRAND_RIVER)}")[0][0]
+    local_sql(f"insert into public.plans (code, name, price_cents, currency, max_people) "
+              f"values ({sql_text(plan)}, 'Known answer limit', 0, 'CAD', {seats}) on conflict (code) do update "
+              f"set max_people = excluded.max_people;"
+              f"update public.clients set plan_code = {sql_text(plan)} where id = {sql_text(GRAND_RIVER)};")
+    try:
+        with InviteFunction():
+            # 1. Dana invites one past the plan.
+            clear_mail(ctx, OVER_PLAN_EMAIL)
+            code, body = call("POST", fn, ctx.anon, {"full_name": OVER_PLAN_NAME, "email": OVER_PLAN_EMAIL,
+                                                     "role": "tech"}, bearer=dana.token)
+            if code != 200 or not isinstance(body, dict):
+                raise StepFailed(f"invite past the plan gave HTTP {code}: {body}")
+            sam = local_sql(f"select id::text, status from public.users where lower(email) = {sql_text(OVER_PLAN_EMAIL)}")
+            if not sam:
+                raise StepFailed("the invite past the plan left no users row")
+            sam_id = sam[0][0]
+            mail_link(ctx, OVER_PLAN_EMAIL)  # exactly one invite email
+            before_email = overages_for(sam_id)
+            mail_code, messages = run_overage_emails(ctx)
+            invited = {
+                "person": {"name": OVER_PLAN_NAME, "status": sam[0][1]},
+                "sentence": body.get("over_plan"),
+                "overage rows (people, plan, emailed)": before_email,
+                "overage email run": {"exit": mail_code, "emails": len(messages),
+                                      "subject": [str(m["Subject"]) for m in messages],
+                                      "to": [str(m["To"]) for m in messages]},
+                "overage rows after the run": overages_for(sam_id),
+            }
+
+            # 2. Dana cancels the invite.
+            code, body = call("POST", fn, ctx.anon, {"cancel": True, "user_id": sam_id}, bearer=dana.token)
+            cancelled = {
+                "answer ok": code == 200 and isinstance(body, dict) and bool(body.get("ok")),
+                "users rows": int(local_sql(f"select count(*) from public.users where id = {sql_text(sam_id)}")[0][0]),
+                "sign-ins": int(local_sql(f"select count(*) from auth.users where id = {sql_text(sam_id)}")[0][0]),
+                "directory logins": int(local_sql("select count(*) from directory.logins where email_hash = "
+                                                  f"directory.email_hash({sql_text(OVER_PLAN_EMAIL)})")[0][0]),
+            }
+    finally:
+        local_sql(f"update public.clients set plan_code = {sql_text(old_plan)} where id = {sql_text(GRAND_RIVER)};")
+
+    # 3. Turn off for Marcus: the box's count (people's loadOpenWorkOrders), then she cancels.
+    marcus_id = person_id(dana, "Marcus Bell")
+    open_wos = dana.get("scheduling_work_order_v1?select=job_number,number,status,supervisor_id,crew_ids"
+                        f"&status=not.in.(done,cancelled)&or=(supervisor_id.eq.{marcus_id},crew_ids.cs.{{{marcus_id}}})")
+    turn_off = {
+        "open work orders": len(open_wos),
+        "Marcus still": one(dana.get(f"users?select=status&id=eq.{marcus_id}"), "Marcus")["status"],
+    }
+
+    # 4. Other Shop (and Dana herself) read no overage rows.
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    return {
+        "1 Dana invites past the plan": invited,
+        "2 Dana cancels the invite": cancelled,
+        "3 Turn off Marcus, cancelled": turn_off,
+        "4 overage rows read": {
+            "Olive": len(olive.get("foundation_plan_overages?select=id")),
+            "Dana": len(dana.get("foundation_plan_overages?select=id")),
+        },
+        "plan put back": local_sql(f"select plan_code from public.clients where id = {sql_text(GRAND_RIVER)}")[0][0],
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -2266,6 +2636,12 @@ STEPS: list[Step] = [
          real_billing_final, blocking=True),
     Step("14g", "To buy: shims and anchors on a work order, ordered, received, cancelled; Other Shop sees none",
          stub_unused, real_to_buy, blocking=True),
+    Step("15", "Move stock and the shelf: 4 to Truck 2, held past the shelf and flagged, counted; Tom and Other Shop can't",
+         stub_unused, real_shelf_and_move, blocking=True),
+    Step("16", "Names and overlap: Marcus sees Sofia's name; two overlapping work orders warn, moved apart they don't",
+         stub_unused, real_names_and_overlap, blocking=True),
+    Step("17", "Past the plan: invite saved and emailed to us, invite cancelled, Marcus's open work counted",
+         stub_unused, real_over_plan, blocking=True),
 ]
 
 

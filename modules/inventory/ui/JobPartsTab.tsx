@@ -9,8 +9,8 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, loadJobMoves, loadLocations, loadStock, saveError, useCanStock, useLoad, useMe, type Location } from "./data";
-import { Cell, Note, SmallTable } from "./parts";
+import { db, loadJobMoves, loadLocations, loadStock, saveError, shelfWordsAfter, useCanStock, useLoad, useMe, type Location } from "./data";
+import { Cell, Note, ShelfNote, SmallTable } from "./parts";
 import { checkQty, jobParts, jobPartsButtons, MESSAGES, moneyWords, partsFromRows, qtyWords, SCREEN_WORDS, type JobPart, type Part, OneAtATime } from "./rules";
 
 type Data = { parts: JobPart[]; review: ReturnType<typeof jobParts>["review"]; stock: Part[]; locations: Location[] };
@@ -55,6 +55,8 @@ export function JobPartsTab({
   const { state, reload, refresh } = useLoad(load, "JOB-PARTS", `Job ${jobNumber}`, "We couldn't find this job's parts.");
   const { layout } = useFrame();
   const [asking, setAsking] = useState<Asking>(null);
+  // After a save took a location below zero: the database's sentence (slice 5.8).
+  const [shelf, setShelf] = useState<string | null>(null);
   const canStock = useCanStock();
 
   if (state.status === "loading") {
@@ -81,6 +83,7 @@ export function JobPartsTab({
 
   return (
     <div data-testid="job-parts" className="flex flex-col gap-6">
+      <ShelfNote text={shelf} />
       {can.add || can.ret || can.use ? (
         <div className="flex flex-wrap gap-3">
           {can.ret && parts.some((p) => p.holding > 0) ? (
@@ -166,8 +169,9 @@ export function JobPartsTab({
           stock={stock}
           onJob={parts}
           locations={locations}
-          onSaved={() => {
+          onSaved={(sentence) => {
             setAsking(null);
+            setShelf(sentence);
             void refresh();
             onChanged();
           }}
@@ -195,7 +199,7 @@ function JobPartDialog({
   stock: Part[];
   onJob: JobPart[];
   locations: Location[];
-  onSaved: () => void;
+  onSaved: (sentence: string | null) => void;
   onClose: () => void;
 }) {
   const { business } = useMe();
@@ -249,7 +253,8 @@ function JobPartDialog({
         setError(saveError(e, "parts", code, title, business));
         return;
       }
-      onSaved();
+      // A short shelf is saved and flagged now (slice 5.8): the database's sentence, if any.
+      onSaved(kind === "return" ? null : await shelfWordsAfter(itemId, kind === "add" ? locationId : null));
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, title, business));
     } finally {

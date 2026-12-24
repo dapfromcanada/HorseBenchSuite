@@ -9,8 +9,8 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, loadJobMoves, loadLocations, loadStock, saveError, useCanStock, useLoad, useMe, type Location } from "./data";
-import { Cell, Note, SmallTable } from "./parts";
+import { db, loadJobMoves, loadLocations, loadStock, saveError, shelfWordsAfter, useCanStock, useLoad, useMe, type Location } from "./data";
+import { Cell, Note, ShelfNote, SmallTable } from "./parts";
 import {
   checkQty,
   jobParts,
@@ -63,6 +63,8 @@ export function WorkOrderParts({
   const { state, reload, refresh } = useLoad(load, "WO-PARTS", where, "We couldn't find this work order's parts.");
   const { layout } = useFrame();
   const [asking, setAsking] = useState(false);
+  // After a save took a location below zero: the database's sentence (slice 5.8).
+  const [shelf, setShelf] = useState<string | null>(null);
   const canStock = useCanStock();
 
   if (state.status === "loading") {
@@ -89,6 +91,7 @@ export function WorkOrderParts({
 
   return (
     <div data-testid="wo-parts" className="flex flex-col gap-6">
+      <ShelfNote text={shelf} />
       {canPut ? (
         <div className="flex flex-wrap gap-3">
           <Button variant="neutral" data-testid="wo-parts-put" onClick={() => setAsking(true)}>
@@ -160,8 +163,9 @@ export function WorkOrderParts({
           where={where}
           stock={stock}
           locations={locations}
-          onSaved={() => {
+          onSaved={(sentence) => {
             setAsking(false);
+            setShelf(sentence);
             void refresh();
             onChanged();
           }}
@@ -185,7 +189,7 @@ function PutPartsDialog({
   where: string;
   stock: Part[];
   locations: Location[];
-  onSaved: () => void;
+  onSaved: (sentence: string | null) => void;
   onClose: () => void;
 }) {
   const { business } = useMe();
@@ -232,7 +236,8 @@ function PutPartsDialog({
         setError(saveError(e, "parts", code, where, business));
         return;
       }
-      onSaved();
+      // A short shelf is saved and flagged now (slice 5.8): the database's sentence, if any.
+      onSaved(await shelfWordsAfter(itemId, locationId));
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, where, business));
     } finally {

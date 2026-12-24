@@ -1,0 +1,36 @@
+{
+  "step": "15",
+  "title": "Move stock and the shelf: 4 to Truck 2, held past the shelf and flagged, counted; Tom and Other Shop can't",
+  "source": "oversight/SPEC_DRAFT_5_8_shelf_and_move_stock.md, \"Fake shop\" (slice 5.8, Derek approved 2026-12-23); measured on the merged tree, run db58a",
+  "answer": {
+    "1 moved 4 to Truck 2": {
+      "Shop change": -4,
+      "Truck 2 change": 4,
+      "shop total change": 0,
+      "answer": null,
+      "history rows": [
+        ["move_in", "Truck 2", 4],
+        ["move_out", "Shop", 4]
+      ],
+      "one move id": true
+    },
+    "2 held past the shelf": {
+      "held more than Shop had, by": 1,
+      "Shop": {
+        "on hand": -1,
+        "flag": "Count this part: stock went below zero."
+      },
+      "sentence": "Saved. Count this part: Shop now shows -1 of SK-220."
+    },
+    "3 counted": {
+      "on hand": 0,
+      "flag": null
+    },
+    "4 Tom moves": "Only the office can change stock.",
+    "4 Olive": {
+      "SK-220 rows she sees": 0,
+      "Grand River locations she sees": 0,
+      "moves": "Parts isn't turned on for this business."
+    }
+  }
+}

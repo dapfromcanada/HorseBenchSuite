@@ -1,0 +1,17 @@
+{
+  "about": "Stock on a truck and a part past the shelf (slice 5.8, Derek 2026-12-23; inventory's note 2026-12-23). Grand River gets a location 'Truck 2'; Priya moves a few parts onto it from Shop with inventory_move_stock, the Part page's Move stock. The last move takes more than Shop holds (HYD-QC-08: 12 of 10), so Shop shows -2 and the part is flagged 'Count this part' in the screenshots. Parts chosen that no test counts. Other Shop has inventory off: none.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "location": "Truck 2",
+      "by_user_id": "d1000000-0000-4000-8000-000000000002",
+      "moves": [
+        {"part_number": "HYD-FIT-0404", "qty": 10, "note": "Truck stock"},
+        {"part_number": "BELT-B55", "qty": 2, "note": "Truck stock"},
+        {"part_number": "FST-NUT-M12", "qty": 4, "note": "Truck stock"},
+        {"part_number": "HYD-QC-08", "qty": 12, "note": "Truck stock"}
+      ]
+    }
+  ]
+}
