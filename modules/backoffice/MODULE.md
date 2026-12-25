@@ -180,3 +180,6 @@ invite never waits for it or fails because of it). Tests: `service/tests/test_ov
 - 2026-12-23: the overage claim: rows are claimed with `foundation_claim_overages` (foundation 0.14.1)
   before sending, so two runs never email the same row; a failed email gives its claim back;
   4 more tests (two claims at once, two runs at once, a claim over 10 minutes, a failure frees it)
+- 2026-12-24: tests only: when a create-client test ERRORs, it prints one line `ERROR: cause: <step> after
+  <seconds>: ...`, with what the database was doing and who blocked whom (one-off flake, overseer run
+  63, cause not proven); 4 more tests in `test_create_client.py` (19)

@@ -133,7 +133,7 @@ select lives_ok(format('select public.scheduling_recall(%L, %L)', pg_temp.j('d')
 select is(pg_temp.status('d'), 'scheduled', 'd is scheduled again');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'scheduling is version 0.9.1');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.2', 'scheduling is version 0.9.2');
 
 select * from finish();
 rollback;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { allWarnings, isDatabaseMessage, newestOnly, type ScheduleRow } from "./rules";
+import { allWarnings, isDatabaseMessage, newestOnly, onlyNew, type ScheduleRow } from "./rules";
 
 /**
  * Reading scheduling's view and functions from the screens, and other modules through their views
@@ -85,9 +85,11 @@ export function useLoad<T>(load: () => Promise<T | null>, code: string, screen: 
       setState({ status: "failed", error: makeError(CANT_REACH_MESSAGE, `${code}-LOAD`, screen, business) });
     }
   }, [load, code, screen, notFound, business, startLoad]);
+  // One read per load, even when React runs this effect twice (StrictMode; audit D8).
+  const [isNewLoad] = useState(() => onlyNew<unknown>());
   useEffect(() => {
-    void run();
-  }, [run]);
+    if (isNewLoad(run)) void run();
+  }, [run, isNewLoad]);
   // Loads again without showing "Loading…" first, so what's on the page (another module's panel,
   // with its own state) stays mounted. A failure still shows the error.
   const refresh = useCallback(async () => {
