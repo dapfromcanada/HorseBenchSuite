@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.4 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/audit-d6, unreadable actuals commit (see "Changes")
+**Version:** 0.6.5 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/tm-quoted-vs-actual, time and materials rows commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -76,7 +76,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
-| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule; costs need see_cost) | quotes | Quoted vs actual tab |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference, `time_and_materials`, `estimate_cents` (the estimate plus accepted change orders, as in `money_job_billing_v1`; blank with none); quoted is 0 when nothing is quoted; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule; costs need see_cost) | quotes | Quoted vs actual tab |
 | 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
@@ -132,7 +132,7 @@ shows them nothing. Money settings and its button on the list stay office only (
 | Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft; "Make final invoice" on a job from a quote); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
 | Job page piece `JobBilling({jobId, jobNumber})` (5.6) | jobs' Job page, "Billing" | billing words, warning, deposit and progress invoices with badges, Make deposit / progress invoice; nothing for a job with no quote | `job-billing` |
 | Make deposit / progress invoice (Form, 5.6) | `/m/money/job/:jobId/deposit/new`, `…/progress/new` | by percent or amount, note; opens the draft | `screen-deposit-form`, `screen-progress-form` |
-| Job page piece `QuotedVsActual({jobId, jobNumber})` (5.6) | jobs' Job page, tab | Labour, Material, Outside, Permits, Other, Total × Quoted, Actual, Difference ("$X over"/"under"/"On quote"); `quotes` only | `quoted-vs-actual` |
+| Job page piece `QuotedVsActual({jobId, jobNumber})` (5.6) | jobs' Job page, tab | Labour, Material, Outside, Permits, Other, Total × Quoted, Actual, Difference ("$X over"/"under"/"On quote"); time and materials: a row with nothing quoted has a blank quoted and difference, and with an estimate the Total's quoted is "Estimate $X" and its difference compares to it; `quotes` only | `quoted-vs-actual` |
 | Work order piece `OutsideBilling({workOrderId, workOrderNumber, kind})` (5.6) | jobs' Work order page, outside only | Bill as At cost / Markup % (default from settings) / Customer pays; Actual cost with see_cost (vendor cost shown) | `outside-billing` |
 
 5.6 on existing screens: Deposit / Progress N / Final badge before the status badge (list, invoice page); Print
@@ -245,3 +245,9 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-24: the Job page's agreed total no longer says "Quoted $0" for a time and materials quote with no lines
   (migration `20261224193000_money_agreed_words.sql`, test `db/tests/agreed_words.sql`): "Estimate $3,333", or
   "Time and materials" with no estimate
+- 2026-12-24: Quoted vs actual on a time and materials job (DECISIONS 2026-12-24; migration
+  `20261224200000_money_time_and_materials_qva.sql`; tests `db/tests/qva_time_and_materials.sql`,
+  `tests/qva_time_and_materials.test.ts`). Rows with nothing quoted showed $0.00 quoted and "over"; now both are blank
+  (`qvaRowShown`). With an estimate the Total's quoted reads "Estimate $3,333" and its difference compares to it, with
+  accepted change orders. With no estimate, the Total's difference is blank when any work has nothing quoted. The view
+  has two new columns at the end; no other column changed. Version 0.6.5 (`setup.sql`'s version check moved to match)

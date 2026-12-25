@@ -4516,7 +4516,7 @@ isOneToOne: false
                   ]
                 },"money_quoted_vs_actual_v1": {
                   Row: {
-                    "actual_cents": number | null,"actual_cost_cents": number | null,"actual_hours": number | null,"currency": string | null,"difference_cents": number | null,"job_id": string | null,"kind": string | null,"position": number | null,"quoted_cents": number | null,"quoted_hours": number | null
+                    "actual_cents": number | null,"actual_cost_cents": number | null,"actual_hours": number | null,"currency": string | null,"difference_cents": number | null,"estimate_cents": number | null,"job_id": string | null,"kind": string | null,"position": number | null,"quoted_cents": number | null,"quoted_hours": number | null,"time_and_materials": boolean | null
                   }
                   ComputedFields: never
                   Relationships: [
