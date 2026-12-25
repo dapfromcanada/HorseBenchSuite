@@ -14,6 +14,7 @@ import {
   db,
   JOB_COLUMNS,
   loadPermits,
+  loadSeesCost,
   loadWorkOrders,
   loadWorkOrdersOn,
   must,
@@ -41,13 +42,14 @@ import { DOCUMENT_WORDS, MESSAGES, PLAN_WORDS } from "./rules";
  *                call: the permit and its work orders, all or nothing).
  * A permit that isn't approved, or isn't valid on a work order's day, is a warning on that work
  * order (jobs_work_order_warnings_v1); it never stops the work. A tech sees only the permits of
- * work orders they're on.
+ * work orders they're on. The cost (job_permit_costs) shows only to people with see_cost: without
+ * it, no Cost column and no Cost field (audit D6, 2026-12-24).
  */
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
 /** "$350.00", or "—". */
-export function centsWords(cents: number | null): string {
+export function centsWords(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "—";
   return `$${(cents / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -77,6 +79,7 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
   const editable = job.status === "open" || job.status === "scheduled";
   const open = (p: PermitRow) => void navigate(paths.permit(job.id, p.id));
   const linkable = canChange && editable;
+  const seesCost = permits.some((p) => p.cost_cents !== undefined);
 
   const name = (p: PermitRow) =>
     linkable ? (
@@ -122,13 +125,13 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
           ))}
         </ListCards>
       ) : (
-        <ListTable head={["Permit", "Number", "Issued by", "Cost", "Valid", "For", "Status"]}>
+        <ListTable head={seesCost ? ["Permit", "Number", "Issued by", "Cost", "Valid", "For", "Status"] : ["Permit", "Number", "Issued by", "Valid", "For", "Status"]}>
           {permits.map((p) => (
             <tr key={p.id} data-testid="permit-row">
               <ListCell>{name(p)}</ListCell>
               <ListCell>{dash(p.number)}</ListCell>
               <ListCell>{dash(p.issued_by)}</ListCell>
-              <ListCell>{centsWords(p.cost_cents)}</ListCell>
+              {seesCost ? <ListCell>{centsWords(p.cost_cents)}</ListCell> : null}
               <ListCell>{validWords(p)}</ListCell>
               <ListCell>{forWords(p, workOrders)}</ListCell>
               <ListCell>{statusBadge(p.status)}</ListCell>
@@ -142,7 +145,7 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
 
 // ---------------------------------------------------------------- Add and Edit permit
 
-type FormData = { job: JobRow; workOrders: WorkOrderRow[]; permit: PermitRow | null };
+type FormData = { job: JobRow; workOrders: WorkOrderRow[]; permit: PermitRow | null; seesCost: boolean };
 
 /** "350" or "350.5" or "350.50" -> 35050 cents; "" -> null; anything else -> undefined (a problem). */
 export function readDollars(v: string): number | null | undefined {
@@ -157,17 +160,18 @@ export function PermitForm() {
   const title = permitId ? "Edit permit" : "Add permit";
   const canChange = useCanChange();
   const load = useCallback(async (): Promise<FormData | null> => {
-    const [j, workOrders, on, permits] = await Promise.all([
+    const [j, workOrders, on, permits, seesCost] = await Promise.all([
       db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
       loadWorkOrders(jobId),
       loadWorkOrdersOn(),
       loadPermits(jobId),
+      loadSeesCost(),
     ]);
     const job = must(j) as JobRow | null;
     if (!job || !on) return null;
     const permit = permitId ? (permits.find((p) => p.id === permitId) ?? null) : null;
     if (permitId && !permit) return null;
-    return { job, workOrders, permit };
+    return { job, workOrders, permit, seesCost };
   }, [jobId, permitId]);
   const { state, reload } = useLoad(load, "PERMIT-FORM", title, "We couldn't find that permit.");
   if (!canChange) {
@@ -182,7 +186,7 @@ export function PermitForm() {
 }
 
 function PermitFormView({ title, data }: { title: string; data: FormData }) {
-  const { job, workOrders, permit: p } = data;
+  const { job, workOrders, permit: p, seesCost } = data;
   const navigate = useNavigate();
   const business = useBusiness();
   const start = {
@@ -214,7 +218,7 @@ function PermitFormView({ title, data }: { title: string; data: FormData }) {
   useAskBeforeLeaving(dirty && !busy);
 
   const kindProblem = kind.trim() ? null : PLAN_WORDS.permitKind;
-  const cents = readDollars(cost);
+  const cents = seesCost ? readDollars(cost) : null;
   const costProblem = cents === undefined ? DOCUMENT_WORDS.dollars : null;
   const datesProblem = from && to && to < from ? PLAN_WORDS.permitDates : null;
   const back = () => void navigate(paths.job(job.id));
@@ -236,7 +240,8 @@ function PermitFormView({ title, data }: { title: string; data: FormData }) {
         kind: kind.trim(),
         issued_by: issuedBy.trim() || null,
         number: number.trim() || null,
-        cost_cents: cents ?? null,
+        // Without see_cost nothing is sent: the cost stays as it was (jobs_save_permit).
+        cost_cents: seesCost ? (cents ?? null) : null,
         status,
         valid_from: from || null,
         valid_to: to || null,
@@ -285,15 +290,17 @@ function PermitFormView({ title, data }: { title: string; data: FormData }) {
         <Field id="permit-issued-by" label="Issued by (optional)" value={issuedBy} onChange={(e) => setIssuedBy(e.target.value)} />
         <Field id="permit-number" label="Number (optional)" value={number} onChange={(e) => setNumber(e.target.value)} />
       </span>
-      <Field
-        id="permit-cost"
-        label="Cost (optional)"
-        inputMode="decimal"
-        value={cost}
-        error={touched ? costProblem : null}
-        onChange={(e) => setCost(e.target.value)}
-        onBlur={() => setTouched(true)}
-      />
+      {seesCost ? (
+        <Field
+          id="permit-cost"
+          label="Cost (optional)"
+          inputMode="decimal"
+          value={cost}
+          error={touched ? costProblem : null}
+          onChange={(e) => setCost(e.target.value)}
+          onBlur={() => setTouched(true)}
+        />
+      ) : null}
       <SelectField
         id="permit-status"
         label="Status"
