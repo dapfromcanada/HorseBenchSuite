@@ -137,9 +137,13 @@ select set_config('request.jwt.claims', '{"sub":"d1000000-0000-4000-8000-0000000
 select public.jobs_mark_done((select id from pj where k='b'), (select today from ids), 60, 'probe');
 select pg_temp.expect_text('Mark done with an expired cert: done, done_by Tom',
   $q$select status || ':' || done_by::text from public.jobs where id=(select id from pj where k='b')$q$, 'done:d1000000-0000-4000-8000-000000000005');
-select pg_temp.expect_rows('Mark done saved the warning naming the expired cert',
-  $q$select count(*) from public.jobs where id=(select id from pj where k='b') and array_to_string(done_warnings, ' ') like '%Lockout/tagout expired on%'$q$, 1);
+-- Audit D1/D5 (Derek 2026-12-24): the job keeps only the unnamed warning; the name goes to
+-- job_cert_warnings, read only by an admin, the person and the certifications permission.
+select pg_temp.expect_rows('Mark done saved the unnamed warning on the job',
+  $q$select count(*) from public.jobs where id=(select id from pj where k='b') and array_to_string(done_warnings, ' ') like '%Nobody on this work order holds Lockout/tagout on%' and array_to_string(done_warnings, ' ') not like '%Tom Kowalczyk%'$q$, 1);
 reset role;
+select pg_temp.expect_rows('Mark done kept the named warning in job_cert_warnings, naming Tom',
+  $q$select count(*) from public.job_cert_warnings where job_id=(select id from pj where k='b') and source='mark_done' and user_id='d1000000-0000-4000-8000-000000000005' and message like '%Lockout/tagout%'$q$, 1);
 -- Restore: the live problem goes away.
 update public.person_certifications set expires_on = (select today+7 from ids) where id = (select tom_lot from ids);
 set local role authenticated;
