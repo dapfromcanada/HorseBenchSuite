@@ -1,6 +1,6 @@
 # MODULE: scheduling
 
-**Version:** 0.9.1 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.9.2 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
@@ -10,7 +10,7 @@ per work order. Slice 5.4: nobody on outside or client work; they show on the sc
 vendor or "Client", and jobs' planning warnings. Slice 5.9: the overlap warning (one person, two
 work orders, the same day, times that overlap; warns, never blocks), and names on the schedule for
 everyone (`foundation_person_name_v1`) ·
-**Last verified against code:** scheduling/slice-5-9, 2026-12-24 (see the commit)
+**Last verified against code:** scheduling/slice-5-9, 2026-12-25 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -218,3 +218,8 @@ migration's).
   with every column read (`count(*)` alone let the planner skip the warnings; audit D8).
 - 2026-12-24: 0.9.1, the Schedule form's part of D5, with people's 0.7.0 (merge them together): who can do a
   job without saying why. `scheduling_people_for_job` is security definer. Test `who_can_do.sql`.
+- 2026-12-25: 0.9.2, audit D8 ("My schedule" stuck on "Loading..."): `scheduling_work_order_v1` finds each work
+  order's job by its key, so it is quick with no table statistics too (the first minute after a reset, a restore or a
+  new shop's load: 5.8 s before, under 0.1 s now; same rows, columns and rules). Keep the `offset 0`. The screen
+  reads the week once on first load, not three times on the development server. Tests `test_schedule_cold.py` (needs
+  the local stack), `one_load.test.ts`.

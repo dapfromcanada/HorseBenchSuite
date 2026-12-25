@@ -265,3 +265,19 @@ export function newestOnly(): () => () => boolean {
     return () => mine === latest;
   };
 }
+
+/**
+ * Says whether there is something new to load: true the first time a value is asked, and whenever it
+ * differs from the last one (shown: what is on show already). An effect that React runs twice for
+ * the same value (StrictMode, on the development server) then loads once (audit D8).
+ */
+export function onlyNew<T>(...shown: [T?]): (value: T) => boolean {
+  let known = shown.length > 0;
+  let last = shown[0];
+  return (value) => {
+    if (known && Object.is(last, value)) return false;
+    known = true;
+    last = value;
+    return true;
+  };
+}

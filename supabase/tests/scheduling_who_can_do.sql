@@ -127,7 +127,7 @@ select throws_ok(format('select * from public.scheduling_people_for_job(%L, %L)'
   'This record belongs to another business.', 'Olive (Other Shop): refused');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'scheduling is version 0.9.1');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.2', 'scheduling is version 0.9.2');
 
 select * from finish();
 rollback;

@@ -26,7 +26,7 @@ import {
   type WorkOrderScheduleRow,
 } from "./data";
 import { schedulingPaths } from "./paths";
-import { addDays, allWarnings, dayHeading, filterRows, groupByDay, problemSentence, STATUS_BADGE, timeWords, workOrderWho } from "./rules";
+import { addDays, allWarnings, dayHeading, filterRows, groupByDay, onlyNew, problemSentence, STATUS_BADGE, timeWords, workOrderWho } from "./rules";
 
 /**
  * One line on the schedule: a job's assignment (work orders off) or a work order (on, slice 5.2).
@@ -128,16 +128,13 @@ export function ScheduleList() {
     return { today, rows, workOrders: false, people };
   }, [mine]);
   const { state, reload, refresh } = useLoad(load, "SCHEDULE-LIST", title, "We couldn't find the schedule.");
-  // A new week: load it quietly (the first load is useLoad's own).
-  const firstWeek = useRef(true);
+  // A new week: load it quietly (the first load is useLoad's own; "" is the week it shows).
+  const [isNewWeek] = useState(() => onlyNew(""));
   useEffect(() => {
-    if (firstWeek.current) {
-      firstWeek.current = false;
-      return;
-    }
+    if (!isNewWeek(from)) return;
     fromRef.current = from;
     void refresh();
-  }, [from, refresh]);
+  }, [from, refresh, isNewWeek]);
 
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState("");
