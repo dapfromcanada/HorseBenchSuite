@@ -15,7 +15,7 @@
  * The seed's dates move with the day it loads (issued and expiry dates are offsets from the seed
  * day), so shown dates ("Nov 30, 2026") are masked; "Expires in 7 days" and the like are not.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { api, GRAND_RIVER_ID, PEOPLE, recoveryLink, resetDatabase, testPassword, tokenFor } from "./local";
 
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
@@ -153,6 +153,26 @@ function shopDay(n: number): string {
   return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10);
 }
 
+/**
+ * A whole-page shot. The app frame is one window tall and scrolls inside <main> (AppFrame), so
+ * `fullPage` alone stops at the bottom of the window and a long page's lower half was never
+ * checked (the Permissions page's certifications row, overseer 2026-12-24). For the shot only,
+ * the frame grows to fit its page and <main> stops scrolling; a page shorter than the window
+ * keeps its window-tall frame, so it looks the same as before.
+ */
+async function fullShot(page: Page, name: string, options: { mask?: Locator[] } = {}) {
+  // Added to the page, not passed as toHaveScreenshot's `style`: that one is applied after the
+  // page's height is measured, so the shot stayed one window tall (measured 2026-12-24).
+  const grow = await page.addStyleTag({
+    content: "[data-layout] { height: auto !important; min-height: 100dvh; } [data-layout] main { overflow: visible !important; }",
+  });
+  try {
+    await expect(page).toHaveScreenshot(name, { fullPage: true, ...options });
+  } finally {
+    await grow.evaluate((el) => (el as Element).remove());
+  }
+}
+
 const touch = () => test.info().project.name !== "screens-desktop";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -255,20 +275,20 @@ for (const scheme of SCHEMES) {
       await page.goto("/sign-in");
       await settle(page, "screen-sign-in");
       await expect(page.getByRole("link", { name: /create account/i })).toHaveCount(0);
-      await expect(page).toHaveScreenshot(`sign-in-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `sign-in-${scheme}.png`);
     });
 
     test(`forgot password (${scheme})`, async ({ page }) => {
       await page.goto("/forgot-password");
       await settle(page, "screen-forgot-password");
-      await expect(page).toHaveScreenshot(`forgot-password-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `forgot-password-${scheme}.png`);
     });
 
     test(`set password (${scheme})`, async ({ page }) => {
       await page.goto(await recoveryLink(PEOPLE.priya.email));
       await settle(page, "screen-set-password");
       await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
-      await expect(page).toHaveScreenshot(`set-password-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `set-password-${scheme}.png`);
     });
 
     test(`setup list (${scheme})`, async ({ page }) => {
@@ -276,7 +296,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/setup");
       await settle(page, "screen-setup");
       await expect(page.getByTestId("setup-status-foundation")).toHaveText("Done");
-      await expect(page).toHaveScreenshot(`setup-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `setup-${scheme}.png`);
     });
 
     // Settings, Permissions (Phase 5 slice 5.1): foundation's screen on the shell route, as Dana,
@@ -287,7 +307,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-role-permissions");
       await expect(page.getByTestId("perm-stock")).toBeVisible();
       await expect(page.locator("#perm-see_cost-tech")).toHaveValue("off");
-      await expect(page).toHaveScreenshot(`settings-permissions-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `settings-permissions-${scheme}.png`);
     });
 
     // Settings, Work orders (Phase 5 slice 5.2): the shell's screen, as Dana; on by default.
@@ -298,7 +318,7 @@ for (const scheme of SCHEMES) {
       await page.getByTestId("setup-work-orders-link").click();
       await settle(page, "screen-work-orders-setting");
       await expect(page.getByLabel("Use work orders")).toBeChecked();
-      await expect(page).toHaveScreenshot(`work-orders-setting-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `work-orders-setting-${scheme}.png`);
     });
 
     // Settings (slice 5.4, the overseer's choice B): the links this person may use. Dana (admin):
@@ -308,7 +328,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/settings");
       await settle(page, "screen-settings");
       await expect(page.getByTestId("settings-work-orders-link")).toBeVisible();
-      await expect(page).toHaveScreenshot(`settings-admin-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `settings-admin-${scheme}.png`);
     });
 
     test(`settings office (${scheme})`, async ({ page }) => {
@@ -316,7 +336,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/settings");
       await settle(page, "screen-settings");
       await expect(page.getByTestId("settings-vendors-link")).toBeVisible();
-      await expect(page).toHaveScreenshot(`settings-office-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `settings-office-${scheme}.png`);
     });
 
     test(`business details (${scheme})`, async ({ page }) => {
@@ -324,7 +344,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/setup/business-details");
       await settle(page, "screen-business-details");
       await expect(page.getByLabel("Legal name")).toHaveValue("Grand River Machine & Repair Ltd.");
-      await expect(page).toHaveScreenshot(`business-details-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `business-details-${scheme}.png`);
     });
 
     test(`people (${scheme})`, async ({ page }) => {
@@ -332,7 +352,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/people");
       await settle(page, "screen-people");
       await expect(page.getByText("Tom Kowalczyk").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`people-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `people-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`person (${scheme})`, async ({ page }) => {
@@ -340,7 +360,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/people/person/${TOM_ID}`);
       await settle(page, "screen-person");
       await expect(page.getByText("Lockout/tagout").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `person-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`add certification (${scheme})`, async ({ page }) => {
@@ -348,7 +368,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/people/person/${TOM_ID}/add`);
       await settle(page, "screen-cert-form");
       await expect(page.locator("#cert-kind")).toBeVisible();
-      await expect(page).toHaveScreenshot(`cert-form-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `cert-form-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     // People's slice 5.1 screens, as Dana (the admin): Tom's Person page with the admin's action
@@ -359,7 +379,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-person");
       await expect(page.getByText("Lockout/tagout").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Change role" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-admin-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `person-admin-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`person, the Permissions tab (${scheme})`, async ({ page }) => {
@@ -369,7 +389,7 @@ for (const scheme of SCHEMES) {
       await page.getByRole("tab", { name: "Permissions" }).click();
       await expect(page.getByRole("tab", { name: "Permissions" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByTestId("permission-row").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`person-permissions-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `person-permissions-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`invite person (${scheme})`, async ({ page }) => {
@@ -377,7 +397,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/people/invite");
       await settle(page, "screen-invite");
       await expect(page.locator("#invite-email")).toBeVisible();
-      await expect(page).toHaveScreenshot(`invite-person-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `invite-person-${scheme}.png`);
     });
 
     test(`training matrix (${scheme})`, async ({ page }) => {
@@ -385,7 +405,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/people/matrix");
       await settle(page, "screen-matrix");
       await expect(page.getByText("Tom Kowalczyk").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`matrix-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `matrix-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`customers (${scheme})`, async ({ page }) => {
@@ -393,7 +413,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/customers");
       await settle(page, "screen-customers");
       await expect(page.getByText("Paris Plains Dairy").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`customers-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `customers-${scheme}.png`);
     });
 
     test(`customer (${scheme})`, async ({ page }) => {
@@ -401,7 +421,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/customers/${await customerId("Paris Plains Dairy")}`);
       await settle(page, "screen-customer");
       await expect(page.getByText("Main barn").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`customer-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `customer-${scheme}.png`);
     });
 
     test(`add customer (${scheme})`, async ({ page }) => {
@@ -409,7 +429,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/customers/new");
       await settle(page, "screen-customer-form");
       await expect(page.getByLabel("Customer name")).toBeVisible();
-      await expect(page).toHaveScreenshot(`customer-form-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `customer-form-${scheme}.png`);
     });
 
     test(`import customers, a bad row (${scheme})`, async ({ page }) => {
@@ -419,7 +439,7 @@ for (const scheme of SCHEMES) {
       await page.locator("#import-file").setInputFiles({ name: "customers.csv", mimeType: "text/csv", buffer: Buffer.from(BAD_IMPORT) });
       await expect(page.getByTestId("import-row")).toHaveCount(2);
       await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
-      await expect(page).toHaveScreenshot(`import-bad-row-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `import-bad-row-${scheme}.png`);
     });
 
     test(`jobs (${scheme})`, async ({ page }) => {
@@ -437,7 +457,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/jobs/job/${await jobId(1341)}`);
       await settle(page, "screen-job");
       await expect(page.getByTestId("job-description")).toHaveText("Manual machining: Roller conveyor R-12");
-      await expect(page).toHaveScreenshot(`job-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `job-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`add job (${scheme})`, async ({ page }) => {
@@ -445,7 +465,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/jobs/new");
       await settle(page, "screen-job-form");
       await expect(page.getByRole("button", { name: "Save job" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`job-form-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `job-form-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
     test(`job types (${scheme})`, async ({ page }) => {
@@ -454,7 +474,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-job-types");
       const touch = test.info().project.name !== "screens-desktop";
       await expect(page.getByTestId(touch ? "job-type-card" : "job-type-row")).toHaveCount(9);
-      await expect(page).toHaveScreenshot(`job-types-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `job-types-${scheme}.png`);
     });
 
     test(`add job type (${scheme})`, async ({ page }) => {
@@ -462,7 +482,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/jobs/types/new");
       await settle(page, "screen-job-type-form");
       await expect(page.getByTestId("type-certifications")).toBeVisible();
-      await expect(page).toHaveScreenshot(`job-type-form-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `job-type-form-${scheme}.png`);
     });
 
     test(`schedule (${scheme})`, async ({ page }) => {
@@ -471,7 +491,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-schedule");
       // The week from today: the seed's jobs 1355 (today+2), 1359 (today+3), 1354 (today+6).
       await expect(page.getByTestId(touch() ? "schedule-card" : "schedule-row")).toHaveCount(3);
-      await expect(page).toHaveScreenshot(`schedule-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `schedule-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`my schedule, a tech (${scheme})`, async ({ page }) => {
@@ -481,7 +501,7 @@ for (const scheme of SCHEMES) {
       // Aaron's own week: 1355 (today+2) and 1359 (today+3), read-only.
       await expect(page.getByTestId(touch() ? "schedule-card" : "schedule-row")).toHaveCount(2);
       await expect(page.getByRole("link", { name: /schedule a job|move/i })).toHaveCount(0);
-      await expect(page).toHaveScreenshot(`my-schedule-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `my-schedule-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`schedule a job, saved with a warning (${scheme})`, async ({ page }) => {
@@ -501,7 +521,7 @@ for (const scheme of SCHEMES) {
         await expect(warnings).toContainText("Warning: Jordan Price can't do this job on");
         await expect(warnings).toContainText("missing Manual machining");
         await expect(page.getByTestId("error-message")).toHaveCount(0);
-        await expect(page).toHaveScreenshot(`schedule-form-warning-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `schedule-form-warning-${scheme}.png`, { mask: await daysAndDateFields(page) });
       } finally {
         // Job 1341 is open in the seed: take it off the schedule again, so later tests see today's data.
         const token = await tokenFor(PEOPLE.priya.email, testPassword());
@@ -515,7 +535,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/jobs/job/${await jobId(1355)}/done`);
       await settle(page, "screen-mark-done");
       await expect(page.getByTestId("mark-done-assigned")).toContainText("Aaron Little");
-      await expect(page).toHaveScreenshot(`mark-done-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `mark-done-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     // Scheduling's slice (j) screens (their text, mailed 2026-12-07): the Out badge, Move refused
@@ -529,7 +549,7 @@ for (const scheme of SCHEMES) {
         await page.locator("#schedule-from").fill(job.workOn);
         await expect(page.getByTestId("schedule-out")).toHaveCount(1);
         await expect(page.getByTestId("schedule-out")).toHaveText("Out");
-        await expect(page).toHaveScreenshot(`schedule-out-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `schedule-out-${scheme}.png`, { mask: await daysAndDateFields(page) });
       } finally {
         await recallIfOut(job.id);
       }
@@ -543,7 +563,7 @@ for (const scheme of SCHEMES) {
         await settle(page, "screen-schedule-form");
         await expect(page.getByTestId("screen-schedule-form")).toContainText("This job is out on Marcus Bell's tablet. Recall it first.");
         await expect(page.getByRole("button", { name: "Save schedule" })).toHaveCount(0);
-        await expect(page).toHaveScreenshot(`schedule-form-out-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `schedule-form-out-${scheme}.png`, { mask: await daysAndDateFields(page) });
       } finally {
         await recallIfOut(job.id);
       }
@@ -561,7 +581,7 @@ for (const scheme of SCHEMES) {
         // Blank reason: refused, dialog stays open, still out.
         await dialog.getByRole("button", { name: "Recall", exact: true }).click();
         await expect(dialog).toContainText("Say why you're recalling it.");
-        await expect(page).toHaveScreenshot(`recall-blank-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `recall-blank-${scheme}.png`, { mask: await daysAndDateFields(page) });
         // Keep it out: closes, nothing changes.
         await dialog.getByRole("button", { name: "Keep it out" }).click();
         await expect(dialog).toHaveCount(0);
@@ -601,7 +621,7 @@ for (const scheme of SCHEMES) {
         await expect(page.getByTestId("scheduled-job-card")).toContainText("1354");
         await expect(page.getByRole("button", { name: "Take out" })).toBeVisible();
       }
-      await expect(page).toHaveScreenshot(`my-jobs-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `my-jobs-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`the job on the tablet (${scheme})`, async ({ page }) => {
@@ -615,7 +635,7 @@ for (const scheme of SCHEMES) {
         await settle(page, "screen-tablet-job");
         await expect(page.getByText("Conveyor belt replacement").first()).toBeVisible();
         await expect(page.getByTestId("offline-banner")).toHaveText(/Online/);
-        await expect(page).toHaveScreenshot(`tablet-job-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `tablet-job-${scheme}.png`, { mask: await daysAndDateFields(page) });
 
         await page.getByRole("button", { name: "Finish job" }).click();
         const dialog = page.getByRole("dialog");
@@ -636,7 +656,7 @@ for (const scheme of SCHEMES) {
       await page.getByLabel("Password").fill(testPassword());
       await page.getByRole("button", { name: "Sign in" }).click();
       await settle(page, "screen-home");
-      await expect(page).toHaveScreenshot(`home-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `home-${scheme}.png`);
     });
 
     // ---- inventory's Parts screens (inventory SPEC Phase 3, Screens), written by inventory (slice (l)).
@@ -649,7 +669,7 @@ for (const scheme of SCHEMES) {
       await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(40);
       await expect(page.getByTestId("part-out")).toHaveCount(3);
       await expect(page.getByTestId("part-low")).toHaveCount(6);
-      await expect(page).toHaveScreenshot(`parts-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `parts-${scheme}.png`);
     });
 
     test(`parts, a search and a scan (${scheme})`, async ({ page }) => {
@@ -660,7 +680,7 @@ for (const scheme of SCHEMES) {
       // 4, not 3: "seal" also matches part number SEAL-ORK and "kit" its name "O-ring kit, metric".
       // Each word may be in number, name or barcode (never category): Derek, 2026-12-09.
       await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(4);
-      await expect(page).toHaveScreenshot(`parts-search-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `parts-search-${scheme}.png`);
       // A scanner types and presses Enter: one exact match opens the part.
       await page.locator("#parts-search").fill("SK-220");
       await page.locator("#parts-search").press("Enter");
@@ -674,10 +694,10 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-part");
       await expect(page.getByTestId("part-on-hand")).toHaveText("5");
       await expect(page.getByTestId("part-job")).toHaveCount(2); // jobs 1350 (1) and 1351 (2)
-      await expect(page).toHaveScreenshot(`part-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `part-${scheme}.png`);
       await page.getByRole("tab", { name: "History" }).click();
       await expect(page.getByTestId("part-move").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`part-history-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `part-history-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`receive and count (${scheme})`, async ({ page }) => {
@@ -703,7 +723,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/inventory/new");
       await settle(page, "screen-part-form");
       await expect(page.getByRole("button", { name: "Save part" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`part-form-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `part-form-${scheme}.png`);
     });
 
     test(`stock locations, the setup step (${scheme})`, async ({ page }) => {
@@ -712,7 +732,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-parts-setup");
       // Shop and the seed's Truck 2 (slice 5.8, shelf.json).
       await expect(page.getByTestId(touch() ? "location-card" : "location-row")).toHaveCount(2);
-      await expect(page).toHaveScreenshot(`parts-setup-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `parts-setup-${scheme}.png`);
     });
 
     test(`import parts, a file with problems (${scheme})`, async ({ page }) => {
@@ -720,7 +740,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/inventory/import");
       await settle(page, "screen-parts-import");
       await expect(page.getByRole("heading", { name: "Import parts" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`parts-import-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `parts-import-${scheme}.png`);
       await page.locator("#import-file").setInputFiles({
         name: "parts.csv",
         mimeType: "text/csv",
@@ -733,7 +753,7 @@ for (const scheme of SCHEMES) {
       await expect(page.getByTestId("import-row")).toHaveCount(2);
       await expect(page.getByText("Part number SK-220 is already used.", { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Import \d+ part/ })).toHaveCount(0);
-      await expect(page).toHaveScreenshot(`parts-import-preview-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `parts-import-preview-${scheme}.png`);
     });
 
     // ---- money's screens (money SPEC Phase 3, Screens), written by money (slice (l)).
@@ -753,7 +773,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-invoice");
       await expect(page.getByTestId("invoice-status")).toHaveText("Paid");
       await expect(page.getByTestId("invoice-balance")).toHaveText("$0.00");
-      await expect(page).toHaveScreenshot(`invoice-paid-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `invoice-paid-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`print invoice (${scheme})`, async ({ page }) => {
@@ -761,7 +781,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/money/invoice/${await invoiceId(2325)}/print`);
       await settle(page, "screen-invoice-print");
       await expect(page.getByTestId("print-balance")).toContainText("$0.00");
-      await expect(page).toHaveScreenshot(`invoice-print-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `invoice-print-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`invoice, draft and the Approve dialog (${scheme})`, async ({ page }) => {
@@ -772,7 +792,7 @@ for (const scheme of SCHEMES) {
         await settle(page, "screen-invoice");
         await expect(page.getByTestId("invoice-status")).toHaveText("Draft");
         await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
-        await expect(page).toHaveScreenshot(`invoice-draft-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `invoice-draft-${scheme}.png`, { mask: await daysAndDateFields(page) });
 
         await page.getByRole("button", { name: "Approve" }).click();
         const dialog = page.getByTestId("confirm-dialog");
@@ -794,7 +814,7 @@ for (const scheme of SCHEMES) {
         await page.goto(`/m/money/invoice/${draft.id}/line/new`);
         await settle(page, "screen-invoice-line");
         await expect(page.getByLabel("Unit price ($)")).toBeVisible();
-        await expect(page).toHaveScreenshot(`invoice-line-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `invoice-line-form-${scheme}.png`, { mask: await daysAndDateFields(page) });
       } finally {
         await deleteDraft(draft.id);
       }
@@ -805,7 +825,7 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/money/settings");
       await settle(page, "screen-money-settings");
       await expect(page.getByLabel("Next invoice number")).toHaveValue("2326");
-      await expect(page).toHaveScreenshot(`money-settings-${scheme}.png`, { fullPage: true });
+      await fullShot(page, `money-settings-${scheme}.png`);
     });
 
     // ---- money's quote and change-order screens (slice 5.5, money's routes note 2026-12-21), on the
@@ -817,14 +837,14 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/money/quotes");
       await settle(page, "screen-quotes");
       await expect(page.getByTestId(touch() ? "quote-card" : "quote-row").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`quotes-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quotes-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`new quote (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto("/m/money/quotes/new");
       await settle(page, "screen-quote-form");
-      await expect(page).toHaveScreenshot(`quote-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-form-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`quote, draft, as an admin (${scheme})`, async ({ page }) => {
@@ -833,7 +853,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-quote");
       await expect(page.getByTestId("quote-status")).toContainText("Draft");
       await expect(page.getByRole("button", { name: "Approve to send" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`quote-draft-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-draft-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`quote, accepted (${scheme})`, async ({ page }) => {
@@ -842,21 +862,21 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-quote");
       await expect(page.getByTestId("quote-status")).toContainText("Accepted");
       await expect(page.getByRole("button", { name: "Make job" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`quote-accepted-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-accepted-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`quote line form (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto(`/m/money/quotes/${await quoteId(1001)}/line/new`);
       await settle(page, "screen-quote-line");
-      await expect(page).toHaveScreenshot(`quote-line-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-line-form-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`quote expected work order form (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto(`/m/money/quotes/${await quoteId(1001)}/work-order/new`);
       await settle(page, "screen-quote-work-order");
-      await expect(page).toHaveScreenshot(`quote-work-order-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-work-order-form-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`print quote (${scheme})`, async ({ page }) => {
@@ -864,7 +884,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/money/quotes/${await quoteId(1004)}/print`);
       await settle(page, "screen-quote-print");
       await expect(page.getByText("$9,030").first()).toBeVisible();
-      await expect(page).toHaveScreenshot(`quote-print-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `quote-print-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`change order (${scheme})`, async ({ page }) => {
@@ -872,14 +892,14 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/money/change-orders/${await changeOrderId(1347)}`);
       await settle(page, "screen-quote");
       await expect(page.getByTestId("quote-status")).toContainText("Approved");
-      await expect(page).toHaveScreenshot(`change-order-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `change-order-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`new change order (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto(`/m/money/job/${await jobId(1347)}/change-order/new`);
       await settle(page, "screen-quote-form");
-      await expect(page).toHaveScreenshot(`change-order-form-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `change-order-form-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     test(`job, done, Make invoice (${scheme})`, async ({ page }) => {
@@ -889,7 +909,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/m/jobs/job/${job.id}`);
       await settle(page, "screen-job");
       await expect(page.getByTestId("make-invoice")).toHaveText("Make invoice");
-      await expect(page).toHaveScreenshot(`job-make-invoice-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `job-make-invoice-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     // ---- jobs' slice (l) screens (jobs SPEC Phase 3), written by jobs to sit inside the same
@@ -915,7 +935,7 @@ for (const scheme of SCHEMES) {
         await expect(tab).toContainText("No parts on this job.");
         await expect(page.getByTestId("tablet-part-add").getByLabel("Part")).toBeVisible();
         await expect(page.getByTestId("tablet-part-add").getByRole("button", { name: "Add part" })).toBeVisible();
-        await expect(page).toHaveScreenshot(`tablet-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+        await fullShot(page, `tablet-parts-${scheme}.png`, { mask: await daysAndDateFields(page) });
       } finally {
         await recallIfOut(id);
         expect(await jobStatus(id)).toBe("scheduled");
@@ -942,7 +962,7 @@ for (const scheme of SCHEMES) {
           if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight - el.clientHeight - up;
         }
       }, fromBottom);
-      await expect(page).toHaveScreenshot(`job-parts-${scheme}.png`, { fullPage: true, mask: await daysAndDateFields(page) });
+      await fullShot(page, `job-parts-${scheme}.png`, { mask: await daysAndDateFields(page) });
     });
 
     // ai's slice (o): Ask (before a question, answered with "How I got this" open, offline) and the
@@ -956,7 +976,7 @@ for (const scheme of SCHEMES) {
       await settle(page, "screen-ai-ask");
       await expect(page.getByTestId("ai-past")).toBeVisible();
       await expect(page.getByTestId("ai-used")).toBeVisible();
-      await expect(page).toHaveScreenshot(`ask-empty-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `ask-empty-${scheme}.png`, { mask: await fixedDates(page) });
 
       await page.getByLabel("Your question").fill(OPEN_JOBS);
       await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -965,12 +985,12 @@ for (const scheme of SCHEMES) {
       await expect(page.getByTestId("ai-how")).toBeVisible();
       await expect(page.getByTestId("ai-past")).toContainText(OPEN_JOBS);
       await page.evaluate(() => document.fonts.ready);
-      await expect(page).toHaveScreenshot(`ask-answered-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `ask-answered-${scheme}.png`, { mask: await fixedDates(page) });
 
       await page.getByRole("button", { name: "See usage" }).click();
       await settle(page, "screen-ai-usage");
       await expect(page.getByTestId("screen-ai-usage")).toContainText(PEOPLE.dana.name);
-      await expect(page).toHaveScreenshot(`usage-admin-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+      await fullShot(page, `usage-admin-${scheme}.png`, { mask: await fixedDates(page) });
 
       await page.getByRole("button", { name: "Back to Ask" }).click();
       await settle(page, "screen-ai-ask");
@@ -978,7 +998,7 @@ for (const scheme of SCHEMES) {
       try {
         await expect(page.getByText("Asking needs a connection.")).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        await expect(page).toHaveScreenshot(`ask-offline-${scheme}.png`, { fullPage: true, mask: await fixedDates(page) });
+        await fullShot(page, `ask-offline-${scheme}.png`, { mask: await fixedDates(page) });
       } finally {
         await context.setOffline(false);
       }
