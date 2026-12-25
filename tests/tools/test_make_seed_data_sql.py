@@ -243,6 +243,35 @@ class MakeSeedDataSqlTests(unittest.TestCase):
                 self.assertGreaterEqual(o["cost_cents"], 0)
                 self.assertTrue(o["title"])
 
+    def test_planning_cert_warning_is_true_to_the_certifications(self) -> None:
+        # Audit D1/D5 (jobs' note 2026-12-24): per shop, one named warning in job_cert_warnings, by a
+        # person of that shop, with the app's wording, and true to certifications.json. Kept at
+        # check-out, which the job page never shows, so no screen changes.
+        plan = sections(gen.render())["planning"]
+        assert isinstance(plan, list)
+        cert_file = json.loads((gen.DATA / "certifications.json").read_text(encoding="utf-8"))
+        certs = cert_file["rows"]
+        for p in plan:
+            with self.subTest(shop=p["client_id"][:2]):
+                w = p["cert_warning"]
+                self.assertEqual(w["source"], "check_out")
+                self.assertTrue(w["user_id"].startswith(p["client_id"][:8]))
+                held = [r for r in certs if r["user_id"] == w["user_id"]]
+                self.assertTrue(held, "the person named holds certifications in the seed")
+                name = held[0]["person"]
+                m = re.fullmatch(re.escape(name) + r" can't do this job on \{on_day\}: (.+)\.", w["message"])
+                assert m, w["message"]
+                expired = re.fullmatch(r"(.+) expired on \{day:(-?\d+)\}", m.group(1))
+                missing = re.fullmatch(r"missing (.+)", m.group(1))
+                if expired:
+                    self.assertIn((expired.group(1), int(expired.group(2))),
+                                  [(r["certification"], r["expires_day"]) for r in held])
+                    self.assertLess(int(expired.group(2)), w["on_day"])
+                else:
+                    assert missing, m.group(1)
+                    self.assertIn(missing.group(1), cert_file["certifications"])
+                    self.assertNotIn(missing.group(1), [r["certification"] for r in held])
+
     def test_field_work_matches_the_jobs(self) -> None:
         # Slice (i): jobs' five field-work tables, both shops (isolation needs rows in each).
         # Applied check-ins on done jobs, recalls on scheduled ones. Slice (j): "out" rows are on a

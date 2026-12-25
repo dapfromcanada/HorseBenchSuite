@@ -76,7 +76,8 @@ It loads the parts whose tables exist now (each owning module's data, the shell 
   (work_orders, work_order_waits_for, job_permits, job_permit_work_orders,
   work_order_documents). The document's file is put in storage by tools/seed_photo_files.py.
   Part 2 (jobs' note 2026-12-21): an outside work order 3 on the same job with its vendor, a quote
-  good until day 60 and its cost (work_order_vendor_costs).
+  good until day 60 and its cost (work_order_vendor_costs). Audit D1/D5 (jobs' note 2026-12-24): one
+  named certification warning kept at check-out the day before (job_cert_warnings).
 - quotes (slice 5.5, money's note 2026-12-21): quotes.json -> money_quotes with their
   money_planned_work_orders and money_quote_lines, Q-1001 up per business in file order. Grand
   River: a draft, an approved, a declined and an accepted quote; Other Shop: 1 accepted. Each
@@ -860,6 +861,8 @@ declare
   wo2 uuid;
   wo3 uuid;
   pid uuid;
+  msg text;
+  m   text;
 begin
   for r in select jsonb_array_elements(src) loop
     select * into job from public.jobs j
@@ -909,6 +912,19 @@ begin
     end if;
     insert into public.work_order_vendor_costs (work_order_id, client_id, cost_cents, updated_by)
     values (wo3, job.client_id, (r -> 'outside' ->> 'cost_cents')::int, who);
+
+    -- Audit D1/D5 (jobs' note 2026-12-24): one named certification warning, kept at check-out
+    -- (job_cert_warnings; our side only, the app can't write it). {{on_day}} and {{day:N}} become the
+    -- shop's date, as the app writes it ("Dec 23, 2026").
+    msg := r -> 'cert_warning' ->> 'message';
+    msg := replace(msg, '{{on_day}}',
+                   to_char((now() at time zone tz)::date + (r -> 'cert_warning' ->> 'on_day')::int, 'Mon FMDD, YYYY'));
+    for m in select (regexp_matches(msg, '\\{{day:(-?[0-9]+)\\}}', 'g'))[1] loop
+      msg := replace(msg, '{{day:' || m || '}}', to_char((now() at time zone tz)::date + m::int, 'Mon FMDD, YYYY'));
+    end loop;
+    insert into public.job_cert_warnings (client_id, job_id, user_id, source, on_day, message)
+    values (job.client_id, job.id, (r -> 'cert_warning' ->> 'user_id')::uuid, r -> 'cert_warning' ->> 'source',
+            (now() at time zone tz)::date + (r -> 'cert_warning' ->> 'on_day')::int, msg);
   end loop;
 end
 $load$;

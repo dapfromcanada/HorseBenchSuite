@@ -980,7 +980,12 @@ def check_vendors_and_planning(c: Checks) -> None:
         " join public.clients cl on cl.id = w.client_id"
         " left join public.vendors v on v.id = w.vendor_id and v.client_id = w.client_id"
         " left join public.work_order_vendor_costs vc on vc.work_order_id = w.id"
-        " where w.kind <> 'ours' or w.vendor_id is not null or vc.work_order_id is not null;\n")
+        " where w.kind <> 'ours' or w.vendor_id is not null or vc.work_order_id is not null;\n"
+        "select 'certwarn', w.client_id::text, j.number::text, coalesce(w.user_id::text, ''), w.source,"
+        f" (w.on_day - {SHOP_TODAY})::text, w.message, ({SHOP_TODAY})::text,"
+        " (w.work_order_id is null and w.checkin_id is null and w.checkout_id is null)::text"
+        " from public.job_cert_warnings w join public.jobs j on j.id = w.job_id"
+        " join public.clients cl on cl.id = w.client_id;\n")
     want_v = {(v["client_id"], v["name"], v["kind"], v["account_number"] or "", v["payment_terms"] or "", "true")
               for v in make_seed_data_sql.vendors()}
     got_v = [tuple(r[1:]) for r in rows if r[0] == "vendor"]
@@ -1012,6 +1017,25 @@ def check_vendors_and_planning(c: Checks) -> None:
                [(cid, job, "2", d["id"], d["kind"], d["file_name"], "true")],
                f"database: {cid}'s document {d['file_name']} should be on job {job} work order 2 at "
                "<client_id>/<job_id>/<id>.pdf")
+        # Audit D1/D5 (jobs' note 2026-12-24): one named certification warning on the planning job,
+        # its {on_day} and {day:N} written as the shop's date ("Dec 23, 2026").
+        w = p["cert_warning"]
+        got_w = [r[1:] for r in rows if r[0] == "certwarn" and r[1] == cid]
+        if len(got_w) != 1:
+            c.that(False, f"database: {cid} should have 1 job_cert_warnings row, has {len(got_w)}")
+            continue
+        today = date.fromisoformat(got_w[0][6])
+        words = w["message"].replace("{on_day}", shop_date(today + timedelta(days=w["on_day"])))
+        words = re.sub(r"\{day:(-?\d+)\}", lambda m: shop_date(today + timedelta(days=int(m.group(1)))), words)
+        c.that(tuple(got_w[0][:6]) + (got_w[0][7],) ==
+               (cid, job, w["user_id"], w["source"], str(w["on_day"]), words, "true"),
+               f"database: {cid}'s certification warning should be on job {job} for {w['user_id']}, "
+               f"{w['source']} on day {w['on_day']}: {words!r} (got {got_w[0]})")
+
+
+def shop_date(d: date) -> str:
+    """A date as the app writes it in warnings: "Dec 23, 2026"."""
+    return f"{d:%b} {d.day}, {d.year}"
 
 
 # Slice 5.5, Derek 2026-12-21 (money's note 2026-12-21): quotes.json -> per shop, Q-1001 up in
