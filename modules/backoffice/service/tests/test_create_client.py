@@ -20,6 +20,11 @@ What it checks:
 - Bad input exits 1 and missing settings exit 3, with nothing done; `--json` prints one object;
   raw messages and keys never reach the result.
 
+When a test ERRORs (a tool or server didn't answer, not a wrong answer), it names its cause: each
+outside step runs in `step(...)`, which prints one line "ERROR: cause: <step> after <seconds>: ..."
+(tools/run_all.ps1 shows lines that start with ERROR:). A failed database step also lists what the
+database was doing, and who blocks whom. Nothing is retried: a flake must show.
+
 Needs the seeded fake shop (`npx supabase db reset`, then `python tools/set_local_directory.py`).
 Run from the repo root:  python -m unittest discover -s modules/backoffice/service/tests -v
 Refuses anything but 127.0.0.1 / localhost (tools/local_stack.py).
@@ -27,6 +32,8 @@ Refuses anything but 127.0.0.1 / localhost (tools/local_stack.py).
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -39,19 +46,66 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "modules" / "backoffice" / "service" / "create_client.py"
 sys.path.insert(0, str(ROOT / "tools"))
 
-from local_stack import (  # noqa: E402
-    api_url_and_keys, call, list_auth_users, local_sql, require_local, supabase_status)
+import local_stack  # noqa: E402
+from local_stack import api_url_and_keys, list_auth_users, require_local, supabase_status  # noqa: E402
 
 APP_URL = "http://127.0.0.1:3000"  # in supabase/config.jsonc additional_redirect_urls
 EXPECTED_REDIRECT = f"{APP_URL}/set-password?kind=invite"
 CANT_INVITE = "This email can't be invited. Contact HorseBenchSuite if this is wrong."
 OTHER_SHOP = "d2000000-0000-4000-8000-000000000000"
 SIGNED_UP = "priya.raman@grandriver.test"
+
+
+class StepError(Exception):
+    """An outside step (database, Auth, Mailpit, the script) didn't answer. Names the step."""
+
+
+@contextlib.contextmanager
+def step(what: str, more=None):  # noqa: ANN001, ANN201
+    """Name `what` and how long it took if anything but a failed check is raised inside.
+    `more()` adds detail. Never swallows and never retries."""
+    start = time.monotonic()
+    try:
+        yield
+    except (StepError, AssertionError, unittest.SkipTest):
+        raise
+    except Exception as exc:
+        took = time.monotonic() - start
+        words = f"{what} after {took:.1f} s: {type(exc).__name__}: {' '.join(str(exc).split())[:400]}"
+        if more is not None:
+            words += f" | {more()}"
+        print(f"\nERROR: cause: {words}", file=sys.stderr, flush=True)
+        raise StepError(words) from exc
+
+
+def database_activity() -> str:
+    """What the database is doing now and who blocks whom: tells a lock from a slow machine."""
+    try:
+        rows = local_stack.local_sql(
+            "select pid, coalesce(state, '?'), 'wait=' || coalesce(wait_event_type || '/' || wait_event, 'none'),"
+            " 'blocked_by=' || pg_blocking_pids(pid)::text,"
+            r" left(regexp_replace(query, '\s+', ' ', 'g'), 80) from pg_stat_activity"
+            " where backend_type = 'client backend' and state <> 'idle' and pid <> pg_backend_pid()")
+    except Exception as exc:  # noqa: BLE001 - extra detail only; the first error is what counts
+        return f"database activity: couldn't ask ({type(exc).__name__}: {str(exc)[:120]})"
+    return "database activity: " + ("; ".join(" ".join(r) for r in rows) or "nothing running, nothing blocked")
+
+
+def local_sql(sql: str) -> list[list[str]]:
+    with step(f"SQL [{' '.join(sql.split())[:90]}]", database_activity):
+        return local_stack.local_sql(sql)
+
+
+def call(method: str, url: str, key: str, body: dict | None = None,
+         bearer: str | None = None) -> tuple[int, object]:
+    with step(f"{method} {urllib.parse.urlsplit(url).path}"):
+        return local_stack.call(method, url, key, body, bearer)
 
 
 def sql_text(value: str) -> str:
@@ -81,7 +135,11 @@ class Trigger:
               for each row execute function public.{self.name}();"""
 
     def __enter__(self) -> "Trigger":
-        local_sql(self.create)
+        try:
+            local_sql(self.create)
+        except StepError:
+            self.__exit__()  # it may have been made anyway (a timeout): never leave it behind
+            raise
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -108,8 +166,9 @@ class CreateClientTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.api, cls.anon, cls.service = api_url_and_keys(None)
-        cls.mailpit = (supabase_status().get("MAILPIT_URL") or "http://127.0.0.1:54324").rstrip("/")
+        with step("npx supabase status"):
+            cls.api, cls.anon, cls.service = api_url_and_keys(None)
+            cls.mailpit = (supabase_status().get("MAILPIT_URL") or "http://127.0.0.1:54324").rstrip("/")
         require_local(cls.mailpit)
         if not local_sql("select 1 from public.users where email = " + sql_text(SIGNED_UP)):
             raise unittest.SkipTest("the fake shop isn't seeded: run `npx supabase db reset`")
@@ -143,9 +202,10 @@ class CreateClientTests(unittest.TestCase):
         if args is None:
             args = ["--name", name or f"CC Test {secrets.token_hex(3)}", "--admin-email", email,
                     "--admin-name", "Ada Admin", "--plan", "solo"] + (extra or [])
-        done = subprocess.run([sys.executable, str(SCRIPT), *args, "--json"], cwd=ROOT,
-                              env=env if env is not None else self.env(), capture_output=True,
-                              text=True, timeout=180)
+        with step("running create_client.py", database_activity):
+            done = subprocess.run([sys.executable, str(SCRIPT), *args, "--json"], cwd=ROOT,
+                                  env=env if env is not None else self.env(), capture_output=True,
+                                  text=True, timeout=180)
         lines = [ln for ln in done.stdout.splitlines() if ln.strip()]
         self.assertEqual(len(lines), 1, f"--json must print one object, got: {done.stdout!r}")
         result = json.loads(lines[0])
@@ -157,13 +217,14 @@ class CreateClientTests(unittest.TestCase):
 
     def mail_links(self, email: str, wait: int = 20) -> list[str]:
         for _ in range(wait):
-            with urllib.request.urlopen(f"{self.mailpit}/api/v1/search?query="
-                                        f"{urllib.parse.quote('to:' + email)}", timeout=30) as r:
+            with step("Mailpit search"), urllib.request.urlopen(
+                    f"{self.mailpit}/api/v1/search?query={urllib.parse.quote('to:' + email)}",
+                    timeout=30) as r:
                 found = json.loads(r.read())
             links: list[str] = []
             for msg in found.get("messages", []):
-                with urllib.request.urlopen(f"{self.mailpit}/api/v1/message/{msg['ID']}",
-                                            timeout=30) as r:
+                with step("Mailpit read message"), urllib.request.urlopen(
+                        f"{self.mailpit}/api/v1/message/{msg['ID']}", timeout=30) as r:
                     text = json.loads(r.read()).get("Text", "")
                 links += re.findall(r"http\S+/verify\S+", text)
             if links:
@@ -179,12 +240,13 @@ class CreateClientTests(unittest.TestCase):
             def redirect_request(self, *args, **kwargs):  # noqa: ANN002, ANN003
                 return None
 
-        try:
-            with urllib.request.build_opener(NoRedirect).open(link, timeout=30) as resp:
-                return resp.status, resp.headers.get("Location", "")
-        except urllib.error.HTTPError as exc:
-            exc.close()
-            return exc.code, exc.headers.get("Location", "")
+        with step("following the invite link (Auth /verify)"):
+            try:
+                with urllib.request.build_opener(NoRedirect).open(link, timeout=30) as resp:
+                    return resp.status, resp.headers.get("Location", "")
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                return exc.code, exc.headers.get("Location", "")
 
     def assert_unchanged(self, before: dict, what: str) -> None:
         after = snapshot()
@@ -403,13 +465,71 @@ class CreateClientTests(unittest.TestCase):
         self.made.append((str(result["client_id"]), email))
 
 
+class ErrorsNameTheirCause(unittest.TestCase):
+    """A flake that only says ERROR can't be fixed (overseer run 63, 2026-12-24)."""
+
+    def raised(self, do) -> tuple[str, str]:  # noqa: ANN001
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(StepError) as caught:
+            do()
+        lines = [ln for ln in err.getvalue().splitlines() if ln.startswith("ERROR: cause: ")]
+        self.assertEqual(len(lines), 1, "one line that run_all.ps1 shows")
+        return lines[0], str(caught.exception)
+
+    def test_a_slow_database_step_is_named_with_what_blocks_it(self) -> None:
+        answers = [local_stack.CannotRun("psql in x failed: timed out after 60 seconds"),
+                   [["41", "active", "wait=Lock/relation", "blocked_by={40}", "drop trigger zz"]]]
+        with mock.patch.object(local_stack, "local_sql", side_effect=answers):
+            line, words = self.raised(lambda: local_sql("drop trigger  zz\n on public.users"))
+        for part in ("SQL [drop trigger zz on public.users]", "timed out after 60 seconds",
+                     "wait=Lock/relation blocked_by={40}"):
+            self.assertIn(part, line)
+            self.assertIn(part, words)
+
+    def test_the_first_error_is_named_even_if_the_database_is_gone(self) -> None:
+        with mock.patch.object(local_stack, "local_sql", side_effect=local_stack.CannotRun("gone")):
+            line, _ = self.raised(lambda: local_sql("select 1"))
+        self.assertIn("SQL [select 1]", line)
+        self.assertIn("couldn't ask", line)
+
+    def test_mail_link_and_script_steps_are_named(self) -> None:
+        t = CreateClientTests()
+        t.mailpit, t.api, t.anon, t.service = "http://127.0.0.1:9", "http://127.0.0.1:9", "a", "b"
+        slow = subprocess.TimeoutExpired("create_client.py", 180)
+        with mock.patch.object(urllib.request, "urlopen", side_effect=TimeoutError("timed out")):
+            self.assertIn("Mailpit search", self.raised(lambda: t.mail_links("a@b.test"))[0])
+        with mock.patch.object(urllib.request.OpenerDirector, "open", side_effect=TimeoutError("timed out")):
+            self.assertIn("following the invite link",
+                          self.raised(lambda: t.follow("http://127.0.0.1:9/verify?token=t0ken"))[0])
+        with mock.patch.object(subprocess, "run", side_effect=slow), \
+                mock.patch.object(local_stack, "local_sql", return_value=[]):
+            line, _ = self.raised(lambda: t.run_script("a@b.test"))
+        self.assertIn("running create_client.py", line)
+        self.assertIn("nothing running, nothing blocked", line)
+
+    def test_a_trigger_that_timed_out_is_still_removed(self) -> None:
+        asked: list[str] = []
+
+        def slow_create(sql: str) -> list[list[str]]:
+            asked.append(sql)
+            if "create trigger" in sql:
+                raise local_stack.CannotRun("timed out")
+            return []
+
+        with mock.patch.object(local_stack, "local_sql", side_effect=slow_create):
+            self.raised(lambda: Trigger("public.users", "true").__enter__())
+        self.assertTrue(asked[-1].startswith("drop trigger if exists zz_test_force_fail_"), asked[-1])
+
+
 # ------------------------------------------------------------------ clean-up (local only)
 
 def remove_person(api: str, service: str, email: str) -> None:
     call("POST", f"{api}/rest/v1/rpc/backoffice_directory_write", service,
          {"action": "remove_login", "args": {"email": email}})
     local_sql(f"delete from public.users where lower(email) = {sql_text(email.lower())}")
-    for user in list_auth_users(api, service):
+    with step("listing the Auth users"):
+        users = list_auth_users(api, service)
+    for user in users:
         if (user.get("email") or "").lower() == email.lower():
             call("DELETE", f"{api}/auth/v1/admin/users/{user['id']}", service)
 
