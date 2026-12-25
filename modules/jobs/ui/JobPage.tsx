@@ -16,6 +16,7 @@ import {
   db,
   JOB_COLUMNS,
   loadAssignments,
+  loadCertNames,
   loadCheckouts,
   loadModuleOn,
   loadFieldWork,
@@ -80,6 +81,8 @@ type Data = {
   /** Slice 5.7, work orders off and inventory on: work order 1 (for the To buy tab) and its to_buy warning. */
   firstWorkOrder: WorkOrderRow | null;
   toBuy: string[];
+  /** Audit D5: the named certification problems this person may read (job_cert_warnings), done jobs only. */
+  certNames: string[];
 };
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
@@ -146,6 +149,7 @@ export function JobPage() {
       hasBilling,
       firstWorkOrder,
       toBuy,
+      certNames: job.status === "done" ? await loadCertNames(job.id) : [],
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(load, "JOB-PAGE", "Job", "We couldn't find that job.");
@@ -224,7 +228,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
           {job.done_note ? ` ${job.done_note}` : ""}
         </Note>
       ) : null}
-      {job.status === "done" ? <WarningBox warnings={job.done_warnings ?? []} testId="job-done-warnings" /> : null}
+      {job.status === "done" ? <WarningBox warnings={[...(job.done_warnings ?? []), ...data.certNames]} testId="job-done-warnings" /> : null}
       {data.toBuy.length ? <WarningBox warnings={data.toBuy} testId="job-to-buy-warnings" /> : null}
       {job.status === "cancelled" ? (
         <Note testId="job-cancelled">Cancelled.{job.cancel_reason ? ` Reason: ${job.cancel_reason}` : ""}</Note>

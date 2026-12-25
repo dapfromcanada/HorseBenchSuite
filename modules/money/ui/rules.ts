@@ -390,30 +390,63 @@ export function qvaLeftOutWords(names: readonly string[]): string {
   return `The difference leaves out ${names.join(", ")}: no actual yet.`;
 }
 
+type QvaRow = {
+  kind: string;
+  quoted_cents: number;
+  actual_cents: number | null;
+  actual_hours: number | null;
+  difference_cents: number | null;
+  /** The job's quote is time and materials; its estimate with accepted change orders, if it has one. */
+  time_and_materials?: boolean | null;
+  estimate_cents?: number | null;
+};
+
+/** "Estimate $3,333" (cents only when there are some), as the Job page's agreed total says it. */
+export function estimateWords(cents: number, currency = "CAD"): string {
+  return `Estimate ${dollars(cents, currency).replace(/\.00$/, "")}`;
+}
+
+/**
+ * A row as it shows. On a time and materials job a row with nothing quoted has a blank quoted and
+ * difference: nothing was quoted at $0, so its work isn't "over" (overseer, DECISIONS 2026-12-24).
+ */
+export function qvaRowShown<R extends QvaRow & { quoted_hours: number | null }>(
+  row: R,
+): Omit<R, "quoted_cents"> & { quoted_cents: number | null } {
+  if (!row.time_and_materials || row.quoted_cents !== 0) return row;
+  return { ...row, quoted_cents: null, quoted_hours: null, difference_cents: null };
+}
+
 /**
  * The Total row of Quoted vs actual. The database leaves an actual blank when the person can't read
  * it; adding the rest up would be a wrong number, so then the total's actual and difference are blank.
- * Otherwise the difference is the sum of the rows' differences. leftOut names the rows with no actual
- * to compare, which it leaves out: Other never has one, nor has labour with hours but no hourly rate.
+ * Otherwise the difference is the actual less what was quoted for the rows with an actual (the sum of
+ * the rows' differences). leftOut names the rows with no actual to compare, which it leaves out: Other
+ * never has one, nor has labour with hours but no hourly rate.
+ * Time and materials: with an estimate, quoted is the estimate and the difference compares to it.
+ * Without one, quoted is blank when nothing is quoted, and the difference is blank when any work has
+ * nothing quoted to compare with.
  */
 export function qvaTotal(
-  rows: readonly {
-    kind: string;
-    quoted_cents: number;
-    actual_cents: number | null;
-    actual_hours: number | null;
-    difference_cents: number | null;
-  }[],
-): { quoted: number; actual: number | null; difference: number | null; hidden: boolean; leftOut: string[] } {
-  const quoted = rows.reduce((s, r) => s + r.quoted_cents, 0);
+  rows: readonly QvaRow[],
+): { quoted: number | null; actual: number | null; difference: number | null; hidden: boolean; leftOut: string[] } {
+  const byTheHour = rows.some((r) => r.time_and_materials);
+  const estimate = rows[0]?.estimate_cents ?? null;
+  const sum = rows.reduce((s, r) => s + r.quoted_cents, 0);
+  const quoted = estimate ?? (byTheHour && rows.every((r) => r.quoted_cents === 0) ? null : sum);
   const blank = rows.filter((r) => r.actual_cents === null);
   if (blank.some((r) => r.kind !== "other" && !(r.kind === "labour" && r.actual_hours !== null))) {
     return { quoted, actual: null, difference: null, hidden: true, leftOut: [] };
   }
+  const actual = rows.reduce((s, r) => s + (r.actual_cents ?? 0), 0);
+  const unquotedWork = byTheHour && rows.some((r) => r.quoted_cents === 0 && (r.actual_cents ?? 0) !== 0);
+  if (quoted === null || (estimate === null && unquotedWork)) {
+    return { quoted, actual, difference: null, hidden: false, leftOut: [] };
+  }
   return {
     quoted,
-    actual: rows.reduce((s, r) => s + (r.actual_cents ?? 0), 0),
-    difference: rows.reduce((s, r) => s + (r.difference_cents ?? 0), 0),
+    actual,
+    difference: actual - (quoted - blank.reduce((s, r) => s + r.quoted_cents, 0)),
     hidden: false,
     leftOut: blank.filter((r) => r.quoted_cents !== 0 || (r.actual_hours ?? 0) > 0).map((r) => QVA_ROWS[r.kind] ?? r.kind),
   };

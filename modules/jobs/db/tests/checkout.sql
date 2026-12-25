@@ -87,7 +87,7 @@ grant select, insert on packet_w to public;
 select lives_ok(format('insert into packet_w select public.jobs_check_out(%L, %L)', pg_temp.j('w'), 'tab-w'),
                 'a cert that lapses before the job''s day: allowed (warn, never block)');
 select is((select p->'warnings' from packet_w),
-          jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() + 3))),
+          jsonb_build_array(format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today() + 5))),
           'the packet carries the warning, naming the cert and its date');
 select is((select status from public.jobs where id = pg_temp.j('b')), 'scheduled', 'job b is still scheduled');
 

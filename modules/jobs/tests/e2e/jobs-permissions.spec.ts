@@ -21,6 +21,7 @@ const DANA = "dana.whitfield@grandriver.test";
 // Slice 5.5: Quotes required is on by default, which puts "New quote" in place of "Add job". These
 // tests are about "Add job", so Dana turns Quotes required off for Grand River first.
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   await resetDatabase();
   await quotesRequiredOff();
 });

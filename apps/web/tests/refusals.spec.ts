@@ -9,7 +9,8 @@ import { api, GRAND_RIVER_ID, PEOPLE, resetDatabase, testPassword } from "./loca
  * 2. Mark done when the assigned person's certification has expired by the done day. Slice 5.2
  *    (certifications warn, never block; Derek 2026-12-19, 5.2 approved 2026-12-20): no longer a
  *    refusal. The job is saved as done, and the Job page shows the warning naming the expired
- *    certification in the yellow box.
+ *    certification in the yellow box. Since audit D1/D5 (Derek 2026-12-24): "Nobody on this work
+ *    order holds <cert> on <day>", plus the named line for people allowed to see it.
  * Changes the database (an allowance, a certification's expiry): resets before and after.
  */
 
@@ -75,7 +76,10 @@ test("T10: Mark done is saved with a warning when the assigned person's certific
   await page.getByLabel("Time worked: hours").fill("1");
   await page.getByRole("button", { name: "Mark done", exact: true }).click();
   await expect(page.getByTestId("job-done")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("job-done-warnings")).toContainText(/Warning: Aaron Little's .+ expired on/);
+  // Audit D1/D5 (Derek 2026-12-24): the unnamed warning, then the named line, which Priya (office)
+  // may see.
+  await expect(page.getByTestId("job-done-warnings")).toContainText(/Warning: Nobody on this work order holds .+ on/);
+  await expect(page.getByTestId("job-done-warnings")).toContainText(/Aaron Little can't do this job on/);
   await expect(page.getByTestId("error-message")).toHaveCount(0);
   const [after] = await service<{ status: string }[]>(`/rest/v1/jobs?select=status&id=eq.${job.id}`);
   expect(after.status).toBe("done");

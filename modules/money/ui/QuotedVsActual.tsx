@@ -5,7 +5,7 @@ import type { AppError } from "@/lib/errors";
 import { db, must, networkError, useBusiness } from "./data";
 import { Note } from "./parts";
 import { useCanQuote, useQuotesRequired } from "./quoteData";
-import { differenceWords, dollars, QVA_HIDDEN, QVA_ROWS, qvaLeftOutWords, qvaTotal } from "./rules";
+import { differenceWords, dollars, estimateWords, QVA_HIDDEN, QVA_ROWS, qvaLeftOutWords, qvaRowShown, qvaTotal } from "./rules";
 
 type Row = {
   kind: string;
@@ -17,6 +17,8 @@ type Row = {
   actual_cost_cents: number | null;
   difference_cents: number | null;
   currency: string | null;
+  time_and_materials: boolean | null;
+  estimate_cents: number | null;
 };
 
 /**
@@ -26,8 +28,11 @@ type Row = {
  * actual the person can't read is blank from the database (labour: `see_others_time` until the job is
  * done; material: `see_sale_prices`; outside: `see_cost` and `billing`; permits: `see_cost` and `jobs`
  * or `schedule`); then the Total's actual and difference are blank too, and a line under the table says
- * so. Otherwise a line names the quoted rows the difference leaves out, with no actual to compare. Over and under are said in words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`, when Quotes
- * required is off, or for a job with no quote.
+ * so. Otherwise a line names the quoted rows the difference leaves out, with no actual to compare.
+ * On a time and materials job a row with nothing quoted has a blank quoted and difference; with an
+ * estimate, the Total's quoted says it ("Estimate $3,333") and its difference compares to it. Over and
+ * under are said in words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`,
+ * when Quotes required is off, or for a job with no quote.
  */
 export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber: number }) {
   const canQuote = useCanQuote();
@@ -41,7 +46,7 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
     try {
       const r = await db()
         .from("money_quoted_vs_actual_v1")
-        .select("kind, position, quoted_cents, quoted_hours, actual_cents, actual_hours, actual_cost_cents, difference_cents, currency")
+        .select("kind, position, quoted_cents, quoted_hours, actual_cents, actual_hours, actual_cost_cents, difference_cents, currency, time_and_materials, estimate_cents")
         .eq("job_id", jobId)
         .order("position");
       setRows((must(r) ?? []) as Row[]);
@@ -63,12 +68,13 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
   const money = (c: number | null) => (c === null ? "—" : dollars(c, currency));
   const hours = (h: number | null) => (h === null ? "" : ` (${Number(h)} h)`);
   const { quoted, actual, difference, hidden, leftOut } = qvaTotal(rows);
+  const estimate = rows[0]?.estimate_cents ?? null;
   const right = "text-right tabular-nums";
 
   return (
     <div data-testid="quoted-vs-actual">
       <ListTable head={["", "Quoted ($)", "Actual ($)", "Difference"]}>
-        {rows.map((r) => (
+        {rows.map(qvaRowShown).map((r) => (
           <tr key={r.kind} data-testid={`qva-${r.kind}`}>
             <ListCell className="font-medium">{QVA_ROWS[r.kind] ?? r.kind}</ListCell>
             <ListCell className={right}>
@@ -87,7 +93,7 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
         ))}
         <tr data-testid="qva-total">
           <ListCell className="font-medium">Total</ListCell>
-          <ListCell className={`${right} font-medium`}>{money(quoted)}</ListCell>
+          <ListCell className={`${right} font-medium`}>{estimate === null ? money(quoted) : estimateWords(estimate, currency)}</ListCell>
           <ListCell className={`${right} font-medium`}>{money(actual)}</ListCell>
           <ListCell className={`${right} font-medium`}>{differenceWords(difference, currency)}</ListCell>
         </tr>
@@ -100,6 +106,7 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
             <Note testId="qva-left-out">{qvaLeftOutWords(leftOut)}</Note>
           )}
         </div>
-      ) : null}    </div>
+      ) : null}
+    </div>
   );
 }
