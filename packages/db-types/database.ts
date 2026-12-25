@@ -5859,6 +5859,9 @@ isOneToOne: false
               "expires_on": string,"kind_id": string,"kind_name": string,"problem": string
             }[]
                            },
+"people_person_is_active":
+{ Args: { "user_id": string }; Returns: boolean
+                           },
 "people_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "done": boolean,"missing": (string)[]
@@ -5946,6 +5949,9 @@ isOneToOne: false
 { Args: { "job_id": string,"on_day": string }; Returns: {
               "person_name": string,"role": string,"user_id": string
             }[]
+                           },
+"scheduling_work_order_cert_warnings":
+{ Args: { "on_day": string,"show_all": boolean,"work_order_id": string }; Returns: (string)[]
                            },
 "scheduling_work_order_for_change":
 { Args: { "work_order_id": string }; Returns: {

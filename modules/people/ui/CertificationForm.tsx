@@ -9,10 +9,12 @@ import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { addCert, changeCert, Refused } from "./data";
 import {
   canEdit,
+  canReadCertsOf,
   CERT_FIELDS,
   certRow,
   checkCert,
   checkCertField,
+  hiddenCertsMessage,
   MESSAGES,
   type CertContext,
   type CertField,
@@ -78,7 +80,13 @@ export function CertificationForm() {
   if (!person || (changing && !existing)) {
     return (
       <FormPage title={screen} testId="screen-cert-form">
-        <FormMessage>{person ? "This certification isn't there any more." : "This person isn't in your business."}</FormMessage>
+        <FormMessage>
+          {!person
+            ? "This person isn't in your business."
+            : canReadCertsOf(me, person.id, loaded.m.certsOn)
+              ? "This certification isn't there any more."
+              : hiddenCertsMessage(person.fullName)}
+        </FormMessage>
       </FormPage>
     );
   }
