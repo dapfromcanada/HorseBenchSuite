@@ -14603,7 +14603,7 @@ declare
    "kind": "Electrical permit",
    "issued_by": "ESA",
    "number": "OS-1",
-   "cost_cents": null,
+   "cost_cents": 9500,
    "status": "approved",
    "valid_from_day": -30,
    "valid_to_day": 335

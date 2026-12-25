@@ -17,7 +17,7 @@
       "job_number": 1005,
       "work_order": {"title": "Second visit", "notes": null},
       "permit": {"kind": "Electrical permit", "issued_by": "ESA", "number": "OS-1",
-                 "cost_cents": null, "status": "approved", "valid_from_day": -30, "valid_to_day": 335},
+                 "cost_cents": 9500, "status": "approved", "valid_from_day": -30, "valid_to_day": 335},
       "document": {"id": "d2000000-5400-4000-8000-000000000001", "kind": "instructions",
                    "file_name": "Visit notes.pdf"},
       "outside": {"title": "Crane lift", "vendor": "Harbour Rentals", "good_until_day": 60, "cost_cents": 85000}
