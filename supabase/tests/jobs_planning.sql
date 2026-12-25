@@ -53,7 +53,7 @@ select is((select count(*) from public.work_orders where kind <> 'ours' and job_
           'kind: every work order that existed is ours');
 select is((select count(*) from public.work_order_v1 where kind is distinct from 'ours' and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))), 0::bigint,
           'kind: work_order_v1 shows it, ours for all');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.4', 'version: jobs 0.10.4 (overlap warning)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.7', 'version: jobs 0.10.7 (saved certification warnings are unnamed; names kept apart)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- "Move the grinder": WO 1 outside (in 5 days), WO 2 outside, WO 3 client, WO 4 ours (Aaron
@@ -174,7 +174,9 @@ select throws_ok(format($q$select public.jobs_save_permit(null, %L, 'Building pe
                  '23514', 'That work order isn''t on this permit''s job.', 'permit: only its own job''s work orders');
 select pg_temp.keep('permit', to_jsonb(public.jobs_save_permit(null, pg_temp.job(), 'Building permit', 'City of Brantford', 'BP-1182',
                                                                35000, 'needed', null, null, null, array[pg_temp.wo(1)])));
-select is((select array[kind, issued_by, number, cost_cents::text, status] from public.job_permits where id = (pg_temp.got('permit')->>0)::uuid),
+-- Audit D6 (2026-12-24): the cost lives in job_permit_costs (see_cost only); same expected answer.
+select is((select array[p.kind, p.issued_by, p.number, c.cost_cents::text, p.status] from public.job_permits p
+           left join public.job_permit_costs c on c.permit_id = p.id where p.id = (pg_temp.got('permit')->>0)::uuid),
           array['Building permit', 'City of Brantford', 'BP-1182', '35000', 'needed'], 'permit: saved');
 select throws_ok(format('insert into public.job_permit_work_orders (permit_id, work_order_id) values (%L, %L)',
                         pg_temp.got('permit')->>0, pg_temp.wo(1)),

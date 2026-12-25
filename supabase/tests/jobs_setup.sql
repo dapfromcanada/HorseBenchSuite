@@ -34,7 +34,7 @@ select is((select array[title, screen] from public.setup_steps where module = 'j
 select ok((select required and not add_on and after = array['foundation', 'people'] from public.setup_steps where module = 'jobs'),
           'required, not an add-on, after foundation and people');
 select ok((select core from public.modules where code = 'jobs'), 'jobs is registered as core');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.4', 'module_versions: jobs 0.10.4 (slice 5.9: the overlap warning)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.7', 'module_versions: jobs 0.10.7 (saved certification warnings are unnamed; names kept apart)');
 
 -- ---------------------------------------------------------------- the fake shops: done
 

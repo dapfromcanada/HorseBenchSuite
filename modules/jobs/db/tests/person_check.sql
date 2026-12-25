@@ -99,9 +99,9 @@ select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005', 'top');
 select throws_ok(format('select public.jobs_mark_done(%L, %L, 60, null)', pg_temp.j('c'), pg_temp.shop_today()),
                  '42501', 'A person has to do this.', 'agent: the assigned tech''s mark done is refused');
--- The tablet's own check-out stays as it is.
-select lives_ok(format('select public.jobs_check_out(%L, %L)', pg_temp.j('e'), 'tab-person'),
-                'the tablet''s check-out stays as it is');
+-- Audit D3 (Derek 2026-12-24): the tablet's check-out needs a person too.
+select throws_ok(format('select public.jobs_check_out(%L, %L)', pg_temp.j('e'), 'tab-person'),
+                 '42501', 'A person has to do this.', 'agent: the tablet''s check-out is refused (audit D3)');
 select pg_temp.sign_out();
 
 -- Nothing changed.

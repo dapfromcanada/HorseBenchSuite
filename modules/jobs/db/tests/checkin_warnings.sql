@@ -75,7 +75,7 @@ update public.person_certifications pc set expires_on = pg_temp.shop_today() - 1
 from public.certification_kinds k
 where k.id = pc.kind_id and k.name = 'Lockout/tagout' and pc.user_id = 'd1000000-0000-4000-8000-000000000005';
 create temp table expect as
-  select format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1)) as w;
+  select format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today())) as w;
 grant select on expect to public;
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
@@ -102,7 +102,7 @@ select is((select a->'problems' from answers where k = 'q'),
           jsonb_build_array(format('The done day (%s) is outside the time this job was out.', pg_temp.said(pg_temp.shop_today() + 1))),
           'only the done day is a problem (the certification isn''t, on the day after either)');
 select is((select warnings from public.job_checkins where id = 'c3000000-0000-4000-8000-00000000000c'),
-          array[format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1))],
+          array[format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today() + 1))],
           'the warning is kept with the check-in');
 select results_eq(format('select status, done_warnings from public.jobs where id = %L', pg_temp.j('q')),
                   $$values ('checked_out'::text, '{}'::text[])$$, 'the job is unchanged: still out, no warning on it');
