@@ -72,7 +72,7 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom
 select lives_ok(format('insert into packets select %L, public.jobs_check_out(%L, %L)', 's', pg_temp.j('s'), 'tab-cw'),
                 'check-out: allowed with a lapsed certification');
 select is((select p->'warnings' from packets where k = 's'),
-          jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1))),
+          jsonb_build_array(format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today()))),
           'check-out: the packet carries the warning');
 select is((select packet->'warnings' from public.job_checkouts where job_id = pg_temp.j('s') and state = 'out'),
           (select p->'warnings' from packets where k = 's'), 'and the kept packet too');
@@ -82,7 +82,7 @@ select pg_temp.sign_out();
 select is((select array[status, done_by::text] from public.jobs where id = pg_temp.j('t')),
           array['done', 'd1000000-0000-4000-8000-000000000005'], 'job t is done, by Tom');
 select is((select done_warnings from public.jobs where id = pg_temp.j('t')),
-          array[format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1))],
+          array[format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today()))],
           'mark done: the warning is saved with the job');
 
 -- Only Mark done writes it.

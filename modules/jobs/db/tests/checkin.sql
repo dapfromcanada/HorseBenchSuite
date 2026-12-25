@@ -171,8 +171,8 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
 select is((select public.jobs_check_in(pg_temp.body('d', 'c0000000-0000-4000-8000-00000000000d', pg_temp.shop_today(),
                                                     array[100], null, null))),
           jsonb_build_object('checkin_id', 'c0000000-0000-4000-8000-00000000000d', 'outcome', 'applied', 'problems', '[]'::jsonb,
-                             'warnings', jsonb_build_array(format('Tom Kowalczyk''s Lockout/tagout expired on %s.',
-                                                                  pg_temp.said(pg_temp.shop_today() - 1)))),
+                             'warnings', jsonb_build_array(format('Nobody on this work order holds Lockout/tagout on %s.',
+                                                                  pg_temp.said(pg_temp.shop_today())))),
           'not certified on the done day: applied, with the warning (warn, never block)');
 select results_eq(format('select status, labour_minutes from public.jobs where id = %L', pg_temp.j('d')),
                   $$values ('done'::text, 100)$$, 'job d done, 100 minutes');

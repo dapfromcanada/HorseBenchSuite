@@ -164,7 +164,7 @@ select lives_ok(pg_temp.done('a', 'pg_temp.shop_today() - 1', '60', 'null'),
                 'yesterday (its last valid day) is fine');
 select pg_temp.sign_out();
 select is((select done_warnings from public.jobs where id = pg_temp.j('c')),
-          array[format('Tom Kowalczyk''s Lockout/tagout expired on %s.', pg_temp.said(pg_temp.shop_today() - 1))],
+          array[format('Nobody on this work order holds Lockout/tagout on %s.', pg_temp.said(pg_temp.shop_today()))],
           'job c: done, the warning names the cert and its date');
 select is((select done_on from public.jobs where id = pg_temp.j('a')), pg_temp.shop_today() - 1, 'job a done yesterday');
 select is((select done_warnings from public.jobs where id = pg_temp.j('a')), '{}'::text[], 'job a: no warning on its last valid day');
@@ -177,8 +177,8 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select lives_ok(pg_temp.done('d', 'pg_temp.shop_today()', '60', 'null'), 'two problems: allowed (warn, never block)');
 select pg_temp.sign_out();
 select is((select done_warnings from public.jobs where id = pg_temp.j('d')),
-          array[format('Tom Kowalczyk''s Hydraulics repair expired on %s and Lockout/tagout expired on %s.',
-                       pg_temp.said(pg_temp.shop_today() - 1), pg_temp.said(pg_temp.shop_today() - 1))],
+          array[format('Nobody on this work order holds Hydraulics repair and Lockout/tagout on %s.',
+                       pg_temp.said(pg_temp.shop_today()))],
           'two problems: both named in one warning');
 
 -- ---------------------------------------------------------------- done: what's saved

@@ -578,6 +578,24 @@ export async function loadToBuyWarnings(jobId: string): Promise<string[]> {
   return ((data ?? []) as { message: string }[]).map((w) => `Warning: ${w.message}`);
 }
 
+/**
+ * Audit D5 (Derek 2026-12-24): the named certification problems kept when the job's work was done
+ * (job_cert_warnings: Mark done, check-in, work order done, and those moved there from before).
+ * The database lets only an admin, the person named and people with the certifications permission
+ * read a row, so everyone else gets none; can't read = none (the unnamed warning still shows).
+ */
+export async function loadCertNames(jobId: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from("job_cert_warnings")
+    .select("message")
+    .eq("job_id", jobId)
+    .in("source", ["mark_done", "check_in", "work_order_done", "before_d5"])
+    .order("created_at")
+    .order("id");
+  if (error) return [];
+  return [...new Set(((data ?? []) as { message: string }[]).map((w) => w.message))];
+}
+
 /** Which work orders each one waits for (work_order_waits_for), by work order id. */
 export async function loadWaitsFor(workOrderIds: string[]): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
