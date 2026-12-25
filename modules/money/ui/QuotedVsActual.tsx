@@ -23,7 +23,8 @@ type Row = {
  * money's "Quoted vs actual" tab for jobs' Job page (slice 5.6): for a job made from a quote, one
  * row per kind (Labour, Material, Outside, Permits, Other) and Total; columns Quoted, Actual and
  * Difference. Labour shows hours too; Material shows its cost, and Outside and Permits their actual
- * cost, only with `see_cost` (the database leaves them blank otherwise). Over and under are said in
+ * cost, only with `see_cost`, and Permits also only with `jobs` or `schedule` (the database leaves
+ * them blank otherwise). Over and under are said in
  * words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`, when Quotes
  * required is off, or for a job with no quote.
  */
@@ -62,7 +63,7 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
   const hours = (h: number | null) => (h === null ? "" : ` (${Number(h)} h)`);
   const quoted = rows.reduce((s, r) => s + r.quoted_cents, 0);
   const actual = rows.reduce((s, r) => s + (r.actual_cents ?? 0), 0);
-  // Only rows with an actual count toward the difference (Other, and costs without see_cost, have none).
+  // Only rows with an actual count toward the difference (Other, and costs the person can't see, have none).
   const difference = rows.reduce((s, r) => s + (r.difference_cents ?? 0), 0);
   const right = "text-right tabular-nums";
 
