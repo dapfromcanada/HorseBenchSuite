@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.3 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/audit-d6, unreadable permits commit (see "Changes")
+**Version:** 0.6.4 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/audit-d6, unreadable actuals commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -57,7 +57,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `clients.tax_registered` (inside `money_tax_registered`) and `clients.currency` | foundation | tax must match registration; settings' currency |
 | `inventory_job_parts_v1` (`job_id`, `kind`, `item_id`, `part_number`, `name`, `qty`, `price_cents`, `needs_review`) | inventory | part lines (kind `use`, not needs review), only when `foundation_module_is_on('inventory')`; agreed by mail 2026-12-09 |
 | `foundation_module_is_on`, `foundation_client_today(client_id)`, `foundation_current_client_id` | foundation | add-on check; issue day; overdue |
-| 5.6: `work_orders` (`client_id`, `kind`, number, title), `work_order_vendor_costs` (`cost_cents`), `job_permits` (`job_id`) with `job_permit_costs` (`cost_cents`; see_cost only, audit D6), `jobs_field_work_v1` (minutes), `inventory_item_v1` (cost), `foundation_caller_can('see_cost'`, `'jobs'`, `'schedule')` | jobs, inventory, foundation | outside lines on a T&M final, Quoted vs actual |
+| 5.6: `work_orders` (`client_id`, `kind`, number, title), `work_order_vendor_costs` (`cost_cents`), `job_permits` (`job_id`) with `job_permit_costs` (`cost_cents`; see_cost only, audit D6), `jobs_field_work_v1` (minutes), `inventory_item_v1` (cost), `foundation_caller_can('see_cost'`, `'jobs'`, `'schedule'`, `'billing'`, `'see_others_time'`, `'see_sale_prices')` | jobs, inventory, foundation | outside lines on a T&M final, Quoted vs actual |
 
 ## What it offers other modules
 
@@ -69,14 +69,14 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_add_line(invoice_id, kind, description, qty, unit_price_cents, part_number)` → line id; `money_change_line(line_id, …)`; `money_remove_line(line_id)` | billing, draft only | Invoice page (slice l) |
 | `money_approve(invoice_id)` → number | a person with billing (office or owner by default), token role `authenticated`, not `hbs_agent` | Invoice page (slice l) |
 | `money_void(invoice_id, reason)`; `money_record_payment(invoice_id, amount_cents, paid_on, method, note)` → payment id | billing | Invoice page (slice l) |
-| `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z") | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
+| `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z"; time and materials with no lines: "Estimate $X" or "Time and materials", `agreed_cents` blank) | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
 | `money_approve_quote(quote_id)`, `money_approve_change_order(id)` | approve_quotes, a person | Quote page |
 | `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | quotes, a person | Quote page |
 | `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
-| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; outside and permit actuals and every cost only with see_cost, blank without; the permit actual and cost also need jobs or schedule, since only they read every permit) | quotes | Quoted vs actual tab |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule; costs need see_cost) | quotes | Quoted vs actual tab |
 | 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
@@ -234,3 +234,14 @@ new images; not run on this branch (routes not wired here).
   `db/tests/permit_unreadable.sql`): someone with quotes and see_cost but neither jobs nor schedule saw $0.00, or only
   the permits on their own work orders ($15.00 of $200.00); now blank. Version 0.6.3 (`setup.sql`'s version check moved
   to match)
+- 2026-12-24: no stand-in numbers in Quoted vs actual (DECISIONS 2026-12-24; migration
+  `20261224190000_money_unreadable_actuals.sql`; tests `db/tests/outside_unreadable.sql`, `labour_unreadable.sql`,
+  `material_unreadable.sql`, `tests/qva_total.test.ts`). Without billing the outside row showed the vendor's cost for
+  the saved actual; without see_others_time an open job's labour counted only one's own hours; without
+  see_sale_prices material showed $0.00. All blank now. When a row is hidden the Total's actual and difference are blank
+  too (`qvaTotal`), with "Some costs are hidden from you." under the table; otherwise a line names the quoted rows
+  the difference leaves out ("The difference leaves out Other: no actual yet."). Version 0.6.4 (`setup.sql`'s version check
+  moved to match)
+- 2026-12-24: the Job page's agreed total no longer says "Quoted $0" for a time and materials quote with no lines
+  (migration `20261224193000_money_agreed_words.sql`, test `db/tests/agreed_words.sql`): "Estimate $3,333", or
+  "Time and materials" with no estimate
