@@ -14590,6 +14590,12 @@ declare
    "vendor": "Bayview Concrete",
    "good_until_day": 60,
    "cost_cents": 240000
+  },
+  "cert_warning": {
+   "user_id": "d1000000-0000-4000-8000-000000000007",
+   "source": "check_out",
+   "on_day": -1,
+   "message": "Mei Chen can't do this job on {on_day}: CNC lathe expired on {day:-30}."
   }
  },
  {
@@ -14618,6 +14624,12 @@ declare
    "vendor": "Harbour Rentals",
    "good_until_day": 60,
    "cost_cents": 85000
+  },
+  "cert_warning": {
+   "user_id": "d2000000-0000-4000-8000-000000000002",
+   "source": "check_out",
+   "on_day": -1,
+   "message": "Otto Other can't do this job on {on_day}: missing Forklift."
   }
  }
 ]$json$::jsonb;
@@ -14629,6 +14641,8 @@ declare
   wo2 uuid;
   wo3 uuid;
   pid uuid;
+  msg text;
+  m   text;
 begin
   for r in select jsonb_array_elements(src) loop
     select * into job from public.jobs j
@@ -14678,6 +14692,19 @@ begin
     end if;
     insert into public.work_order_vendor_costs (work_order_id, client_id, cost_cents, updated_by)
     values (wo3, job.client_id, (r -> 'outside' ->> 'cost_cents')::int, who);
+
+    -- Audit D1/D5 (jobs' note 2026-12-24): one named certification warning, kept at check-out
+    -- (job_cert_warnings; our side only, the app can't write it). {on_day} and {day:N} become the
+    -- shop's date, as the app writes it ("Dec 23, 2026").
+    msg := r -> 'cert_warning' ->> 'message';
+    msg := replace(msg, '{on_day}',
+                   to_char((now() at time zone tz)::date + (r -> 'cert_warning' ->> 'on_day')::int, 'Mon FMDD, YYYY'));
+    for m in select (regexp_matches(msg, '\{day:(-?[0-9]+)\}', 'g'))[1] loop
+      msg := replace(msg, '{day:' || m || '}', to_char((now() at time zone tz)::date + m::int, 'Mon FMDD, YYYY'));
+    end loop;
+    insert into public.job_cert_warnings (client_id, job_id, user_id, source, on_day, message)
+    values (job.client_id, job.id, (r -> 'cert_warning' ->> 'user_id')::uuid, r -> 'cert_warning' ->> 'source',
+            (now() at time zone tz)::date + (r -> 'cert_warning' ->> 'on_day')::int, msg);
   end loop;
 end
 $load$;

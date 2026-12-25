@@ -80,6 +80,7 @@ test("slice 5.2: Mark done with a lapsed certification is allowed, and the Job p
   await page.getByLabel("Search by job number, customer or machine").fill(String(job.job_number));
   await page.getByRole("link", { name: `Job ${job.job_number}` }).first().click();
   await expect(page.getByTestId("job-done")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("job-done-warnings")).toContainText("Warning: Tom Kowalczyk's Lockout/tagout expired on");
+  await expect(page.getByTestId("job-done-warnings")).toContainText("Warning: Nobody on this work order holds Lockout/tagout on");
+  await expect(page.getByTestId("job-done-warnings")).toContainText("Tom Kowalczyk can't do this job on");
   await shot(page, "cert-warning-done-job");
 });
