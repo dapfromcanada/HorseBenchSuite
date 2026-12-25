@@ -230,7 +230,7 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-24: audit D6 (migration `20261224140000_money_permit_cost.sql`, test `db/tests/permit_actual.sql`): Quoted vs
   actual reads the permit cost from jobs' `job_permit_costs` and shows it only with see_cost. Version 0.6.2 (`setup.sql`'s
   version check moved to match)
-- 2026-12-24: no wrong permit number in Quoted vs actual (migration `20261224170000_money_permit_unreadable.sql`, test
+- 2026-12-24: no wrong permit number in Quoted vs actual (migration `20261224173000_money_permit_unreadable.sql`, test
   `db/tests/permit_unreadable.sql`): someone with quotes and see_cost but neither jobs nor schedule saw $0.00, or only
   the permits on their own work orders ($15.00 of $200.00); now blank. Version 0.6.3 (`setup.sql`'s version check moved
   to match)

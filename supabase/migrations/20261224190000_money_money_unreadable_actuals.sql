@@ -1,5 +1,5 @@
 -- money (2026-12-24, overseer): no wrong outside, labour or material number for someone who can't read the actual,
--- the same as the permits in 20261224170000_money_permit_unreadable.sql. A wrong number is worse than a
+-- the same as the permits in 20261224173000_money_permit_unreadable.sql. A wrong number is worse than a
 -- blank. Tests: db/tests/outside_unreadable.sql, labour_unreadable.sql, material_unreadable.sql.
 --   outside: the saved actual (money_outside_costs) needs 'billing' and see_cost. Without 'billing' the
 --     vendor's cost showed in its place. Now the actual, cost and difference are blank.
