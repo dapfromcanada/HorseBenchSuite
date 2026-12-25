@@ -5,7 +5,7 @@ import type { AppError } from "@/lib/errors";
 import { db, must, networkError, useBusiness } from "./data";
 import { Note } from "./parts";
 import { useCanQuote, useQuotesRequired } from "./quoteData";
-import { differenceWords, dollars, QVA_ROWS } from "./rules";
+import { differenceWords, dollars, QVA_HIDDEN, QVA_ROWS, qvaLeftOutWords, qvaTotal } from "./rules";
 
 type Row = {
   kind: string;
@@ -22,9 +22,11 @@ type Row = {
 /**
  * money's "Quoted vs actual" tab for jobs' Job page (slice 5.6): for a job made from a quote, one
  * row per kind (Labour, Material, Outside, Permits, Other) and Total; columns Quoted, Actual and
- * Difference. Labour shows hours too; Material shows its cost and Outside its actual vendor cost
- * only with `see_cost` (the database leaves them blank otherwise). Over and under are said in
- * words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`, when Quotes
+ * Difference. Labour shows hours too; Material shows its cost only with `see_cost`. An
+ * actual the person can't read is blank from the database (labour: `see_others_time` until the job is
+ * done; material: `see_sale_prices`; outside: `see_cost` and `billing`; permits: `see_cost` and `jobs`
+ * or `schedule`); then the Total's actual and difference are blank too, and a line under the table says
+ * so. Otherwise a line names the quoted rows the difference leaves out, with no actual to compare. Over and under are said in words ("$1,200.00 over"), not colour alone. Nothing for anyone without `quotes`, when Quotes
  * required is off, or for a job with no quote.
  */
 export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber: number }) {
@@ -60,10 +62,7 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
   const currency = rows[0]?.currency ?? "CAD";
   const money = (c: number | null) => (c === null ? "—" : dollars(c, currency));
   const hours = (h: number | null) => (h === null ? "" : ` (${Number(h)} h)`);
-  const quoted = rows.reduce((s, r) => s + r.quoted_cents, 0);
-  const actual = rows.reduce((s, r) => s + (r.actual_cents ?? 0), 0);
-  // Only rows with an actual count toward the difference (Other, and costs without see_cost, have none).
-  const difference = rows.reduce((s, r) => s + (r.difference_cents ?? 0), 0);
+  const { quoted, actual, difference, hidden, leftOut } = qvaTotal(rows);
   const right = "text-right tabular-nums";
 
   return (
@@ -93,6 +92,14 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
           <ListCell className={`${right} font-medium`}>{differenceWords(difference, currency)}</ListCell>
         </tr>
       </ListTable>
-    </div>
+      {hidden || leftOut.length > 0 ? (
+        <div className="mt-3">
+          {hidden ? (
+            <Note testId="qva-hidden">{QVA_HIDDEN}</Note>
+          ) : (
+            <Note testId="qva-left-out">{qvaLeftOutWords(leftOut)}</Note>
+          )}
+        </div>
+      ) : null}    </div>
   );
 }

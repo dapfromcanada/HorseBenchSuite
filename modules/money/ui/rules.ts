@@ -381,3 +381,40 @@ export const QVA_ROWS: Readonly<Record<string, string>> = {
   permit: "Permits",
   other: "Other",
 };
+
+/** Under the Quoted vs actual table when a row's actual is hidden (overseer, DECISIONS 2026-12-24). */
+export const QVA_HIDDEN = "Some costs are hidden from you.";
+
+/** Under the table when a quoted row has no actual to compare (overseer, DECISIONS 2026-12-24). */
+export function qvaLeftOutWords(names: readonly string[]): string {
+  return `The difference leaves out ${names.join(", ")}: no actual yet.`;
+}
+
+/**
+ * The Total row of Quoted vs actual. The database leaves an actual blank when the person can't read
+ * it; adding the rest up would be a wrong number, so then the total's actual and difference are blank.
+ * Otherwise the difference is the sum of the rows' differences. leftOut names the rows with no actual
+ * to compare, which it leaves out: Other never has one, nor has labour with hours but no hourly rate.
+ */
+export function qvaTotal(
+  rows: readonly {
+    kind: string;
+    quoted_cents: number;
+    actual_cents: number | null;
+    actual_hours: number | null;
+    difference_cents: number | null;
+  }[],
+): { quoted: number; actual: number | null; difference: number | null; hidden: boolean; leftOut: string[] } {
+  const quoted = rows.reduce((s, r) => s + r.quoted_cents, 0);
+  const blank = rows.filter((r) => r.actual_cents === null);
+  if (blank.some((r) => r.kind !== "other" && !(r.kind === "labour" && r.actual_hours !== null))) {
+    return { quoted, actual: null, difference: null, hidden: true, leftOut: [] };
+  }
+  return {
+    quoted,
+    actual: rows.reduce((s, r) => s + (r.actual_cents ?? 0), 0),
+    difference: rows.reduce((s, r) => s + (r.difference_cents ?? 0), 0),
+    hidden: false,
+    leftOut: blank.filter((r) => r.quoted_cents !== 0 || (r.actual_hours ?? 0) > 0).map((r) => QVA_ROWS[r.kind] ?? r.kind),
+  };
+}
