@@ -186,7 +186,7 @@ select throws_ok(call, '42501', 'A person has to do this.', name || ': an admin'
 select pg_temp.sign_out();
 select is(pg_temp.people(pg_temp.v('undated')), 'nobody', 'and nothing changed');
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'scheduling is version 0.9.1');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.2', 'scheduling is version 0.9.2');
 
 select * from finish();
 rollback;

@@ -151,7 +151,7 @@ select throws_ok(format('select public.scheduling_add_crew(%L, %L)', pg_temp.v('
                  '42501', null, 'isolation: Other Shop can''t change them');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.1', 'version: scheduling 0.9.1');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.2', 'version: scheduling 0.9.2');
 
 select * from finish();
 rollback;
