@@ -11,31 +11,21 @@ Each finding ends with what happened to it: **fixed** (commit), **request** (iss
 
 ## Open findings (kept current; details in the dated sections below)
 
-Updated 2026-12-12. Everything not listed here is fixed or decided.
+Updated 2026-12-26 (outside audit D11). Everything not listed here is fixed or decided. The
+2026-12-12 list (C1 to C11, E1 to E17) is all fixed or decided; see the dated sections.
 
 | Finding | What | Owner | State |
 | --- | --- | --- | --- |
-| C1 | Three Parts views run as owner without `security_barrier` | inventory | **fixed** `8fa9f0d` (merged) |
-| C2 | Only invoice approval checks "a person approves" | foundation, then six modules | decided 2026-12-12 (all four kinds); foundation_caller_is_person() merged f19e5b7; inventory merged b640ca3, jobs 45053ee; people merged 2083730; customers merged 000fa77; scheduling merged c011006; money merged (4965e68); **all six modules done** 2026-12-17 |
-| C3 | A tech reads others' certifications, emails, packets from the tables | people, jobs, foundation | decided 2026-12-12 (own only); jobs packets merged 53f1fe4; foundation users/menu merged 57c4c43; jobs time merged f57b212; people merged 2083730 (Derek OK'd its 3 changed tests 2026-12-15); **fixed** |
-| C4 | Photo folder takes any file type and size | jobs | fixed: jobs 5c81f31, merged 53f1fe4 (type is the declared one, not the bytes) |
-| C5 | No check stops a private role list coming back | overseer | **fixed** 2026-12-17: tools/check_role_lists.py in run_all (one allowed exception, inventory_caller_sees_prices, the tech-only prices switch) |
-| C7 | Commit-check holes ("Merge " subject, empty tags, seed not covered) | overseer | **fixed** 2026-12-17 (see the commit "Commit checks: close audit C7"); `--no-verify` and GitHub stay with B2 |
-| C8 | Backoffice copy 245 commits behind, old guard | overseer | stale copy **fixed** 2026-12-17 (fast-forwarded to main `41c4d0d`; guard matches main, hook 100755); a module editing its own CLAUDE.md **fixed** 2026-12-17 (guard blocks it, like SPEC.md); an `overseer` marker in a copy stays allowed on purpose (the overseer's check copies use it; changing it would change test_overseer_marker_not_limited, Derek's call) |
-| C9 | Module versions not bumped by migrations | each module | from 2026-12-17 a commit check (tools/check_module_versions.py) refuses a new module migration that doesn't set the version; the stale ones catch up with each module's next migration (customers 0.2.0 in its C2 work) |
-| C10 | Housekeeping (encoding check scope, BOM in a probe, three admin checks, old tablet menu) | overseer, foundation, shell | encoding check for the whole repo and the probe's BOM **fixed** 2026-12-17 (tools/check_encoding.py in run_all); foundation's admin checks made one (foundation_caller_is_owner() now calls foundation_caller_is_admin(); foundation_client_is_owner kept apart for our side, reason in MODULE.md) merged 2026-12-17 (`02c22ef`); shell's old tablet menu **fixed** 2026-12-17 (`1a67802`): a saved menu row with no in_menu leaves out a module not offered to the role, so a tech's offline menu has no Money (Derek: techs only); unbuilt Ask and Reports can still show in an old saved copy until the tablet reconnects, by Derek's choice. **C10 closed** |
-| C11 | The isolation test sweeps tables only, not views: a view without security_invoker would skip the row rules and no test would catch it (found by foundation, 2026-12-17) | foundation | closed. Overseer check [measured]: today all 22 public views are safe: 19 security_invoker, 3 inventory views filter by foundation_current_client_id() themselves (C1). **Fixed** 2026-12-17: foundation's view_isolation.sql (16 tests) merged; overseer mutation probe: a planted plain view fails it by name. **C11 closed** |
-| 3, B2 | Seed rule wording; checks not on GitHub, `--no-verify` | overseer; Derek | open; Derek to decide |
-| 58-61 | Phase 2 leftovers | see slice (j) | open |
-| jobs | A tech sees every job, not only their own | jobs | decided 2026-12-12: jobs, notes, photos yes; time own only; task mailed |
-| E1 | Office (and maybe admin) can certify themselves | people | decided 2026-12-12 (only a solo shop's Admin); **fixed** people 49ec937, merged d447f3c |
-| E2 | Invoice line text keeps the old quantity ("Labour, 101.75 h" at qty 2.75), prints that way | money | fixed: money c17531a, merged 52b2dfc |
-| E3 | Tablet takes 99 h in one day; no way to remove a time entry | jobs | request mailed |
-| E4-E5 | Server unreachable but device "online": reload sends the tech to Sign in (wrong code); offline menu can't reach My jobs | shell | request mailed |
-| E7-E8 | Huge part price gives a raw error; two clicks at once allocate twice | inventory | fixed: inventory 95c695a, merged 8a4b447 |
-| E9-E15 | Wording and layout (print draft "not found", long names, tablet tabs, sign-out words, "Add a name" twice, sign-in goes Home) | money, customers, jobs, shell | money E9/E14 merged 52b2dfc; customers E10/E14 merged 3858f38 (detail title: shell); words approved 2026-12-12; jobs, shell, inventory open |
-| E16 | No way in the app to add or invite a person | Derek / people, foundation | question |
-| E17 | Jobs list loads all jobs; Due blank on seeded jobs | jobs | request mailed |
+| D1 to D9 | Phase 4/5 outside audit fixes | modules | **fixed**, all in main by 2026-12-25 (D8 last, `6cc6c24`, run 67) |
+| D10 | Test changes made inside a merge skip the test-change check | overseer | **fixed** 2026-12-26: the check now looks at a merge's own test edits (tools/check_test_changes.py) |
+| D11 | The record is behind (STATUS, PLAN, this list, MODULE versions) | overseer | **fixed** 2026-12-26 for STATUS, PLAN and this list; ai's MODULE.md version (says 0.3.1, is 0.5.0) mailed to ai |
+| D12 | Phase 4 and 5 break-it probes not rerunnable in run_all | overseer | in progress 2026-12-26 |
+| D13 | Small reads and questions (highest invoice number, overlap past midnight, recalled tech reads permits, one entry_no counter) | modules; Derek for questions | open, after the exploratory pass |
+| T&M panel | The job page says "Quoted $X" on a time and materials quote that has lines and an estimate | money | open, later (noted by money 2026-12-25) |
+| B2 | Checks not on GitHub; `--no-verify` | Derek | open; Derek to decide |
+| B6 | Slice (m) migration timestamps older than main's newest | overseer | open; tidy before go-live |
+| 58 | Shop floor skin (Phase 2 leftover) | shell | open |
+| Go-live | Audit rows from before D5 can name people: live clients start on a database made after D5. The AI allowance and speed limit hold within one AI service process | overseer; ai | before go-live |
 
 ---
 

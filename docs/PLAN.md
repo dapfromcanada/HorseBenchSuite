@@ -110,3 +110,10 @@ Each slice gets its spec approved by Derek first, then build, the full suite, a 
 | 5.5 | Quotes -> job with draft work orders; change orders | money, jobs, shell |
 | 5.6 | Billing: deposit, progress, final minus billed, vendor cost choice, quoted versus actual | money, shell |
 | 5.7 | A "to buy" list per work order | inventory, shell |
+| 5.8 | Parts past the shelf: using more than is on the shelf is saved and flagged "Count this part"; Move stock between locations (Derek, 2026-12-23) | inventory, jobs, shell |
+| 5.9 | Techs see other people's names only; two overlapping work orders for one person warn, never block (Derek, 2026-12-23) | scheduling, jobs, people, foundation, shell |
+| 5.10 | Past the plan's user limit is allowed and emailed to our side each time; Cancel invite before sign-in; turning a person off warns about their open work orders (Derek, 2026-12-23) | foundation, people, backoffice, shell |
+
+All ten Phase 5 slices are built and merged (2026-12-23). The outside audit of Phases 4 and 5
+(2026-12-24, findings D1 to D13) is fixed in main (2026-12-25). Next: the exploratory test
+pass, then Phase 6. The setup wizard and the human manual come at the very end.
