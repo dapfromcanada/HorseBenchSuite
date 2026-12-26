@@ -139,7 +139,7 @@ try {
   # 2026-12-18). Not before pgTAP: a pgTAP test may count files in an empty bucket.
   "== seed_photo_files"; python tools/seed_photo_files.py --json 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   Invoke-Probe "probe_slice_f" "FAIL|TOTAL"
-  foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu") {
+  foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu", "probe_wall_phase5", "probe_audit_phase45") {
     Invoke-Probe $p "FAIL|PROBES|ERROR|WRONG|NAMED"
   }
   # The ai service's tests sign in as the seeded people, so they run on the fresh seed too.

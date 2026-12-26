@@ -19,7 +19,7 @@ Updated 2026-12-26 (outside audit D11). Everything not listed here is fixed or d
 | D1 to D9 | Phase 4/5 outside audit fixes | modules | **fixed**, all in main by 2026-12-25 (D8 last, `6cc6c24`, run 67) |
 | D10 | Test changes made inside a merge skip the test-change check | overseer | **fixed** 2026-12-26: the check now looks at a merge's own test edits (tools/check_test_changes.py) |
 | D11 | The record is behind (STATUS, PLAN, this list, MODULE versions) | overseer | **fixed** 2026-12-26 for STATUS, PLAN and this list; ai's MODULE.md version (says 0.3.1, is 0.5.0) mailed to ai |
-| D12 | Phase 4 and 5 break-it probes not rerunnable in run_all | overseer | in progress 2026-12-26 |
+| D12 | Phase 4 and 5 break-it probes not rerunnable in run_all | overseer | **fixed** 2026-12-26: probe_wall_phase5 (34 checks) and probe_audit_phase45 (194 checks) kept in tests/overseer and run by run_all |
 | D13 | Small reads and questions (highest invoice number, overlap past midnight, recalled tech reads permits, one entry_no counter) | modules; Derek for questions | open, after the exploratory pass |
 | T&M panel | The job page says "Quoted $X" on a time and materials quote that has lines and an estimate | money | open, later (noted by money 2026-12-25) |
 | B2 | Checks not on GitHub; `--no-verify` | Derek | open; Derek to decide |
