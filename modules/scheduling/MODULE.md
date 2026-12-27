@@ -10,7 +10,7 @@ per work order. Slice 5.4: nobody on outside or client work; they show on the sc
 vendor or "Client", and jobs' planning warnings. Slice 5.9: the overlap warning (one person, two
 work orders, the same day, times that overlap; warns, never blocks), and names on the schedule for
 everyone (`foundation_person_name_v1`) ·
-**Last verified against code:** scheduling/slice-5-9, 2026-12-27 (see the commit)
+**Last verified against code:** scheduling/not-found, 2026-12-27 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -100,7 +100,8 @@ certification the work order needs, valid on that day.
 | Recall dialog (jobs' Job page renders it behind its "Recall" button; with `workOrder` it recalls one work order: "Recall work order 2 of job 1356 from Tom Kowalczyk's tablet?", `scheduling_recall_work_order`): "Recall job 1356 from Marcus Bell's tablet?", "Reason" box, "Recall" / "Keep it out"; blank reason: "Say why you're recalling it."; calls `scheduling_recall` | Confirm dialog | `RecallDialog.tsx` |
 
 Routes (`index.tsx`, `SchedulingRoutes` under `/m/scheduling/*`): `/m/scheduling`,
-`/m/scheduling/job/:jobId`. The Job page's pieces are jobs' (agreed by mail 2026-12-06).
+`/m/scheduling/job/:jobId`. Any other address under it shows the shell's `NotFound` ("We couldn't find that page."),
+address kept as typed (test `tests/e2e/scheduling-not-found.spec.ts`, for shell to copy). The Job page's pieces are jobs' (agreed by mail 2026-12-06).
 Node tests: `node --test modules/scheduling/tests/rules.test.ts` (messages word for word the
 migration's).
 
@@ -226,3 +227,6 @@ migration's).
 - 2026-12-27: 0.9.3, explore pass #4 and #12. #4: a work order with no day lost every certification warning as soon as
   anyone was on it; now the people on it are checked as of today, and someone turned off is named with no day too
   (`no_day_certs.sql`). #12: the overlap warning says "Job 1347 · WO 2 from 9:00 AM to 11:00 AM".
+- 2026-12-27: explore pass #19 (shell's request): a wrong address under `/m/scheduling/` says "We couldn't find that
+  page." with a link Home; it jumped to the Schedule with no message. New `tests/e2e/scheduling-not-found.spec.ts`
+  (2) with its own config, for shell to place. No database change; version stays 0.9.3.
