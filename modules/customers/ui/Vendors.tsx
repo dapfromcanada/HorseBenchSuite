@@ -155,7 +155,9 @@ export function VendorsList() {
       title={LIST}
       testId="screen-vendors"
       actions={actions}
-      intro={
+      // The search row goes in `search`, not `intro`: ListPage puts the intro in a <p>, and a search
+      // box is a block (React: "<div> cannot be a descendant of <p>"; exploratory pass 2026-12-27 #14).
+      search={
         state.data.length > 0 ? (
           <SearchRow value={search} onChange={setSearch} label="Search by name, kind, contact, phone or city">
             <CheckboxField
