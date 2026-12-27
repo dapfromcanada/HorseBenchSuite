@@ -77,9 +77,9 @@ select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty
 select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id, reason) values (%L, 'count', 1, %L, '  ')$$,
                         pg_temp.k('kit'), pg_temp.k('shelf')),
                  '23514', 'Say why the count changed.', 'a blank reason is no reason');
-select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id, reason) values (%L, 'count', 0, %L, 'x')$$,
+select lives_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id, reason) values (%L, 'count', 0, %L, 'x')$$,
                         pg_temp.k('kit'), pg_temp.k('shelf')),
-                 '23514', 'Enter more than 0.', 'a count of no change is refused');
+                 'a count of no change is saved (it confirms on hand; explore #8)');
 
 -- Real quantities.
 select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id) values (%L, 'receive', 0, %L)$$,
@@ -219,17 +219,17 @@ select throws_ok(format('select public.inventory_allocate(%L, %L, 1, %L)',
 select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');  -- Tom, a tech
 select throws_ok(format('select public.inventory_allocate(%L, %L, 1, %L)', pg_temp.k('job'), pg_temp.k('kit'), pg_temp.k('shelf')),
-                 '42501', 'Only the office can change stock.', 'a tech can''t allocate');
+                 '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech can''t allocate');
 select throws_ok(format('select public.inventory_return(%L, %L, 1)', pg_temp.k('job'), pg_temp.k('kit')),
-                 '42501', 'Only the office can change stock.', 'a tech can''t return');
+                 '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech can''t return');
 select throws_ok(format($$select public.inventory_use(%L, '[{"item_id": "%s", "qty": 1}]')$$, pg_temp.k('job'), pg_temp.k('kit')),
-                 '42501', 'Only the office can change stock.', 'a tech can''t record used online');
+                 '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech can''t record used online');
 select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id) values (%L, 'receive', 1, %L)$$,
                         pg_temp.k('kit'), pg_temp.k('shelf')),
-                 '42501', 'Only the office can change stock.', 'a tech can''t receive');
+                 '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech can''t receive');
 select throws_ok(format($$insert into public.inventory_moves (item_id, kind, qty, location_id, reason) values (%L, 'count', 1, %L, 'x')$$,
                         pg_temp.k('kit'), pg_temp.k('shelf')),
-                 '42501', 'Only the office can change stock.', 'a tech can''t count');
+                 '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech can''t count');
 select throws_ok($$insert into public.inventory_items (part_number, name) values ('TST-T', 'Tech part')$$,
                  '42501', 'Only the office can change stock.', 'a tech can''t add a part');
 select throws_ok(format('update public.inventory_items set price_cents = 1 where id = %L', pg_temp.k('kit')),

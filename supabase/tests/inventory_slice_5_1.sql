@@ -111,9 +111,9 @@ select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000006');
 select throws_ok(format($$ insert into public.inventory_moves (item_id, kind, qty, location_id) values (%L, 'receive', 3, %L) $$,
   pg_temp.k('part'), pg_temp.k('shelf')),
-  '42501', 'Only the office can change stock.', 'a tech by default: today''s words');
+  '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech by default: the switch sentence (explore #21)');
 select throws_ok(format($$ select public.inventory_allocate(%L, %L, 1, %L) $$, pg_temp.k('job'), pg_temp.k('part'), pg_temp.k('shelf')),
-  '42501', 'Only the office can change stock.', 'a tech by default can''t put a part on a job');
+  '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech by default can''t put a part on a job');
 select is(pg_temp.seen('price_cents'), 0::bigint, 'a tech by default: no sale price (the shop default is off)');
 select is(pg_temp.seen('cost_cents'), 0::bigint, 'a tech by default: no cost');
 select pg_temp.sign_out();

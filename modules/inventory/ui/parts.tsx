@@ -4,7 +4,7 @@ import { FormMessage, FormPage } from "@/components/app/FormPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import type { Loaded } from "./data";
-import { STOCK_BADGE, stockState } from "./rules";
+import { listBadges } from "./rules";
 
 /** A quiet line of text: empty states, "Loading…", "None". */
 export function Note({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -31,16 +31,23 @@ export function NotReady<T>({ title, testId, state, reload }: { title: string; t
   );
 }
 
-/** A part's badges: Out or Low (inventory SPEC; rules.ts stockState), and Archived. */
-export function PartBadges({ part }: { part: { onHand: number; reorder_level: number; archived: boolean } }) {
-  const s = stockState(part);
+/** A part's badges (rules.ts listBadges): Out or Low, Count this part when flagged, or Archived. */
+export function PartBadges({ part }: { part: { onHand: number; reorder_level: number; archived: boolean; warning?: string | null } }) {
   return (
     <span className="inline-flex flex-wrap gap-2">
-      {part.archived ? <StatusBadge tone="neutral" label="Archived" testId="part-archived" /> : null}
-      {!part.archived && s !== "ok" ? (
-        <StatusBadge tone={STOCK_BADGE[s].tone} label={STOCK_BADGE[s].label} testId={`part-${s}`} />
-      ) : null}
+      {listBadges(part).map((b) => (
+        <StatusBadge key={b.testId} tone={b.tone} label={b.label} testId={b.testId} />
+      ))}
     </span>
+  );
+}
+
+/** A save the database confirmed (explore-phase5 #8, #18): "Counted. 18 at Shop; the flag is cleared." */
+export function SavedNote({ text, testId = "saved-note" }: { text: string; testId?: string }) {
+  return (
+    <p data-testid={testId} role="status" className="m-0 rounded-card border border-success-text bg-success-bg p-4 text-body font-medium text-success-text">
+      {text}
+    </p>
   );
 }
 

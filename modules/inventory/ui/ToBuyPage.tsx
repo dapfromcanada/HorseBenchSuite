@@ -1,14 +1,18 @@
 import { useCallback, useState } from "react";
+import { CheckboxField } from "@/components/app/ChoiceFields";
 import { Link } from "react-router";
 import { ErrorBox } from "@/components/app/ErrorBox";
 import { ListCard, ListCards, ListCell, ListPage } from "@/components/app/ListPage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { loadBuyLines, loadLocations, loadVendors, useCanBuy, useLoad, type Location, type Vendor } from "./data";
-import { Note } from "./parts";
+import { Note, SavedNote } from "./parts";
 import { paths } from "./paths";
 import { LineDialog } from "./ToBuyTab";
 import { BUY_STATUS, buyByVendor, buyLineButtons, buyWhat, dateWords, qtyWords, SCREEN_WORDS, type BuyLine } from "./rules";
+
+/** The switch and the heading for received lines (explore-phase5 #18, words approved by the overseer). */
+export const RECEIVED_WORDS = { show: "Show received", heading: "Received" } as const;
 
 type Data = { lines: BuyLine[]; vendors: Vendor[]; locations: Location[] };
 
@@ -17,13 +21,20 @@ type Data = { lines: BuyLine[]; vendors: Vendor[]; locations: Location[] };
  * 'buy'): every open line in the shop (requested or ordered, inventory_buy_v1), grouped by
  * vendor, A to Z, then "No vendor yet", so one call to a supplier covers everything. Each row
  * links to its work order. Mark ordered, Mark received and Cancel, only with 'buy' (the database
- * checks again).
+ * checks again). After Mark received: "Received 3 of BRG-22212."; "Show received" adds the received
+ * lines under their own heading (explore-phase5 #18).
  */
 export function ToBuyPage() {
+  const [showReceived, setShowReceived] = useState(false);
+  const [savedWords, setSavedWords] = useState<string | null>(null);
   const load = useCallback(async (): Promise<Data> => {
-    const [lines, vendors, locations] = await Promise.all([loadBuyLines({ open: true }), loadVendors(), loadLocations()]);
+    const [lines, vendors, locations] = await Promise.all([
+      loadBuyLines({ open: true, received: showReceived }),
+      loadVendors(),
+      loadLocations(),
+    ]);
     return { lines, vendors, locations };
-  }, []);
+  }, [showReceived]);
   const { state, reload, refresh } = useLoad(load, "TO-BUY", "To buy", "We couldn't find the to-buy list.");
   const canBuy = useCanBuy();
   const [asking, setAsking] = useState<{ kind: "order" | "receive" | "cancel"; line: BuyLine } | null>(null);
@@ -40,7 +51,11 @@ export function ToBuyPage() {
       />
     );
   }
-  const groups = buyByVendor(state.data.lines);
+  const received = state.data.lines.filter((l) => l.status === "received");
+  const groups = [
+    ...buyByVendor(state.data.lines),
+    ...(showReceived && received.length ? [{ vendorId: "received", name: RECEIVED_WORDS.heading, lines: received }] : []),
+  ];
   const wo = (l: BuyLine) => (
     <Link to={paths.workOrder(l.job_id, l.work_order_number)} className="whitespace-nowrap text-text underline underline-offset-4">
       Job {l.job_number}, work order {l.work_order_number}
@@ -77,6 +92,12 @@ export function ToBuyPage() {
       <ListPage
         title="To buy"
         testId="screen-to-buy"
+        search={
+          <div className="flex flex-col gap-4">
+            {savedWords ? <SavedNote text={savedWords} testId="to-buy-saved" /> : null}
+            <CheckboxField id="to-buy-received" label={RECEIVED_WORDS.show} checked={showReceived} onChange={(e) => setShowReceived(e.target.checked)} />
+          </div>
+        }
         empty={groups.length === 0 ? <Note testId="to-buy-empty">{SCREEN_WORDS.noOpenBuy}</Note> : undefined}
         table={
           <table className="w-full border-collapse text-left text-body">
@@ -148,8 +169,9 @@ export function ToBuyPage() {
           where="To buy"
           vendors={state.data.vendors}
           locations={state.data.locations}
-          onSaved={() => {
+          onSaved={(sentence) => {
             setAsking(null);
+            setSavedWords(sentence);
             void refresh();
           }}
           onClose={() => setAsking(null)}
