@@ -63,6 +63,8 @@ export const FIELD_WORDS = {
 /** Time worked and usual time: whole hours and minutes in the form, minutes in the database. */
 export const TIME_WORDS = {
   wholeNumber: "Use whole numbers of hours and minutes.",
+  // Explore #13 (overseer 2026-12-27): -2 is a whole number, so a minus sign gets its own words.
+  notNegative: "Hours and minutes must be 0 or more.",
   minutesUnder60: "Minutes must be 0 to 59.",
 } as const;
 
@@ -288,6 +290,7 @@ export function readHoursMinutes(hours: string, minutes: string): { minutes: num
   const h = hours.trim();
   const m = minutes.trim();
   if (!h && !m) return { minutes: null, problem: null };
+  if (/^-\d+$/.test(h) || /^-\d+$/.test(m)) return { minutes: null, problem: TIME_WORDS.notNegative };
   if ((h && !/^\d+$/.test(h)) || (m && !/^\d+$/.test(m))) return { minutes: null, problem: TIME_WORDS.wholeNumber };
   const hh = h ? Number(h) : 0;
   const mm = m ? Number(m) : 0;
@@ -471,18 +474,55 @@ export function readableAssignment<T extends { user_id: string; person_name: str
  * (jobs_check_in's problem "This job was recalled on … before this work arrived.") says the work
  * was sent, since the job is back in My jobs (overseer approved, pass 3); others: checkedInWords.
  */
-export function checkInAnswerWords(jobNumber: number, outcome: "applied" | "needs_review", problems: string[]): string {
+export function checkInAnswerWords(
+  jobNumber: number,
+  outcome: "applied" | "needs_review",
+  problems: string[],
+  wo?: CheckedInWorkOrder | "unknown",
+): string {
   return problems.some((p) => /^This job was recalled on .+ before this work arrived\.$/.test(p))
     ? `Your work on job ${jobNumber} was sent. The office will review it.`
-    : checkedInWords(jobNumber, outcome);
+    : checkedInWords(jobNumber, outcome, wo);
 }
 
 /**
- * E14: the tablet's job page after its check-in landed (the job has left the tablet; the server's
- * answer is kept for the screen).
+ * Explore #10 (overseer 2026-12-27): the work order a check-in was for, read once it landed.
+ * several: the job has more than one work order (not cancelled); more: how many of the others are
+ * still open or scheduled.
  */
-export function checkedInWords(jobNumber: number, outcome: "applied" | "needs_review"): string {
-  return outcome === "applied" ? `Job ${jobNumber} was checked in.` : `Job ${jobNumber} was checked in. The office will review it.`;
+export type CheckedInWorkOrder = { number: number; more: number; several: boolean };
+
+/**
+ * E14: the tablet's job page after its check-in landed (the job has left the tablet; the server's
+ * answer is kept for the screen). Explore #10: on a job with several work orders it names the work
+ * order and how many are left ("Work order 1 is checked in. 2 more on this job."); "unknown" (not
+ * read yet, or no signal) says "Your work on job N was checked in.", true either way. With no work
+ * order given: the E14 words, as before.
+ */
+export function checkedInWords(jobNumber: number, outcome: "applied" | "needs_review", wo?: CheckedInWorkOrder | "unknown"): string {
+  const review = outcome === "applied" ? "" : " The office will review it.";
+  if (wo === "unknown") return `Your work on job ${jobNumber} was checked in.${review}`;
+  if (!wo || !wo.several) return `Job ${jobNumber} was checked in.${review}`;
+  const more = wo.more > 0 ? ` ${wo.more} more on this job.` : "";
+  return `Work order ${wo.number} is checked in.${more}${review}`;
+}
+
+/** Explore #10: the tablet's Finish question. A work order (work orders on) is named; else the job. */
+export function finishTitle(jobNumber: number, workOrderNumber: number | null | undefined): string {
+  return workOrderNumber ? `Finish work order ${workOrderNumber} of job ${jobNumber}?` : `Finish job ${jobNumber}?`;
+}
+
+/** Explore #2: money's Invoice fact on the Job page: office, money on, and "Make invoices" ('billing'). */
+export function showInvoiceFact(a: { isOffice: boolean; moneyOn: boolean; canBill: boolean }): boolean {
+  return a.isOffice && a.moneyOn && a.canBill;
+}
+
+/** Explore #12: a start time one way, "9:00 AM" ("09:00:00" from the database). */
+export function clockWords(time: string): string {
+  const [hh, mm] = time.split(":");
+  const h = Number(hh);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${(mm ?? "00").padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 /** Add note on the tablet: not empty (jobs_check_in's rule). */
@@ -554,9 +594,17 @@ export function qtyWords(qty: number, unit: PartUnit): string {
   return unit === "each" ? n : `${n} ${unit}`;
 }
 
-/** "1 on this job", "4 L on this job": what the office put on the job. */
-export function onJobWords(qty: number, unit: PartUnit): string {
-  return `${qtyWords(qty, unit)} on this job`;
+/**
+ * "1 on this job", "4 L on this job": what the office put on the job. Explore #10: on a work
+ * order's packet (work orders on) "3 on this work order".
+ */
+export function onJobWords(qty: number, unit: PartUnit, workOrder = false): string {
+  return `${qtyWords(qty, unit)} on this ${workOrder ? "work order" : "job"}`;
+}
+
+/** The Parts tab with nothing on it: "No parts on this job." / "No parts on this work order.". */
+export function partsNoneWords(workOrder: boolean): string {
+  return workOrder ? "No parts on this work order." : PART_WORDS.none;
 }
 
 /** "Used: 4 L", for a finished job (read-only). */

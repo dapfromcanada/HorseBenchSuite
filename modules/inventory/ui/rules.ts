@@ -172,7 +172,9 @@ export function checkQty(text: string, unit: string, partNumber: string): { qty:
 
 /**
  * Count: the person types what is on the shelf; the move saved is the change (counted minus on
- * hand there), as the database keeps it. Same as on hand: nothing to save.
+ * hand there), as the database keeps it. Same as on hand: nothing to save, unless the location is
+ * flagged "Count this part" (explore-phase5 #8): then the matching count is saved as a change of 0,
+ * with no reason needed, and it clears the flag.
  */
 export function checkCount(
   counted: string,
@@ -180,13 +182,14 @@ export function checkCount(
   unit: string,
   partNumber: string,
   reason: string,
+  flagged = false,
 ): { change: number; reason: string; problem: string | null } {
   const q = parseQty(counted);
   const r = reason.trim();
   if (q === null || q < 0) return { change: 0, reason: r, problem: SCREEN_WORDS.counted };
   if (unit === "each" && !Number.isInteger(q)) return { change: 0, reason: r, problem: `${partNumber} is counted in whole units.` };
   const change = Math.round((q - onHand) * 1000) / 1000;
-  if (change === 0) return { change, reason: r, problem: SCREEN_WORDS.sameCount };
+  if (change === 0) return { change, reason: r, problem: flagged ? null : SCREEN_WORDS.sameCount };
   if (!r) return { change, reason: r, problem: MESSAGES.countReason };
   return { change, reason: r, problem: null };
 }
@@ -336,6 +339,23 @@ export const STOCK_BADGE: Record<Exclude<StockState, "ok">, { tone: "danger" | "
   out: { tone: "danger", label: "Out" },
   low: { tone: "todo", label: "Low" },
 };
+/**
+ * A part's badges in the Parts list and on the Part page: Archived alone for an archived part;
+ * otherwise Out or Low, then "Count this part" when the view flags any of its locations
+ * (inventory_item_v1.warning, slice 5.8; explore-phase5 #7).
+ */
+export function listBadges(p: { onHand: number; reorder_level: number; archived: boolean; warning?: string | null }): Array<{
+  tone: "danger" | "todo" | "neutral";
+  label: string;
+  testId: string;
+}> {
+  if (p.archived) return [{ tone: "neutral", label: "Archived", testId: "part-archived" }];
+  const out: Array<{ tone: "danger" | "todo" | "neutral"; label: string; testId: string }> = [];
+  const s = stockState(p);
+  if (s !== "ok") out.push({ tone: STOCK_BADGE[s].tone, label: STOCK_BADGE[s].label, testId: `part-${s}` });
+  if (p.warning) out.push({ tone: "todo", label: SCREEN_WORDS.countThisPart, testId: "part-count-this" });
+  return out;
+}
 
 /**
  * The list's search: part number, name or barcode, any case. A scanner types the barcode and
@@ -748,4 +768,16 @@ export function buyByVendor<T extends { vendor_id: string | null; vendor_name: s
   const byWo = (a: T, b: T) => a.job_number - b.job_number || a.work_order_number - b.work_order_number;
   const out = [...groups.values()].map((g) => ({ ...g, lines: [...g.lines].sort(byWo) }));
   return out.sort((a, b) => (a.vendorId === null ? 1 : b.vendorId === null ? -1 : a.name.localeCompare(b.name)));
+}
+
+// ---------------------------------------------------------------- explore-phase5 (overseer 2026-12-27)
+
+/** After a count (#8): "Counted. 18 at Shop; the flag is cleared." when the place was flagged. */
+export function countedWords(counted: number, unit: string, place: string, flagCleared: boolean): string {
+  return `Counted. ${qtyWords(counted, unit)} at ${place}${flagCleared ? "; the flag is cleared." : "."}`;
+}
+
+/** After a to-buy line is received (#18): "Received 3 of BRG-22212." (came null = all of the line). */
+export function receivedWords(l: { part_number: string | null; what: string; unit: string; qty: number }, came: number | null): string {
+  return `Received ${qtyWords(came ?? l.qty, l.unit)} of ${l.part_number ?? l.what}.`;
 }

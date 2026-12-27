@@ -13,6 +13,8 @@ export const SOON_DAYS = 30;
 
 export const MESSAGES = {
   needsName: "Add a name.",
+  /** Migration 20261227100200_people_kind_name_length.sql. */
+  nameTooLong: "Keep the name to 60 characters or fewer.",
   needsIssued: "Add the date it was issued.",
   expiryBeforeIssue: "The expiry date can't be before the issue date.",
   onlyAdminOffice: "Only an admin or office staff can change certifications.",
@@ -40,6 +42,7 @@ export function archivedKind(kind: string): string {
 /** Every fixed message the database can refuse a save with (shown as is when it does). */
 export const DATABASE_MESSAGES: readonly string[] = [
   MESSAGES.needsName,
+  MESSAGES.nameTooLong,
   MESSAGES.needsIssued,
   MESSAGES.expiryBeforeIssue,
   MESSAGES.onlyAdminOffice,
@@ -275,7 +278,10 @@ export function certRow(f: CertForm): { kind_id: string; issued_on: string; expi
   };
 }
 
-/** The kind form's name check: needed, and not another kind's name in any case. */
+/** The longest name a certification type may have (the database checks the same). */
+export const KIND_NAME_MAX = 60;
+
+/** The kind form's name check: needed, not too long, and not another kind's name in any case. */
 export function checkKindName(
   name: string,
   kinds: ReadonlyArray<{ id: string; name: string }>,
@@ -283,6 +289,7 @@ export function checkKindName(
 ): string | null {
   const n = name.trim();
   if (!n) return MESSAGES.needsName;
+  if (Array.from(n).length > KIND_NAME_MAX) return MESSAGES.nameTooLong;
   const other = kinds.find((k) => k.id !== selfId && k.name.toLowerCase() === n.toLowerCase());
   return other ? duplicateName(other.name) : null;
 }

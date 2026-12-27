@@ -194,7 +194,8 @@ tooling change, done before slice (b) below).
 | `client_id` never changes | Changing `client_id` on an existing row | "A record can't be moved to another business." |
 | Not signed in = no client data | Anonymous read of any client table | Nothing returned |
 | Signed in but no client = no client data | A Supabase user with no `users` row | Nothing returned |
-| Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client_rows`, `foundation_add_invited_user` or `backoffice_directory_write` | Refused: "New businesses are set up by HorseBenchSuite." |
+| Only our side creates a business | Anyone signed in (any role, any client) or not signed in calls `foundation_create_client_rows` or `backoffice_directory_write` | Refused: "New businesses are set up by HorseBenchSuite." |
+| Only our side adds an invited person | Anyone signed in (any role, any client) or not signed in calls `foundation_add_invited_user` | Refused: "Only an admin can add people, by sending an invite." |
 | Only an owner invites | A non-owner (or nobody) calls the `invite-user` Edge Function | Refused: "Only an admin can invite people." |
 | Creating or inviting is all or nothing | Any step of the create-client script or `invite-user` fails | Every step already done is undone; nothing half-made is left (no client without an owner, no login without a user) |
 | Only an owner changes roles, user status or client settings | An `office` or `tech` user tries it | "Only an admin can change this." |
@@ -543,6 +544,7 @@ list (foundation, customers, people, jobs, scheduling, money).
 - 2026-12-12: one "is this a person?" check, `foundation_caller_is_person()`, required for every money, customer, schedule and certification change (Derek, outside audit C2).
 - 2026-12-12: a tech reads only their own person record (email, phone) and their own menu choices (`foundation_person_menu` rows) in the database too, not just on screen; office and admin still see everyone (Derek, outside audit C3: "Yes, own only"). Tested as Tom: other people's rows are 0.
 - 2026-12-17: the people row of "A person approves" also covers the "We don't track certifications" choice (Derek).
+- 2026-12-27: `foundation_add_invited_user` refuses with its own sentence, "Only an admin can add people, by sending an invite." (explore-phase5 #22; wording, approved by the overseer under Derek's wording rule).
 
 
 ## Phase 5, slice 5.1: roles and switches (approved by Derek 2026-12-19)

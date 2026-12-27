@@ -13,7 +13,7 @@
     "without_switch": {
       "tech": "Jordan Price",
       "blocked": true,
-      "message": "Only the office can change stock.",
+      "message": "You can't change stock. Ask an admin to turn it on for you.",
       "stock_change": {
         "SK-220": 0
       }

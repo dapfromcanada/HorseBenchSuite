@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { addNote, addPhoto, addTime, finish, isPhone, partsUsedOn, photoUrl, setPartUsed, clearPartUsed, syncNow, takeOut, takeOutWorkOrder, useOffline, type OfflineJob } from "@/lib/offline";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { dateWords, db, loadNames, loadWorkOrdersOn, must, saveError, useBusiness, useMyId } from "./data";
+import { dateWords, db, loadCheckedInWorkOrder, loadNames, loadWorkOrdersOn, must, saveError, useBusiness, useMyId } from "./data";
 import { TabletDocuments, type PacketDocument } from "./Documents";
 import { Note, WarningBox } from "./parts";
 import { paths } from "./paths";
@@ -22,6 +22,8 @@ import {
   checkInAnswerWords,
   checkFinish,
   checkPhoto,
+  finishTitle,
+  type CheckedInWorkOrder,
   dayLimitWords,
   overDay,
   FIELD_WORDS,
@@ -42,8 +44,10 @@ import {
  * Slice 5.3 (work orders on): My jobs lists my scheduled work orders, one row each ("Job 1361 ·
  * WO 4 Rig and move · Supervisor", from scheduling_work_order_v1); only the supervisor sees Take out
  * (takeOutWorkOrder). The work order screen adds the crew's names, and with "Time per person" on
- * one Hours and Minutes row per person. Work order 1 is the job's own work: its screen keeps the
- * job's words ("Finish job"), as jobs_check_out does. Work orders off: exactly as before.
+ * one Hours and Minutes row per person. Since explore #10 (2026-12-27), on a job with more than one
+ * work order, every work order's screen (work order 1 too) names the work order ("Job 1347, work
+ * order 1", "Finish work order 1 of job 1347?", "Work order 1 is checked in. 2 more on this job.").
+ * A job with one work order, and work orders off: the job's words, as before.
  */
 
 /** The shop's time zone, saved when online so the tablet knows the shop's today with no signal. */
@@ -124,10 +128,6 @@ export function workOrderLine(jobNumber: number, number: number, title: string |
   return [`Job ${jobNumber}`, [`WO ${number}`, title?.trim()].filter(Boolean).join(" ")].join(" · ");
 }
 
-/** A packet from a work order 2 and up (work order 1 is the job's own work and keeps its words). */
-function isLaterWorkOrder(j: OfflineJob): boolean {
-  return !!j.packet.work_order_id && (j.packet.work_order_number ?? 1) > 1;
-}
 
 export function MyJobs() {
   const offline = useOffline();
@@ -353,9 +353,22 @@ export function TabletJob() {
   const offline = useOffline();
   const navigate = useNavigate();
   const job = offline.jobs.find((j) => j.checkoutId === checkoutId);
+  const answer = job ? undefined : offline.answers.find((a) => a.checkoutId === checkoutId);
+  // Explore #10: which work order was checked in, and how many are left on the job (read once).
+  const [checkedIn, setCheckedIn] = useState<CheckedInWorkOrder | "unknown">("unknown");
+  const answered = !!answer;
+  useEffect(() => {
+    if (!answered) return;
+    let live = true;
+    void loadCheckedInWorkOrder(checkoutId).then((w) => {
+      if (live) setCheckedIn(w);
+    });
+    return () => {
+      live = false;
+    };
+  }, [answered, checkoutId]);
   if (!job) {
     // E14: after check-in the job has left the tablet; the server's answer is kept for the screen.
-    const answer = offline.answers.find((a) => a.checkoutId === checkoutId);
     return (
       <div className="flex flex-col gap-4">
         <OfflineBanner />
@@ -368,7 +381,7 @@ export function TabletJob() {
             </Button>
           }
         >
-          <FormMessage>{answer ? checkInAnswerWords(answer.jobNumber, answer.outcome, answer.problems ?? []) : "This job isn't on this tablet."}</FormMessage>
+          <FormMessage>{answer ? checkInAnswerWords(answer.jobNumber, answer.outcome, answer.problems ?? [], checkedIn) : "This job isn't on this tablet."}</FormMessage>
         </FormPage>
       </div>
     );
@@ -380,11 +393,16 @@ function TabletJobView({ job }: { job: OfflineJob }) {
   const p = job.packet;
   const offline = useOffline();
   const business = useBusiness();
-  // Slice 5.3: a work order 2 and up has its own words; work order 1 is the job's own work.
-  const later = isLaterWorkOrder(job);
+  // Explore #10 (overseer 2026-12-27): on a job with more than one work order the screen names the
+  // work order, work order 1 too, as the office's Work order page does: "Job 1347, work order 1",
+  // "Finish work order 1 of job 1347?", "3 on this work order". A job with one work order, and work
+  // orders off, keep the job's words. work_orders_on_job comes with the packet since jobs 0.10.8; an
+  // older packet has none, and then only work order 2 and up are named, as before.
   const woNumber = p.work_order_number ?? 1;
-  const title = later ? `Job ${p.job_number}, work order ${woNumber}` : `Job ${p.job_number}`;
-  const finishLabel = later ? "Finish work order" : "Finish job";
+  const onJob = (p as { work_orders_on_job?: number }).work_orders_on_job ?? 1;
+  const isWorkOrder = !!p.work_order_id && (woNumber > 1 || onJob > 1);
+  const title = isWorkOrder ? `Job ${p.job_number}, work order ${woNumber}` : `Job ${p.job_number}`;
+  const finishLabel = isWorkOrder ? "Finish work order" : "Finish job";
   const crew = p.crew ?? [];
   // One Hours and Minutes row per person ("Time per person" on and someone on the crew); else one row.
   const people: { id: string; name: string }[] =
@@ -648,14 +666,14 @@ function TabletJobView({ job }: { job: OfflineJob }) {
             ? [{
                 id: "parts",
                 label: "Parts",
-                content: <TabletPartsTab parts={packetParts} used={partsUsedOn(job)} locked={locked} busy={busy} save={onSavePart} />,
+                content: <TabletPartsTab parts={packetParts} used={partsUsedOn(job)} locked={locked} busy={busy} save={onSavePart} workOrder={isWorkOrder} />,
               }]
             : []),
         ]}
       />
       {finishing ? (
         <ConfirmDialog
-          title={later ? `Finish work order ${woNumber} of job ${p.job_number}?` : `Finish job ${p.job_number}?`}
+          title={finishTitle(p.job_number, isWorkOrder ? woNumber : null)}
           message={
             <Field id="done-on" label="Done day" type="date" value={doneOn} max={shopToday()} onChange={(e) => setDoneOn(e.target.value)} error={doneProblem} />
           }

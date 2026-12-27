@@ -22,7 +22,7 @@ import {
   type Location,
   type Move,
 } from "./data";
-import { Cell, Note, NotReady, PartBadges, ShelfNote, SmallTable } from "./parts";
+import { Cell, Note, NotReady, PartBadges, SavedNote, ShelfNote, SmallTable } from "./parts";
 import { paths } from "./paths";
 import {
   canMoveStock,
@@ -105,6 +105,8 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
   const [dialog, setDialog] = useState<null | "receive" | "count" | "archive" | "move">(null);
   // After a Move stock took the "from" location below zero: the database's sentence (slice 5.8).
   const [shelf, setShelf] = useState<string | null>(null);
+  // After a count (explore-phase5 #8): "Counted. 18 at Shop; the flag is cleared."
+  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [backError, setBackError] = useState<AppError | null>(null);
@@ -290,6 +292,11 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           <ShelfNote text={shelf} />
         </div>
       ) : null}
+      {saved ? (
+        <div className="mt-6">
+          <SavedNote text={saved} testId="part-saved" />
+        </div>
+      ) : null}
       {backError ? (
         <div className="mt-6" data-testid="part-bring-back-error">
           <ErrorBox error={backError} />
@@ -300,8 +307,10 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           kind={dialog}
           part={part}
           locations={locations}
-          onSaved={() => {
+          onSaved={(sentence) => {
             setDialog(null);
+            setShelf(null);
+            setSaved(sentence);
             refresh();
           }}
           onClose={() => setDialog(null)}
@@ -313,6 +322,7 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
           locations={locations}
           onSaved={(sentence) => {
             setDialog(null);
+            setSaved(null);
             setShelf(sentence);
             refresh();
           }}

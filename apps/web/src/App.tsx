@@ -20,6 +20,7 @@ import { useSettingsOffer } from "@/lib/settings";
 import { ForgotPassword } from "@/pages/ForgotPassword";
 import { Home } from "@/pages/Home";
 import { ModulePage } from "@/pages/ModulePage";
+import { NotFound } from "@/components/app/NotFound";
 import { SetPassword } from "@/pages/SetPassword";
 import { Settings, SETTINGS_ROUTE } from "@/pages/Settings";
 import { SetupList } from "@/pages/SetupList";
@@ -77,6 +78,8 @@ function afterSignIn(search: string): string {
 
 /** Money -> Quotes (slice 5.5), right under Money in the menu. */
 const QUOTES_ITEM: MenuItem = { label: "Quotes", to: MONEY_QUOTES_ROUTE, icon: FileText };
+/** Money's items that show even when Money itself is hidden from this person (menu.ts `alone`). */
+const QUOTES_ALONE: readonly string[] = ["money"];
 /** Parts -> To buy (slice 5.7), right under Parts in the menu: every open to-buy line, by vendor. */
 const TO_BUY_ITEM: MenuItem = { label: "To buy", to: inventoryPaths.toBuy, icon: ShoppingCart };
 
@@ -110,6 +113,8 @@ export function App() {
         signedIn?.me.role,
         settings.any,
         { ...(quotes ? { money: [QUOTES_ITEM] } : {}), ...(buy ? { inventory: [TO_BUY_ITEM] } : {}) },
+        // Quotes follows `quotes`, not Money's 'billing' (explore phase 5 #1): it stays with Money hidden.
+        QUOTES_ALONE,
       ),
     [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes, buy],
   );
@@ -225,7 +230,8 @@ export function App() {
         ))}
         <Route path="/m/:code" element={<ModulePage modules={modules} homes={MODULE_HOMES} />} />
         <Route path="/set-password" element={<SetPassword />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* An unknown address says so, with a link Home (explore phase 5 #19). */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AppFrame>
   );

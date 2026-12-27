@@ -9,7 +9,7 @@ import { Note, NotReady } from "./parts";
 import { paths, type ParentRef } from "./paths";
 import { loadChangeOrder, loadNames, loadParts, loadQuote, useCanQuote, type ChangeOrderView, type QuoteLineRow, type QuoteView } from "./quoteData";
 import { STYLE_WORDS } from "./quoteRules";
-import { dollars, qtyWords, QUOTE_MESSAGES } from "./rules";
+import { dollars, qtyWords, QUOTE_MESSAGES, quoteTotalWords } from "./rules";
 
 type Data = { ref: ParentRef; quote: QuoteView | null; co: ChangeOrderView | null; lines: QuoteLineRow[]; business: Business | null; names: Record<string, string> };
 
@@ -102,7 +102,7 @@ function PrintView({ data }: { data: Data }) {
           ))}
         </ListTable>
       ) : null}
-      <div className="ml-auto flex flex-col gap-1 text-body">{fact("Total", money(row.total_cents), "print-quote-total")}</div>
+      <div className="ml-auto flex flex-col gap-1 text-body">{fact("Total", quote ? quoteTotalWords(quote) : money(row.total_cents), "print-quote-total")}</div>
       <PageActions className="print:hidden">
         <Button variant="neutral" onClick={() => void navigate(paths.parent(ref))}>
           {ref.kind === "quote" ? "Back to quote" : "Back to change order"}

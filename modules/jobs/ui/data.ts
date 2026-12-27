@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { isDatabaseMessage, readableAssignment, todayIn } from "./rules";
+import { isDatabaseMessage, readableAssignment, todayIn, type CheckedInWorkOrder } from "./rules";
 
 /**
  * Reading and writing jobs' own tables from the screens, and reading other modules through their
@@ -594,6 +594,31 @@ export async function loadCertNames(jobId: string): Promise<string[]> {
     .order("id");
   if (error) return [];
   return [...new Set(((data ?? []) as { message: string }[]).map((w) => w.message))];
+}
+
+/**
+ * Explore #10 (2026-12-27): after a check-in landed, which work order it was and how many others on
+ * the job are still open or scheduled (job_checkouts: a tech reads their own; work_orders: the
+ * business). "unknown" when it can't be read (no signal, or no row): the screen then says words
+ * that are true either way.
+ */
+export async function loadCheckedInWorkOrder(checkoutId: string): Promise<CheckedInWorkOrder | "unknown"> {
+  try {
+    const out = await db().from("job_checkouts").select("job_id, work_order_id").eq("id", checkoutId).maybeSingle();
+    const c = out.data as { job_id: string; work_order_id: string } | null;
+    if (out.error || !c) return "unknown";
+    const all = await db().from("work_orders").select("id, number, status").eq("job_id", c.job_id);
+    const rows = (all.data ?? []) as { id: string; number: number; status: string }[];
+    const mine = rows.find((w) => w.id === c.work_order_id);
+    if (all.error || !mine) return "unknown";
+    return {
+      number: mine.number,
+      several: rows.filter((w) => w.status !== "cancelled").length > 1,
+      more: rows.filter((w) => w.id !== mine.id && (w.status === "open" || w.status === "scheduled")).length,
+    };
+  } catch {
+    return "unknown";
+  }
 }
 
 /** Which work orders each one waits for (work_order_waits_for), by work order id. */

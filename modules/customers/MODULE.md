@@ -1,7 +1,8 @@
+| mail `shell/2026-12-27-customers-explore-spec.md` | customers → shell | place `modules/customers/tests/e2e/customers-explore.spec.ts` in apps/web/tests (no block inside a <p> on Customers and Vendors) | open |
 | mail `shell/2026-12-21-customers-seed-vendors.md` | customers → shell | seed vendors (3 Grand River, 1 Other Shop) and check_seed's count; the isolation test needs both shops' rows; the Settings menu entry for `VENDORS_ROUTE` (shown when `vendorsShown()`) and the screenshots | open |
 # MODULE: customers
 
-**Version:** 0.4.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/slice-5-4`
+**Version:** 0.4.0 · **Status:** Phase 1 built (slice f), merged (2110c4f) · **Last verified against code:** see the latest commit on `customers/div-in-p`
 **Owner of:** `customers`, `customer_sites`, `customer_equipment`, `vendors` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -125,3 +126,4 @@ Screens use the shell's DetailPage, SearchRow, ConfirmDialog and StatusBadge (Ar
 - 2026-12-17: a person must make every change (`foundation_caller_is_person()` in `customers_require_changer()`, audit C2); version 0.2.0
 - 2026-12-19: who may change asks `foundation_caller_can('customers')` (Phase 5 slice 5.1); an office person switched off gets "You can't change customers. Ask an admin to turn it on for you."; screens show buttons by the same answer; version 0.3.0
 - 2026-12-21: vendors (Phase 5 slice 5.4): `vendors` table, rules, `customers_vendor_v1`, `customers_check_vendor`, `customers_vendor_private`, the Vendors screen and form; version 0.4.0
+- 2026-12-27: Customers and Vendors lists pass their search row as ListPage's `search`, not `intro` (a <p>): no more React "<div> cannot be a descendant of <p>" (exploratory pass #14); browser test in `tests/e2e/`

@@ -67,7 +67,7 @@ begin
   return next throws_ok(
     $q$select public.foundation_add_invited_user('70000000-0000-4000-8000-000000000000',
          '72000000-0000-4000-8000-000000000001', 'invitee-1@create.test', 'Ivy Invitee', 'tech')$q$,
-    '42501', 'New businesses are set up by HorseBenchSuite.',
+    '42501', 'Only an admin can add people, by sending an invite.',
     format('%s can''t add an invited person', who));
   return next throws_ok(
     $q$select * from public.foundation_client_is_owner('70000000-0000-4000-8000-000000000001')$q$,

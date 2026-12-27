@@ -2369,7 +2369,7 @@ def real_names_and_overlap(ctx: Context) -> dict:
     job_number = one(priya.get(f"jobs?select=number&id=eq.{job_id}"), "the job")["number"]
 
     def warned() -> dict:
-        return {f"WO {numbers[w]}": [m.replace(f"WO {job_number}-", "WO <job>-") for m in overlap_warnings(priya, w)]
+        return {f"WO {numbers[w]}": [m.replace(f"Job {job_number} ·", "Job <job> ·") for m in overlap_warnings(priya, w)]
                 for w in (first, second)}
 
     both = warned()

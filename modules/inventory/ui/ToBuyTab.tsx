@@ -23,7 +23,7 @@ import {
   type Location,
   type Vendor,
 } from "./data";
-import { Cell, Note, SmallTable } from "./parts";
+import { Cell, Note, SavedNote, SmallTable } from "./parts";
 import {
   BUY_MESSAGES,
   BUY_STATUS,
@@ -37,6 +37,7 @@ import {
   OneAtATime,
   partsFromRows,
   qtyWords,
+  receivedWords,
   SCREEN_WORDS,
   type BuyLine,
   type Part,
@@ -86,6 +87,7 @@ export function ToBuyTab({
   const { layout } = useFrame();
   const canBuy = useCanBuy();
   const [asking, setAsking] = useState<Asking>(null);
+  const [savedWords, setSavedWords] = useState<string | null>(null);
 
   if (state.status === "loading") {
     return (
@@ -105,8 +107,9 @@ export function ToBuyTab({
     );
   }
   const { lines, canRequest, stock, vendors, locations } = state.data;
-  const saved = () => {
+  const saved = (sentence: string | null = null) => {
     setAsking(null);
+    setSavedWords(sentence);
     void refresh();
     onChanged();
   };
@@ -142,6 +145,7 @@ export function ToBuyTab({
 
   return (
     <div data-testid="wo-buy" className="flex flex-col gap-6">
+      {savedWords ? <SavedNote text={savedWords} testId="wo-buy-saved" /> : null}
       {buyAddButton(status, canRequest) ? (
         <div className="flex flex-wrap gap-3">
           <Button variant="neutral" data-testid="wo-buy-add" onClick={() => setAsking({ kind: "add" })}>
@@ -185,7 +189,7 @@ export function ToBuyTab({
       )}
 
       {asking?.kind === "add" ? (
-        <AddDialog workOrderId={workOrderId} where={where} stock={stock} onSaved={saved} onClose={() => setAsking(null)} />
+        <AddDialog workOrderId={workOrderId} where={where} stock={stock} onSaved={() => saved()} onClose={() => setAsking(null)} />
       ) : null}
       {asking && asking.kind !== "add" ? (
         <LineDialog
@@ -313,7 +317,8 @@ export function LineDialog({
   where: string;
   vendors: Vendor[];
   locations: Location[];
-  onSaved: () => void;
+  /** After Mark received: "Received 3 of BRG-22212." (explore-phase5 #18); otherwise null. */
+  onSaved: (sentence: string | null) => void;
   onClose: () => void;
 }) {
   const { business } = useMe();
@@ -331,6 +336,7 @@ export function LineDialog({
     if (busy) return;
     setError(null);
     let call: Promise<{ error: { message: string; code?: string } | null }>;
+    let sentence: string | null = null;
     if (kind === "order") {
       call = Promise.resolve(db().rpc("inventory_buy_order", { line_id: line.id, vendor_id: vendorId || null }));
     } else if (kind === "receive") {
@@ -346,6 +352,7 @@ export function LineDialog({
       call = Promise.resolve(
         db().rpc("inventory_buy_receive", { line_id: line.id, location_id: line.item_id ? locationId : null, qty: c.qty }),
       );
+      sentence = receivedWords(line, c.qty);
     } else {
       call = Promise.resolve(db().rpc("inventory_buy_cancel", { line_id: line.id }));
     }
@@ -356,7 +363,7 @@ export function LineDialog({
         setError(saveError(e, "line", code, where, business));
         return;
       }
-      onSaved();
+      onSaved(sentence);
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, where, business));
     } finally {

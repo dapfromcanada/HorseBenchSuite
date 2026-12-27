@@ -81,8 +81,9 @@ export function Certifications() {
           </Button>
         ) : null
       }
-      intro={
-        <span className="flex flex-col gap-4">
+      search={
+        // Not in the intro: that is a <p>, and these are blocks.
+        <div className="flex flex-col gap-4 text-body text-text-muted">
           {error ? <ErrorBox error={error} /> : null}
           {notice ? <FormMessage>{notice}</FormMessage> : null}
           {ready && editor ? (
@@ -94,7 +95,7 @@ export function Certifications() {
               onChange={(e) => void run("tracks", "KINDS-TRACKS", () => setTracks(!e.target.checked))}
             />
           ) : null}
-        </span>
+        </div>
       }
       empty={
         notReady ??
@@ -108,7 +109,7 @@ export function Certifications() {
         <ListTable head={editor ? ["Name", "Status", holdersHead(me?.role, seesOthers), ""] : ["Name", "Status", holdersHead(me?.role, seesOthers)]}>
           {kinds.map((k) => (
             <tr key={k.id} data-testid="kind-row">
-              <ListCell>{k.name}</ListCell>
+              <ListCell className="wrap-anywhere">{k.name}</ListCell>
               <ListCell>{badge(k)}</ListCell>
               <ListCell className="text-right">{holdersCell(me?.role, holders(k), seesOthers)}</ListCell>
               {editor ? <ListCell className="text-right">{archiveButton(k)}</ListCell> : null}
@@ -122,7 +123,7 @@ export function Certifications() {
             <ListCard
               key={k.id}
               testId="kind-card"
-              title={k.name}
+              title={<span className="wrap-anywhere">{k.name}</span>}
               badge={badge(k)}
               facts={holdersWords(me?.role, holders(k), seesOthers)}
               actions={archiveButton(k)}

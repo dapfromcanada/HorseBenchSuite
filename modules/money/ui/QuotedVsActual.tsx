@@ -5,7 +5,7 @@ import type { AppError } from "@/lib/errors";
 import { db, must, networkError, useBusiness } from "./data";
 import { Note } from "./parts";
 import { useCanQuote, useQuotesRequired } from "./quoteData";
-import { differenceWords, dollars, estimateWords, QVA_HIDDEN, QVA_ROWS, qvaLeftOutWords, qvaRowShown, qvaTotal } from "./rules";
+import { differenceWords, dollars, estimateWords, QVA_HIDDEN, QVA_ROWS, qvaLeftOutWords, qvaRowNote, qvaRowShown, qvaTotal } from "./rules";
 
 type Row = {
   kind: string;
@@ -24,7 +24,8 @@ type Row = {
 /**
  * money's "Quoted vs actual" tab for jobs' Job page (slice 5.6): for a job made from a quote, one
  * row per kind (Labour, Material, Outside, Permits, Other) and Total; columns Quoted, Actual and
- * Difference. Labour shows hours too; Material shows its cost only with `see_cost`. An
+ * Difference. Labour shows hours too. Each cell holds one amount: under Material's name is its cost
+ * (only with `see_cost`), under Outside's that its actual is cost, before markup. An
  * actual the person can't read is blank from the database (labour: `see_others_time` until the job is
  * done; material: `see_sale_prices`; outside: `see_cost` and `billing`; permits: `see_cost` and `jobs`
  * or `schedule`); then the Total's actual and difference are blank too, and a line under the table says
@@ -76,7 +77,10 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
       <ListTable head={["", "Quoted ($)", "Actual ($)", "Difference"]}>
         {rows.map(qvaRowShown).map((r) => (
           <tr key={r.kind} data-testid={`qva-${r.kind}`}>
-            <ListCell className="font-medium">{QVA_ROWS[r.kind] ?? r.kind}</ListCell>
+            <ListCell className="font-medium">
+              {QVA_ROWS[r.kind] ?? r.kind}
+              {qvaRowNote(r, currency) ? <span className="block text-note font-normal text-text-muted">{qvaRowNote(r, currency)}</span> : null}
+            </ListCell>
             <ListCell className={right}>
               {money(r.quoted_cents)}
               {r.kind === "labour" ? hours(r.quoted_hours) : ""}
@@ -84,9 +88,6 @@ export function QuotedVsActual({ jobId, jobNumber }: { jobId: string; jobNumber:
             <ListCell className={right}>
               {money(r.actual_cents)}
               {r.kind === "labour" ? hours(r.actual_hours) : ""}
-              {r.kind === "material" && r.actual_cost_cents !== null ? (
-                <span className="block text-note text-text-muted">Cost {money(r.actual_cost_cents)}</span>
-              ) : null}
             </ListCell>
             <ListCell className={right}>{differenceWords(r.difference_cents, currency)}</ListCell>
           </tr>

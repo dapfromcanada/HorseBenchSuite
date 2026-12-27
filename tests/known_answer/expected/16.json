@@ -10,8 +10,8 @@
       "Sofia's users rows he reads": 0
     },
     "2 Sofia on both, 9:00-11:00 and 10:00-11:00": {
-      "WO 1": ["Sofia Duarte is also on WO <job>-2 from 10:00 to 11:00."],
-      "WO 2": ["Sofia Duarte is also on WO <job>-1 from 9:00 to 11:00."]
+      "WO 1": ["Sofia Duarte is also on Job <job> · WO 2 from 10:00 AM to 11:00 AM."],
+      "WO 2": ["Sofia Duarte is also on Job <job> · WO 1 from 9:00 AM to 11:00 AM."]
     },
     "3 work order 2 moved to 11:00": {
       "WO 1": [],
