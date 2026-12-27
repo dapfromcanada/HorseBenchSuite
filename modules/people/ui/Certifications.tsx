@@ -109,7 +109,7 @@ export function Certifications() {
         <ListTable head={editor ? ["Name", "Status", holdersHead(me?.role, seesOthers), ""] : ["Name", "Status", holdersHead(me?.role, seesOthers)]}>
           {kinds.map((k) => (
             <tr key={k.id} data-testid="kind-row">
-              <ListCell className="[overflow-wrap:anywhere]">{k.name}</ListCell>
+              <ListCell className="wrap-anywhere">{k.name}</ListCell>
               <ListCell>{badge(k)}</ListCell>
               <ListCell className="text-right">{holdersCell(me?.role, holders(k), seesOthers)}</ListCell>
               {editor ? <ListCell className="text-right">{archiveButton(k)}</ListCell> : null}
@@ -123,7 +123,7 @@ export function Certifications() {
             <ListCard
               key={k.id}
               testId="kind-card"
-              title={<span className="[overflow-wrap:anywhere]">{k.name}</span>}
+              title={<span className="wrap-anywhere">{k.name}</span>}
               badge={badge(k)}
               facts={holdersWords(me?.role, holders(k), seesOthers)}
               actions={archiveButton(k)}
