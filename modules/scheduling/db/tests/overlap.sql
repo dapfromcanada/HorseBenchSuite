@@ -1,6 +1,6 @@
 -- Slice 5.9 (Derek approved 2026-12-23; SPEC "Slice 5.9", oversight/SPEC_DRAFT_5_9_names_and_overlap.md):
 -- the overlap warning. Same person, same day, start and expected time on both, and the times
--- overlap: "Sofia Reyes is also on WO 1347-2 from 9:00 to 11:00.", on both work orders. Back-to-back
+-- overlap: "Sofia Reyes is also on Job 1347 · WO 2 from 9:00 AM to 11:00 AM.", on both work orders. Back-to-back
 -- isn't an overlap; no start or no expected time, nothing to compare; done or cancelled work
 -- orders don't count. Warns, never blocks: every save goes through. Work order 1's times are its
 -- job's assignment's. Own business only. Dates are the shop's own, 20 days out (clear of the
@@ -78,9 +78,9 @@ select is((select array_agg(p.work_order_id order by p.work_order_id) from publi
 
 -- ---------------------------------------------------------------- on both work orders, the other's number and times
 
-select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on WO %s-2 from 10:00 to 11:00.', pg_temp.num('job_2'))],
+select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on Job %s · WO 2 from 10:00 AM to 11:00 AM.', pg_temp.num('job_2'))],
           'overlap: X-2 names Y-2 and its times');
-select is(pg_temp.warns('y2'), array[format('Sofia Duarte is also on WO %s-2 from 9:00 to 11:00.', pg_temp.num('job_1'))],
+select is(pg_temp.warns('y2'), array[format('Sofia Duarte is also on Job %s · WO 2 from 9:00 AM to 11:00 AM.', pg_temp.num('job_1'))],
           'overlap: Y-2 names X-2 and its times');
 
 -- The view carries it, apart from jobs' other planning warnings (never twice).
@@ -98,7 +98,7 @@ select is(pg_temp.warns('x2'), '{}'::text[], 'back-to-back: 9:00-11:00 and 11:00
 select is(pg_temp.warns('y2'), '{}'::text[], 'back-to-back: and none on Y-2 either');
 
 select pg_temp.times('y2', 'Set and level', '10:59', 60);
-select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on WO %s-2 from 10:59 to 11:59.', pg_temp.num('job_2'))],
+select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on Job %s · WO 2 from 10:59 AM to 11:59 AM.', pg_temp.num('job_2'))],
           'one minute in: an overlap');
 
 select pg_temp.times('y2', 'Set and level', '10:00', null);
@@ -112,8 +112,8 @@ select pg_temp.times('y2', 'Set and level', '10:00', 60, pg_temp.day() + 1);
 select is(pg_temp.warns('x2'), '{}'::text[], 'another day: no overlap');
 
 select pg_temp.times('y2', 'Set and level', '08:00', 300);
-select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on WO %s-2 from 8:00 to 13:00.', pg_temp.num('job_2'))],
-          'one inside the other: an overlap, afternoon times as 13:00');
+select is(pg_temp.warns('x2'), array[format('Sofia Duarte is also on Job %s · WO 2 from 8:00 AM to 1:00 PM.', pg_temp.num('job_2'))],
+          'one inside the other: an overlap, afternoon times as 1:00 PM');
 
 -- ---------------------------------------------------------------- crew too, and work order 1's times from its assignment
 
@@ -122,16 +122,16 @@ select lives_ok(format('select public.scheduling_assign(%L, %L, %L, %L, %L)', pg
                        pg_temp.day(), '10:30', 30),
                 'work order 1: job Z assigned to Marcus 10:30 for 30 minutes; saved');
 select is(pg_temp.warns('x2'),
-          array[format('Marcus Bell is also on WO %s-1 from 10:30 to 11:00.', pg_temp.num('job_3')),
-                format('Sofia Duarte is also on WO %s-2 from 8:00 to 13:00.', pg_temp.num('job_2'))],
+          array[format('Marcus Bell is also on Job %s · WO 1 from 10:30 AM to 11:00 AM.', pg_temp.num('job_3')),
+                format('Sofia Duarte is also on Job %s · WO 2 from 8:00 AM to 1:00 PM.', pg_temp.num('job_2'))],
           'two people: one sentence each, by name');
-select is(pg_temp.warns('z1'), array[format('Marcus Bell is also on WO %s-2 from 9:00 to 11:00.', pg_temp.num('job_1'))],
+select is(pg_temp.warns('z1'), array[format('Marcus Bell is also on Job %s · WO 2 from 9:00 AM to 11:00 AM.', pg_temp.num('job_1'))],
           'work order 1: its times are the assignment''s');
 
 -- ---------------------------------------------------------------- done or cancelled don't count
 
 select lives_ok(format('select public.jobs_mark_work_order_done(%L)', pg_temp.v('y2')), 'done: Y-2 marked done');
-select is(pg_temp.warns('x2'), array[format('Marcus Bell is also on WO %s-1 from 10:30 to 11:00.', pg_temp.num('job_3'))],
+select is(pg_temp.warns('x2'), array[format('Marcus Bell is also on Job %s · WO 1 from 10:30 AM to 11:00 AM.', pg_temp.num('job_3'))],
           'done: Y-2 no longer counts');
 select is(pg_temp.warns('y2'), '{}'::text[], 'done: a done work order has nothing to warn about');
 select pg_temp.sign_out();
@@ -140,7 +140,7 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in(pg_temp.marcus());
 select is((select overlap_warnings from public.scheduling_work_order_v1 where work_order_id = pg_temp.v('z1')),
-          array[format('Marcus Bell is also on WO %s-2 from 9:00 to 11:00.', pg_temp.num('job_1'))],
+          array[format('Marcus Bell is also on Job %s · WO 2 from 9:00 AM to 11:00 AM.', pg_temp.num('job_1'))],
           'a tech sees the warning on his own work order');
 select pg_temp.sign_out();
 
@@ -185,7 +185,7 @@ select pg_temp.sign_in(pg_temp.tom());
 select is(pg_temp.my_week(pg_temp.tom()), array[1354], 'tech path: Tom reads his own week, job 1354');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.2', 'version: scheduling 0.9.2');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.3', 'version: scheduling 0.9.3');
 
 select * from finish();
 rollback;

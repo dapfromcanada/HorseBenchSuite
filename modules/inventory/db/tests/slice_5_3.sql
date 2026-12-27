@@ -155,9 +155,9 @@ select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000006');   -- Aaron, tech, nothing switched
 select throws_ok(format($$ select public.inventory_allocate_work_order(%L, %L, 1, %L) $$, pg_temp.k('wo2'), pg_temp.k('part'), pg_temp.k('shelf')),
-  '42501', 'Only the office can change stock.', 'a tech without stock can''t put parts on a work order');
+  '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'a tech without stock can''t put parts on a work order');
 select throws_ok(format($$ select public.inventory_return_work_order(%L, %L, 1) $$, pg_temp.k('wo2'), pg_temp.k('part')),
-  '42501', 'Only the office can change stock.', 'nor take them off');
+  '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'nor take them off');
 select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select public.foundation_set_person_permission('d1000000-0000-4000-8000-000000000006', 'stock', true);

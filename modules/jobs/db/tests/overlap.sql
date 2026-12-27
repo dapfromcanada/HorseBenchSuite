@@ -41,7 +41,7 @@ create function pg_temp.overlaps(wo uuid) returns text[] language sql as $$
   select coalesce(array_agg(x.message order by x.position), '{}') from public.jobs_work_order_warnings_v1 x
   where x.work_order_id = wo and x.kind = 'overlap' $$;
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.7', 'version: jobs 0.10.7 (saved certification warnings are unnamed; names kept apart)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.8', 'version: jobs 0.10.8 (the packet counts its job''s work orders)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- Sofia on two work orders 40 days out (clear of her seeded work), 9:00 for 2 hours and 10:00 for 1 hour; the second also
@@ -71,7 +71,7 @@ select is(pg_temp.overlaps(pg_temp.id('a')), public.scheduling_work_order_overla
           'overlap: the first work order carries scheduling''s sentences, word for word');
 select is(pg_temp.overlaps(pg_temp.id('b')), public.scheduling_work_order_overlaps(pg_temp.id('b')),
           'overlap: and the second');
-select ok((pg_temp.overlaps(pg_temp.id('a')))[1] like 'Sofia Duarte is also on WO %', 'overlap: it names Sofia and the other work order');
+select ok((pg_temp.overlaps(pg_temp.id('a')))[1] like 'Sofia Duarte is also on Job % · WO %', 'overlap: it names Sofia and the other work order');
 select ok(not (pg_temp.overlaps(pg_temp.id('a')))[1] like 'Warning:%', 'overlap: no "Warning: " in front, like the others in the view');
 select is(pg_temp.overlaps(pg_temp.id('c')), '{}'::text[], 'overlap: none on the 14:00 one');
 select is((select array_agg(position order by position) from public.jobs_work_order_warnings_v1

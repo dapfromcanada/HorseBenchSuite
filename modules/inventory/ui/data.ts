@@ -229,11 +229,11 @@ export async function shelfWordsAfter(itemId: string, locationId: string | null)
 export const BUY_COLUMNS =
   "id, work_order_id, job_id, job_number, work_order_number, work_order_title, item_id, part_number, what, qty, unit, vendor_id, vendor_name, needed_by, note, status, requested_by_name, requested_at, ordered_at, received_at, received_location_name";
 
-/** To-buy lines (inventory_buy_v1): one work order's, or every open line of the business. */
-export async function loadBuyLines(by: { workOrderId?: string; open?: boolean }): Promise<BuyLine[]> {
+/** To-buy lines (inventory_buy_v1): one work order's, or every open line of the business (received ones too with `received`). */
+export async function loadBuyLines(by: { workOrderId?: string; open?: boolean; received?: boolean }): Promise<BuyLine[]> {
   let q = db().from("inventory_buy_v1").select(BUY_COLUMNS).order("requested_at").order("id");
   if (by.workOrderId) q = q.eq("work_order_id", by.workOrderId);
-  if (by.open) q = q.in("status", ["requested", "ordered"]);
+  if (by.open) q = q.in("status", by.received ? ["requested", "ordered", "received"] : ["requested", "ordered"]);
   return ((must(await q) ?? []) as BuyLine[]).map((l) => ({ ...l, qty: Number(l.qty) }));
 }
 

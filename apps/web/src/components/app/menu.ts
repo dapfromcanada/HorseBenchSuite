@@ -76,7 +76,11 @@ export function modulePath(code: string): string {
  * `modules` shows nothing.
  *
  * `under` (slice 5.5) adds items right after a module's own item, only while that module has an
- * item: Money -> Quotes, Parts -> To buy (slice 5.7). A code in `under` whose module isn't in the menu adds nothing.
+ * item: Money -> Quotes, Parts -> To buy (slice 5.7). A code in `under` whose module isn't in the menu adds nothing,
+ * except a code in `alone` (explore phase 5 #1, overseer 2026-12-27): its items still show, in the
+ * module's place, while the module is on for the business but hidden from this person's menu. Money
+ * follows 'billing', but Quotes follows `quotes`: office with Make invoices off keeps Quotes. A module
+ * that is off adds nothing, `alone` or not.
  */
 export function buildMenu(
   modules: readonly MyModule[],
@@ -85,14 +89,19 @@ export function buildMenu(
   role?: string,
   settings = false,
   under: Readonly<Record<string, readonly MenuItem[]>> = {},
+  alone: readonly string[] = [],
 ): MenuItem[] {
+  const shown = new Set(menuModules(modules, role).map((m) => m.code));
   return [
     HOME_ITEM,
     ...(isAdmin ? [SETUP_ITEM] : []),
-    ...menuModules(modules, role).flatMap((m) => [
-      { label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks },
-      ...(under[m.code] ?? []),
-    ]),
+    ...pageModules(modules).flatMap((m) =>
+      shown.has(m.code)
+        ? [{ label: m.name, to: homes[m.code] ?? modulePath(m.code), icon: Blocks }, ...(under[m.code] ?? [])]
+        : alone.includes(m.code)
+          ? [...(under[m.code] ?? [])]
+          : [],
+    ),
     ...(settings ? [SETTINGS_ITEM] : []),
   ];
 }

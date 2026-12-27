@@ -2,7 +2,8 @@
  * Slice 5.4 (the overseer's choice B, 2026-12-21): Settings is a menu item, last, for an admin or
  * someone with `vendors`; its page lists only the links that person may use. Vendors is customers'
  * screen at /settings/vendors (customers' mail 2026-12-21). A tech without `vendors` has no Settings
- * item, and /settings and /settings/vendors send them Home. Doesn't change the database.
+ * item; /settings tells them "Only an admin can change settings." (explore phase 5 #19, 2026-12-27)
+ * and /settings/vendors sends them Home. Doesn't change the database.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PEOPLE, testPassword } from "./local";
@@ -55,12 +56,18 @@ test("the office's Settings has Vendors only", async ({ page }) => {
   await signOut(page);
 });
 
-test("a tech without `vendors` has no Settings item, and the Settings addresses send them Home", async ({ page }) => {
+test("a tech without `vendors` has no Settings item; /settings says why, the Vendors addresses send them Home", async ({ page }) => {
   await signIn(page, TOM);
   // Give the database time to answer (foundation_caller_can): the item must stay away after it does.
   await page.waitForLoadState("networkidle");
   expect(await menuWords(page)).not.toContain("Settings");
-  for (const path of ["/settings", "/settings/vendors", "/settings/vendors/new"]) {
+  // Explore phase 5 #19 (words approved by the overseer 2026-12-27): no silent jump Home.
+  await page.goto("/settings");
+  const refused = page.getByTestId("screen-settings-refused");
+  await expect(refused).toContainText("Only an admin can change settings.");
+  await expect(refused.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(page.getByTestId("screen-settings")).toHaveCount(0);
+  for (const path of ["/settings/vendors", "/settings/vendors/new"]) {
     await page.goto(path);
     await expect(page.getByTestId("screen-home")).toBeVisible();
     await expect(page.getByTestId("screen-vendors")).toHaveCount(0);

@@ -49,6 +49,17 @@ active. Contact HorseBenchSuite."
   its page says it isn't built yet. A module whose list lives elsewhere is named in
   `MODULE_HOMES` in `App.tsx` (customers: `/customers`): it changes only where the item goes,
   never which items show. On touch the bottom bar shows 4 items and "More".
+- **Items under a module** (`under` in `buildMenu`): Money -> Quotes, Parts -> To buy, right after
+  their module's item. Quotes follows `quotes`, not Money's 'billing' (explore phase 5 #1, overseer
+  2026-12-27): with Money hidden from someone (Make invoices off) but Money on for the business,
+  Quotes still shows in Money's place (`alone`). To buy still goes with Parts.
+- **Wrong addresses** (explore phase 5 #19, words approved 2026-12-27): signed in, an address the
+  app doesn't know shows "We couldn't find that page." with a link Home
+  (`src/components/app/NotFound.tsx`), and the address stays as typed. `/settings` for someone with
+  no Settings links says "Only an admin can change settings." with a link Home. Still sent Home
+  without a message: `/m/<code>` for a module that's off or unknown, and the Vendors addresses
+  without `vendors`. Each module's own fallback under `/m/<code>/...` is that module's route
+  (shell asked each one by mail, 2026-12-27, to use `NotFound`).
 - **Where you are:** an item stays marked on every page under its address (`/m/people/person/x`
   is People, `/customers/x` is Customers, `/setup/business-details` is Setup); Home only on `/`.
 - **Setup** (`/setup`, admins) lists `foundation_setup_overview()`: each step's status, what's
@@ -187,7 +198,7 @@ reads UTF-8 as Windows-1252 and `Set-Content -Encoding utf8` adds a BOM, which g
 | `src/styles/tokens.css` | Every colour and size (§3). Skins are blocks of values; Standard only so far |
 | `src/styles/index.css` | Tailwind, limited to the tokens (its own palette and scales are cleared) |
 | `src/components/ui/` | shadcn-style controls: Button, Input, Label |
-| `src/components/app/` | AppFrame (top bar, side menu, bottom bar with More), menu, FormPage, ChoiceFields (pick-one list, tick box), ListPage (table or cards), StatusBadge, ErrorBox |
+| `src/components/app/` | AppFrame (top bar, side menu, bottom bar with More), menu, FormPage, NotFound (with HomeLink), ChoiceFields (pick-one list, tick box), ListPage (table or cards), StatusBadge, ErrorBox |
 | `src/lib/` | Settings check (`app-mode.ts`), connection and directory lookup (`supabase.ts`), session, links, theme, touch detection |
-| `src/pages/` | Sign in, Forgot password, Set password, Home, Setup list, module page |
+| `src/pages/` | Sign in, Forgot password, Set password, Home, Setup list, module page, Settings |
 | `tests/` | Playwright: screenshots and end to end |

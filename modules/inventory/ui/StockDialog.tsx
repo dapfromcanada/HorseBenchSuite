@@ -6,7 +6,7 @@ import { Field } from "@/components/app/FormPage";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { db, saveError, useMe, type Location } from "./data";
-import { checkCount, checkQty, MESSAGES, qtyWords, SCREEN_WORDS, type Part, OneAtATime } from "./rules";
+import { checkCount, checkQty, countedWords, MESSAGES, qtyWords, SCREEN_WORDS, type Part, OneAtATime } from "./rules";
 
 /**
  * Receive / Count (SPEC "Screens": Dialog). Qty and location; Count also needs a reason.
@@ -14,6 +14,9 @@ import { checkCount, checkQty, MESSAGES, qtyWords, SCREEN_WORDS, type Part, OneA
  *   Count    "Count SK-220": what is on the shelf at that location now, and why it changed. The
  *            screen saves the change (counted minus on hand there) as a `count` move, as the
  *            database keeps it; the hint shows on hand there now.
+ * Count where the location is flagged "Count this part" (explore-phase5 #8): a count that matches on
+ * hand is saved too (a change of 0, no reason needed) and clears the flag; after a count, the
+ * page shows "Counted. 18 at Shop; the flag is cleared.".
  * Both are inserts into inventory_moves as the office; the database checks the rules again with
  * its own words ("Enter more than 0.", "Say why the count changed.", "Add a stock location
  * first."). Any refusal shows in the error box and the dialog stays open.
@@ -28,7 +31,8 @@ export function StockDialog({
   kind: "receive" | "count";
   part: Part;
   locations: Location[];
-  onSaved: () => void;
+  /** After a count: the words to show ("Counted. 18 at Shop."); after a receive: null. */
+  onSaved: (sentence: string | null) => void;
   onClose: () => void;
 }) {
   const { business } = useMe();
@@ -42,7 +46,9 @@ export function StockDialog({
   const [error, setError] = useState<AppError | null>(null);
   const title = kind === "receive" ? `Receive ${part.part_number}` : `Count ${part.part_number}`;
   const code = kind === "receive" ? "PART-RECEIVE" : "PART-COUNT";
-  const onHandThere = part.places.find((p) => p.locationId === locationId)?.onHand ?? 0;
+  const place = part.places.find((p) => p.locationId === locationId);
+  const onHandThere = place?.onHand ?? 0;
+  const flagged = Boolean(place?.warning);
   const unitLabel = part.unit === "each" ? "" : ` (${part.unit})`;
 
   // One save at a time: a second click in the same instant does nothing (click-through E8).
@@ -58,7 +64,8 @@ export function StockDialog({
       setError(makeError(SCREEN_WORDS.chooseLocation, `${code}-CHECK`, title, business));
       return;
     }
-    let row: { item_id: string; kind: string; qty: number; location_id: string; reason?: string };
+    let row: { item_id: string; kind: string; qty: number; location_id: string; reason?: string | null };
+    let sentence: string | null = null;
     if (kind === "receive") {
       const c = checkQty(qty, part.unit, part.part_number);
       if (c.problem) {
@@ -67,12 +74,14 @@ export function StockDialog({
       }
       row = { item_id: part.id, kind, qty: c.qty, location_id: locationId };
     } else {
-      const c = checkCount(qty, onHandThere, part.unit, part.part_number, reason);
+      const c = checkCount(qty, onHandThere, part.unit, part.part_number, reason, flagged);
       if (c.problem) {
         setError(makeError(c.problem, `${code}-CHECK`, title, business));
         return;
       }
-      row = { item_id: part.id, kind, qty: c.change, location_id: locationId, reason: c.reason };
+      row = { item_id: part.id, kind, qty: c.change, location_id: locationId, reason: c.reason || null };
+      const placeName = active.find((l) => l.id === locationId)?.name ?? "";
+      sentence = countedWords(onHandThere + c.change, part.unit, placeName, flagged);
     }
     setBusy(true);
     try {
@@ -81,7 +90,7 @@ export function StockDialog({
         setError(saveError(e, kind === "receive" ? "stock received" : "count", code, title, business));
         return;
       }
-      onSaved();
+      onSaved(sentence);
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, `${code}-NETWORK`, title, business));
     } finally {

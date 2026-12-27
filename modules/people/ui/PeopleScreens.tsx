@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { missingPersonWords } from "./cancelledInvites";
 import { deleteCert, Refused, type Cert, type Person } from "./data";
 import { PersonMenu } from "./PersonMenu";
 import { usePersonActions } from "./PersonActions";
@@ -89,15 +90,16 @@ export function PeopleList() {
           ) : null}
         </>
       }
-      intro={
-        <>
+      search={
+        // Not in the intro: that is a <p>, and a search box is a block.
+        <div className="text-body text-text-muted">
           {notice ? (
             <span role="status" data-testid="people-notice" className="mb-4 block text-text">
               {notice}
             </span>
           ) : null}
           <Field id="people-search" label="Search by name" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </>
+        </div>
       }
       empty={empty}
       table={
@@ -179,7 +181,7 @@ export function PersonPage() {
       <ListPage
         title="Person"
         testId="screen-person"
-        empty={<FormMessage>{editor ? "This person isn't in your business." : "You can only see your own certifications."}</FormMessage>}
+        empty={<FormMessage>{editor ? missingPersonWords(me.userId, personId) : "You can only see your own certifications."}</FormMessage>}
         table={null}
         cards={null}
       />
@@ -263,7 +265,7 @@ export function PersonPage() {
             <ListCard
               key={c.id}
               testId="cert-card"
-              title={kindName(c.kindId)}
+              title={<span className="[overflow-wrap:anywhere]">{kindName(c.kindId)}</span>}
               badge={<StatusBadge tone={b.tone} label={b.label} />}
               facts={`Issued ${showDay(c.issuedOn)} · Expires ${expires(c)}`}
               actions={rowButtons(c)}
@@ -277,7 +279,7 @@ export function PersonPage() {
           const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
           return (
             <tr key={c.id} data-testid="cert-row">
-              <ListCell>{kindName(c.kindId)}</ListCell>
+              <ListCell className="[overflow-wrap:anywhere]">{kindName(c.kindId)}</ListCell>
               <ListCell>
                 <StatusBadge tone={b.tone} label={b.label} />
               </ListCell>
@@ -368,13 +370,16 @@ export function TrainingMatrix() {
     <ListPage
       title="Training matrix"
       testId="screen-matrix"
-      intro={
-        <CheckboxField
-          id="matrix-only-problems"
-          label="Show only expired or expiring"
-          checked={onlyProblems}
-          onChange={(e) => setOnlyProblems(e.target.checked)}
-        />
+      search={
+        // Not in the intro: that is a <p>, and a tick box is a block.
+        <div className="text-body text-text-muted">
+          <CheckboxField
+            id="matrix-only-problems"
+            label="Show only expired or expiring"
+            checked={onlyProblems}
+            onChange={(e) => setOnlyProblems(e.target.checked)}
+          />
+        </div>
       }
       empty={empty}
       table={

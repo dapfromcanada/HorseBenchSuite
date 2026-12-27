@@ -107,7 +107,7 @@ test("time worked and usual time: hours and minutes", () => {
   assert.deepEqual(readHoursMinutes("3", "30"), { minutes: 210, problem: null });
   assert.deepEqual(readHoursMinutes("", "45"), { minutes: 45, problem: null });
   assert.deepEqual(readHoursMinutes("", ""), { minutes: null, problem: null });
-  assert.deepEqual(readHoursMinutes("-1", ""), { minutes: null, problem: TIME_WORDS.wholeNumber });
+  assert.deepEqual(readHoursMinutes("-1", ""), { minutes: null, problem: TIME_WORDS.notNegative });
   assert.deepEqual(readHoursMinutes("1.5", ""), { minutes: null, problem: TIME_WORDS.wholeNumber });
   assert.deepEqual(readHoursMinutes("1", "75"), { minutes: null, problem: TIME_WORDS.minutesUnder60 });
 });
