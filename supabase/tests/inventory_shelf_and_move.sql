@@ -168,7 +168,7 @@ select throws_ok(format($$ insert into public.inventory_moves (item_id, kind, qt
 -- ---------------------------------------------------------------- who may move (both ways)
 select pg_temp.sign_in(pg_temp.k('tom'));
 select throws_ok(format('select pg_temp.move(%L, %L, %L, 1)', pg_temp.k('part'), pg_temp.k('truck'), pg_temp.k('shop')),
-  '42501', 'Only the office can change stock.', 'Tom (tech, no stock) can''t move stock');
+  '42501', 'You can''t change stock. Ask an admin to turn it on for you.', 'Tom (tech, no stock) can''t move stock');
 select pg_temp.sign_in(pg_temp.k('dana'));
 select public.foundation_set_person_permission(pg_temp.k('tom'), 'stock', true);
 select public.foundation_set_person_permission(pg_temp.k('priya'), 'stock', false);
