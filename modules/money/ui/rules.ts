@@ -268,6 +268,39 @@ export function matchesSearch(r: { number: number | null; customer_name: string 
   return String(r.number ?? "").includes(w) || (r.customer_name ?? "").toLowerCase().includes(w);
 }
 
+// ---------------------------------------------------------------- quote words (exploratory pass 2026-12-27, overseer)
+
+type QuoteTotal = { style: string; total_cents: number; estimate_cents: number | null; currency: string };
+
+/** A time and materials quote with nothing priced: its total of 0 isn't a price of $0.00. */
+const byTheHourOnly = (q: QuoteTotal) => q.style === "time_and_materials" && q.total_cents === 0;
+
+/** A quote's Total on its page and in print: "$4,800.00", or "Time and materials" with nothing priced. */
+export function quoteTotalWords(q: QuoteTotal): string {
+  return byTheHourOnly(q) ? "Time and materials" : dollars(q.total_cents, q.currency);
+}
+
+/** The same in the Quotes list: "T&M, about $2,400.00", or "T&M" with no estimate. */
+export function quoteListTotalWords(q: QuoteTotal): string {
+  if (!byTheHourOnly(q)) return dollars(q.total_cents, q.currency);
+  return q.estimate_cents ? `T&M, about ${dollars(q.estimate_cents, q.currency)}` : "T&M";
+}
+
+/** The question before a quote or change order is approved. */
+export function approveTitle(label: string, q: QuoteTotal): string {
+  return `Approve ${label} to send, ${byTheHourOnly(q) ? "time and materials" : dollars(q.total_cents, q.currency)}?`;
+}
+
+/** What it says under the question. A change order has no Copy button. */
+export function approveMessage(isChangeOrder: boolean): string {
+  return `It can't be changed after. ${isChangeOrder ? "Add another change order for more work." : "Copy it to make a new version."}`;
+}
+
+/** A link to a job: "Job 1361"; "Open the job" when its number can't be read. */
+export function jobLinkWords(number: number | null): string {
+  return number === null ? "Open the job" : `Job ${number}`;
+}
+
 // ---------------------------------------------------------------- slice 5.6: billing in steps
 
 /**
@@ -400,6 +433,19 @@ type QvaRow = {
   time_and_materials?: boolean | null;
   estimate_cents?: number | null;
 };
+
+/**
+ * The line under a row's name, so each cell holds one number: Material's cost (its actual is the
+ * selling price), and that Outside's actual is the vendor's cost without our markup (overseer, 2026-12-27).
+ */
+export function qvaRowNote(
+  row: { kind: string; actual_cents: number | null; actual_cost_cents: number | null },
+  currency = "CAD",
+): string | null {
+  if (row.kind === "material" && row.actual_cost_cents !== null) return `Cost ${dollars(row.actual_cost_cents, currency)}`;
+  if (row.kind === "outside" && row.actual_cents !== null) return "Actual is cost, before markup";
+  return null;
+}
 
 /** "Estimate $3,333" (cents only when there are some), as the Job page's agreed total says it. */
 export function estimateWords(cents: number, currency = "CAD"): string {

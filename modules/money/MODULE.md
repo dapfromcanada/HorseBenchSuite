@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.6.5 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/tm-quoted-vs-actual, time and materials rows commit (see "Changes")
+**Last verified against code:** money/explore-fixes-phase5, exploratory pass words commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -251,3 +251,9 @@ new images; not run on this branch (routes not wired here).
   (`qvaRowShown`). With an estimate the Total's quoted reads "Estimate $3,333" and its difference compares to it, with
   accepted change orders. With no estimate, the Total's difference is blank when any work has nothing quoted. The view
   has two new columns at the end; no other column changed. Version 0.6.5 (`setup.sql`'s version check moved to match)
+- 2026-12-27: exploratory pass, explore-phase5 #9, #11, #23 (words only, no database change, still 0.6.5; test
+  `tests/explore_phase5.test.ts`). A time and materials quote with nothing priced said its total was $0.00: its page and
+  print now say "Time and materials", the Quotes list "T&M, about $2,400.00" ("T&M" with no estimate), and the approve
+  question "Approve Q-1002 to send, time and materials?". Approving a change order says "Add another change order for more
+  work." instead of "Copy it", and its Job link says "Job 1361". In Quoted vs actual each cell holds one amount: Material's
+  cost is under the row's name, and under Outside's "Actual is cost, before markup"
