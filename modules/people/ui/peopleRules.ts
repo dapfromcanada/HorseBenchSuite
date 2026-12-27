@@ -13,7 +13,7 @@ export const SOON_DAYS = 30;
 
 export const MESSAGES = {
   needsName: "Add a name.",
-  /** Migration 20261227100000_people_kind_name_length.sql. */
+  /** Migration 20261227100200_people_kind_name_length.sql. */
   nameTooLong: "Keep the name to 60 characters or fewer.",
   needsIssued: "Add the date it was issued.",
   expiryBeforeIssue: "The expiry date can't be before the issue date.",
