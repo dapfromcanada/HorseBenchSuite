@@ -1,7 +1,7 @@
 # MODULE: money
 
 **Version:** 0.6.5 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/explore-fixes-phase5, exploratory pass words commit (see "Changes")
+**Last verified against code:** money/not-found-route, not-found page commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -257,3 +257,6 @@ new images; not run on this branch (routes not wired here).
   question "Approve Q-1002 to send, time and materials?". Approving a change order says "Add another change order for more
   work." instead of "Copy it", and its Job link says "Job 1361". In Quoted vs actual each cell holds one amount: Material's
   cost is under the row's name, and under Outside's "Actual is cost, before markup"
+- 2026-12-27: a wrong address under `/m/money/` shows shell's shared "We couldn't find that page." and keeps the address,
+  instead of jumping to Invoices (explore-phase5 #19, shell's request; screen test
+  `tests/e2e/money-wrong-address.spec.ts`, for shell to place in `apps/web/tests`). No database change
