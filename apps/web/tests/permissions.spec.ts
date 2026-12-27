@@ -10,6 +10,7 @@ import { api, PEOPLE, resetDatabase, testPassword, tokenFor } from "./local";
  * 2. Priya (office): no Permissions link on Setup, and the address shows only the admin sentence.
  * 3. The menu follows 'billing': Tom with billing on sees Money and opens Invoices; Priya with
  *    billing off has no Money.
+ * 4. Priya with billing off but quotes on still has Quotes in the menu (explore phase 5 #1).
  * Changes the database: resets before and after.
  */
 
@@ -127,5 +128,24 @@ test("Priya (office) switched off for billing doesn't see Money", async ({ brows
   await setPersonSwitch(PRIYA_ID, "billing", false);
   const page = await signedIn(browser, PEOPLE.priya.email);
   expect(await menuWords(page)).not.toContain("Money");
+  await page.context().close();
+});
+
+// Explore phase 5 #1 (overseer 2026-12-27): with Make invoices ('billing') off and Quotes on, Priya
+// may still work on quotes, so the menu keeps Quotes where it was, without Money. Runs after the
+// test above, which turned her billing off; this sets it again so it stands alone.
+test("Priya with billing off but quotes on keeps Quotes in the menu, and it opens", async ({ browser }) => {
+  await setPersonSwitch(PRIYA_ID, "billing", false);
+  const page = await signedIn(browser, PEOPLE.priya.email);
+  const nav = page.getByRole("navigation", { name: "Menu" });
+  await expect(nav.getByRole("link", { name: "Quotes", exact: true })).toBeVisible();
+  const words = await menuWords(page);
+  expect(words).not.toContain("Money");
+  // Where Money -> Quotes would be: after Jobs, before People (the database's order).
+  expect(words.indexOf("Quotes")).toBe(words.indexOf("Jobs") + 1);
+  await nav.getByRole("link", { name: "Quotes", exact: true }).click();
+  await expect(page).toHaveURL(/\/m\/money\/quotes$/);
+  await expect(page.getByTestId("screen-quotes")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Quotes", exact: true })).toHaveAttribute("aria-current", "page");
   await page.context().close();
 });
