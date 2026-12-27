@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { ImportParts } from "./ImportParts";
 import { PartForm } from "./PartForm";
 import { PartPage } from "./PartPage";
@@ -31,6 +32,8 @@ import { ToBuyPage } from "./ToBuyPage";
  *   /m/inventory/part/:partId/edit  Edit part (Form; admin, office)
  *   /m/inventory/setup            Stock locations (the setup step's screen)
  *   /m/inventory/buy              To buy (slice 5.7): open to-buy lines grouped by vendor
+ *   anything else under it        the shared "We couldn't find that page." (explore phase 5 #19),
+ *                                 address kept as typed
  */
 export function InventoryRoutes() {
   return (
@@ -42,7 +45,7 @@ export function InventoryRoutes() {
       <Route path="part/:partId/edit" element={<PartForm />} />
       <Route path="setup" element={<PartsSetup />} />
       <Route path="buy" element={<ToBuyPage />} />
-      <Route path="*" element={<Navigate to="/m/inventory" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

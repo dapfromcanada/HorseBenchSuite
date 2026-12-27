@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { InvoicePage } from "./InvoicePage";
 import { InvoicesList } from "./InvoicesList";
 import { LineForm } from "./LineForm";
@@ -84,7 +85,7 @@ export function MoneyRoutes() {
       <Route path="change-orders/:changeOrderId/print" element={<PrintQuote kind="change_order" />} />
       <Route path="job/:jobId/deposit/new" element={<StepForm kind="deposit" />} />
       <Route path="job/:jobId/progress/new" element={<StepForm kind="progress" />} />
-      <Route path="*" element={<Navigate to="/m/money" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
