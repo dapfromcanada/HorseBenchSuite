@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { JobForm } from "./JobForm";
 import { JobPage } from "./JobPage";
 import { JobsList } from "./JobsList";
@@ -55,7 +56,8 @@ export function JobsRoutes() {
       <Route path="types/:typeId" element={<JobTypeForm />} />
       <Route path="tablet" element={<MyJobs />} />
       <Route path="tablet/:checkoutId" element={<TabletJob />} />
-      <Route path="*" element={<Navigate to="/m/jobs" replace />} />
+      {/* A made-up address says so (shell's shared page, explore phase 5 #19), not the list. */}
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

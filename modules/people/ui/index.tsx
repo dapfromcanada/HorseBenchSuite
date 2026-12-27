@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { CertificationForm } from "./CertificationForm";
 import { CertificationKindForm, Certifications } from "./Certifications";
 import { InvitePerson } from "./InvitePerson";
@@ -20,6 +21,7 @@ import { PeopleList, PersonPage, TrainingMatrix } from "./PeopleScreens";
  *   /m/people/certifications                    Certification types (+ "We don't track certifications")
  *   /m/people/certifications/add                Add certification type (admin, office)
  *   /m/people/matrix                            Training matrix
+ *   anything else under /m/people/              "We couldn't find that page." (shell's NotFound)
  */
 export function PeopleRoutes() {
   return (
@@ -32,7 +34,7 @@ export function PeopleRoutes() {
       <Route path="certifications" element={<Certifications />} />
       <Route path="certifications/add" element={<CertificationKindForm />} />
       <Route path="matrix" element={<TrainingMatrix />} />
-      <Route path="*" element={<Navigate to="/m/people" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
