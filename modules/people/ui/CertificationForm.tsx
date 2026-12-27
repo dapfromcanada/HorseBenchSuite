@@ -6,6 +6,7 @@ import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { missingPersonWords } from "./cancelledInvites";
 import { addCert, changeCert, Refused } from "./data";
 import {
   canEdit,
@@ -82,7 +83,7 @@ export function CertificationForm() {
       <FormPage title={screen} testId="screen-cert-form">
         <FormMessage>
           {!person
-            ? "This person isn't in your business."
+            ? missingPersonWords(me?.userId, personId)
             : canReadCertsOf(me, person.id, loaded.m.certsOn)
               ? "This certification isn't there any more."
               : hiddenCertsMessage(person.fullName)}
