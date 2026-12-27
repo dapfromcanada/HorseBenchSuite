@@ -11,9 +11,10 @@ Phases 0 to 4. Revised 2026-12-18 from the second click-through pass (17 manual 
 the words seen on screen) and for the fixes merged that day (`main` at 368d7c9). Revised
 2026-12-19 from the third pass (14 manual findings, `main` at cd962c8). Revised 2026-12-23 for
 Phase 5 slices 5.1 to 5.6 (`main` at cebe876): new Parts 11 to 16; the old Parts 11 and 12 are
-now 17 and 18. Parts 1 to 10 were written before Phase 5: where a Phase 5 change alters them, a
-short note there points to the new Part. A friendly human manual is made from this one at the
-very end (`docs/PLAN.md`, "How-to manual").
+now 17 and 18. Revised 2026-12-27 from an exploratory pass on a fresh reset (9 manual
+findings; slices 5.7 to 5.10 merged). Parts 1 to 10 were written before Phase 5: where a Phase
+5 change alters them, a short note there points to the new Part. A friendly human manual is
+made from this one at the very end (`docs/PLAN.md`, "How-to manual").
 
 **Marks used here**
 
@@ -83,6 +84,13 @@ get and use it in the later steps.
 run does this for you). Without it the seed photo on job 1352 shows "We couldn't load this
 photo."
 
+**Inviting people (Part 11.3) needs the local invite function running.** On a local run, start it
+from the repo root with `npx supabase functions serve --env-file <file>`, where `<file>` is a
+settings file (copy `modules/foundation/functions/invite-user/.env.example`) that sets
+`HBS_MODE` and `HBS_APP_URL` (the app's address, no path). Never commit the filled file or paste
+it into a report. Without it, **Send invite** shows "Inviting isn't set up on this server." (error
+code INVITE-REFUSED).
+
 ### 1.2 Signing in
 
 - **App address:** `<app address>` (given to you for the run).
@@ -140,21 +148,23 @@ The app looks different by **touch**, not by screen size.
 
 ### 1.4 Roles and what each one sees
 
-The menu is built from the database. For Grand River it is, in this order
-[order inferred from the code: core modules first, then add-ons, each by name]:
+The menu is built from the database. For Grand River it is, in this order (seen on screen
+after a fresh reset, 2026-12-27):
 
 | Role | Menu items |
 | --- | --- |
-| Admin (Dana) | Home, Setup, Customers, Jobs, Money, People, Scheduling, Ask, Parts |
-| Office (Priya) | Home, Customers, Jobs, Money, People, Scheduling, Ask, Parts (no Setup) |
+| Admin (Dana) | Home, Setup, Customers, Jobs, Money, Quotes, People, Scheduling, Ask, Parts, To buy, Settings |
+| Office (Priya) | Home, Customers, Jobs, Money, Quotes, People, Scheduling, Ask, Parts, To buy (no Setup, no Settings) |
 | Tech (Tom) | Home, Customers, Jobs, People, Scheduling, Ask, Parts (no Setup, **no Money**) |
 | Other Shop admin (Olive) | Home, Setup, Customers, Jobs, Money, People, Scheduling (no Ask, no Parts) |
 
-Phase 5 adds two items: **Quotes** right under **Money** (anyone with "Write quotes and change
-orders", while Quotes required is on: Dana, Priya, and Olive), and **Settings** last (an admin,
-or anyone with "Add and change vendors": Dana, Priya, Olive; never a tech by default).
-[Olive's items inferred from the defaults.] Money and Quotes follow the person's permissions
-(Part 11).
+Phase 5 items: **Quotes** right under **Money** (anyone with "Write quotes and change orders",
+while Quotes required is on), **To buy** right after **Parts** (anyone with "Order and receive
+parts on the to-buy list", while Parts is on), and **Settings** last (an admin). Olive also gets
+**Quotes** and **Settings** [Olive's Phase 5 items inferred from the defaults]. Money, Quotes and
+To buy follow the person's permissions (Part 11). (The code offers **Settings** to anyone with
+"Add and change vendors", but Priya had no **Settings** item on the 2026-12-27 run. If you see
+one, write it down.)
 
 What each role can do, in short:
 
@@ -491,13 +501,18 @@ no **Add job**. On a job page, no **Edit job**, **Schedule** or **Cancel job**.
 
 1. Press **Schedule**. Expect: page **Schedule job 1361** with **Day**, **Person** (hint
    "Hydraulic pump rebuild: only people certified on that day are listed."), a tick box **Show
-   everyone, with the reason they can't**, **Start time (optional)**, **Expected time
-   (optional): hours** (hint "Usual time: 3 h 30 min") and
-   **Minutes**, buttons **Cancel** and **Save schedule**.
+   everyone**, **Start time (optional)**, **Expected time (optional): hours** (hint "Usual time:
+   3 h 30 min") and **Minutes**, buttons **Cancel** and **Save schedule**.
+   The tick box's words change with who you are (`modules/scheduling/ui/rules.ts`): it reads
+   "Show everyone, with the reason they can't" only when the app may show you the reason for
+   every person who can't do the job (an admin, or "See and record other people's
+   certifications"); otherwise just "Show everyone". [Which one Priya sees: not confirmed.
+   Write down the words you see.]
 2. Set **Day** to today + 2. Open **Person**.
    Expect: **Tom Kowalczyk** is listed. **Jordan Price** is NOT listed.
-3. Tick **Show everyone, with the reason they can't**. Choose "Jordan Price: can't (...)".
-   Press **Save schedule**.
+3. Tick **Show everyone** (whatever its full words). Choose Jordan Price: he shows as "Jordan
+   Price: can't (...)" with the reason, or "Jordan Price: can't do this job" when the reason is
+   hidden from you. Press **Save schedule**.
    Expect it refused with: "Jordan Price can't do this job on <day>: missing Hydraulics repair and
    Lockout/tagout." (the day written like "Dec 20, 2026"). The job stays **Open**.
 
@@ -991,11 +1006,12 @@ Put every switch you change back to **Default** before you leave this Part.
 The permissions, in screen order (each person's Permissions tab and Settings > Permissions):
 Add and change customers, sites, equipment; import · Add and change vendors · Add and change
 jobs and job types; mark someone else's job done · Assign people, move and recall work ·
-Receive stock, count stock, put parts on any job · Invoices and payments: make, approve, void,
-record paid · Write quotes and change orders · Approve quotes to send · Record other people's
-certifications · Read other people's time entries · See part sale prices · See part cost ·
-Approve or skip AI suggestions. Office has all of them on by default except **Approve quotes to
-send**; Tech has none on by default (see part sale prices follows the shop's price switch, 8.1).
+Receive stock, count stock, put parts on any job · Order and receive parts on the to-buy list ·
+Invoices and payments: make, approve, void, record paid · Write quotes and change orders ·
+Approve quotes to send · See and record other people's certifications · Read other people's
+time entries · See part sale prices · See part cost · Approve or skip AI suggestions. Office
+has all of them on by default except **Approve quotes to send**; Tech has none on by default
+(see part sale prices follows the shop's price switch, 8.1).
 
 ### 11.1 A person's Permissions tab
 
@@ -1058,7 +1074,9 @@ send**; Tech has none on by default (see part sale prices follows the shop's pri
 ### 11.3 Invite, change role, turn off
 
 - **Who:** Dana. **Start from:** **People**. Inviting sends an email: do steps 1 to 3 only on a
-  run with the mail catcher.
+  run with the mail catcher, and with the invite function served (1.1, "Inviting people"). If
+  **Send invite** says "Inviting isn't set up on this server." (INVITE-REFUSED), the function
+  isn't running: report it as a setup problem, not an app bug.
 
 1. Expect on **People**: a button **Invite person** (Priya doesn't have it).
 2. Press **Invite person**. Expect: page **Invite person**, the line "They get an email with a link
@@ -1069,11 +1087,16 @@ send**; Tech has none on by default (see part sale prices follows the shop's pri
 3. Type `Sam Fox`, `sam.fox@grandriver.test`, role **Tech**, press **Send invite**.
    Expect: "Invite sent. Sam Fox gets an email at sam.fox@grandriver.test to set a password." On
    **People**, Sam Fox shows as **Invited** [badge word inferred]. On Sam's page: **Send invite
-   again**, **Turn off**, **Change role**. Press **Send invite again** at once. Expect: "An invite
-   was just sent. Wait a minute, then try again."
+   again**, **Turn off**, **Change role**, and (slice 5.10) **Cancel invite**. Press **Send invite
+   again** at once. Expect: "An invite was just sent. Wait a minute, then try again."
+   **Cancel invite** asks "Cancel Sam Fox's invite?" ("The invite link stops working and you can
+   invite the right email.") and then says "Sam Fox's invite is cancelled. You can invite the
+   right email now." [not confirmed on screen]
 4. Open **Jordan Price**, press **Turn off**. Expect: dialog "Turn off Jordan Price?" saying
    "Jordan Price can't sign in until an admin turns them back on. Nothing is deleted. Work
-   scheduled for them shows as a problem." Press **Turn off**.
+   scheduled for them shows as a problem." (Slice 5.10: if the person is on work orders that
+   aren't done, the box says instead "<name> is on <n> work order(s) that isn't/aren't done. ...
+   Turn <name> off?") Press **Turn off**.
    Expect: "Jordan Price is turned off. They can't sign in." and the button **Turn back on**.
 5. **BLOCK TEST:** sign in as Jordan. Expect: "This account is turned off. Ask your admin."
 6. As Dana press **Turn back on** on Jordan. Expect: "Jordan Price is turned back on."
@@ -1084,8 +1107,9 @@ send**; Tech has none on by default (see part sale prices follows the shop's pri
 9. **BLOCK TEST:** as Priya open `<app address>/m/people/invite`. Expect: "Only an admin can invite
    people." and no form.
 10. **Plan limit** (only if the overseer says so: it leaves invited people behind): Grand River's
-    plan allows 10 people. Inviting the 11th is refused with "Your plan allows 10 people. Contact us
-    to add more." (Slice 5.10, being built, will change this to allowed plus an email to us.)
+    plan allows 10 people. Since slice 5.10 (merged) inviting the 11th is allowed, and
+    HorseBenchSuite is told [exact words on screen not confirmed: write them down]. It is no longer
+    refused with "Your plan allows 10 people. Contact us to add more."
 
 ---
 
@@ -1095,9 +1119,15 @@ Phase 5 slice 5.2. A job holds one or more **work orders**. Each has a superviso
 day, and the certifications it needs. **Certifications warn, never block:** a missing one shows a
 yellow "Warning: ..." line, and the work is still saved. Work orders are on by default.
 
-**Not built yet (screens):** choosing the supervisor and crew of work order 2 and up. Work order
-1's supervisor is the person chosen with the job's **Schedule** (Part 6). Don't look for an Add
-crew button; report it only if one appears.
+**Supervisor and crew:** a work order's **Details** tab has a **Supervisor and crew** panel
+(our own work orders that aren't done or cancelled, for anyone with "Assign people, move and
+recall work"; a tech sees who is on it in the facts, with no picker). It shows **Supervisor**
+("Nobody yet" at first) and the crew ("No crew yet."). Pick a person in **Set supervisor** and
+press **Set supervisor**; pick a person in **Add to crew** and press **Add person**; each crew
+member has a **Remove** button. Expect: "Saved." (with any "Warning: ..." lines under it).
+Pressing a button with nobody chosen says "Choose a person first." On work order 1 the panel
+says "Work order 1's supervisor is the job's assignment. Change it with Schedule or Move on the
+Job page." (its supervisor is the person chosen with the job's **Schedule**, Part 6).
 
 ### 12.1 The Work orders tab and a work order
 
@@ -1121,8 +1151,12 @@ crew button; report it only if one appears.
    visit, **Open**.
 5. Press **Second visit**. Expect: page "Job 1348, work order 2" with badge **Open**, facts **Job**,
    **Title**, **Kind** (Ours), **Certifications needed**, **Supervisor**, **Crew**, **Waits for**
-   (Nothing), **Day**, **Expected time**; tabs **Details**, **Time**, **Documents**, **Parts**;
-   buttons **Cancel work order**, **Edit work order**, **Mark done**.
+   (Nothing), **Day**, **Expected time**; tabs **Details**, **Time**, **Documents**, **Parts**,
+   **To buy**; buttons **Cancel work order**, **Edit work order**, **Mark done**. **Details**
+   holds the **Supervisor and crew** panel (above). **To buy** is this work order's to-buy list
+   (our own work orders, while Parts is on). An outside or client work order has no **Time**,
+   **Parts** or **To buy** tab; an outside one has **Billing** instead (**Bill as**: At cost,
+   Markup, Customer pays; **Actual cost ($)**; see 16.3).
 6. Press **Cancel work order**. Expect: dialog "Cancel work order 2?" ("It stays on the job, marked
    Cancelled. It can't be changed after this."), buttons **Cancel work order** and **Keep work
    order**. Press **Cancel work order**. Expect: badge **Cancelled**, no buttons.
@@ -1134,8 +1168,9 @@ crew button; report it only if one appears.
 
 - **Who:** Priya. **Start from:** job 1348. "today + 2" as in Part 6.
 
-1. Press **Schedule**. Day today + 2. Tick **Show everyone, with the reason they can't**. Choose
-   "Jordan Price: can't (...)". Press **Save schedule**.
+1. Press **Schedule**. Day today + 2. Tick **Show everyone** (its words: see 6.1, 4a step 1).
+   Choose Jordan Price ("Jordan Price: can't (...)" or "Jordan Price: can't do this job"). Press
+   **Save schedule**.
    Expect: it is **saved** (not refused): a yellow box with **Saved.** and "Warning: Jordan Price
    can't do this job on <day>: missing Manual machining." and the button **Back to job 1348**.
    A refusal here is now wrong: report it.
@@ -1198,7 +1233,8 @@ Work order 1 behaves like the old job, so Part 7 still works.
 - **Who:** Aaron Little. **Device:** tablet. **Start from:** **Jobs** > **My jobs**.
 
 1. Expect: a row "Job 1348 · WO 1 Manual machining · Supervisor" with badge **Scheduled** and
-   **Take out**. (A crew member sees "· Crew" and no **Take out**; no screen can add crew yet.)
+   **Take out**. (A crew member sees "· Crew" and no **Take out**; crew is added on the work
+   order's **Supervisor and crew** panel, Part 12.)
 2. Press **Take out**. Expect: the tablet page **Job 1348** with facts including **Work order** "WO
    1 Manual machining", **Crew** (None), **Certifications needed**; tabs **Details**, **Time**,
    **Notes**, **Photos**, **Documents**, **Parts**; button **Finish job**.
@@ -1239,7 +1275,9 @@ can't be dismissed.
 has work order 1 "Equipment move" (Ours), work order 2 "Set the new footing" (Ours, waits for WO
 1, has the document "Footing instructions.pdf"), and work order 3 "Pour the footing" (Outside,
 Bayview Concrete, vendor cost $2,400.00, quote good until 60 days from the seed day). Its permit:
-Building permit **BP-2026-0412**, City of Guelph, $185.00, **Approved**, for WO 2. No warnings.
+Building permit **BP-2026-0412**, City of Guelph, $185.00, **Approved**, for WO 2. After a reset,
+WO 1 and WO 2 each show **1 warning**: "Warning: Nobody on this work order holds Forklift."
+WO 3 has no warnings.
 Vendors: Bayview Concrete (Contractor), Lift-Rite Cranes (Rental), Northline Engineering
 (Engineer).
 
@@ -1266,13 +1304,16 @@ Vendors: Bayview Concrete (Contractor), Lift-Rite Cranes (Rental), Northline Eng
 - **Who:** Priya. **Start from:** job 1347.
 
 1. Tab **Work orders**. Expect three rows; Kind Ours, Ours, **Outside**; row 3's Supervisor, Crew
-   and Time are "—"; Warnings "—" on every row.
+   and Time are "—"; Warnings **1 warning** on rows 1 and 2 (the Forklift warning above), "—" on
+   row 3.
 2. Tab **Permits**. Expect: columns **Permit**, **Number**, **Issued by**, **Cost**, **Valid**,
    **For**, **Status**; Building permit, BP-2026-0412, City of Guelph, $185.00, WO 2, **Approved**;
    and **Add permit**.
 3. Open the permit, set **Status** to **Needed**, press **Save permit**.
-   Expect: work order 2 now shows **1 warning**; on its page a yellow box "Warning: Building
-   permit isn't approved yet." Set the permit back to **Approved**. Expect: the warning is gone.
+   Expect: work order 2 now shows one more warning (**2 warnings** [count inferred]); on its page
+   a yellow box with "Warning: Building permit isn't approved yet." as well as the Forklift line.
+   Set the permit back to **Approved**. Expect: the permit warning is gone (the Forklift one
+   stays).
 4. **BLOCK TEST (bad data is refused, not warned):** open work order 1, **Edit work order**, tick
    **WO 2 Set the new footing** under **Waits for**, **Save work order**. Expect it refused with:
    "WO 2 already waits for WO 1, so WO 1 can't wait for WO 2." Press **Cancel**.
@@ -1382,7 +1423,8 @@ Job 1347 has change order **CO-1** "Deeper anchors" (Approved to send, $450.00).
    open, with no day yet." Press **Make job**.
    Expect: the new job's page, badge **Open**, Customer Fergus Feed & Grain, facts **Quote**
    Q-1004 and **Agreed total** "Quoted $9,030". **Write its number down: it is "job Q" in 15.4
-   and Part 16** (1362 on a clean run after 5.2's job 1361).
+   and Part 16** (1361 on a run that starts here right after a reset, seen 2026-12-27; one higher
+   for each job made before it, as in 1.1).
 3. Tab **Work orders**: 1 Rig and move the mill (Ours), 2 Pour the new pad (Outside).
 4. Back on Q-1004: **Job** links to job Q; there is no **Make job** button any more (the database
    would say "Q-1004 already has job <Q>.").
@@ -1520,18 +1562,18 @@ This is the worst bug the product can have. Do every step.
 
 ## Part 18. Not built yet
 
+**Built since the last revision (Phase 5 slices 5.7 to 5.10, merged and working on the
+2026-12-27 run):** the **To buy** list (5.7); parts past the shelf and **Move stock** (5.8); techs
+see names only, and the overlap warnings (5.9); the plan's user limit, **Cancel invite**, and the
+turn-off warning about open work orders (5.10). These are no longer "not built". This manual
+doesn't have step-by-step Parts for them yet: write down the words you see.
+
 Don't look for these:
 
 - **Reports**: opening `<app address>/m/reports` shows "This part of HorseBenchSuite isn't built
   yet." It is not in the menu. (That is Grand River's view. At Other Shop, as Olive, the same
   address goes to Home.)
 - **Manuals**, **Stations**, **Manufacturing** (Phase 5 add-ons).
-- **Being built now (Phase 5 slices 5.7 to 5.10):** the to-buy list (5.7); the shelf rule and
-  **Move stock** (5.8); techs seeing names on jobs, and the overlap warning (5.9); the plan's
-  people limit (allowed and emailed to us), **Cancel invite**, and the turn-off warning about open
-  work orders (5.10). Until they are merged, the app still behaves as the Parts above say.
-- A screen to choose the supervisor and crew of work order 2 and up (Part 12; work order 1 follows
-  the job's **Schedule**).
 - Crew members on their own tablets (the supervisor types everyone's time), signing a sheet on
   screen (add a photo of it as a **Sign-off sheet** document), sending a quote by email or online
   signing, quotes on the customer's page, holdback, credit notes, progress by work orders done.

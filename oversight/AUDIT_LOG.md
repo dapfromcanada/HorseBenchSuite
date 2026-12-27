@@ -21,6 +21,7 @@ Updated 2026-12-26 (outside audit D11). Everything not listed here is fixed or d
 | D11 | The record is behind (STATUS, PLAN, this list, MODULE versions) | overseer | **fixed** 2026-12-26 for STATUS, PLAN and this list; ai's MODULE.md version (says 0.3.1, is 0.5.0) mailed to ai |
 | D12 | Phase 4 and 5 break-it probes not rerunnable in run_all | overseer | **fixed** 2026-12-26: probe_wall_phase5 (34 checks) and probe_audit_phase45 (194 checks) kept in tests/overseer and run by run_all |
 | D13 | Small reads and questions (highest invoice number, overlap past midnight, recalled tech reads permits, one entry_no counter) | modules; Derek for questions | open, after the exploratory pass |
+| X5 | Phase 5 exploratory pass 2026-12-27: 23 findings (5 bugs, 2 blocked wrongly, 3 missing warnings, 12 words, 1 layout) and 9 manual lines; no isolation hole | scheduling, inventory, shell, money, jobs, people, foundation; overseer (manual); Derek (#3, #15, #16, #17) | open: fixes mailed 2026-12-27; manual being fixed |
 | T&M panel | The job page says "Quoted $X" on a time and materials quote that has lines and an estimate | money | open, later (noted by money 2026-12-25) |
 | B2 | Checks not on GitHub; `--no-verify` | Derek | open; Derek to decide |
 | B6 | Slice (m) migration timestamps older than main's newest | overseer | open; tidy before go-live |
@@ -898,3 +899,16 @@ Report: `Audit/2026-12-24-audit.md` (local, not in Git), checking main `9f05d5a`
 - **D8 cause found 2026-12-25** (outside auditor, on Derek's ask to try again with a step log) [measured]. On a database with no table statistics (the first minute after any reset or restore), the API's LIMIT 1000 read of scheduling_work_order_v1 takes 5,834 ms, against 73 ms without the limit and 40 ms after ANALYZE. The screen sends it three times on first load: 13 to 19 s on My schedule. It explains the flaky schedule screen test: the suite resets often. Earlier attempts timed the query after statistics existed. Sent to scheduling: a failing timing test first, then a query that is fast without statistics; ANALYZE in scripts is not a fix. Lesson for the overseer: a 'not reproduced' finding goes back to the finder with a step log before it is set aside.
 - **D8 fixed and merged 2026-12-25** (overseer run 67 on 303bec1 = main 03448b5 + scheduling dad8cf0 + backoffice 70d473d: tools 235 OK, pgTAP 7162 pass, seed 276/0, Playwright 486 pass, all node tests pass, Python 47/7/7/40/78 OK, probes all 0 failed, known answer 38/0, check_types match) [measured]. Scheduling 0.9.2: the work order view looks up each job by its key, and the screen sends one read instead of three. After a fresh reset, My schedule is ready in 0.7 s (was 13 to 19 s). Backoffice 70d473d (create-flake fix) went in the same batch. Suggestion from scheduling, for shell: a browser check that opening the Schedule sends only one read of the week.
 - **D10, D11, D12 done 2026-12-26** (overseer run 68 on main 1f55b90: tools 244 OK, pgTAP 7162 pass, seed 276/0, Playwright 486 pass, all node tests pass, Python 47/7/7/40/78 OK, every probe 0 failed incl. new probe_wall_phase5 34 and probe_audit_phase45 194, known answer 38/0 real, check_types match) [measured].
+
+## 2026-12-27: Phase 5 exploratory pass (X5)
+
+A fresh session followed `oversight/EXPLORE_CHECKLIST.md` (new Phase 5 row) on a fresh reset, as all 10 fake-shop logins. Report: `mail/overseer/2026-12-27-explore-phase5.md` (mail is not the record; the main points are here).
+
+1. **[measured]** No client-isolation hole. Olive and Otto tried Grand River addresses, 14 tables, 22 views, stored files and 3 changing functions; all refused or empty.
+2. **[confirmed]** #4 missing warning: `scheduling_work_order_cert_warnings` returns no cert warning for a work order with no day once anyone is on it. **Request** to scheduling.
+3. **[measured]** #6, #7, #8: past-the-shelf sentence missing on the office work order Parts tab; "Count this part" missing from the Parts list; a count equal to on-hand is refused so the flag can stick. **Request** to inventory.
+4. **[measured]** #1 the Quotes menu item hides when Make invoices is Off (shell). #14 a div-in-p page warning on People pages (people).
+5. **[measured]** 12 wording findings, each with words approved by the overseer, mailed to money, jobs, scheduling, inventory, shell, people and foundation.
+6. **Derek to decide:** #3 Assign people Off hides the shop schedule; #15 Quotes required lets Add job through; #16 waits-for with overlapping times gives no warning; #17 a quoted permit line doesn't become a permit.
+7. **[measured]** 9 manual lines (M1 to M9); the overseer fixes `docs/manual/AI_MANUAL.md`.
+8. Not covered (needs a second pass): permits and documents, vendors, new-quote edge cases, Change role, Suggest techs, See part cost Off, print titles, more phone and tablet logins, offline take-out, refresh mid-form, most Phase 1 to 4 rows.
