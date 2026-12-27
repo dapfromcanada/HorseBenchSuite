@@ -495,7 +495,10 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
                       jobNumber={job.number}
                       status={w.status}
                       outOn={extras.out?.get(w.id) ?? null}
-                      onChanged={reload}
+                      // Explore #6 (inventory's note 2026-12-27): refresh quietly, as To buy does.
+                      // reload remounted the page, went back to Details and lost inventory's
+                      // "Saved. Count this part: ..." sentence.
+                      onChanged={refresh}
                     />
                   ),
                 },

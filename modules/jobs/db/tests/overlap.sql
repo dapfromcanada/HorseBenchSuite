@@ -71,7 +71,7 @@ select is(pg_temp.overlaps(pg_temp.id('a')), public.scheduling_work_order_overla
           'overlap: the first work order carries scheduling''s sentences, word for word');
 select is(pg_temp.overlaps(pg_temp.id('b')), public.scheduling_work_order_overlaps(pg_temp.id('b')),
           'overlap: and the second');
-select ok((pg_temp.overlaps(pg_temp.id('a')))[1] like 'Sofia Duarte is also on WO %', 'overlap: it names Sofia and the other work order');
+select ok((pg_temp.overlaps(pg_temp.id('a')))[1] like 'Sofia Duarte is also on Job % · WO %', 'overlap: it names Sofia and the other work order');
 select ok(not (pg_temp.overlaps(pg_temp.id('a')))[1] like 'Warning:%', 'overlap: no "Warning: " in front, like the others in the view');
 select is(pg_temp.overlaps(pg_temp.id('c')), '{}'::text[], 'overlap: none on the 14:00 one');
 select is((select array_agg(position order by position) from public.jobs_work_order_warnings_v1
