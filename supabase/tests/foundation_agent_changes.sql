@@ -135,7 +135,7 @@ select is(pg_temp.try($$select public.foundation_create_client_rows('Agent Shop'
           '42501 New businesses are set up by HorseBenchSuite.', 'or add a business');
 select is(pg_temp.try($$select public.foundation_add_invited_user('d1000000-0000-4000-8000-000000000000',
             '75d30000-0000-4000-8000-000000000001', 'agent@agent.test', 'Agent', 'owner')$$),
-          '42501 New businesses are set up by HorseBenchSuite.', 'or add a person directly');
+          '42501 Only an admin can add people, by sending an invite.', 'or add a person directly');
 select pg_temp.sign_out();
 select is_empty(
   $$select c.relname from pg_class c
