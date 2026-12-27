@@ -265,7 +265,7 @@ export function PersonPage() {
             <ListCard
               key={c.id}
               testId="cert-card"
-              title={<span className="[overflow-wrap:anywhere]">{kindName(c.kindId)}</span>}
+              title={<span className="wrap-anywhere">{kindName(c.kindId)}</span>}
               badge={<StatusBadge tone={b.tone} label={b.label} />}
               facts={`Issued ${showDay(c.issuedOn)} · Expires ${expires(c)}`}
               actions={rowButtons(c)}
@@ -279,7 +279,7 @@ export function PersonPage() {
           const b = certBadge(c.issuedOn, c.expiresOn, loaded.today);
           return (
             <tr key={c.id} data-testid="cert-row">
-              <ListCell className="[overflow-wrap:anywhere]">{kindName(c.kindId)}</ListCell>
+              <ListCell className="wrap-anywhere">{kindName(c.kindId)}</ListCell>
               <ListCell>
                 <StatusBadge tone={b.tone} label={b.label} />
               </ListCell>
