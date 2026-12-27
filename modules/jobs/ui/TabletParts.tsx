@@ -8,6 +8,7 @@ import {
   onJobWords,
   PART_WORDS,
   partRows,
+  partsNoneWords,
   usedWords,
   type PacketParts,
   type PartRow,
@@ -30,12 +31,15 @@ export function TabletPartsTab({
   locked,
   busy,
   save,
+  workOrder = false,
 }: {
   parts: PacketParts;
   used: PartUsed[];
   locked: boolean;
   busy: boolean;
   save: (itemId: string, qty: number | null) => Promise<boolean>;
+  /** Explore #10: a work order's packet says "3 on this work order". */
+  workOrder?: boolean;
 }) {
   const rows = partRows(parts, used);
   const shown = new Set(rows.map((r) => r.item_id));
@@ -67,11 +71,11 @@ export function TabletPartsTab({
       {rows.length ? (
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
           {rows.map((r) => (
-            <PartLine key={r.item_id} row={r} locked={locked} busy={busy} save={save} />
+            <PartLine key={r.item_id} row={r} locked={locked} busy={busy} save={save} workOrder={workOrder} />
           ))}
         </ul>
       ) : (
-        <Note>{PART_WORDS.none}</Note>
+        <Note>{partsNoneWords(workOrder)}</Note>
       )}
       {locked || choices.length === 0 ? null : (
         <div className="flex flex-wrap items-end gap-3" data-testid="tablet-part-add">
@@ -99,11 +103,13 @@ function PartLine({
   locked,
   busy,
   save,
+  workOrder,
 }: {
   row: PartRow;
   locked: boolean;
   busy: boolean;
   save: (itemId: string, qty: number | null) => Promise<boolean>;
+  workOrder: boolean;
 }) {
   const [text, setText] = useState(row.used === null ? "" : String(row.used));
   const [problem, setProblem] = useState<string | null>(null);
@@ -114,7 +120,7 @@ function PartLine({
     await save(row.item_id, c.qty);
   };
   const facts = [
-    row.onJob !== null ? onJobWords(row.onJob, row.unit) : null,
+    row.onJob !== null ? onJobWords(row.onJob, row.unit, workOrder) : null,
     locked && row.used !== null ? usedWords(row.used, row.unit) : null,
   ].filter(Boolean);
   return (

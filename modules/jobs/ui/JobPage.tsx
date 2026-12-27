@@ -33,6 +33,7 @@ import {
   requiredWords,
   saveError,
   useBusiness,
+  useCanBill,
   useCanChange,
   useCanQuote,
   useCanSchedule,
@@ -52,7 +53,7 @@ import {
 import { FieldWorkTab } from "./FieldWork";
 import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
-import { minutesToWords, outWords, statusBadge, todayIn } from "./rules";
+import { minutesToWords, outWords, showInvoiceFact, statusBadge, todayIn } from "./rules";
 import { PermitsTab } from "./Permits";
 import { WorkOrdersTab } from "./WorkOrders";
 
@@ -163,6 +164,7 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
   const canSchedule = useCanSchedule();
   const isOffice = useIsOffice();
   const canQuote = useCanQuote();
+  const canBill = useCanBill();
   const myId = useMyId();
   const business = useBusiness();
   const navigate = useNavigate();
@@ -333,8 +335,9 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
                 },
               ]
             : []),
-          // money's piece (agreed by mail 2026-12-09): office only, when money is on.
-          ...(isOffice && data.moneyOn
+          // money's piece (agreed by mail 2026-12-09): office only, when money is on. Explore #2
+          // (2026-12-27): and only with "Make invoices" ('billing'); without it the fact was empty.
+          ...(showInvoiceFact({ isOffice, moneyOn: data.moneyOn, canBill })
             ? [{ label: "Invoice", value: <JobInvoice jobId={job.id} jobNumber={job.number} jobStatus={job.status} onChanged={refresh} /> }]
             : []),
         ]}

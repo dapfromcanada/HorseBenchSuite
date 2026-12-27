@@ -57,7 +57,7 @@ import {
 import { Note, NotReady, WarningBox } from "./parts";
 import { WorkOrderCrew } from "./WorkOrderCrew";
 import { paths } from "./paths";
-import { DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
+import { clockWords, DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
 
 /**
  * Work orders (Phase 5 slice 5.2, step 1; jobs SPEC "Slice 5.2"). Shown only while the business's
@@ -82,10 +82,10 @@ import { DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
-/** "Dec 21, 2026 at 08:30", "Dec 21, 2026", or "—". */
+/** "Dec 21, 2026 at 8:30 AM" (explore #12: times one way), "Dec 21, 2026", or "—". */
 function dayWords(w: Pick<WorkOrderRow, "work_on" | "start_time">): string {
   if (!w.work_on) return "—";
-  return w.start_time ? `${dateWords(w.work_on)} at ${w.start_time.slice(0, 5)}` : dateWords(w.work_on);
+  return w.start_time ? `${dateWords(w.work_on)} at ${clockWords(w.start_time)}` : dateWords(w.work_on);
 }
 
 type People = Map<string, WorkOrderPeople> | null;
@@ -495,7 +495,10 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
                       jobNumber={job.number}
                       status={w.status}
                       outOn={extras.out?.get(w.id) ?? null}
-                      onChanged={reload}
+                      // Explore #6 (inventory's note 2026-12-27): refresh quietly, as To buy does.
+                      // reload remounted the page, went back to Details and lost inventory's
+                      // "Saved. Count this part: ..." sentence.
+                      onChanged={refresh}
                     />
                   ),
                 },
