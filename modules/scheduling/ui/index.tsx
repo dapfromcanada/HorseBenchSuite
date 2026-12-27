@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { ScheduleForm } from "./ScheduleForm";
 import { ScheduleList } from "./ScheduleList";
 
@@ -18,13 +19,14 @@ import { ScheduleList } from "./ScheduleList";
  *
  *   /m/scheduling              Schedule (List page; admin, office) or My schedule (a tech's own, read-only)
  *   /m/scheduling/job/:jobId   Schedule a job (Form; admin, office): schedule or move
+ *   anything else under it     the shell's NotFound ("We couldn't find that page.")
  */
 export function SchedulingRoutes() {
   return (
     <Routes>
       <Route index element={<ScheduleList />} />
       <Route path="job/:jobId" element={<ScheduleForm />} />
-      <Route path="*" element={<Navigate to="/m/scheduling" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
