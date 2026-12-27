@@ -6,6 +6,7 @@ import { ErrorBox } from "@/components/app/ErrorBox";
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
+import { noteCancelledInvite } from "./cancelledInvites";
 import {
   cancelInvite,
   loadOpenWorkOrders,
@@ -111,6 +112,7 @@ export function usePersonActions({
     setDone(null);
     try {
       const words = await cancelInvite(person.id, person.fullName);
+      if (me) noteCancelledInvite(me.userId, person.id);
       // The person is gone: back to the list, which says so.
       void navigate(paths.people, { state: { notice: words } });
     } catch (e) {
