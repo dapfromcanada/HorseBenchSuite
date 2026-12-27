@@ -1,6 +1,6 @@
 # MODULE: scheduling
 
-**Version:** 0.9.2 · **Status:** Phase 1 built (slice h): assigning and the certification check.
+**Version:** 0.9.3 · **Status:** Phase 1 built (slice h): assigning and the certification check.
 Phase 2 database part built (slice i, merged): recall, and the schedule frozen while a job is out
 on a tablet. Phase 2 screens (slice j): "Out" badge on the Schedule list, Move refused while out,
 `RecallDialog` for jobs' Job page. Outside audit C2: a person (not an agent) makes every
@@ -10,7 +10,7 @@ per work order. Slice 5.4: nobody on outside or client work; they show on the sc
 vendor or "Client", and jobs' planning warnings. Slice 5.9: the overlap warning (one person, two
 work orders, the same day, times that overlap; warns, never blocks), and names on the schedule for
 everyone (`foundation_person_name_v1`) ·
-**Last verified against code:** scheduling/slice-5-9, 2026-12-25 (see the commit)
+**Last verified against code:** scheduling/slice-5-9, 2026-12-27 (see the commit)
 **Owner of:** `assignments`, `work_order_people` · **Depends on:** foundation, people, jobs, customers
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -64,7 +64,7 @@ certification the work order needs, valid on that day.
 | `scheduling_who_can_do(job_id, on_day)`, `scheduling_people_for_job(job_id, on_day)` | people who can / everyone with `can_do`, `reason`. Everyone for someone with `schedule` (or office with `certifications`), else only themself; `can_do` is always true to the facts; `reason` only for those who may know it (null otherwise, except "not an active member of this business") (0.9.1) | Schedule form; ai's Suggest techs |
 | `scheduling_work_order_v1`, `scheduling_work_order_people_v1` (0.5.0) | per work order: jobs' `work_order_v1` columns, then `job_status`, `job_type_id`, `job_type_name`, `customer_id`, `site_id`, `supervisor_id`, `supervisor_name`, `crew_ids`, `crew_names`, `warnings` text[] (each "Warning: ..."), `checked_out`, `checked_out_by`, `checked_out_by_name`; people: `work_order_id`, `user_id`, `person_name`, `role`, `assigned_by`, `assigned_at` | Schedule list and form; jobs, ai, the tablet (docs/DEPENDENCIES.md) |
 | `scheduling_set_supervisor(work_order_id, user_id)`, `scheduling_add_crew(work_order_id, user_id)`, `scheduling_remove_person(work_order_id, user_id)` → warnings text[] | 'schedule'; work order 1's supervisor moves the assignment (same day) or takes the job off the schedule | jobs' Work order page |
-| `scheduling_work_order_overlaps(work_order_id)` (0.8.0) | text[]: "Sofia Duarte is also on WO 1347-2 from 9:00 to 11:00." per person and other work order whose times overlap the same day; no "Warning: " in front; '{}' = none; own business; never raises | jobs (`jobs_work_order_warnings_v1`, kind 'overlap', slice 5.9), `scheduling_work_order_v1.overlap_warnings` |
+| `scheduling_work_order_overlaps(work_order_id)` (0.8.0; words 0.9.3) | text[]: "Sofia Duarte is also on Job 1347 · WO 2 from 9:00 AM to 11:00 AM." per person and other work order whose times overlap the same day; no "Warning: " in front; '{}' = none; own business; never raises | jobs (`jobs_work_order_warnings_v1`, kind 'overlap', slice 5.9), `scheduling_work_order_v1.overlap_warnings` |
 | `scheduling_recall_work_order(work_order_id, reason)` (0.6.0) | 'schedule', a person, own business; work order 1 = `scheduling_recall`; 2 and up: "This work order isn't out on a tablet.", a reason, then `jobs_mark_work_order_recalled` | `RecallDialog` with `workOrder` (jobs' Work order page) |
 | `scheduling_work_order_warnings(work_order_id)` | → text[]: the check across everyone on it, on its own day, open or scheduled only; names only the people this viewer may see (0.9.0) | the view, jobs, ai |
 | `scheduling_work_order_cert_warnings(work_order_id, on_day, show_all)` | → text[]: the same check for any day and any status; `show_all` = every name. Our side only (no app user can call it) | `scheduling_work_order_warnings`; jobs' Mark done and check-in (to come) |
@@ -74,7 +74,7 @@ certification the work order needs, valid on that day.
 
 | Rule | Where (constraint, function, screen) | Test |
 | --- | --- | --- |
-| Certifications warn, never block (slice 5.2): per work order on its day, across everyone on it (the supervisor counts as a holder, needs none). One person: today's sentence with "Warning: " in front ("Warning: Jordan Price can't do this job on Dec 22, 2026: missing Hydraulics repair and Lockout/tagout."); several: "Warning: Nobody on this work order holds Hydraulics repair on Dec 22, 2026."; nobody on it: the same "Nobody on this work order holds ...", without the day while it has none; not on outside or client work; someone turned off later: "Warning: Jordan Price isn't an active member of this business." A named certification problem is only for an admin, the person, and people with the `certifications` permission; everyone else gets the unnamed sentence. The "isn't an active member" one also goes to people with `schedule`, never to other techs (Derek 2026-12-24) | `scheduling_work_order_warnings` (view `warnings`; the writers return it); `scheduling_assign` saves; the form shows the warnings in a yellow box | `certs.sql`, `work_orders.sql`, `cert_privacy.sql` |
+| Certifications warn, never block (slice 5.2): per work order on its day, across everyone on it (the supervisor counts as a holder, needs none). One person: today's sentence with "Warning: " in front ("Warning: Jordan Price can't do this job on Dec 22, 2026: missing Hydraulics repair and Lockout/tagout."); several: "Warning: Nobody on this work order holds Hydraulics repair on Dec 22, 2026."; nobody on it: the same "Nobody on this work order holds ..."; no day yet: always that sentence, without the day, for what nobody active on it holds today (never a name; 0.9.3); not on outside or client work; someone turned off later: "Warning: Jordan Price isn't an active member of this business." A named certification problem is only for an admin, the person, and people with the `certifications` permission; everyone else gets the unnamed sentence. The "isn't an active member" one also goes to people with `schedule`, never to other techs (Derek 2026-12-24) | `scheduling_work_order_warnings` (view `warnings`; the writers return it); `scheduling_assign` saves; the form shows the warnings in a yellow box | `certs.sql`, `work_orders.sql`, `cert_privacy.sql`, `no_day_certs.sql` |
 | Who is on a work order: one supervisor at most, a person once ("Tom Kowalczyk is already on this work order."), "This person isn't on this work order." when taking off someone who isn't; refused as the other writers: 'schedule', a person, this business, an active person, not a past day, not done or cancelled, not out on a tablet; app users never write the table ("Use Schedule to change the schedule.") | `scheduling_set_supervisor`, `_add_crew`, `_remove_person`; trigger `scheduling_rules`; unique indexes | `work_orders.sql` |
 | Active member of this business; another business's person never named | `scheduling_assign` | `certs.sql`, `rules.sql` |
 | Only open or scheduled jobs | `scheduling_assign` | `rules.sql` |
@@ -223,3 +223,6 @@ migration's).
   new shop's load: 5.8 s before, under 0.1 s now; same rows, columns and rules). Keep the `offset 0`. The screen
   reads the week once on first load, not three times on the development server. Tests `test_schedule_cold.py` (needs
   the local stack), `one_load.test.ts`.
+- 2026-12-27: 0.9.3, explore pass #4 and #12. #4: a work order with no day lost every certification warning as soon as
+  anyone was on it; now the people on it are checked as of today, and someone turned off is named with no day too
+  (`no_day_certs.sql`). #12: the overlap warning says "Job 1347 · WO 2 from 9:00 AM to 11:00 AM".

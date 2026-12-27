@@ -173,7 +173,7 @@ export type WorkOrderScheduleRow = {
   planning_warnings: string[];
   /** Slice 5.4: outside work's vendor (customers_vendor_v1), shown in place of a crew. */
   vendor_name: string | null;
-  /** Slice 5.9: "Sofia Duarte is also on WO 1347-2 from 9:00 to 11:00." (no "Warning: " in front). */
+  /** Slice 5.9: "Sofia Duarte is also on Job 1347 · WO 2 from 9:00 AM to 11:00 AM." (no "Warning: " in front). */
   overlap_warnings: string[];
 };
 export const WORK_ORDER_VIEW = "scheduling_work_order_v1";
