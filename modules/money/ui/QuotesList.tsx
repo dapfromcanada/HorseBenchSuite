@@ -11,7 +11,7 @@ import { Note } from "./parts";
 import { paths } from "./paths";
 import { QUOTE_COLUMNS, useCanQuote, useQuotesRequired, type QuoteView } from "./quoteData";
 import { matchesQuoteSearch, QUOTE_STATUS_BADGE } from "./quoteRules";
-import { dollars, QUOTE_MESSAGES } from "./rules";
+import { QUOTE_MESSAGES, quoteListTotalWords } from "./rules";
 
 const SCREEN = "Quotes";
 
@@ -83,7 +83,6 @@ export function QuotesList() {
     const b = QUOTE_STATUS_BADGE[q.status] ?? { label: q.status, tone: "neutral" as const };
     return <StatusBadge tone={b.tone} label={b.label} />;
   };
-  const money = (q: QuoteView) => dollars(q.total_cents, q.currency);
   const nothing =
     state.data.length === 0 ? (
       <Note testId="quotes-empty">No quotes yet. Choose New quote.</Note>
@@ -120,7 +119,7 @@ export function QuotesList() {
               <ListCell>{q.customer_name ?? ""}</ListCell>
               <ListCell>{q.title}</ListCell>
               <ListCell>{dateWords(q.good_until)}</ListCell>
-              <ListCell className="text-right tabular-nums">{money(q)}</ListCell>
+              <ListCell className="text-right tabular-nums">{quoteListTotalWords(q)}</ListCell>
             </tr>
           ))}
         </ListTable>
@@ -133,7 +132,7 @@ export function QuotesList() {
               testId="quote-card"
               title={link(q)}
               badge={badge(q)}
-              facts={[q.customer_name ?? "", q.title, money(q)].filter(Boolean).join(" · ")}
+              facts={[q.customer_name ?? "", q.title, quoteListTotalWords(q)].filter(Boolean).join(" · ")}
             />
           ))}
         </ListCards>

@@ -91,6 +91,12 @@ export async function loadChangeOrder(id: string): Promise<ChangeOrderView | nul
   return must(await db().from("money_change_order_v1").select(CHANGE_ORDER_COLUMNS).eq("id", id).maybeSingle()) as ChangeOrderView | null;
 }
 
+/** A job's number, or null when it can't be read (the page still opens). */
+export async function loadJobNumber(jobId: string): Promise<number | null> {
+  const { data } = await db().from("jobs_job_v1").select("number").eq("id", jobId).maybeSingle();
+  return (data as { number: number } | null)?.number ?? null;
+}
+
 /** Lines, expected work orders and documents of a quote or change order, in order. */
 export async function loadParts(p: Parent): Promise<{ lines: QuoteLineRow[]; planned: PlannedRow[]; docs: QuoteDocRow[] }> {
   const col = parentColumn(p);

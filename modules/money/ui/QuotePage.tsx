@@ -15,6 +15,7 @@ import { paths, type ParentRef } from "./paths";
 import {
   addQuoteDocument,
   loadChangeOrder,
+  loadJobNumber,
   loadNames,
   loadParts,
   loadQuote,
@@ -29,12 +30,14 @@ import {
   type QuoteView,
 } from "./quoteData";
 import { ANSWER_HOW, PLANNED_KINDS, QUOTE_LINE_KINDS, QUOTE_STATUS_BADGE, quoteButtons, STYLE_WORDS } from "./quoteRules";
-import { dollars, qtyWords, QUOTE_MESSAGES } from "./rules";
+import { approveMessage, approveTitle, dollars, jobLinkWords, qtyWords, QUOTE_MESSAGES, quoteTotalWords } from "./rules";
 
 type Data = {
   ref: ParentRef;
   quote: QuoteView | null;
   co: ChangeOrderView | null;
+  /** The change order's job number; null for a quote, or when it can't be read. */
+  jobNumber: number | null;
   lines: QuoteLineRow[];
   planned: PlannedRow[];
   docs: QuoteDocRow[];
@@ -61,8 +64,8 @@ export function QuotePage({ kind }: { kind: "quote" | "change_order" }) {
     const ref: ParentRef = { kind, id };
     const [quote, co] = kind === "quote" ? [await loadQuote(id), null] : [null, await loadChangeOrder(id)];
     if (!quote && !co) return null;
-    const [parts, names, today] = await Promise.all([loadParts(ref), loadNames(), shopToday()]);
-    return { ref, quote, co, ...parts, names, today };
+    const [parts, names, today, jobNumber] = await Promise.all([loadParts(ref), loadNames(), shopToday(), co ? loadJobNumber(co.job_id) : null]);
+    return { ref, quote, co, jobNumber, ...parts, names, today };
   }, [kind, id]);
   const title = kind === "quote" ? "Quote" : "Change order";
   const { state, reload } = useLoad(load, kind === "quote" ? "QUOTE-PAGE" : "CHANGE-ORDER-PAGE", title, canQuote ? `We couldn't find that ${title.toLowerCase()}.` : QUOTE_MESSAGES.noQuotes);
@@ -78,7 +81,7 @@ export function QuotePage({ kind }: { kind: "quote" | "change_order" }) {
 }
 
 function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
-  const { ref, quote, co, lines, planned, docs, names, today } = data;
+  const { ref, quote, co, jobNumber, lines, planned, docs, names, today } = data;
   const isCo = ref.kind === "change_order";
   const navigate = useNavigate();
   const business = useBusiness();
@@ -334,7 +337,7 @@ function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
 
   const facts = isCo
     ? [
-        { label: "Job", value: co ? <Link to={paths.job(co.job_id)} className="text-text underline underline-offset-4">Open the job</Link> : "—" },
+        { label: "Job", value: co ? <Link to={paths.job(co.job_id)} className="text-text underline underline-offset-4">{jobLinkWords(jobNumber)}</Link> : "—" },
         { label: "Reason", value: dash(co?.reason) },
         { label: "Total", value: <span data-testid="quote-total-fact">{money(row.total_cents)}</span> },
         { label: "Good until", value: row.good_until ? dateWords(row.good_until) : "—" },
@@ -359,7 +362,7 @@ function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
               { label: "Rough estimate", value: quote?.estimate_cents != null ? money(quote.estimate_cents) : "—" },
             ]
           : []),
-        { label: "Total", value: <span data-testid="quote-total-fact">{money(row.total_cents)}</span> },
+        { label: "Total", value: <span data-testid="quote-total-fact">{quote ? quoteTotalWords(quote) : money(row.total_cents)}</span> },
         { label: "Good until", value: row.good_until ? dateWords(row.good_until) : "—" },
         { label: "Customer's answer", value: answered },
         {
@@ -389,8 +392,8 @@ function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
       <DetailPage title={pageTitle} badge={<StatusBadge tone={badge.tone} label={badge.label} testId="quote-status" />} testId="screen-quote" actions={actions} facts={facts} tabs={tabs} />
       {asking === "approve" ? (
         <ConfirmDialog
-          title={`Approve ${label} to send, ${money(row.total_cents)}?`}
-          message={<span>It can't be changed after. Copy it to make a new version.</span>}
+          title={approveTitle(label, { style, total_cents: row.total_cents, estimate_cents: quote?.estimate_cents ?? null, currency: row.currency })}
+          message={<span>{approveMessage(isCo)}</span>}
           confirmLabel="Approve to send"
           busyLabel="Approving…"
           busy={busy}
