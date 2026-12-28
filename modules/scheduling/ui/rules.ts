@@ -30,6 +30,20 @@ export const MESSAGES = {
   switchedOff: "You can't change the schedule. Ask an admin to turn it on for you.",
 } as const;
 
+/**
+ * Who sees the whole shop's schedule (Derek, 2026-12-28, explore #3): an admin or office staff,
+ * whether or not they may change it, and a tech who may. Any other tech sees only their own.
+ */
+export function seesWholeSchedule(role: string | null, canChange: boolean): boolean {
+  return role === "owner" || role === "office" || canChange;
+}
+
+/** The Schedule's words for a week with nothing in it. Only someone who can schedule is told how. */
+export function emptyWeekWords(seesAll: boolean, canChange: boolean): string {
+  if (!seesAll) return "Nothing on your schedule this week.";
+  return canChange ? "Nothing scheduled this week. Open a job and choose Schedule." : "Nothing scheduled this week.";
+}
+
 // ---------------------------------------------------------------- recall (Phase 2)
 
 /** "This job is out on Tom Kowalczyk's tablet. Recall it first." (the database's words). */
