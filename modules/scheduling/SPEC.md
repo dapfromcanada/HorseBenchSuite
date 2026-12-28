@@ -87,6 +87,7 @@ Each message lists **every** problem, not just the first, so the office can fix 
 | Job page additions | (jobs' Detail page) | Assigned person and day; Move, Take off schedule, Cancel job |
 
 Techs see the Schedule list for themselves ("My schedule") read-only.
+An office person with **Assign people** Off still sees the whole shop's Schedule list, read-only: no assign, move or remove, and the database still refuses her changes.
 
 ## Setup step (onboarding, `docs/CONTRACTS.md` §9)
 
@@ -134,6 +135,7 @@ None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no 
 - 2026-12-07: approved by Derek: the Phase 2 part, and the "Live problems" test line reworded
   as proposed (finding 56). Changes from here on need his OK and a dated line here
 - 2026-12-07: the "out" columns go in a new `scheduling_assignment_v2`, not in v1, because a view
+- 2026-12-28: Derek decided explore #3: an office person with Assign people Off keeps the whole shop schedule, read-only, instead of 'My schedule'.
   another module reads never changes shape (`docs/CONTRACTS.md`). Derek approved
 
 ---
