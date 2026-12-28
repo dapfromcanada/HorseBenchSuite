@@ -236,7 +236,7 @@ select is((select cardinality(crew_ids) from public.scheduling_work_order_v1 whe
   'and its crew');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'scheduling'), '0.9.3', 'scheduling is version 0.9.3');
+select is((select version from public.module_versions where module = 'scheduling'), '0.9.4', 'scheduling is version 0.9.4');
 
 select * from finish();
 rollback;
