@@ -135,7 +135,6 @@ None right now. Answered (Derek, 2026-12-05): one person per job in Phase 1; no 
 - 2026-12-07: approved by Derek: the Phase 2 part, and the "Live problems" test line reworded
   as proposed (finding 56). Changes from here on need his OK and a dated line here
 - 2026-12-07: the "out" columns go in a new `scheduling_assignment_v2`, not in v1, because a view
-- 2026-12-28: Derek decided explore #3: an office person with Assign people Off keeps the whole shop schedule, read-only, instead of 'My schedule'.
   another module reads never changes shape (`docs/CONTRACTS.md`). Derek approved
 
 ---
@@ -229,3 +228,8 @@ The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026
 
 The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
 - scheduling adds the `overlap` warning (same person, same day, start and expected time on both, times overlap; back-to-back is not; done or cancelled don't count; warns, never blocks) and shows names on the schedule.
+
+## Explore fix #3 (Derek decided 2026-12-28)
+
+An office person with **Assign people** Off keeps the whole shop's Schedule list, read-only, instead of
+"My schedule" (rule added under Screens above). Only the right to change it goes, not the view.
