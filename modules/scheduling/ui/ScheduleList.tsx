@@ -26,7 +26,7 @@ import {
   type WorkOrderScheduleRow,
 } from "./data";
 import { schedulingPaths } from "./paths";
-import { addDays, allWarnings, dayHeading, filterRows, groupByDay, onlyNew, problemSentence, STATUS_BADGE, timeWords, workOrderWho } from "./rules";
+import { addDays, allWarnings, dayHeading, emptyWeekWords, filterRows, groupByDay, onlyNew, problemSentence, STATUS_BADGE, timeWords, workOrderWho } from "./rules";
 
 /**
  * One line on the schedule: a job's assignment (work orders off) or a work order (on, slice 5.2).
@@ -48,16 +48,17 @@ type Data = { today: string; rows: Row[]; workOrders: boolean; people: [string, 
  * from scheduling_assignment_v2). Filters:
  * person (every active person in the business), the week (7 days from a day; from today by
  * default; only that week is loaded, again on each change), problems only. On touch: one card per
- * assignment. A tech sees only their own rows, read-only, as "My schedule".
+ * assignment. A tech sees only their own rows, read-only, as "My schedule". An office person with
+ * "Assign people" off sees the whole shop's, read-only (Derek 2026-12-28, explore #3).
  *
- * Under the search row, on the office's Schedule only: ai's "Suggest techs" panel (ai's piece,
+ * Under the search row, only for someone who can change the schedule: ai's "Suggest techs" panel (ai's piece,
  * modules/ai/ui/SuggestTechs.tsx; it hides itself for techs and when AI is off). After an approval
  * the list loads again quietly (refresh, no "Loading…"), so the panel and its other suggestions stay.
  */
 export function ScheduleList() {
   const me = useMe();
   const { layout } = useFrame();
-  const mine = !me.canChange;
+  const mine = !me.seesAll;
   const title = mine ? "My schedule" : "Schedule";
 
   const [from, setFrom] = useState("");
@@ -245,9 +246,7 @@ export function ScheduleList() {
           ? workOrders
             ? "No warnings in this week."
             : "No problems in this week."
-          : mine
-            ? "Nothing on your schedule this week."
-            : "Nothing scheduled this week. Open a job and choose Schedule."}
+          : emptyWeekWords(me.seesAll, me.canChange)}
       </p>
     ) : undefined;
 
@@ -270,7 +269,7 @@ export function ScheduleList() {
               {filters}
             </SearchRow>
           )}
-          {mine ? null : <SuggestTechs onChanged={() => void refresh()} />}
+          {!me.canChange ? null : <SuggestTechs onChanged={() => void refresh()} />}
         </>
       }
       empty={empty}

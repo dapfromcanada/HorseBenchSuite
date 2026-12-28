@@ -13,6 +13,7 @@ import {
   checkSchedule,
   dateWords,
   dayHeading,
+  emptyWeekWords,
   everyoneLabel,
   filterRows,
   groupByDay,
@@ -23,6 +24,7 @@ import {
   personLabel,
   problemList,
   problemSentence,
+  seesWholeSchedule,
   readHoursMinutes,
   recallQuestion,
   STATUS_BADGE,
@@ -142,4 +144,15 @@ test("the Person list says who can't, and why only when the database gives the r
   assert.equal(everyoneLabel([tom, why]), "Show everyone, with the reason they can't");
   assert.equal(everyoneLabel([tom, hidden]), "Show everyone");
   assert.equal(everyoneLabel([]), "Show everyone, with the reason they can't");
+});
+
+test("explore #3: the office sees the whole schedule, switch on or off; a tech only if they may change it", () => {
+  const who: [string | null, boolean][] = [["owner", true], ["office", true], ["office", false], ["tech", true], ["tech", false], [null, false]];
+  assert.deepEqual(who.map(([role, can]) => seesWholeSchedule(role, can)), [true, true, true, true, false, false]);
+});
+
+test("explore #3: an empty week tells only someone who can schedule how to", () => {
+  assert.equal(emptyWeekWords(true, true), "Nothing scheduled this week. Open a job and choose Schedule.");
+  assert.equal(emptyWeekWords(true, false), "Nothing scheduled this week.");
+  assert.equal(emptyWeekWords(false, false), "Nothing on your schedule this week.");
 });

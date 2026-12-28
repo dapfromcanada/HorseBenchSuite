@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient } from "@/lib/supabase";
-import { allWarnings, isDatabaseMessage, newestOnly, onlyNew, type ScheduleRow } from "./rules";
+import { allWarnings, isDatabaseMessage, newestOnly, onlyNew, seesWholeSchedule, type ScheduleRow } from "./rules";
 
 /**
  * Reading scheduling's view and functions from the screens, and other modules through their views
@@ -20,11 +20,12 @@ export function db() {
 const scheduleAnswers = new Map<string, boolean>();
 
 /**
- * The signed-in person: id and whether they may change the schedule: foundation_caller_can('schedule'),
+ * The signed-in person: id, whether they see the whole shop's schedule (seesAll: office always, a
+ * tech only if they may change it), and whether they may change it: foundation_caller_can('schedule'),
  * the same check the database makes. Until that answer arrives the role's built-in default stands
  * (admin and office yes, tech no), so with no switches set nothing on screen moves.
  */
-export function useMe(): { userId: string | null; canChange: boolean; switchedOff: boolean; business: string | null } {
+export function useMe(): { userId: string | null; seesAll: boolean; canChange: boolean; switchedOff: boolean; business: string | null } {
   const { state } = useSession();
   const userId = state.status === "signed-in" ? state.me.userId : null;
   const role = state.status === "signed-in" ? state.me.role : null;
@@ -48,11 +49,11 @@ export function useMe(): { userId: string | null; canChange: boolean; switchedOf
       live = false;
     };
   }, [userId]);
-  if (state.status !== "signed-in") return { userId: null, canChange: false, switchedOff: false, business: null };
+  if (state.status !== "signed-in") return { userId: null, seesAll: false, canChange: false, switchedOff: false, business: null };
   const office = role === "owner" || role === "office";
   const canChange = answer ?? office;
   // An office person an admin switched off gets the database's own words for it.
-  return { userId: state.me.userId, canChange, switchedOff: office && !canChange, business: state.me.businessName };
+  return { userId: state.me.userId, seesAll: seesWholeSchedule(role, canChange), canChange, switchedOff: office && !canChange, business: state.me.businessName };
 }
 
 /**

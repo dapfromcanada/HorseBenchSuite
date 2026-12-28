@@ -17,7 +17,8 @@ import { ScheduleList } from "./ScheduleList";
  * Schedule / Move (links to /m/scheduling/job/:jobId), Take off schedule (scheduling_unassign) and
  * Cancel job (scheduling_cancel_job) buttons: agreed with jobs by mail, 2026-12-06.
  *
- *   /m/scheduling              Schedule (List page; admin, office) or My schedule (a tech's own, read-only)
+ *   /m/scheduling              Schedule (List page; admin, office; read-only with Assign people off) or
+ *                              My schedule (a tech's own, read-only)
  *   /m/scheduling/job/:jobId   Schedule a job (Form; admin, office): schedule or move
  *   anything else under it     the shell's NotFound ("We couldn't find that page.")
  */
