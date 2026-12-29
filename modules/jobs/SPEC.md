@@ -410,4 +410,4 @@ The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by De
 
 ## Explore fix #15 (Derek decided 2026-12-29)
 
-- With "Quotes required" on, a person whose **Quotes** switch is Off still gets "New job" on the Jobs page, so work can still come in without a quote. A person with **Quotes** gets "New quote" in its place, as slice 5.5 says. Tested by a screen test: Priya (Quotes Off) sees "New job" with Quotes required on; Dana sees "New quote".
+- With "Quotes required" on, a person who can add jobs (admin or office) but whose **Quotes** switch is Off gets "Add job" on the Jobs page (the page's existing button words), so work can still come in without a quote. A person with **Quotes** gets "New quote" in its place, as slice 5.5 says. (The pass found this person got no button at all; that is the fix.) Tested by a screen test: with Quotes required on and Priya's Quotes switch turned Off by Dana, Priya sees "Add job" and no "New quote"; Dana sees "New quote"; a tech still sees neither.
