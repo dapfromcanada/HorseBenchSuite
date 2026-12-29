@@ -28,7 +28,8 @@ type Row = {
 
 /**
  * needsReview: ids of jobs with field work still to review (the "Needs review" filter).
- * quotesRequired (slice 5.5): money's "Quotes required"; on, "New quote" takes the place of "Add job".
+ * quotesRequired (slice 5.5): money's "Quotes required"; on, "New quote" takes the place of "Add job"
+ * for people with Quotes (others who may add jobs keep "Add job", explore #15).
  */
 type Data = { rows: Row[]; scheduleLoaded: boolean; needsReview: Set<string>; quotesRequired: boolean };
 
@@ -110,12 +111,12 @@ export function JobsList() {
   const actions = (
     <>
       {myJobs}
-      {state.status === "ready" && state.data.quotesRequired ? (
-        canQuote ? (
-          <Button variant="main" data-testid="jobs-new-quote" onClick={() => void navigate(paths.newQuote)}>
-            New quote
-          </Button>
-        ) : null
+      {/* Quotes required on: "New quote" for people with Quotes; everyone else who may add jobs
+          keeps "Add job" (explore #15, Derek 2026-12-29), so work still comes in without a quote. */}
+      {state.status === "ready" && state.data.quotesRequired && canQuote ? (
+        <Button variant="main" data-testid="jobs-new-quote" onClick={() => void navigate(paths.newQuote)}>
+          New quote
+        </Button>
       ) : canChange ? (
         <Button variant="main" onClick={() => void navigate(paths.addJob)}>
           Add job
