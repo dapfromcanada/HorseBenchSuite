@@ -407,3 +407,7 @@ The full spec is `oversight/SPEC_DRAFT_5_7_to_buy.md`, approved by Derek on 2026
 
 The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
 - jobs shows names from `foundation_person_name_v1` where it showed "Someone else", and passes scheduling's `overlap` warning kind through `jobs_work_order_warnings_v1` and the packet.
+
+## Explore fix #15 (Derek decided 2026-12-29)
+
+- With "Quotes required" on, a person whose **Quotes** switch is Off still gets "New job" on the Jobs page, so work can still come in without a quote. A person with **Quotes** gets "New quote" in its place, as slice 5.5 says. Tested by a screen test: Priya (Quotes Off) sees "New job" with Quotes required on; Dana sees "New quote".
