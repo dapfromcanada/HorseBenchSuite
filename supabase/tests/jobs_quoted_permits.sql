@@ -57,6 +57,10 @@ begin
   perform public.jobs_add_quoted_permits((made ->> 'job_id')::uuid, list);
   return made;
 end $$;
+-- A permit's cost, read as our side: since audit D6 (20261224100000_jobs_permit_cost.sql) it lives in
+-- job_permit_costs (read only with see_cost); job_permits.cost_cents is always empty.
+create function pg_temp.cost(p uuid) returns integer language sql security definer as $$
+  select c.cost_cents from public.job_permit_costs c where c.permit_id = p $$;
 -- money's stand-in calling only the permits half (to try another shop's job).
 create function pg_temp.add_permits(j uuid, permits jsonb) returns void
   language plpgsql security definer as $$
@@ -120,7 +124,7 @@ select lives_ok(format($$ select pg_temp.keep('j1', pg_temp.make_job(%L, %L, %L,
                             {"description": "Electrical permit", "cost_cents": 12050, "wo_n": 2}]')) $$,
                         pg_temp.got('q1'), pg_temp.got('gr_customer'), pg_temp.got('gr_site'), pg_temp.got('gr_type')),
                 'Make job with two permit lines: made');
-select is((select array_agg(format('%s|%s|%s|%s', p.kind, p.cost_cents, p.status, p.created_by) order by p.kind)
+select is((select array_agg(format('%s|%s|%s|%s', p.kind, pg_temp.cost(p.id), p.status, p.created_by) order by p.kind)
            from public.job_permits p where p.job_id = (pg_temp.out('j1') ->> 'job_id')::uuid),
           array[format('Building permit|25000|needed|%s', pg_temp.priya()), format('Electrical permit|12050|needed|%s', pg_temp.priya())],
           'two needed permits, with the lines'' words and cost, made by Priya');

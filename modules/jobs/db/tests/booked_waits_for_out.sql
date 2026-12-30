@@ -81,8 +81,8 @@ select pg_temp.sign_in(pg_temp.priya());
 select is(pg_temp.about_wo1(), array[pg_temp.not_done()], 'done: exactly one waits-for warning, the "isn''t done yet" one');
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.11',
-          'version: jobs 0.10.11 (one waits-for warning each, explore #16 follow-up)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.12',
+          'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
 
 select * from finish();
 rollback;
