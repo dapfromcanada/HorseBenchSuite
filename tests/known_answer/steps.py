@@ -1521,14 +1521,23 @@ def grinder_wo_id(ctx: Context, number: int) -> str:
                f"grinder work order {number}")["id"]
 
 
+def dated_words(message: str, today: date) -> str:
+    """A warning with each date in it ("Jan 20, 2027") written as a relative day ("today+21"), so
+    the answer reads the same on any day (explore #16's "..., which is booked until 12:00 PM on
+    Jan 20, 2027." names the grinder move's day, today + 21)."""
+    return re.sub(MESSAGE_DATE, lambda m: relative(m.group(0), today), message)
+
+
 def grinder_warnings(ctx: Context) -> dict[str, list[str]]:
-    """jobs_work_order_warnings_v1 for every work order of the grinder job, in its order ([] = none)."""
+    """jobs_work_order_warnings_v1 for every work order of the grinder job, in its order ([] = none);
+    dates in the words as relative days (dated_words)."""
+    today = shop_today()
     out: dict[str, list[str]] = {}
     for n in range(1, len(GRINDER_WORK_ORDERS) + 1):
         out[str(n)] = []
     for r in office(ctx).get(f"jobs_work_order_warnings_v1?select=number,message,position"
                              f"&job_id=eq.{grinder_job(ctx)}&order=number,position"):
-        out[str(r["number"])].append(r["message"])
+        out[str(r["number"])].append(dated_words(r["message"], today))
     return out
 
 
@@ -1640,7 +1649,8 @@ def real_grinder_wo4_early(ctx: Context) -> dict:
                       "taking out the outside work order 1")
     return {
         "packet": {"work order": packet.get("work_order_number"), "title": packet.get("work_order_title"),
-                   "warnings": packet.get("warnings") or [], "documents": len(packet.get("documents") or [])},
+                   "warnings": [dated_words(w, shop_today()) for w in packet.get("warnings") or []],
+                   "documents": len(packet.get("documents") or [])},
         "work orders": grinder_statuses(ctx),
         "taking out WO 1": wo1_out,
         "warnings": grinder_warnings(ctx),
