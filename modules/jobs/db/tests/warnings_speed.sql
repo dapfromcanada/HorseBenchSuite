@@ -7,6 +7,8 @@
 --    starts later), vendor (none picked, quote too old) and to_buy (two lines; one line).
 --    Overlap rows (slice 5.9, added after this fix, positions 500+) are left out of the comparison;
 --    db/tests/overlap.sql checks them. Every other row and its position is still compared.
+--    Explore #16 (jobs 0.10.10): the reference also makes the new "..., which is booked ..." line,
+--    so it is compared too (db/tests/booked_waits_for.sql checks its rules).
 -- 2. Fast: the whole view for Grand River in under 1 s on the seed (was 4-6 s), one work order in
 --    under 0.2 s.
 -- Everything is rolled back.
@@ -53,7 +55,7 @@ language sql
 stable
 as $$
   with w as (
-    select x.id, x.job_id, x.status, x.work_on, o.kind, o.vendor_id, o.vendor_quote_good_until, o.client_id,
+    select x.id, x.job_id, x.status, x.work_on, x.start_time, o.kind, o.vendor_id, o.vendor_quote_good_until, o.client_id,
            old_planning.as_out
            or exists (select 1 from public.job_checkouts c where c.work_order_id = x.id and c.state = 'out') as is_out
     from public.work_order_v1 x
@@ -101,6 +103,25 @@ as $$
                   string_agg(format('%s (%s)', buy.what, buy.status), ', ' order by buy.requested_at, buy.what, buy.id))
     from buy
     having count(*) > 0
+    union all
+    -- Explore #16 (jobs 0.10.10, overseer 2026-12-30: the reference gets the new line too, so the
+    -- whole list is still compared): booked to start before the work order it waits for ends.
+    select 5, b.number, 'booked',
+           case when b.start_time is not null and b.expected_minutes is not null
+                then format('Waits for WO %s %s, which is booked until %s on %s.', b.number, b.title,
+                            to_char(b.work_on + b.start_time + make_interval(mins => b.expected_minutes), 'FMHH12:MI AM'),
+                            to_char(b.work_on + b.start_time + make_interval(mins => b.expected_minutes), 'Mon FMDD, YYYY'))
+                else format('Waits for WO %s %s, which is booked on %s.', b.number, b.title, to_char(b.work_on, 'Mon FMDD, YYYY'))
+           end
+    from w
+    join public.work_order_waits_for f on f.work_order_id = w.id
+    join public.work_order_v1 b on b.id = f.waits_for_id
+    where w.status not in ('done', 'cancelled') and b.status not in ('done', 'cancelled')
+      and w.work_on is not null and b.work_on is not null
+      and (w.work_on < b.work_on
+           or (w.work_on = b.work_on and w.start_time is not null and b.start_time is not null
+               and b.expected_minutes is not null
+               and w.work_on + w.start_time < b.work_on + b.start_time + make_interval(mins => b.expected_minutes)))
   )
   select coalesce(array_agg(message order by grp, n1, n2), '{}') from lines
 $$;
