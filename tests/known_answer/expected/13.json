@@ -95,13 +95,18 @@
       "1": [
         "Building permit isn't approved yet."
       ],
-      "2": [],
+      "2": [
+        "Waits for WO 1 Cut, dig out, pour slab, which is booked until 12:00 PM on today+21."
+      ],
       "3": [],
       "4": [
-        "Aaron Little is also on Job 1363 · WO 5 from 8:00 AM to 12:00 PM."
+        "Aaron Little is also on Job 1363 · WO 5 from 8:00 AM to 12:00 PM.",
+        "Waits for WO 2 Inspect slab, which is booked until 12:00 PM on today+21.",
+        "Waits for WO 3 Disconnect power, which is booked until 12:00 PM on today+21."
       ],
       "5": [
-        "Aaron Little is also on Job 1363 · WO 4 from 8:00 AM to 12:00 PM."
+        "Aaron Little is also on Job 1363 · WO 4 from 8:00 AM to 12:00 PM.",
+        "Waits for WO 4 Rig and move, which is booked until 12:00 PM on today+21."
       ]
     }
   }

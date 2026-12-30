@@ -41,7 +41,7 @@ create function pg_temp.overlaps(wo uuid) returns text[] language sql as $$
   select coalesce(array_agg(x.message order by x.position), '{}') from public.jobs_work_order_warnings_v1 x
   where x.work_order_id = wo and x.kind = 'overlap' $$;
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.9', 'version: jobs 0.10.9 (Add job without Quotes, explore #15)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.11', 'version: jobs 0.10.11 (one waits-for warning each, explore #16 follow-up)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- Sofia on two work orders 40 days out (clear of her seeded work), 9:00 for 2 hours and 10:00 for 1 hour; the second also
@@ -92,6 +92,8 @@ select pg_temp.sign_in(pg_temp.priya());
 select is((select array(select jsonb_array_elements_text(pg_temp.got('packet') -> 'warnings'))),
           public.scheduling_work_order_overlaps(pg_temp.id('b'))
             || array['Waits for WO ' || (select number from public.work_orders where id = pg_temp.id('a')) || ' Lift, which isn''t done yet.'],
+          -- explore #16 follow-up (jobs 0.10.11): B starts before A's booked end, but once B is out
+          -- only "isn't done yet" shows for A (one waits-for warning each)
           'packet: the overlap sentence, then the waits-for one (no certification warning here)');
 select is(pg_temp.kinds(pg_temp.id('b')), array['overlap', 'waits_for'], 'view: the same order while it''s out, overlap then waits_for');
 select pg_temp.sign_out();
