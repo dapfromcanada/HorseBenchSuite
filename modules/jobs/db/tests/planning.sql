@@ -53,7 +53,7 @@ select is((select count(*) from public.work_orders where kind <> 'ours' and job_
           'kind: every work order that existed is ours');
 select is((select count(*) from public.work_order_v1 where kind is distinct from 'ours' and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))), 0::bigint,
           'kind: work_order_v1 shows it, ours for all');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.9', 'version: jobs 0.10.9 (Add job without Quotes, explore #15)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.10', 'version: jobs 0.10.10 (booked before the work order it waits for ends, explore #16)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- "Move the grinder": WO 1 outside (in 5 days), WO 2 outside, WO 3 client, WO 4 ours (Aaron
@@ -294,19 +294,27 @@ select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the tablet: WO 4 out early
 
+-- Explore #16 (jobs 0.10.10): WO 4 (today) waits for WO 2, booked 6 days later with no times, so
+-- WO 4 is booked before WO 2 ends: "..., which is booked on <WO 2's day>." whether out or not.
+-- (WO 3 is today too, with no times: no booking line.)
+create function pg_temp.booked4() returns text language sql as $$
+  select 'Waits for WO 2 Inspect slab, which is booked on ' || to_char(pg_temp.shop_today() + 6, 'Mon FMDD, YYYY') || '.' $$;
+
 select pg_temp.sign_in(pg_temp.priya());
-select is(pg_temp.warns(4), array(select regexp_replace(x, '^Warning: ', '') from jsonb_array_elements_text(pg_temp.got('wo4_cert')) x),
-          'warning: before it''s out, WO 4 shows only its certification warnings, without "Warning: "');
+select is(pg_temp.warns(4), array(select regexp_replace(x, '^Warning: ', '') from jsonb_array_elements_text(pg_temp.got('wo4_cert')) x)
+                            || pg_temp.booked4(),
+          'warning: before it''s out, WO 4 shows its certification warnings, without "Warning: ", then the booking one');
 select ok(cardinality(pg_temp.warns(4)) > 0, 'warning: (WO 4 has a certification warning: nobody on it holds Welding)');
-select is((select array_agg(distinct kind) from public.jobs_work_order_warnings_v1 where work_order_id = pg_temp.wo(4)),
-          array['certification'], 'warning: kind certification');
+select is((select array_agg(distinct kind order by kind) from public.jobs_work_order_warnings_v1 where work_order_id = pg_temp.wo(4)),
+          array['certification', 'waits_for'], 'warning: kinds certification and waits_for (the booking line)');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in(pg_temp.aaron());
 select pg_temp.keep('p4', public.jobs_check_out_work_order(pg_temp.wo(4), 'tablet-A'));
 select pg_temp.sign_out();
 select is(pg_temp.got('p4')->'warnings',
-          pg_temp.got('wo4_cert') || '["Waits for WO 2 Inspect slab, which isn''t done yet.", "Waits for WO 3 Disconnect power, which isn''t done yet."]'::jsonb,
+          pg_temp.got('wo4_cert') || '["Waits for WO 2 Inspect slab, which isn''t done yet.", "Waits for WO 3 Disconnect power, which isn''t done yet."]'::jsonb
+            || jsonb_build_array(pg_temp.booked4()),
           'packet: taken out early is allowed; the certification warnings, then the waits-for ones');
 select is((select jsonb_agg(d->>'file_name' order by d->>'file_name') from jsonb_array_elements(pg_temp.got('p4')->'documents') d),
           '["Rigging plan.png", "Site rules.pdf"]'::jsonb, 'packet: WO 4''s documents and the whole job''s, not WO 1''s');
@@ -314,11 +322,11 @@ select is((select bool_and(d ? 'storage_path' and d ? 'kind' and d ? 'id') from 
           true, 'packet: each document has its id, kind and file');
 select is((select packet from public.job_checkouts where work_order_id = pg_temp.wo(4) and state = 'out'), pg_temp.got('p4'),
           'packet: the kept packet is the same');
-select is((pg_temp.warns(4))[cardinality(pg_temp.warns(4)) - 1:cardinality(pg_temp.warns(4))],
-          array['Waits for WO 2 Inspect slab, which isn''t done yet.', 'Waits for WO 3 Disconnect power, which isn''t done yet.'],
+select is((pg_temp.warns(4))[cardinality(pg_temp.warns(4)) - 2:cardinality(pg_temp.warns(4))],
+          array['Waits for WO 2 Inspect slab, which isn''t done yet.', 'Waits for WO 3 Disconnect power, which isn''t done yet.', pg_temp.booked4()],
           'warning: the view shows the waits-for warnings while WO 4 is out');
 select is((select array_agg(kind order by position) from public.jobs_work_order_warnings_v1 where work_order_id = pg_temp.wo(4) and kind <> 'certification'),
-          array['waits_for', 'waits_for'], 'warning: kind waits_for');
+          array['waits_for', 'waits_for', 'waits_for'], 'warning: kind waits_for');
 
 -- ---------------------------------------------------------------- the office marks outside and client work done
 

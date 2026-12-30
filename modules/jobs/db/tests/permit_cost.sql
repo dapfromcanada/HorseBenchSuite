@@ -41,7 +41,7 @@ create function pg_temp.save(permit uuid, cost integer) returns uuid language sq
   select public.jobs_save_permit(permit, pg_temp.got('job'), 'Building permit', 'City of Brantford', 'BP-7001',
                                  cost, 'needed', null, null, null, array[pg_temp.got('wo')]) $$;
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.9', 'version: jobs 0.10.9 (Add job without Quotes, explore #15)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.10', 'version: jobs 0.10.10 (booked before the work order it waits for ends, explore #16)');
 
 -- ---------------------------------------------------------------- the seed
 select is((select count(*) from public.job_permits where cost_cents is not null), 0::bigint,
