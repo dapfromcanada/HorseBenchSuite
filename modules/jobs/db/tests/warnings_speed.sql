@@ -8,7 +8,8 @@
 --    Overlap rows (slice 5.9, added after this fix, positions 500+) are left out of the comparison;
 --    db/tests/overlap.sql checks them. Every other row and its position is still compared.
 --    Explore #16 (jobs 0.10.10): the reference also makes the new "..., which is booked ..." line,
---    so it is compared too (db/tests/booked_waits_for.sql checks its rules).
+--    so it is compared too (db/tests/booked_waits_for.sql checks its rules). Explore #16 follow-up
+--    (jobs 0.10.11): that line is left out once the work order is out or going out, in both.
 -- 2. Fast: the whole view for Grand River in under 1 s on the seed (was 4-6 s), one work order in
 --    under 0.2 s.
 -- Everything is rolled back.
@@ -117,6 +118,7 @@ as $$
     join public.work_order_waits_for f on f.work_order_id = w.id
     join public.work_order_v1 b on b.id = f.waits_for_id
     where w.status not in ('done', 'cancelled') and b.status not in ('done', 'cancelled')
+      and not w.is_out  -- explore #16 follow-up (jobs 0.10.11): out or going out, "isn't done yet" only
       and w.work_on is not null and b.work_on is not null
       and (w.work_on < b.work_on
            or (w.work_on = b.work_on and w.start_time is not null and b.start_time is not null

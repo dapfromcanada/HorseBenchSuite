@@ -68,7 +68,9 @@ select lives_ok($$select pg_temp.book(2, '2027-03-10', '10:00', 60)$$, 'work ord
 select is(pg_temp.booked(), array[pg_temp.ends_noon()], 'the same day, starting before the other ends: warns');
 select is((select x.kind from public.jobs_work_order_warnings_v1 x where x.work_order_id = pg_temp.wo(2) and x.message = pg_temp.ends_noon()),
           'waits_for', 'the warning is a waits_for one');
-select ok(pg_temp.ends_noon() = any (public.jobs_planning_warnings_for(pg_temp.wo(2), true)), 'the tablet packet''s warnings carry it');
+-- Explore #16 follow-up (jobs 0.10.11): the packet is made as it goes out, so it carries
+-- "isn't done yet" instead (db/tests/booked_waits_for_out.sql).
+select ok(not (pg_temp.ends_noon() = any (public.jobs_planning_warnings_for(pg_temp.wo(2), true))), 'the tablet packet''s warnings don''t carry it (it''s going out)');
 select ok(array_position((select s.planning_warnings from public.scheduling_work_order_v1 s where s.work_order_id = pg_temp.wo(2)), pg_temp.ends_noon()) is not null,
           'the schedule''s planning warnings carry it');
 
@@ -116,7 +118,7 @@ select is(pg_temp.booked(), '{}'::text[], 'the other done: no warning');
 
 select pg_temp.sign_out();
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.10', 'version: jobs 0.10.10 (booked before the work order it waits for ends, explore #16)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.11', 'version: jobs 0.10.11 (one waits-for warning each, explore #16 follow-up)');
 
 select * from finish();
 rollback;

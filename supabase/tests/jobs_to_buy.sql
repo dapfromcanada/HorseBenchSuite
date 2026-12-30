@@ -52,7 +52,7 @@ select pg_temp.keep('shop', to_jsonb((select id from public.inventory_locations
 select ok(pg_temp.id('part') is not null and pg_temp.id('vendor') is not null and pg_temp.id('shop') is not null,
           'setup: Grand River has a part, a vendor and a location');
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.10', 'version: jobs 0.10.10 (booked before the work order it waits for ends, explore #16)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.11', 'version: jobs 0.10.11 (one waits-for warning each, explore #16 follow-up)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- "Set, level, anchor", today, Aaron supervises, Marcus crew.
