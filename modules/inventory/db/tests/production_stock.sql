@@ -69,10 +69,10 @@ insert into public.inventory_moves (item_id, kind, qty, location_id) values
   (pg_temp.k('p1'), 'receive', 3, pg_temp.k('shelf')), (pg_temp.k('p1'), 'receive', 2, pg_temp.k('van')),
   (pg_temp.k('p2'), 'receive', 10.5, pg_temp.k('shelf'));
 select pg_temp.sign_out();
--- Other Shop: a part of its own.
-select pg_temp.sign_in(pg_temp.k('olive'));
-with x as (insert into public.inventory_items (part_number, name, unit) values ('X6-OS', 'Other Shop part (X6 test)', 'each') returning id) insert into k select 'os', id from x;
-select pg_temp.sign_out();
+-- Other Shop (Parts off in the seed): a part of its own, made by our side as addon.sql does.
+with x as (insert into public.inventory_items (client_id, part_number, name, unit)
+           values ('d2000000-0000-4000-8000-000000000000', 'X6-OS', 'Other Shop part (X6 test)', 'each') returning id)
+  insert into k select 'os', id from x;
 
 -- ---------------------------------------------------------------- only another module's function
 select ok(not has_function_privilege('authenticated', 'public.inventory_production_finish(uuid, integer, jsonb, uuid, numeric, uuid)', 'execute'),

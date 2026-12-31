@@ -22,7 +22,12 @@ export const MESSAGES = {
 } as const;
 
 /** Sentences with a name or number in them, as the database writes them. */
+/** Slice 6.3: finishing a production order twice (manufacturing's words, from inventory_production_finish). */
+export const PRODUCTION_DONE = "A done order can't change.";
+
 const SENTENCES = [
+  // Slice 6.3 (migration 20261231163100_inventory_production_stock.sql), shown by manufacturing's screens.
+  /^You can't finish this: .+ is short by \S+\.$/,
   /^.+ is counted in whole units\.$/,
   /^Only \S+ of .+ (is|are) in .+\.$/,
   /^Only \S+ of .+ (is|are) on this job\.$/,
@@ -77,6 +82,7 @@ export function isDatabaseMessage(m: string): boolean {
     (Object.values(BUY_MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
     (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
+    m === PRODUCTION_DONE ||
     SENTENCES.some((s) => s.test(m))
   );
 }
@@ -475,11 +481,19 @@ export const MOVE_WORDS: Record<string, string> = {
   // Slice 5.8: a Move stock half shown on its own (its other half missing from the list).
   move_out: "Moved out",
   move_in: "Moved in",
+  // Slice 6.3: a production order's parts out, and the part it made in.
+  make_out: "Used to make",
+  make_in: "Made",
 };
+
+/** The production order a move belongs to (slice 6.3), or null: "Production order 5001". */
+export function productionWords(m: { production_order_no?: number | null }): string | null {
+  return m.production_order_no == null ? null : `Production order ${m.production_order_no}`;
+}
 
 /** A move's quantity as it changes on hand: "+12", "-2", "+0.5 L"; a use moves no on hand. */
 export function moveQtyWords(kind: string, qty: number, unit: string): string {
-  const signed = kind === "allocate" || kind === "move_out" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
+  const signed = kind === "allocate" || kind === "move_out" || kind === "make_out" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
   const words = qtyWords(Math.abs(signed), unit);
   if (kind === "use") return words;
   return `${signed < 0 ? "-" : "+"}${words}`;
