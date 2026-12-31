@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.6 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/explore-17, quoted permits commit (see "Changes")
+**Version:** 0.6.7 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/explore-17, permit cost once approved commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -76,7 +76,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
-| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference, `time_and_materials`, `estimate_cents` (the estimate plus accepted change orders, as in `money_job_billing_v1`; blank with none); quoted is 0 when nothing is quoted; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule; costs need see_cost) | quotes | Quoted vs actual tab |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference, `time_and_materials`, `estimate_cents` (the estimate plus accepted change orders, as in `money_job_billing_v1`; blank with none); quoted is 0 when nothing is quoted; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule, and only approved permits count; costs need see_cost) | quotes | Quoted vs actual tab |
 | 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
@@ -264,3 +264,7 @@ new images; not run on this branch (routes not wired here).
   Make job passes the quote's permit lines to jobs (`jobs_add_quoted_permits`), which adds each as a needed permit: its
   words, qty times price in cents, and the work order made from the expected one it sits under. If that fails, no job is
   made. Change orders' permit lines don't go across. Version 0.6.6 (`setup.sql`'s version check moved to match)
+- 2026-12-31: #17 follow-up (Derek, "Once approved"; migration `20261231140000_money_permit_approved.sql`, test
+  `db/tests/permit_approved.sql`): in Quoted vs actual a permit's cost counts as actual only while the permit is approved;
+  a needed or applied one adds $0. `permit_actual.sql` and `permit_unreadable.sql` now set up approved permits. Version
+  0.6.7 (`setup.sql`'s version check moved to match)
