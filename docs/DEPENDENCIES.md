@@ -216,3 +216,14 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `jobs_job_type_v1`, `jobs_job_v1` (adds `quote_id`), `work_order_v1` (adds `change_order_id`), `jobs_work_orders_on()` | jobs | money (quote forms, make job) |
 | `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`, `customers_vendor_v1`, `customers_check_place`, `customers_check_vendor` | customers | money (quote customer, site, machine, outside-line vendor) |
 | `foundation_caller_can('quotes')`, `foundation_caller_can('approve_quotes')` | foundation | money |
+
+## Slice 6.1: manuals (2026-12-31)
+
+| View, function or table | Owner | Read by |
+| --- | --- | --- |
+| manuals, manual_pages | manuals | manuals' own screens and functions; the converter service (`modules/manuals/service`, service key: `manuals_save_pages`, `manuals_mark_failed`); foundation's isolation test (both fake shops; the seed rows are shell's, from `modules/manuals/service/sample/sample_manuals.json`) |
+| storage bucket `manuals` (`storage.objects`, path `<client_id>/<manual_id>.pdf`) | manuals | Private, PDF only, up to 50 MB. Read: own folder, Manuals on. Add: own folder, Manuals on, `foundation_caller_can('manuals')`, and a still-processing `manuals` row with that path. No change or delete from the app. The converter downloads with the service key; foundation's isolation test (storage check) |
+| `manuals_search(q, max)` | manuals | (`manual_id`, `title`, `make`, `model`, `page`, `snippet`, `body`, `rank`): the caller's own business's ready, unarchived manuals; any word matches; best first; Manuals off raises "Manuals isn't turned on for your business." (42501). Read by ai's `POST /manuals/ask` (as the person, `max` 8) and manuals' search screen |
+| `manuals_v1` | manuals | `id`, `client_id`, `title`, `make`, `model`, `pages`, `status`, `failed_reason`, `archived_at`, `created_by`, `created_at`, `updated_at` (own business; security invoker; new columns only at the end). For other modules; none reads it yet |
+| `manuals_setup_status()` | manuals | (`done`, `missing`): Manuals on and at least one ready, unarchived manual; read by `foundation_setup_overview()` (step "Manuals", not required, after foundation, `/m/manuals`) |
+| manuals' reads | foundation | `foundation_module_is_on('manuals')`, `foundation_caller_can('manuals')` (foundation a997272), `foundation_current_client_id()`, `foundation_protect_table`, `foundation_register_setup_step` |
