@@ -1,5 +1,7 @@
 // First: read what an invite or reset link brought, before the Supabase client clears it.
 import "./lib/link";
+// Before the router: its Back listener must run first (GUI_Standards §10, leaving a form asks first).
+import "./components/app/LeaveGuard";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
