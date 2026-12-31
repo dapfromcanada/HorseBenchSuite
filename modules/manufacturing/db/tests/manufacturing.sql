@@ -81,7 +81,7 @@ select throws_ok($$insert into public.mfg_products (part_id) values ('e6300000-0
                  'Other Shop (Manufacturing off): adding a product is refused');
 select throws_ok($$select public.mfg_start_order(gen_random_uuid())$$,
                  '42501', 'Manufacturing isn''t turned on for your business.', 'and starting an order');
-select results_eq($$select done, missing from public.mfg_setup_status()$$,
+select results_eq($$select done, missing from public.manufacturing_setup_status()$$,
                   $$values (false, array['Manufacturing isn''t turned on for your business.'])$$,
                   'setup status says why');
 select pg_temp.sign_out();
@@ -215,8 +215,10 @@ select results_eq($$select name, position from public.mfg_routing_steps where pr
 
 -- ---------------------------------------------------------------- setup status
 
-select results_eq($$select done, missing from public.mfg_setup_status()$$,
+select results_eq($$select done, missing from public.manufacturing_setup_status()$$,
                   $$values (true, '{}'::text[])$$, 'Grand River: a product with a bill and steps: done');
+select results_eq($$select done from public.foundation_setup_overview() where module = 'manufacturing'$$,
+                  $$values (true)$$, 'Grand River: the setup list shows "Products to make" done');
 
 -- ---------------------------------------------------------------- orders
 
@@ -369,7 +371,7 @@ select throws_ok(format($$select public.mfg_mark_step_done(%L)$$,
                  '42501', 'That production order isn''t in this business.', 'even naming the step by id');
 select lives_ok($$insert into public.mfg_products (id, part_id) values ('e6300000-0000-4000-8000-0000000000b1', 'e6300000-0000-4000-8000-000000000021')$$,
                 'Olive adds her own product');
-select results_eq($$select done, missing from public.mfg_setup_status()$$,
+select results_eq($$select done, missing from public.manufacturing_setup_status()$$,
                   $$values (false, array['Add the parts this product is made of first.'])$$,
                   'Other Shop: a product without a bill and steps: not done, says what''s missing');
 insert into public.mfg_orders (product_id, qty) values ('e6300000-0000-4000-8000-0000000000b1', 1);
