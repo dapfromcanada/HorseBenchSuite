@@ -21,7 +21,7 @@ from (values
   ('certifications',  'See and record other people''s certifications',                    60, true,  false, null),
   ('see_others_time', 'Read other people''s time entries',                                70, true,  false, null),
   ('see_sale_prices', 'See part sale prices',                                             80, true,  false, null),
-  ('see_cost',        'See part cost',                                                    90, true,  false, null),
+  ('see_cost',        'See costs (parts, permits, outside work)',                         90, true,  false, null),
   ('ai_approve',      'Approve or skip AI suggestions',                                  100, true,  false, null),
   ('manuals',         'Add and archive manuals',                                         110, true,  false, 'manuals'),
   ('stations',        'Manage stations, keys and badges',                                120, true,  false, 'stations'),
