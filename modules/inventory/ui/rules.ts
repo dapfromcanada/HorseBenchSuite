@@ -109,6 +109,8 @@ export const SCREEN_WORDS = {
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
   importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
+  // Explore2 #2 (overseer 2026-12-31, approved): the import ignores Cost for someone who can't see it.
+  importCostsLeftOut: "Costs were left out because you can't see part cost.",
   pricesHow: "Off: techs see no prices on Parts, Part pages, jobs or the tablet. Techs never see what a part costs.",
   // Slice 5.8: the flag next to a location on the Part page's On hand tab.
   countThisPart: "Count this part",
@@ -218,6 +220,15 @@ export type PartRow = {
   reorder_level: number;
 };
 export type PartProblems = Partial<Record<keyof PartInput, string>>;
+
+/**
+ * The import's note when costs were left out (explore2 #2): the person can't see part cost and the
+ * file has a cost on some row. The database ignores those costs either way.
+ */
+export function importCostNote(seesCost: boolean, rows: readonly Record<string, unknown>[]): string | null {
+  if (seesCost) return null;
+  return rows.some((r) => String(r.cost ?? "").trim() !== "") ? SCREEN_WORDS.importCostsLeftOut : null;
+}
 
 /**
  * Checks the form; returns the row to save, or the problem under each field. With seesCost false
