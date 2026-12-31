@@ -6118,6 +6118,11 @@ isOneToOne: false
 "jobs_work_orders_on":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manufacturing_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
 "mfg_cancel_order":
 { Args: { "order_id": string }; Returns: undefined
                            },
@@ -6203,11 +6208,6 @@ isOneToOne: false
                            },
 "mfg_require_planner":
 { Args: Record<PropertyKey, never>; Returns: undefined
-                           },
-"mfg_setup_status":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "done": boolean,"missing": (string)[]
-            }[]
                            },
 "mfg_short_count":
 { Args: { "order_id": string }; Returns: number
