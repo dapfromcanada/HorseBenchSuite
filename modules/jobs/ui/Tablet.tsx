@@ -30,6 +30,8 @@ import {
   isDatabaseMessage,
   minutesToWords,
   recalledWords,
+  knownSchedule,
+  offlineMyJobsWords,
   todayIn,
 } from "./rules";
 
@@ -64,6 +66,25 @@ function saveZone(z: string) {
     window.localStorage.setItem(ZONE_KEY, z);
   } catch {
     // Private mode: the tablet falls back to its own clock's date.
+  }
+}
+/**
+ * Second exploratory pass #13: the scheduled jobs (or work orders) My jobs last saw online, for the
+ * person signed in, so with no signal the tablet still shows them (greyed, no Take out).
+ */
+const SCHEDULE_KEY = "hbs.jobs.mySchedule";
+function savedSchedule(): string | null {
+  try {
+    return window.localStorage.getItem(SCHEDULE_KEY);
+  } catch {
+    return null;
+  }
+}
+function saveSchedule(userId: string, scheduled: unknown[] | null, work: unknown[] | null) {
+  try {
+    window.localStorage.setItem(SCHEDULE_KEY, JSON.stringify({ userId, scheduled, work }));
+  } catch {
+    // Private mode: offline, My jobs just says to connect.
   }
 }
 function shopToday(): string {
@@ -143,8 +164,9 @@ export function MyJobs() {
 
   const load = useCallback(async () => {
     if (!offline.online || !myId) {
-      setScheduled(null);
-      setWork(null);
+      const known = myId ? knownSchedule<Scheduled, ScheduledWork>(savedSchedule(), myId) : null;
+      setScheduled(known?.scheduled ?? null);
+      setWork(known?.work ?? null);
       return;
     }
     setLoadError(null);
@@ -174,17 +196,32 @@ export function MyJobs() {
           .order("job_number")
           .order("number");
         const rows = (must(w) ?? []) as { work_order_id: string; job_id: string; job_number: number; number: number; title: string | null; work_on: string; customer_id: string; supervisor_id: string | null }[];
-        setWork(
-          rows.map((r) => ({ ...r, title: r.title ?? "", customer: customer(r.customer_id), supervisor: r.supervisor_id === myId })),
-        );
+        const mine: ScheduledWork[] = rows.map((r) => ({
+          work_order_id: r.work_order_id,
+          job_id: r.job_id,
+          job_number: r.job_number,
+          number: r.number,
+          title: r.title ?? "",
+          work_on: r.work_on,
+          customer: customer(r.customer_id),
+          supervisor: r.supervisor_id === myId,
+        }));
+        setWork(mine);
         setScheduled([]);
+        saveSchedule(myId, [], mine);
         return;
       }
       setWork(null);
       const rows = (must(a) ?? []) as { job_id: string; job_number: number; work_on: string; job_type_name: string | null; customer_id: string }[];
-      setScheduled(
-        rows.map((r) => ({ ...r, customer: names.customers.find((c) => c.id === r.customer_id)?.name ?? "" })),
-      );
+      const mine: Scheduled[] = rows.map((r) => ({
+        job_id: r.job_id,
+        job_number: r.job_number,
+        work_on: r.work_on,
+        job_type_name: r.job_type_name,
+        customer: names.customers.find((c) => c.id === r.customer_id)?.name ?? "",
+      }));
+      setScheduled(mine);
+      saveSchedule(myId, mine, null);
     } catch {
       setLoadError(makeError(CANT_REACH_MESSAGE, "MY-JOBS-LOAD", "My jobs", business));
     }
@@ -226,17 +263,23 @@ export function MyJobs() {
       {j.packet.work_order_id ? workOrderLine(j.packet.job_number, j.packet.work_order_number ?? 1, j.packet.work_order_title) : `Job ${j.packet.job_number}`}
     </Link>
   );
+  // #13: offline, what it knows is shown greyed, with no Take out (taking out needs a signal).
+  const known = !offline.online;
   const takeWorkButton = (w: ScheduledWork) =>
-    phone || !w.supervisor ? null : (
+    phone || !w.supervisor || known ? null : (
       <Button variant="neutral" onClick={() => void take(w.work_order_id, true)} disabled={!!taking}>
         {taking === w.work_order_id ? "Taking out…" : "Take out"}
       </Button>
     );
   const workTitle = (w: ScheduledWork) => (
-    <span>
-      <Link to={paths.job(w.job_id)} className="text-text underline underline-offset-4">
-        Job {w.job_number}
-      </Link>
+    <span className={known ? "text-text-muted" : undefined}>
+      {known ? (
+        <>Job {w.job_number}</>
+      ) : (
+        <Link to={paths.job(w.job_id)} className="text-text underline underline-offset-4">
+          Job {w.job_number}
+        </Link>
+      )}
       {" · "}
       {workOrderLine(w.job_number, w.number, w.title).split(" · ").slice(1).join(" · ")}
       {" · "}
@@ -244,18 +287,25 @@ export function MyJobs() {
     </span>
   );
   const takeButton = (s: Scheduled) =>
-    phone ? null : (
+    phone || known ? null : (
       <Button variant="neutral" onClick={() => void take(s.job_id)} disabled={!!taking}>
         {taking === s.job_id ? "Taking out…" : "Take out"}
       </Button>
     );
-  const jobLink = (s: Scheduled) => (
-    <Link to={paths.job(s.job_id)} className="text-text underline underline-offset-4">
-      Job {s.job_number}
-    </Link>
-  );
+  // Offline the job page can't load, so the job is plain (greyed) text, not a link.
+  const jobLink = (s: Scheduled) =>
+    known ? (
+      <span className="text-text-muted">Job {s.job_number}</span>
+    ) : (
+      <Link to={paths.job(s.job_id)} className="text-text underline underline-offset-4">
+        Job {s.job_number}
+      </Link>
+    );
   const facts = (customer: string | null, day: string) => [customer, dateWords(day)].filter(Boolean).join(" · ");
   const nothing = offline.ready && offline.jobs.length === 0 && ready.length === 0 && readyWork.length === 0;
+  const offlineWords = known ? offlineMyJobsWords(ready.length + readyWork.length) : null;
+  const scheduledBadge = <StatusBadge tone={known ? "neutral" : "todo"} label="Scheduled" />;
+  const greyed = known ? "text-text-muted" : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -263,7 +313,14 @@ export function MyJobs() {
       <ListPage
         title="My jobs"
         testId="screen-my-jobs"
-        intro={phone ? <span data-testid="use-tablet">{FIELD_WORDS.useTablet}</span> : undefined}
+        intro={
+          phone || (offlineWords && !nothing) ? (
+            <span className="flex flex-col gap-2">
+              {phone ? <span data-testid="use-tablet">{FIELD_WORDS.useTablet}</span> : null}
+              {offlineWords && !nothing ? <span data-testid="my-jobs-offline">{offlineWords}</span> : null}
+            </span>
+          ) : undefined
+        }
         search={
           error || loadError ? (
             <div className="flex flex-col gap-3">
@@ -272,7 +329,7 @@ export function MyJobs() {
             </div>
           ) : undefined
         }
-        empty={nothing ? <Note testId="my-jobs-empty">{scheduled === null && !offline.online ? "No jobs on this tablet." : "No jobs to take out."}</Note> : undefined}
+        empty={nothing ? <Note testId="my-jobs-empty">{offlineWords ?? "No jobs to take out."}</Note> : undefined}
         table={
           <ListTable head={["Job", "Status", "Customer", "Day", ""]}>
             {offline.jobs.map((j) => (
@@ -285,10 +342,10 @@ export function MyJobs() {
               </tr>
             ))}
             {ready.map((s) => (
-              <tr key={s.job_id} data-testid="scheduled-job-row">
+              <tr key={s.job_id} data-testid="scheduled-job-row" className={greyed}>
                 <ListCell>{jobLink(s)}</ListCell>
                 <ListCell>
-                  <StatusBadge tone="todo" label="Scheduled" />
+                  {scheduledBadge}
                 </ListCell>
                 <ListCell>{s.customer}</ListCell>
                 <ListCell>{dateWords(s.work_on)}</ListCell>
@@ -296,10 +353,10 @@ export function MyJobs() {
               </tr>
             ))}
             {readyWork.map((w) => (
-              <tr key={w.work_order_id} data-testid="scheduled-job-row">
+              <tr key={w.work_order_id} data-testid="scheduled-job-row" className={greyed}>
                 <ListCell>{workTitle(w)}</ListCell>
                 <ListCell>
-                  <StatusBadge tone="todo" label="Scheduled" />
+                  {scheduledBadge}
                 </ListCell>
                 <ListCell>{w.customer}</ListCell>
                 <ListCell>{dateWords(w.work_on)}</ListCell>
@@ -324,7 +381,7 @@ export function MyJobs() {
                 key={s.job_id}
                 testId="scheduled-job-card"
                 title={jobLink(s)}
-                badge={<StatusBadge tone="todo" label="Scheduled" />}
+                badge={scheduledBadge}
                 facts={facts(s.customer, s.work_on)}
                 actions={takeButton(s)}
               />
@@ -334,7 +391,7 @@ export function MyJobs() {
                 key={w.work_order_id}
                 testId="scheduled-job-card"
                 title={workTitle(w)}
-                badge={<StatusBadge tone="todo" label="Scheduled" />}
+                badge={scheduledBadge}
                 facts={facts(w.customer, w.work_on)}
                 actions={takeWorkButton(w)}
               />

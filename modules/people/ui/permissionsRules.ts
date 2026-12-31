@@ -148,6 +148,11 @@ export function personActions(
 
 const ROLE_WORDS: Readonly<Record<string, string>> = { owner: "Admin", office: "Office", tech: "Tech" };
 
+/** Change role with the current role (or none) chosen changes nothing, so it isn't saved. */
+export function roleProblem(current: string, chosen: string): string | null {
+  return !chosen || chosen === current ? "Pick a different role." : null;
+}
+
 export function roleSavedWords(name: string, role: string): string {
   return `Saved. ${name} is now ${ROLE_WORDS[role] ?? role}.`;
 }

@@ -6,12 +6,12 @@ import { Field, FORM_ID, FormMessage, FormPage } from "@/components/app/FormPage
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, JOB_COLUMNS, loadCheckouts, loadNames, must, saveError, useAskBeforeLeaving, useBusiness, useCanChange, useLoad, type JobRow, type Names } from "./data";
-import { NotReady } from "./parts";
+import { db, JOB_COLUMNS, loadCheckouts, loadNames, loadShopToday, must, saveError, useAskBeforeLeaving, useBusiness, useCanChange, useLoad, type JobRow, type Names } from "./data";
+import { NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
-import { checkJob, EMPTY_JOB, finalWords, jobRow, MESSAGES, outMessage, problemList, type JobFields } from "./rules";
+import { checkJob, dueDateWarning, EMPTY_JOB, finalWords, jobRow, MESSAGES, outMessage, problemList, type JobFields } from "./rules";
 
-type Data = { names: Names; job: JobRow | null; hasNumber: boolean; outWith: string | null };
+type Data = { names: Names; job: JobRow | null; hasNumber: boolean; outWith: string | null; today: string };
 
 /**
  * Job form (SPEC "Screens": Form). Customer, then site (only that customer's), then machine (only
@@ -30,15 +30,16 @@ export function JobForm() {
 
   const load = useCallback(async (): Promise<Data | null> => {
     const client = db();
-    const [names, j, n, checkouts] = await Promise.all([
+    const [names, j, n, checkouts, today] = await Promise.all([
       loadNames(),
       jobId ? client.from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle() : Promise.resolve({ data: null, error: null }),
       client.from("job_numbers").select("next_number"),
       jobId ? loadCheckouts([jobId]) : Promise.resolve(null),
+      loadShopToday(),
     ]);
     const job = must(j) as JobRow | null;
     if (jobId && !job) return null;
-    return { names, job, hasNumber: ((must(n) ?? []) as unknown[]).length > 0, outWith: (jobId && checkouts?.get(jobId)?.person_name) || null };
+    return { names, job, hasNumber: ((must(n) ?? []) as unknown[]).length > 0, outWith: (jobId && checkouts?.get(jobId)?.person_name) || null, today };
   }, [jobId]);
   const { state, reload } = useLoad(load, "JOB-FORM", title, "We couldn't find that job.");
 
@@ -54,7 +55,7 @@ export function JobForm() {
 }
 
 function JobFormView({ title, testId, data }: { title: string; testId: string; data: Data }) {
-  const { names, job, hasNumber, outWith } = data;
+  const { names, job, hasNumber, outWith, today } = data;
   const navigate = useNavigate();
   const business = useBusiness();
   const initial: JobFields = job
@@ -218,6 +219,8 @@ function JobFormView({ title, testId, data }: { title: string; testId: string; d
         onChange={(e) => set("description", e.target.value)}
       />
       <Field id="job-due" label="Due date (optional)" type="date" {...field("dueOn")} onChange={(e) => set("dueOn", e.target.value)} />
+      {/* Second exploratory pass #10: a due date before today warns, never blocks (most likely a typo). */}
+      <WarningBox warnings={[dueDateWarning(form.dueOn, today)].filter((w): w is string => !!w)} testId="job-due-warning" />
     </FormPage>
   );
 }

@@ -70,14 +70,18 @@ select is((select count(*) from public.jobs j join public.work_orders w on w.job
            where w.number = 1 and w.title <> t.name), 0::bigint,
           'move: each is titled after its job type');
 select is((select count(*) from (
+             -- Second exploratory pass #6 (2026-12-31): certifications are for our own work orders only;
+             -- outside and client work orders keep none (explore2_fixes.sql checks that).
              (select w.id, c.kind_id from public.work_orders w join public.jobs j on j.id = w.job_id
               join public.job_type_certifications c on c.job_type_id = j.job_type_id
+              where w.kind = 'ours'
               except select work_order_id, kind_id from public.work_order_certifications)
              union all
              (select work_order_id, kind_id from public.work_order_certifications
               except select w.id, c.kind_id from public.work_orders w join public.jobs j on j.id = w.job_id
-              join public.job_type_certifications c on c.job_type_id = j.job_type_id)) x), 0::bigint,
-          'move: each needs exactly its job type''s certifications');
+              join public.job_type_certifications c on c.job_type_id = j.job_type_id
+              where w.kind = 'ours')) x), 0::bigint,
+          'move: each of our own work orders needs exactly its job type''s certifications');
 select ok((select count(*) from public.work_order_certifications
            where client_id = 'd2000000-0000-4000-8000-000000000000') > 0,
           'move: Other Shop''s work orders need Welding too (rows in both shops)');
