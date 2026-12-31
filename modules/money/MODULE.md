@@ -270,7 +270,7 @@ new images; not run on this branch (routes not wired here).
   a needed or applied one adds $0. `permit_actual.sql` and `permit_unreadable.sql` now set up approved permits. Version
   0.6.7 (`setup.sql`'s version check moved to match)
 - 2026-12-31: second exploratory pass #1, #5, #12, #14, #16 (words approved by the overseer; migration
-  `20261231150000_money_quote_save.sql`; tests `db/tests/explore2_quotes.sql`, `tests/explore2.test.ts`, and the screen test
+  `20261231150100_money_quote_save.sql`; tests `db/tests/explore2_quotes.sql`, `tests/explore2.test.ts`, and the screen test
   `tests/e2e/money-explore2.spec.ts`, for shell to place in `apps/web/tests`). A refused quote save left an empty draft: the
   form now saves through `money_save_quote`, all or nothing, and stops an amount above 999,999.99 first. Quote titles are at
   most 120 characters and wrap on the Quotes list, Quote page and print. The printed total is before tax and says the tax
