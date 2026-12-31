@@ -85,14 +85,17 @@ select results_eq(
     ('certifications',  'See and record other people''s certifications',                          true, false),
     ('customers',       'Add and change customers, sites, equipment; import',             true, false),
     ('jobs',            'Add and change jobs and job types; mark someone else''s job done', true, false),
+    ('manuals',         'Add and archive manuals',                                        true, false),
+    ('manufacturing',   'Plan production',                                                true, false),
     ('quotes',          'Write quotes and change orders',                                 true, false),
     ('schedule',        'Assign people, move and recall work',                            true, false),
-    ('see_cost',        'See part cost',                                                  true, false),
+    ('see_cost',        'See costs (parts, permits, outside work)',                       true, false),
     ('see_others_time', 'Read other people''s time entries',                              true, false),
     ('see_sale_prices', 'See part sale prices',                                           true, false),
+    ('stations',        'Manage stations, keys and badges',                               true, false),
     ('stock',           'Receive stock, count stock, put parts on any job',               true, false),
     ('vendors',         'Add and change vendors',                                         true, false)$$,
-  'foundation_permissions holds the fixed 14, with their labels and built-in office and tech defaults');
+  'foundation_permissions holds the fixed 17, with their labels and built-in office and tech defaults');
 
 select ok(not has_table_privilege(r, 'public.foundation_permissions', 'INSERT, UPDATE, DELETE, TRUNCATE'),
           format('%s can''t change the permission list (migrations only)', r))
