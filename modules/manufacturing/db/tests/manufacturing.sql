@@ -65,6 +65,14 @@ insert into public.inventory_moves (client_id, item_id, kind, qty, location_id, 
   ('d1000000-0000-4000-8000-000000000000', 'e6300000-0000-4000-8000-000000000003', 'receive', 10, 'e6300000-0000-4000-8000-00000000a001', 'test stock'),
   ('d1000000-0000-4000-8000-000000000000', 'e6300000-0000-4000-8000-000000000004', 'receive', 3, 'e6300000-0000-4000-8000-00000000a001', 'test stock');
 
+-- Other Shop's ids, read as our side (signed in, its rows are hidden).
+create temporary table other_ids on commit drop as
+  select (select id from public.certification_kinds where client_id = 'd2000000-0000-4000-8000-000000000000' and name = 'Welding') as welding,
+         (select id from public.jobs where client_id = 'd2000000-0000-4000-8000-000000000000' order by number limit 1) as job;
+grant select on other_ids to authenticated;
+select isnt((select welding from other_ids), null, 'Other Shop has a Welding certification kind');
+select isnt((select job from other_ids), null, 'Other Shop has a job');
+
 -- ---------------------------------------------------------------- module on
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
@@ -194,7 +202,7 @@ select throws_ok($$insert into public.mfg_routing_steps (product_id, name) value
 select throws_ok($$insert into public.mfg_routing_steps (product_id, name, setup_minutes) values ('e6300000-0000-4000-8000-0000000000c1', 'Cut', -1)$$,
                  '23514', 'Enter minutes of 0 or more.', 'minutes below 0');
 select throws_ok(format($$insert into public.mfg_routing_steps (product_id, name, cert_type_id) values ('e6300000-0000-4000-8000-0000000000c1', 'Weld', %L)$$,
-                        (select id from public.certification_kinds where client_id = 'd2000000-0000-4000-8000-000000000000' and name = 'Welding')),
+                        (select welding from other_ids)),
                  '42501', 'That certification isn''t in this business.', 'another business''s certification');
 select lives_ok(format($$insert into public.mfg_routing_steps (id, product_id, name, setup_minutes, run_minutes_each, cert_type_id) values
                          ('e6300000-0000-4000-8000-0000000000e1', 'e6300000-0000-4000-8000-0000000000c1', ' Cut ', 10, 5, null),
@@ -232,7 +240,7 @@ insert into public.mfg_orders (id, product_id, qty) values
   ('e6300000-0000-4000-8000-0000000000f3', 'e6300000-0000-4000-8000-0000000000c1', 1);
 select is((select number from public.mfg_orders where id = 'e6300000-0000-4000-8000-0000000000f2'), 5002, 'the next is 5002');
 select throws_ok($$insert into public.mfg_orders (product_id, qty, job_id) values ('e6300000-0000-4000-8000-0000000000c1', 1,
-                   (select id from public.jobs where client_id = 'd2000000-0000-4000-8000-000000000000' limit 1))$$,
+                   (select job from other_ids))$$,
                  '42501', 'That job isn''t in this business.', 'another business''s job: not found');
 select throws_ok($$update public.mfg_orders set status = 'started' where id = 'e6300000-0000-4000-8000-0000000000f1'$$,
                  '42501', 'Use Start, Finish or Cancel to change an order''s status.', 'status isn''t written directly');
