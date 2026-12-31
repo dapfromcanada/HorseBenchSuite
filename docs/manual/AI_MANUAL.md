@@ -504,21 +504,23 @@ no **Add job**. On a job page, no **Edit job**, **Schedule** or **Cancel job**.
    everyone**, **Start time (optional)**, **Expected time (optional): hours** (hint "Usual time:
    3 h 30 min") and **Minutes**, buttons **Cancel** and **Save schedule**.
    The tick box's words change with who you are (`modules/scheduling/ui/rules.ts`): it reads
-   "Show everyone, with the reason they can't" only when the app may show you the reason for
-   every person who can't do the job (an admin, or "See and record other people's
-   certifications"); otherwise just "Show everyone". [Which one Priya sees: not confirmed.
-   Write down the words you see.]
+   "Show everyone, with any warning" only when the app may show you the reason for every person
+   with a warning (an admin, or "See and record other people's certifications"); otherwise just
+   "Show everyone". (Words since pass 2 #11, 2026-12-31.)
 2. Set **Day** to today + 2. Open **Person**.
    Expect: **Tom Kowalczyk** is listed. **Jordan Price** is NOT listed.
 3. Tick **Show everyone** (whatever its full words). Choose Jordan Price: he shows as "Jordan
-   Price: can't (...)" with the reason, or "Jordan Price: can't do this job" when the reason is
-   hidden from you. Press **Save schedule**.
+   Price (missing Hydraulics repair ...)" with the reason [how two missing ones are joined: not
+   checked], or "Jordan Price (has a
+   warning)" when the reason is hidden from you. Only a person who isn't active shows "can't".
+   Press **Save schedule**.
    Expect it refused with: "Jordan Price can't do this job on <day>: missing Hydraulics repair and
    Lockout/tagout." (the day written like "Dec 20, 2026"). The job stays **Open**.
 
 **4b. (was a BLOCK TEST) a certification that will have expired by then**
 
-1. Set **Day** to today + 10. Choose Tom (with **Show everyone** ticked he shows as "can't").
+1. Set **Day** to today + 10. Choose Tom (with **Show everyone** ticked
+   he shows with the reason in brackets after his name [exact words for an expiry: not checked]).
    Press **Save schedule**.
    Expect it refused with: "Tom Kowalczyk can't do this job on <today+10>: Lockout/tagout expired
    on <today+7>."
@@ -1174,7 +1176,8 @@ Job page." (its supervisor is the person chosen with the job's **Schedule**, Par
 - **Who:** Priya. **Start from:** job 1348. "today + 2" as in Part 6.
 
 1. Press **Schedule**. Day today + 2. Tick **Show everyone** (its words: see 6.1, 4a step 1).
-   Choose Jordan Price ("Jordan Price: can't (...)" or "Jordan Price: can't do this job"). Press
+   Choose Jordan Price ("Jordan Price (missing Manual machining)" or "Jordan Price (has a
+   warning)"). Press
    **Save schedule**.
    Expect: it is **saved** (not refused): a yellow box with **Saved.** and "Warning: Jordan Price
    can't do this job on <day>: missing Manual machining." and the button **Back to job 1348**.
