@@ -32,7 +32,7 @@ select 'd1000000-0000-4000-8000-000000000000', name, 'accepted', id from t;
 insert into public.money_quote_lines (client_id, quote_id, kind, description, qty, unit_price_cents)
 select q.client_id, q.id, 'permit', 'Building permit', 1, 10000 from public.money_quotes q where q.title = 'D6 permits';
 insert into public.job_permits (client_id, job_id, kind, status)
-select 'd1000000-0000-4000-8000-000000000000', (select id from t where name = 'D6 permits'), k, 'needed'
+select 'd1000000-0000-4000-8000-000000000000', (select id from t where name = 'D6 permits'), k, 'approved'
 from unnest(array['Building', 'Crane', 'Electrical']) k;
 insert into public.job_permit_costs (permit_id, client_id, cost_cents)
 select p.id, p.client_id, case p.kind when 'Building' then 18500 else 1500 end from public.job_permits p
