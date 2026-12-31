@@ -109,6 +109,8 @@ export const SCREEN_WORDS = {
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
   importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
+  // Explore2 #2 (overseer 2026-12-31, approved): the import ignores Cost for someone who can't see it.
+  importCostsLeftOut: "Costs were left out because you can't see part cost.",
   pricesHow: "Off: techs see no prices on Parts, Part pages, jobs or the tablet. Techs never see what a part costs.",
   // Slice 5.8: the flag next to a location on the Part page's On hand tab.
   countThisPart: "Count this part",
@@ -211,21 +213,35 @@ export type PartRow = {
   name: string;
   category: string | null;
   unit: Unit;
-  cost_cents: number;
+  /** Left out for a person who can't see cost (explore2 #2): they never change it. */
+  cost_cents?: number;
   price_cents: number;
   barcode: string | null;
   reorder_level: number;
 };
 export type PartProblems = Partial<Record<keyof PartInput, string>>;
 
-/** Checks the form; returns the row to save, or the problem under each field. */
-export function checkPart(p: PartInput): { row: PartRow | null; problems: PartProblems } {
+/**
+ * The import's note when costs were left out (explore2 #2): the person can't see part cost and the
+ * file has a cost on some row. The database ignores those costs either way.
+ */
+export function importCostNote(seesCost: boolean, rows: readonly Record<string, unknown>[]): string | null {
+  if (seesCost) return null;
+  return rows.some((r) => String(r.cost ?? "").trim() !== "") ? SCREEN_WORDS.importCostsLeftOut : null;
+}
+
+/**
+ * Checks the form; returns the row to save, or the problem under each field. With seesCost false
+ * (the person's "See part cost" is Off) the form has no Cost field: cost is neither checked nor
+ * saved, so the part keeps its cost (explore2 #2; the database keeps it too).
+ */
+export function checkPart(p: PartInput, seesCost = true): { row: PartRow | null; problems: PartProblems } {
   const problems: PartProblems = {};
   const partNumber = p.partNumber.trim();
   const name = p.name.trim();
   if (!partNumber) problems.partNumber = SCREEN_WORDS.partNumber;
   if (!name) problems.name = SCREEN_WORDS.name;
-  const cost = parseMoney(p.cost || "0");
+  const cost = seesCost ? parseMoney(p.cost || "0") : 0;
   const price = parseMoney(p.price || "0");
   if (cost === null) problems.cost = SCREEN_WORDS.money;
   else if (cost > MAX_MONEY_CENTS) problems.cost = LIMIT_MESSAGES.moneyTooBig;
@@ -241,7 +257,7 @@ export function checkPart(p: PartInput): { row: PartRow | null; problems: PartPr
       name,
       category: p.category.trim() || null,
       unit,
-      cost_cents: cost!,
+      ...(seesCost ? { cost_cents: cost! } : {}),
       price_cents: price!,
       barcode: p.barcode.trim() || null,
       reorder_level: level!,

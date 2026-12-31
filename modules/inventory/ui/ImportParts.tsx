@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { parseCsv } from "@modules/customers/ui/csv";
 import { useFrame } from "@/components/app/AppFrame";
@@ -11,10 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, useMe } from "./data";
+import { db, loadSeesCost, useMe } from "./data";
 import { Note } from "./parts";
 import { paths } from "./paths";
-import { IMPORT_TEMPLATE, MESSAGES, readPartsFile, SCREEN_WORDS, OneAtATime } from "./rules";
+import { IMPORT_TEMPLATE, importCostNote, MESSAGES, readPartsFile, SCREEN_WORDS, OneAtATime } from "./rules";
 
 const SCREEN = "Import parts";
 
@@ -24,7 +24,7 @@ type Checked = { line: number; part_number: string; name: string; problems: stri
 type Stage =
   | { step: "choose" }
   | { step: "preview"; fileName: string; rows: Record<string, string | number>[]; checked: Checked[] }
-  | { step: "done"; count: number };
+  | { step: "done"; count: number; costNote: string | null };
 
 /** Hands the person the template, made here in the browser (no server). */
 function download() {
@@ -45,6 +45,8 @@ function download() {
  *    its problems, in the database's words.
  * 3. "Import N parts" appears only when no row has a problem. It sends the same rows with
  *    save = true; the database checks them all again and saves all or nothing.
+ * Someone whose "See part cost" is Off has the Cost column ignored by the database (explore2 #2);
+ * the preview and the result say "Costs were left out because you can't see part cost."
  */
 export function ImportParts() {
   const me = useMe();
@@ -56,6 +58,15 @@ export function ImportParts() {
   // One save at a time: a second click in the same instant does nothing (click-through E8).
   // Above the early return: a hook must run on every render.
   const gate = useRef(new OneAtATime());
+  // Until the answer comes, assume cost is seen (no note); the database decides either way.
+  const [seesCost, setSeesCost] = useState(true);
+  useEffect(() => {
+    let live = true;
+    loadSeesCost().then((s) => live && setSeesCost(s), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   if (!me.canChange) {
     return (
@@ -107,7 +118,7 @@ export function ImportParts() {
         setError(makeError("Nothing was imported: some rows have problems now. Fix them and try again.", "PARTS-IMPORT-CHANGED", SCREEN, me.business));
         return;
       }
-      setStage({ step: "done", count: checked.length });
+      setStage({ step: "done", count: checked.length, costNote: importCostNote(seesCost, stage.rows) });
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, "PARTS-IMPORT-NETWORK", SCREEN, me.business));
     } finally {
@@ -127,6 +138,7 @@ export function ImportParts() {
         }
       >
         <FormMessage>{`Imported ${stage.count} part${stage.count === 1 ? "" : "s"}.`}</FormMessage>
+        {stage.costNote ? <Note testId="import-cost-note">{stage.costNote}</Note> : null}
       </FormPage>
     );
   }
@@ -184,6 +196,7 @@ export function ImportParts() {
               ? `${stage.fileName}: ${preview.length} row${preview.length === 1 ? "" : "s"}, no problems. Nothing is saved until you import.`
               : `${stage.fileName}: ${bad} of ${preview.length} rows ${bad === 1 ? "has" : "have"} problems. Nothing is imported until every row is fixed. Fix the file and choose it again.`}
           </FormMessage>
+          {importCostNote(seesCost, stage.rows) ? <Note testId="import-cost-note">{importCostNote(seesCost, stage.rows)}</Note> : null}
           {layout === "touch" ? (
             <ListCards>
               {preview.map((r) => (

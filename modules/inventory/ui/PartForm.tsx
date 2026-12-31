@@ -6,7 +6,7 @@ import { Field, FORM_ID, FormMessage, FormPage, ReadOnlyField } from "@/componen
 import { Button } from "@/components/ui/button";
 import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
-import { db, loadStock, must, saveError, useAskBeforeLeaving, useLoad, useMe } from "./data";
+import { db, loadSeesCost, loadStock, must, saveError, useAskBeforeLeaving, useLoad, useMe } from "./data";
 import { NotReady } from "./parts";
 import { paths } from "./paths";
 import { checkPart, moneyWords, numberWords, partsFromRows, UNITS, type PartInput, type PartProblems, OneAtATime, partFormLocked } from "./rules";
@@ -19,15 +19,17 @@ const BLANK: PartInput = { partNumber: "", name: "", category: "", unit: "each",
  * level. Checked here first (rules.ts checkPart), then by the database, whose words show in the
  * error box ("Part number SK-220 is already used.", "Barcode 0623... is already used.").
  * Admin and office only; anyone else sees the database's "Only the office can change stock." above
- * the part's values, read only, with Cancel and no Save (click-through E14).
+ * the part's values, read only, with Cancel and no Save (click-through E14). Someone whose "See part
+ * cost" is Off gets no Cost field, and the save leaves cost out (explore2 #2).
  */
 export function PartForm() {
   const { partId } = useParams();
-  const load = useCallback(async (): Promise<PartInput | null> => {
-    if (!partId) return BLANK;
+  const load = useCallback(async (): Promise<{ input: PartInput; seesCost: boolean } | null> => {
+    const seesCost = await loadSeesCost();
+    if (!partId) return { input: BLANK, seesCost };
     const p = partsFromRows(await loadStock(partId))[0];
     if (!p) return null;
-    return {
+    const input: PartInput = {
       partNumber: p.part_number,
       name: p.name,
       category: p.category ?? "",
@@ -37,14 +39,17 @@ export function PartForm() {
       barcode: p.barcode ?? "",
       reorderLevel: numberWords(p.reorder_level),
     };
+    return { input, seesCost };
   }, [partId]);
   const title = partId ? "Edit part" : "Add part";
   const { state, reload } = useLoad(load, "PART-FORM", title, "We couldn't find that part.");
   if (state.status !== "ready") return <NotReady title={title} testId="screen-part-form" state={state} reload={() => void reload()} />;
-  return <PartFormView key={partId ?? "new"} partId={partId ?? null} start={state.data} title={title} />;
+  return (
+    <PartFormView key={partId ?? "new"} partId={partId ?? null} start={state.data.input} seesCost={state.data.seesCost} title={title} />
+  );
 }
 
-function PartFormView({ partId, start, title }: { partId: string | null; start: PartInput; title: string }) {
+function PartFormView({ partId, start, seesCost, title }: { partId: string | null; start: PartInput; seesCost: boolean; title: string }) {
   const me = useMe();
   const navigate = useNavigate();
   const [v, setV] = useState<PartInput>(start);
@@ -61,7 +66,7 @@ function PartFormView({ partId, start, title }: { partId: string | null; start: 
   const save = async () => {
     if (busy) return;
     setError(null);
-    const c = checkPart(v);
+    const c = checkPart(v, seesCost);
     setProblems(c.problems);
     if (!c.row) return;
     setBusy(true);
@@ -139,7 +144,9 @@ function PartFormView({ partId, start, title }: { partId: string | null; start: 
       <Field id="part-name" label="Name" value={v.name} onChange={set("name")} error={problems.name} autoComplete="off" />
       <Field id="part-category" label="Category (optional)" value={v.category} onChange={set("category")} autoComplete="off" />
       <SelectField id="part-unit" label="Unit" placeholder="Choose a unit" options={UNITS} value={v.unit} onChange={set("unit")} />
-      <Field id="part-cost" label="Cost ($)" inputMode="decimal" value={v.cost} onChange={set("cost")} error={problems.cost} hint="What the shop pays, per unit." />
+      {seesCost ? (
+        <Field id="part-cost" label="Cost ($)" inputMode="decimal" value={v.cost} onChange={set("cost")} error={problems.cost} hint="What the shop pays, per unit." />
+      ) : null}
       <Field id="part-price" label="Price ($)" inputMode="decimal" value={v.price} onChange={set("price")} error={problems.price} hint="What the customer pays, per unit." />
       <Field id="part-barcode" label="Barcode (optional)" value={v.barcode} onChange={set("barcode")} autoComplete="off" />
       <Field
