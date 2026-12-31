@@ -37,6 +37,7 @@ import {
   OneAtATime,
   partActions,
   partsFromRows,
+  productionWords,
   qtyWords,
   SCREEN_WORDS,
   shopDay,
@@ -210,10 +211,10 @@ function PartView({ data, refresh }: { data: Data; refresh: () => void }) {
                 <Link to={paths.job(m.job_id)} className="text-text underline underline-offset-4">
                   {job ? `Job ${job.number}` : "Job"}
                 </Link>
-              ) : null}
+              ) : (productionWords(m) ?? null)}
             </Cell>
             <Cell>{m.by_user_id ? (data.people.get(m.by_user_id) ?? "") : ""}</Cell>
-            <Cell>{m.reason ?? ""}</Cell>
+            <Cell>{productionWords(m) ? "" : (m.reason ?? "")}</Cell>
           </tr>
         );
       })}
