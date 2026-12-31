@@ -54,6 +54,16 @@ export function ListPage({
   );
 }
 
+/**
+ * A heading word longer than this may break anywhere (Phase 5 pass: a 60-letter certification
+ * type ran off the screen as a Training matrix heading). Shorter words never break mid-word, so
+ * "Qty" or "Line" stay whole even when the table is tight.
+ */
+const LONG_WORD = 20;
+function hasLongWord(h: string): boolean {
+  return h.split(/\s+/).some((w) => w.length > LONG_WORD);
+}
+
 /** A desktop table with a header that stays visible when scrolling (§8). */
 export function ListTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
@@ -64,7 +74,10 @@ export function ListTable({ head, children }: { head: string[]; children: ReactN
             <th
               key={h}
               scope="col"
-              className="sticky top-0 border-b border-border bg-background px-3 py-2 text-note font-semibold text-text-muted"
+              className={cn(
+                "sticky top-0 border-b border-border bg-background px-3 py-2 text-note font-semibold text-text-muted",
+                hasLongWord(h) && "wrap-anywhere",
+              )}
             >
               {h}
             </th>
