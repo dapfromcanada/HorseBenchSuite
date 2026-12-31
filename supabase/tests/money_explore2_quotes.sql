@@ -6,9 +6,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
-create function pg_temp.sign_in(uid uuid) returns void language plpgsql as $$
+create function pg_temp.sign_in(uid uuid, agent boolean default false) returns void language plpgsql as $$
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'hbs_agent', agent)::text, true);
   execute 'set local role authenticated';
 end $$;
 create function pg_temp.sign_out() returns void language plpgsql as $$
@@ -109,6 +109,13 @@ select is((select count(*)::integer from public.money_quotes where title in ('Mi
 select ok(coalesce((select not has_function_privilege('anon', p.oid, 'execute') from pg_proc p
                     where p.pronamespace = 'public'::regnamespace and p.proname = 'money_save_quote'), false),
           'nobody signed out can call it');
+
+-- An agent may draft and change a draft this way, as it may by direct writes (audit D3, agent.sql).
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002', true);
+select lives_ok($$insert into t (name, id) select 'agent', pg_temp.save(null, 'Agent draft', 'one_line', 100)$$, 'an agent drafts a quote');
+select lives_ok($$select pg_temp.save('agent', 'Agent draft 2', 'one_line', 200)$$, 'and changes it');
+select pg_temp.sign_out();
+select is((select status from public.money_quotes where title = 'Agent draft 2'), 'draft', 'it is only a draft');
 
 -- An approved quote stays as it was.
 update public.money_quotes set status = 'approved' where id = (select id from t where name = 'q');

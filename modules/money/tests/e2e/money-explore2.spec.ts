@@ -26,10 +26,8 @@ const quote = async (number: number) => (await quotes(`&number=eq.${number}`))[0
 async function expectNoSideways(page: Page) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
-const DESKTOP = { width: 1280, height: 800 };
-const PHONE = { width: 390, height: 844 };
 
-test("#1, #5: a price or title past its limit is caught on the form; a long word wraps", async ({ page }) => {
+test("#1, #5: a price or title past its limit is caught on the form; a long word wraps", async ({ page, browser }) => {
   await signIn(page, PEOPLE.priya.email);
   const before = (await quotes()).length;
   await page.goto("/m/money/quotes/new");
@@ -50,16 +48,23 @@ test("#1, #5: a price or title past its limit is caught on the form; a long word
   await expect(page.getByTestId("screen-quote")).toContainText("$999,999.99");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
   expect((await quotes()).length).toBe(before + 1);
-  for (const size of [DESKTOP, PHONE]) {
-    await page.setViewportSize(size);
-    await expectNoSideways(page);
-  }
+  await expectNoSideways(page);
+  const quotePage = page.url();
   await page.goto("/m/money/quotes");
-  for (const [size, row] of [[DESKTOP, "quote-row"], [PHONE, "quote-card"]] as const) {
-    await page.setViewportSize(size);
-    await expect(page.getByTestId(row).filter({ hasText: title })).toBeVisible();
-    await expectNoSideways(page);
-  }
+  await expect(page.getByTestId("quote-row").filter({ hasText: title })).toBeVisible();
+  await expectNoSideways(page);
+
+  // The phone has its own layout (cards), chosen by touch.
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await ctx.newPage();
+  await signIn(phone, PEOPLE.priya.email);
+  await phone.goto("/m/money/quotes");
+  await expect(phone.getByTestId("quote-card").filter({ hasText: title })).toBeVisible();
+  await expectNoSideways(phone);
+  await phone.goto(quotePage);
+  await expect(phone.getByRole("heading", { level: 1 })).toContainText(title);
+  await expectNoSideways(phone);
+  await ctx.close();
 });
 
 test("#14: Make job says the permits too", async ({ page }) => {

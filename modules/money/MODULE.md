@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.7 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/explore-17, permit cost once approved commit (see "Changes")
+**Version:** 0.6.8 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/explore2, second exploratory pass commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -72,7 +72,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z"; time and materials with no lines: "Estimate $X" or "Time and materials", `agreed_cents` blank) | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
 | `money_approve_quote(quote_id)`, `money_approve_change_order(id)` | approve_quotes, a person | Quote page |
 | `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | quotes, a person | Quote page |
-| `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21; the quote's permit lines go across as needed permits through `jobs_add_quoted_permits`, in the same step); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
+| `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21; the quote's permit lines go across as needed permits through `jobs_add_quoted_permits`, in the same step); `money_copy_quote(quote_id)` → new draft id; `money_save_quote(quote_id or null, the form's fields, price_cents)` → the draft's id, the quote and a one-line quote's Price line in one step, as the caller | quotes (make job: a person) | Quote page, quote form |
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
@@ -104,6 +104,7 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | A labour line's own text ("Labour, 1.75 h", `money_labour_words`) follows a changed qty; typed text is kept | line rule | explore_fixes.sql |
 | X2: the office can't set the next invoice number at or below the highest used (void ones count): "Invoice numbers already go up to N. Choose a number above N." (app writes only; our side isn't checked). E14's move-forward and `savedSettingsWords` stay as a backstop for our side | trigger `money_next_number` (before `money_rules`), `money_highest_number()` | phase4.sql, explore_fixes.sql, rules.sql, phase4.test.ts |
 | Quotes (5.5): without `quotes` "You can't work on quotes. Ask an admin to turn it on for you."; approving needs `approve_quotes` ("You can't approve quotes. …"); approving, answers and Make job need a person; an approved one is locked ("This quote was approved. Make a new version instead." / "This change order was approved. Make a new one instead."); approve needs customer, site and something priced; answer needs who, a date not in the future and how; Make job only once, on an accepted quote with a job type; change orders only on an open job; lines and work orders checked as invoice lines; good-until passed warns, never blocks | quote row rules, `money_approve_*`, `money_record_*`, `money_make_job` | quotes.sql, quotes.test.ts |
+| A refused quote save leaves nothing behind; the quote form's amounts "Enter an amount up to 999,999.99."; a new or changed quote title "Keep the title to 120 characters or fewer." (an older longer one still works; change orders have no limit) | `money_save_quote`, trigger `money_title_limit`, `amountError`, `quoteTitleError` | explore2_quotes.sql, explore2.test.ts |
 | 5.6 steps: deposit/progress only on a job from a quote ("Job N has no quote, so it can't …"), not cancelled, before the final; one deposit; amount or percent (0.01-100, of agreed or estimate); set price never past the agreed total ("That would bill $X more than the agreed $Y."); deposit/progress locked once made ("…can't be changed. Delete it and make a new one."); worked-out lines locked; the final waits for open drafts, subtracts each approved deposit/progress ("Less … invoice N"), refuses a voided one at approval, and an invoice a final subtracts can't be voided first ("Invoice F subtracts this one. Void invoice F first."); T&M outside work orders need a choice and a cost; markup round half up | `money_draft_step`, `money_draft_from_job`, `money_steps_rules`, `money_check_line_change`, outside rules | billing_steps.sql (107), billing_steps.test.ts |
 | Direct app writes refused: "Invoices are changed only through the invoice page." (an office person may delete a draft); "Money settings can't be removed. Change them instead." | row rules | rules.sql, setup.sql |
 
@@ -127,7 +128,7 @@ shows them nothing. Money settings and its button on the list stay office only (
 | Quotes (List, 5.5) | `/m/money/quotes` | number, status, customer, title, good until, total; search, status filter; New quote. `quotes` only; with Quotes required off it says so | `screen-quotes` |
 | Quote / Change order (Detail, 5.5) | `/m/money/quotes/:id`, `/m/money/change-orders/:id` | facts, yellow good-until warning; tabs Lines (total), Expected work orders (hidden when work orders are off), Documents (upload). Buttons by status (`quoteButtons`): Delete draft, Change, Print, Copy to new quote, Approve to send, Record answer, Make job | `screen-quote` |
 | Quote forms (5.5) | `…/new`, `…/edit`, `…/line/…`, `…/work-order/…`, `/m/money/job/:jobId/change-order/new` | the quote's customer, site, machine, job type, title, style (one line: its price; T&M: rate and estimate), good until, notes; lines; expected work orders. Drafts only | `screen-quote-form`, `screen-quote-line`, `screen-quote-work-order` |
-| Print quote (5.5) | `…/print` | business, Q-n/CO-n, customer and site, lines, total, good until | `screen-quote-print` |
+| Print quote (5.5) | `…/print` | business, Q-n/CO-n, customer and site, lines, "Total before tax", "HST is added on the invoice." (the business's own tax name; "Tax" when it can't be read; just "Total" when it charges none), good until; the browser title is the heading, as on the invoice's print | `screen-quote-print` |
 | Job page piece `JobChangeOrders({jobId, jobNumber, jobStatus})` (5.5) | jobs' Job page, tab "Change orders" | agreed total words, the change orders, New change order on an open job | `job-change-orders` |
 | Job page piece `JobInvoice({jobId, jobNumber, jobStatus, onChanged?})` | jobs' Job page, fact "Invoice" | invoice link + badge + "$X owing"; done job with none: "Make invoice" (`money_draft_from_job`, opens the draft; "Make final invoice" on a job from a quote); else "—"; nothing without billing | `job-invoice`, `make-invoice` |
 | Job page piece `JobBilling({jobId, jobNumber})` (5.6) | jobs' Job page, "Billing" | billing words, warning, deposit and progress invoices with badges, Make deposit / progress invoice; nothing for a job with no quote | `job-billing` |
@@ -268,3 +269,10 @@ new images; not run on this branch (routes not wired here).
   `db/tests/permit_approved.sql`): in Quoted vs actual a permit's cost counts as actual only while the permit is approved;
   a needed or applied one adds $0. `permit_actual.sql` and `permit_unreadable.sql` now set up approved permits. Version
   0.6.7 (`setup.sql`'s version check moved to match)
+- 2026-12-31: second exploratory pass #1, #5, #12, #14, #16 (words approved by the overseer; migration
+  `20261231150000_money_quote_save.sql`; tests `db/tests/explore2_quotes.sql`, `tests/explore2.test.ts`, and the screen test
+  `tests/e2e/money-explore2.spec.ts`, for shell to place in `apps/web/tests`). A refused quote save left an empty draft: the
+  form now saves through `money_save_quote`, all or nothing, and stops an amount above 999,999.99 first. Quote titles are at
+  most 120 characters and wrap on the Quotes list, Quote page and print. The printed total is before tax and says the tax
+  comes on the invoice, with good until under it. Make job says how many permits go across. Print pages set the browser
+  title ("Quote Q-1004", "Deposit invoice 2326"). Version 0.6.8 (`setup.sql`'s version check moved to match)

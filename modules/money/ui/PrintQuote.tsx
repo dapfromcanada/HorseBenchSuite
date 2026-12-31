@@ -4,20 +4,20 @@ import { FormPage } from "@/components/app/FormPage";
 import { ListCell, ListTable } from "@/components/app/ListPage";
 import { PageActions } from "@/components/app/PageActions";
 import { Button } from "@/components/ui/button";
-import { addressWords, dateWords, loadBusiness, useLoad, type Business } from "./data";
+import { addressWords, dateWords, loadBusiness, loadTaxName, useLoad, usePageTitle, type Business } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths, type ParentRef } from "./paths";
 import { loadChangeOrder, loadNames, loadParts, loadQuote, useCanQuote, type ChangeOrderView, type QuoteLineRow, type QuoteView } from "./quoteData";
 import { STYLE_WORDS } from "./quoteRules";
-import { dollars, qtyWords, QUOTE_MESSAGES, quoteTotalWords } from "./rules";
+import { dollars, printQuoteTotal, qtyWords, QUOTE_MESSAGES, quotePrintTitle, quoteTotalWords } from "./rules";
 
-type Data = { ref: ParentRef; quote: QuoteView | null; co: ChangeOrderView | null; lines: QuoteLineRow[]; business: Business | null; names: Record<string, string> };
+type Data = { ref: ParentRef; quote: QuoteView | null; co: ChangeOrderView | null; lines: QuoteLineRow[]; business: Business | null; taxName: string | null; names: Record<string, string> };
 
 /**
  * Print a quote or change order (slice 5.5, page for printing): the business's name and address,
  * Q-n or CO-n, the customer and site, the lines and total (time and materials: the hourly rate and
- * the rough estimate), good until. "Print" opens the browser's print (or save as PDF). Expected
- * work orders are the shop's own plan and are not printed.
+ * the rough estimate), that tax comes on the invoice, good until. "Print" opens the browser's print
+ * (or save as PDF). Expected work orders are the shop's own plan and are not printed.
  */
 export function PrintQuote({ kind }: { kind: "quote" | "change_order" }) {
   const { quoteId = "", changeOrderId = "" } = useParams();
@@ -27,8 +27,8 @@ export function PrintQuote({ kind }: { kind: "quote" | "change_order" }) {
     const ref: ParentRef = { kind, id };
     const [quote, co] = kind === "quote" ? [await loadQuote(id), null] : [null, await loadChangeOrder(id)];
     if (!quote && !co) return null;
-    const [parts, business, names] = await Promise.all([loadParts(ref), loadBusiness(), loadNames()]);
-    return { ref, quote, co, lines: parts.lines, business, names };
+    const [parts, business, taxName, names] = await Promise.all([loadParts(ref), loadBusiness(), loadTaxName(), loadNames()]);
+    return { ref, quote, co, lines: parts.lines, business, taxName, names };
   }, [kind, id]);
   const { state, reload } = useLoad(load, "QUOTE-PRINT", "Print", "We couldn't find that quote.");
   if (!canQuote) {
@@ -43,9 +43,12 @@ export function PrintQuote({ kind }: { kind: "quote" | "change_order" }) {
 }
 
 function PrintView({ data }: { data: Data }) {
-  const { ref, quote, co, lines, business, names } = data;
+  const { ref, quote, co, lines, business, taxName, names } = data;
   const navigate = useNavigate();
   const row = (quote ?? co) as QuoteView | ChangeOrderView;
+  const heading = quotePrintTitle(ref.kind, row.label);
+  usePageTitle(heading);
+  const total = printQuoteTotal(business?.tax_registered ?? null, taxName);
   const money = (c: number) => dollars(c, row.currency);
   const fact = (label: string, value: string, testId?: string) => (
     <div className="flex justify-between gap-4" data-testid={testId}>
@@ -63,8 +66,8 @@ function PrintView({ data }: { data: Data }) {
           {business?.phone ? <span>{business.phone}</span> : null}
         </div>
         <div className="flex flex-col items-end gap-1">
-          <h1 className="m-0 text-title font-semibold text-text">{ref.kind === "quote" ? `Quote ${row.label}` : `Change order ${row.label}`}</h1>
-          <span className="text-body text-text">{row.title}</span>
+          <h1 className="m-0 text-title font-semibold text-text">{heading}</h1>
+          <span className="text-body text-text wrap-anywhere">{row.title}</span>
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-6 text-body">
@@ -78,10 +81,7 @@ function PrintView({ data }: { data: Data }) {
         ) : (
           <div className="flex flex-col gap-1 text-text">{co?.reason ? <span>{co.reason}</span> : null}</div>
         )}
-        <div className="flex flex-col gap-1 text-body">
-          {fact("Date", dateWords(row.created_at.slice(0, 10)))}
-          {row.good_until ? fact("Good until", dateWords(row.good_until), "print-quote-good-until") : null}
-        </div>
+        <div className="flex flex-col gap-1 text-body">{fact("Date", dateWords(row.created_at.slice(0, 10)))}</div>
       </div>
       {quote?.style === "time_and_materials" ? (
         <div className="flex flex-col gap-1 text-body">
@@ -102,7 +102,11 @@ function PrintView({ data }: { data: Data }) {
           ))}
         </ListTable>
       ) : null}
-      <div className="ml-auto flex flex-col gap-1 text-body">{fact("Total", quote ? quoteTotalWords(quote) : money(row.total_cents), "print-quote-total")}</div>
+      <div className="ml-auto flex flex-col gap-1 text-body text-text">
+        {fact(total.label, quote ? quoteTotalWords(quote) : money(row.total_cents), "print-quote-total")}
+        {total.tax ? <span data-testid="print-quote-tax">{total.tax}</span> : null}
+        {row.good_until ? <span data-testid="print-quote-good-until">Good until {dateWords(row.good_until)}</span> : null}
+      </div>
       <PageActions className="print:hidden">
         <Button variant="neutral" onClick={() => void navigate(paths.parent(ref))}>
           {ref.kind === "quote" ? "Back to quote" : "Back to change order"}
