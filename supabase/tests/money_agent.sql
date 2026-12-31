@@ -133,7 +133,8 @@ select set_eq($$select p.proname::text from pg_proc p
               array['money_draft_from_job', 'money_draft_deposit', 'money_draft_progress', 'money_add_line', 'money_change_line',
                     'money_remove_line', 'money_approve', 'money_void', 'money_record_payment', 'money_set_outside_billing',
                     'money_set_outside_cost', 'money_approve_quote', 'money_approve_change_order', 'money_record_quote_answer',
-                    'money_record_change_order_answer', 'money_make_job', 'money_copy_quote', 'money_take_quote_number'],
+                    'money_record_change_order_answer', 'money_make_job', 'money_copy_quote', 'money_save_quote',
+                    'money_take_quote_number'],
               'every money function the app can call that changes data is on the checked list');
 
 select * from finish();
