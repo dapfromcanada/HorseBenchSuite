@@ -15354,3 +15354,225 @@ from jsonb_array_elements($json$[
   "emailed_day": -20
  }
 ]$json$::jsonb) r;
+-- ---------------------------------------------------------------------------- manufacturing
+-- manufacturing.json (slice 6.3, Derek 2026-12-31; manufacturing's note 2026-12-31): Grand River's
+-- Pump cart PC-1. Its parts and their stock at Shop (one receive each on day -30, as parts.json),
+-- the products, bills and steps, and orders 5001 (planned, the known answer's) and 5002 (started,
+-- Cut done by Sofia Duarte). Our side sets each order's number and status itself (the app can't).
+-- By the business's office person.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "parts": [
+   {
+    "part_number": "PC-1",
+    "name": "Pump cart PC-1",
+    "category": "made here",
+    "unit": "each",
+    "cost_cents": 0,
+    "price_cents": 185000,
+    "stock": 0,
+    "reorder_level": 0
+   },
+   {
+    "part_number": "PC-FRAME",
+    "name": "Pump cart frame",
+    "category": "made here",
+    "unit": "each",
+    "cost_cents": 0,
+    "price_cents": 0,
+    "stock": 0,
+    "reorder_level": 0
+   },
+   {
+    "part_number": "TUBE-25",
+    "name": "Square steel tube 25 mm",
+    "category": "steel",
+    "unit": "m",
+    "cost_cents": 850,
+    "price_cents": 1500,
+    "stock": 12,
+    "reorder_level": 0
+   },
+   {
+    "part_number": "PLATE-6",
+    "name": "Steel plate 6 mm, 300 x 300",
+    "category": "steel",
+    "unit": "each",
+    "cost_cents": 2400,
+    "price_cents": 4200,
+    "stock": 4,
+    "reorder_level": 0
+   },
+   {
+    "part_number": "WHEEL-125",
+    "name": "Caster wheel 125 mm",
+    "category": "hardware",
+    "unit": "each",
+    "cost_cents": 1800,
+    "price_cents": 3200,
+    "stock": 10,
+    "reorder_level": 0
+   },
+   {
+    "part_number": "BOLT-M10",
+    "name": "Bolt M10 x 30",
+    "category": "fasteners",
+    "unit": "each",
+    "cost_cents": 35,
+    "price_cents": 75,
+    "stock": 40,
+    "reorder_level": 0
+   }
+  ],
+  "products": [
+   {
+    "part_number": "PC-1",
+    "bill": [
+     [
+      "PC-FRAME",
+      1
+     ],
+     [
+      "WHEEL-125",
+      4
+     ],
+     [
+      "BOLT-M10",
+      8
+     ]
+    ],
+    "steps": [
+     {
+      "name": "Cut",
+      "setup_minutes": 15,
+      "run_minutes_each": 20,
+      "certification": null
+     },
+     {
+      "name": "Weld",
+      "setup_minutes": 10,
+      "run_minutes_each": 30,
+      "certification": "Welding"
+     },
+     {
+      "name": "Assemble",
+      "setup_minutes": 0,
+      "run_minutes_each": 25,
+      "certification": null
+     }
+    ]
+   },
+   {
+    "part_number": "PC-FRAME",
+    "bill": [
+     [
+      "TUBE-25",
+      4.5
+     ],
+     [
+      "PLATE-6",
+      1
+     ]
+    ],
+    "steps": []
+   }
+  ],
+  "orders": [
+   {
+    "number": 5001,
+    "product": "PC-1",
+    "qty": 2,
+    "status": "planned",
+    "due_day": 14,
+    "started_day": null,
+    "steps_done": {}
+   },
+   {
+    "number": 5002,
+    "product": "PC-1",
+    "qty": 1,
+    "status": "started",
+    "due_day": 21,
+    "started_day": -1,
+    "steps_done": {
+     "Cut": {
+      "person_id": "d1000000-0000-4000-8000-000000000004",
+      "day": -1,
+      "time": "10:30"
+     }
+    }
+   }
+  ]
+ }
+]$json$::jsonb;
+  r   jsonb;
+  x   jsonb;
+  o   jsonb;
+  cid uuid;
+  who uuid;
+  shop uuid;
+  pid uuid;
+  oid uuid;
+begin
+  for r in select jsonb_array_elements(src) loop
+    cid := (r ->> 'client_id')::uuid;
+    select u.id into who from public.users u where u.client_id = cid and u.role = 'office' order by u.id limit 1;
+    select l.id into shop from public.inventory_locations l where l.client_id = cid and l.name = 'Shop';
+    if who is null or shop is null then
+      raise exception 'seed: no office person or Shop for %', cid;
+    end if;
+
+    insert into public.inventory_items (client_id, part_number, name, category, unit, cost_cents, price_cents, reorder_level)
+    select cid, p ->> 'part_number', p ->> 'name', p ->> 'category', p ->> 'unit', (p ->> 'cost_cents')::int,
+           (p ->> 'price_cents')::int, (p ->> 'reorder_level')::numeric
+    from jsonb_array_elements(r -> 'parts') p;
+    insert into public.inventory_moves (id, client_id, item_id, kind, qty, location_id, by_user_id, at)
+    select md5(format('seed receive %s %s', cid, i.part_number))::uuid, cid, i.id, 'receive',
+           (p ->> 'stock')::numeric, shop, who, pg_temp.shop_at(cid, '{"day": -30, "time": "09:00"}')
+    from jsonb_array_elements(r -> 'parts') p
+    join public.inventory_items i on i.client_id = cid and i.part_number = p ->> 'part_number'
+    where (p ->> 'stock')::numeric > 0;
+
+    for x in select jsonb_array_elements(r -> 'products') loop
+      insert into public.mfg_products (client_id, part_id, created_by)
+      select cid, i.id, who from public.inventory_items i where i.client_id = cid and i.part_number = x ->> 'part_number'
+      returning id into pid;
+      insert into public.mfg_bom_lines (client_id, product_id, part_id, qty, position)
+      select cid, pid, i.id, (bl.line ->> 1)::numeric, bl.pos::int
+      from jsonb_array_elements(x -> 'bill') with ordinality bl(line, pos)
+      join public.inventory_items i on i.client_id = cid and i.part_number = bl.line ->> 0;
+      insert into public.mfg_routing_steps (client_id, product_id, position, name, setup_minutes, run_minutes_each, cert_type_id)
+      select cid, pid, st.pos::int, st.step ->> 'name', (st.step ->> 'setup_minutes')::int, (st.step ->> 'run_minutes_each')::numeric,
+             (select k.id from public.certification_kinds k where k.client_id = cid and k.name = st.step ->> 'certification')
+      from jsonb_array_elements(x -> 'steps') with ordinality st(step, pos);
+    end loop;
+
+    for o in select jsonb_array_elements(r -> 'orders') loop
+      select p.id into pid from public.mfg_products p join public.inventory_items i on i.id = p.part_id
+       where p.client_id = cid and i.part_number = o ->> 'product';
+      insert into public.mfg_orders (client_id, number, product_id, qty, due_on, status, started_at, created_by)
+      values (cid, (o ->> 'number')::int, pid, (o ->> 'qty')::numeric,
+              (now() at time zone (select c.time_zone from public.clients c where c.id = cid))::date + (o ->> 'due_day')::int,
+              o ->> 'status',
+              case when o ->> 'started_day' is null then null
+                   else pg_temp.shop_at(cid, jsonb_build_object('day', (o ->> 'started_day')::int, 'time', '08:00')) end,
+              who)
+      returning id into oid;
+      if o ->> 'status' = 'started' then
+        insert into public.mfg_order_steps (client_id, order_id, step_id, person_id, done_at, warnings)
+        select cid, oid, s.id, (d ->> 'person_id')::uuid,
+               case when d is null then null
+                    else pg_temp.shop_at(cid, jsonb_build_object('day', (d ->> 'day')::int, 'time', d ->> 'time')) end,
+               '[]'::jsonb
+        from public.mfg_routing_steps s
+        left join lateral (select o -> 'steps_done' -> s.name as d) dd on true
+        where s.product_id = pid
+        order by s.position;
+      end if;
+    end loop;
+  end loop;
+end
+$load$;
