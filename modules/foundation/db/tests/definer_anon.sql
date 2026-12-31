@@ -25,6 +25,13 @@ insert into open_to_anon values
   ('ai_check_ask()',                                     'refuses anon'),
   ('ai_my_usage()',                                      'nothing for anon'),
   ('ai_usage_by_person()',                               'nothing for anon');
+-- A scan point or kiosk isn't signed in: it sends its own device key (slice 6.2, overseer approved
+-- 2026-12-31). The line applies once a stations_scan exists, and only with exactly these inputs.
+insert into open_to_anon
+select 'stations_scan(text,text,text,text,timestamp with time zone)',
+       'needs a device key; a wrong key gets the key words and adds no row'
+where exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'stations_scan');
 
 select is_empty(
   $$select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -58,6 +65,30 @@ select throws_ok($$select public.foundation_set_person_menu('d1000000-0000-4000-
 select throws_ok($$select public.foundation_reset_person_menu('d1000000-0000-4000-8000-000000000002')$$,
                  null, null, 'anon: foundation_reset_person_menu() refuses');
 reset role;
+
+-- stations_scan with a made-up key: 'bad_key', nothing else about any business, and no scan kept.
+create function pg_temp.scan_checks() returns setof text language plpgsql as $$
+declare
+  answer jsonb;
+  before bigint;
+  after bigint;
+begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'stations_scan') then
+    return next skip('stations_scan is not built yet', 3);
+    return;
+  end if;
+  execute 'select count(*) from public.scans' into before;
+  execute 'set local role anon';
+  execute $q$select public.stations_scan('hbs_st_nope', 'X', '1', 'start', now())::jsonb$q$ into answer;
+  execute 'reset role';
+  execute 'select count(*) from public.scans' into after;
+  return next is(answer ->> 'result', 'bad_key', 'anon: stations_scan() with a made-up key is refused');
+  return next is(answer - 'result' - 'message', '{}'::jsonb,
+                 'anon: a made-up key is told only the result and its message');
+  return next is(after, before, 'anon: a made-up key adds no scan');
+end $$;
+select pg_temp.scan_checks();
 
 select * from finish();
 rollback;

@@ -252,14 +252,39 @@ select pg_temp.sign_out();
 -- its name is <module code>_... (inventory_items: inventory). Other Shop has the inventory add-on
 -- off, so it has no inventory rows; the wall checks below still prove it can't read or write
 -- Grand River's. Every table needs rows for at least one fake shop.
-create function pg_temp.module_off_for(tbl regclass, client uuid) returns text language sql as $$
+-- Tables whose names don't start with their module's code are listed here (Phase 6, overseer
+-- approved 2026-12-31): a whole prefix (mfg_...) or one table by its exact name.
+create temp table module_table_names (module text, prefix text, exact text);
+insert into module_table_names values
+  ('manufacturing', 'mfg', null),
+  ('stations', null, 'station_keys'),
+  ('stations', null, 'badges'),
+  ('stations', null, 'scans');
+
+create function pg_temp.module_off_for(tbl_name text, client uuid) returns text language sql as $$
   select m.code from public.modules m
-  join pg_class c on c.oid = tbl
-  where (c.relname = m.code or c.relname like m.code || '\_%')
+  where (tbl_name = m.code or starts_with(tbl_name, m.code || '_')
+         or exists (select 1 from module_table_names x where x.module = m.code
+                    and (tbl_name = x.exact or starts_with(tbl_name, x.prefix || '_'))))
     and not coalesce((select cm.is_on from public.client_modules cm
                       where cm.client_id = client and cm.module = m.code), m.core)
   limit 1;
 $$;
+create function pg_temp.module_off_for(tbl regclass, client uuid) returns text language sql as $$
+  select pg_temp.module_off_for((select c.relname::text from pg_class c where c.oid = tbl), client);
+$$;
+
+-- The names are matched as meant: checked by name, so it holds before those modules are built.
+-- Other Shop has inventory, stations and manufacturing off. Jobs is on for everyone.
+select results_eq(
+  $$select n, pg_temp.module_off_for(n, 'd2000000-0000-4000-8000-000000000000')
+    from unnest(array['inventory_items', 'mfg_orders', 'stations', 'station_keys', 'badges', 'scans',
+                      'jobs', 'mfgr_list', 'badges_old', 'station_notes', 'users']) with ordinality u(n, i)
+    order by i$$,
+  $$values ('inventory_items', 'inventory'), ('mfg_orders', 'manufacturing'), ('stations', 'stations'),
+           ('station_keys', 'stations'), ('badges', 'stations'), ('scans', 'stations'),
+           ('jobs', null), ('mfgr_list', null), ('badges_old', null), ('station_notes', null), ('users', null)$$,
+  'Only a switched-off module''s own tables may be empty for Other Shop; any other table still needs rows');
 
 select ok(exists (select 1 from counts_before rc where rc.tbl = t::text and rc.client = s.client)
           or pg_temp.module_off_for(t, s.client) is not null,

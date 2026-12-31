@@ -89,7 +89,7 @@ select results_eq(
     ('manufacturing',   'Plan production',                                                true, false),
     ('quotes',          'Write quotes and change orders',                                 true, false),
     ('schedule',        'Assign people, move and recall work',                            true, false),
-    ('see_cost',        'See part cost',                                                  true, false),
+    ('see_cost',        'See costs (parts, permits, outside work)',                       true, false),
     ('see_others_time', 'Read other people''s time entries',                              true, false),
     ('see_sale_prices', 'See part sale prices',                                           true, false),
     ('stations',        'Manage stations, keys and badges',                               true, false),
