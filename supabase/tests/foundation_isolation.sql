@@ -115,14 +115,23 @@ begin
     format('public.clients: %s can''t add a business', who));
 end $$;
 
--- Every client table and clients return 0 rows to the signed-in (or anonymous) caller.
+-- Every client table and clients return 0 rows to the signed-in (or anonymous) caller. A table may
+-- also refuse anon outright (permission denied, 42501): the stronger block, so it counts as seeing
+-- nothing (overseer approved 2026-12-31). Any other error, or a signed-in person refused, still
+-- stops the test.
 create function pg_temp.sees_nothing(who text) returns setof text language plpgsql as $$
 declare
   t regclass;
   n bigint;
 begin
   for t in select * from pg_temp.client_tables() loop
-    execute format('select count(*) from %s', t) into n;
+    begin
+      execute format('select count(*) from %s', t) into n;
+    exception when insufficient_privilege then
+      if current_user <> 'anon' then raise; end if;
+      return next pass(format('%s: %s is refused outright', t, who));
+      continue;
+    end;
     return next is(n, 0::bigint, format('%s: %s reads 0 rows', t, who));
   end loop;
   select count(*) into n from public.clients;
@@ -166,6 +175,16 @@ insert into public.isolation_probe (client_id, note) values
   ('b0000000-0000-4000-8000-00000000000b', 'B row'),
   ('d1000000-0000-4000-8000-000000000000', 'Grand River row'),
   ('d2000000-0000-4000-8000-000000000000', 'Other Shop row');
+-- The same, but closed to anon altogether, as some modules' tables are.
+create table public.isolation_probe_closed (
+  id        bigint generated always as identity primary key,
+  client_id uuid not null references public.clients (id),
+  note      text
+);
+select public.foundation_protect_table('public.isolation_probe_closed');
+revoke all on public.isolation_probe_closed from anon, public;
+insert into public.isolation_probe_closed (client_id, note)
+select client_id, note from public.isolation_probe;
 -- client_modules rows for both businesses (our side turns modules on), so its checks aren't empty.
 select public.foundation_turn_module_on('a0000000-0000-4000-8000-00000000000a', 'inventory');
 select public.foundation_turn_module_on('b0000000-0000-4000-8000-00000000000b', 'reports');
