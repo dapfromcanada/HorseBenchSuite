@@ -58,7 +58,7 @@ select is(
   array[1354, 1355],
   'seed jobs 1354 and 1355 have one work order each (the tablet keeps "Finish job" there)');
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.12', 'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.13', 'version: jobs 0.10.13 (second exploratory pass)');
 
 select * from finish();
 rollback;

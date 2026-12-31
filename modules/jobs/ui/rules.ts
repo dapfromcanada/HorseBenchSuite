@@ -115,6 +115,8 @@ export const PLAN_WORDS = {
   notItself: "A work order can't wait for itself.",
   sameJob: "A work order can only wait for work orders of the same job.",
   permitKind: "Add what kind of permit this is.",
+  /** Second exploratory pass #5 (2026-12-31): the database's limit too (20261231140000). */
+  permitKindLong: "Keep the permit name to 60 characters or fewer.",
   permitStatus: "Pick needed, applied or approved.",
   cost: "The cost can't be less than 0.",
   permitDates: "The permit's end date can't be before its start date.",
@@ -646,4 +648,64 @@ export function checkPartQty(text: string, unit: PartUnit, partNumber: string): 
   if (!(qty > 0)) return { qty: null, problem: PART_WORDS.moreThan0 };
   if (unit === "each" && !Number.isInteger(qty)) return { qty: null, problem: wholeUnitsWords(partNumber) };
   return { qty, problem: null };
+}
+// ---------------------------------------------------------------- second exploratory pass (2026-12-31)
+// Words approved by the overseer (Derek's 2026-12-31 go-ahead); modules/jobs/tests/explore2.test.ts.
+
+/** #5: a permit's name, trimmed: needed, and at most 60 characters (the database says the same). */
+export const PERMIT_KIND_MAX = 60;
+export function permitKindProblem(kind: string): string | null {
+  const k = kind.trim();
+  if (!k) return PLAN_WORDS.permitKind;
+  if (k.length > PERMIT_KIND_MAX) return PLAN_WORDS.permitKindLong;
+  return null;
+}
+
+/** #6: certifications apply to our own crew only; outside and client work orders have none. */
+export function certsApply(kind: "ours" | "outside" | "client"): boolean {
+  return kind === "ours";
+}
+export function certsToSave(kind: "ours" | "outside" | "client", ids: string[]): string[] {
+  return certsApply(kind) ? ids : [];
+}
+
+/** #10: a due date before today warns, never blocks. */
+export const PAST_DUE_WORDS = "That due date is in the past.";
+export function dueDateWarning(dueOn: string | null | undefined, today: string): string | null {
+  return dueOn && dueOn < today ? PAST_DUE_WORDS : null;
+}
+/** #10: the Job page's warning, while the job isn't done (or cancelled). */
+export function jobDueWarnings(dueOn: string | null | undefined, today: string, status: string): string[] {
+  if (status === "done" || status === "cancelled") return [];
+  const w = dueDateWarning(dueOn, today);
+  return w ? [`Warning: ${w}`] : [];
+}
+
+/** #13: My jobs with no signal: why there's no Take out, or why there's nothing. */
+export function offlineMyJobsWords(knownScheduled: number): string {
+  return knownScheduled > 0 ? "You're offline. Connect to take a job out." : "You're offline. Connect to see your jobs.";
+}
+
+/**
+ * #13: the scheduled jobs (or work orders) My jobs saved when last online, for this person only.
+ * null when none are saved for them, or what's saved can't be read.
+ */
+export type KnownSchedule<S, W> = { scheduled: S[] | null; work: W[] | null };
+export function knownSchedule<S = unknown, W = unknown>(raw: string | null, userId: string): KnownSchedule<S, W> | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as { userId?: unknown; scheduled?: unknown; work?: unknown };
+    if (!v || v.userId !== userId) return null;
+    const list = (x: unknown) => x === null || Array.isArray(x);
+    if (!list(v.scheduled) || !list(v.work)) return null;
+    return { scheduled: v.scheduled as S[] | null, work: v.work as W[] | null };
+  } catch {
+    return null;
+  }
+}
+
+/** #15: the tab a page address asks for ("?tab=permits"), if the page has it; null: the first tab. */
+export function tabFrom(search: string, tabIds: string[]): string | null {
+  const t = new URLSearchParams(search).get("tab");
+  return t && tabIds.includes(t) ? t : null;
 }
