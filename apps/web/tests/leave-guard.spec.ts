@@ -57,8 +57,10 @@ test("leave guard: a menu click asks first; Stay keeps the name, Leave goes", as
 });
 
 test("leave guard: Back asks first; Stay keeps the name, Leave goes back", async ({ page }) => {
+  // Into the form from inside the app, as a person does: Back then stays inside the app.
   await page.goto("/customers");
-  await page.goto("/customers/new");
+  await page.getByRole("button", { name: "Add customer" }).click();
+  await expect(page).toHaveURL(/\/customers\/new$/, { timeout: 15_000 });
   await typeName(page);
   await page.evaluate(() => history.back());
   let dialog = await expectAsked(page);
