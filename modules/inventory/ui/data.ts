@@ -173,12 +173,14 @@ export type Move = {
   at: string;
   /** The same on both rows of one Move stock (slice 5.8), else null. */
   transfer_id: string | null;
+  /** The production order that took or made this stock (slice 6.3), else null. */
+  production_order_no: number | null;
 };
 
 export async function loadMoves(itemId: string): Promise<Move[]> {
   const r = await db()
     .from("inventory_move_v1")
-    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at, transfer_id")
+    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at, transfer_id, production_order_no")
     .eq("item_id", itemId)
     .order("at", { ascending: false })
     .order("id");
