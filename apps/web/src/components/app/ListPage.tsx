@@ -46,7 +46,7 @@ export function ListPage({
         <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
         <PageActions>{actions}</PageActions>
       </div>
-      {intro ? <p className="m-0 text-body text-text-muted">{intro}</p> : null}
+      {intro ? <div className="m-0 text-body text-text-muted">{intro}</div> : null}
       {search}
       {empty ?? (layout === "touch" ? cards : table)}
       {footer}
@@ -97,10 +97,10 @@ export function ListCard({
   return (
     <li data-testid={testId} className="flex flex-col gap-2 rounded-control border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-emphasis font-semibold text-text">{title}</span>
+        <span className="min-w-0 text-emphasis font-semibold text-text wrap-anywhere">{title}</span>
         {badge}
       </div>
-      {facts ? <div className="text-body text-text-muted">{facts}</div> : null}
+      {facts ? <div className="text-body text-text-muted wrap-anywhere">{facts}</div> : null}
       {actions ? <div className="flex justify-end gap-3">{actions}</div> : null}
     </li>
   );

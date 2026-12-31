@@ -40,8 +40,8 @@ export function DetailPage({
   return (
     <section data-testid={testId} className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="m-0 min-w-0 text-title font-semibold text-text wrap-anywhere">{title}</h1>
           {badge}
         </div>
         <PageActions>{actions}</PageActions>
@@ -57,7 +57,7 @@ export function DetailPage({
           {facts.map((f) => (
             <div key={f.label} className="flex flex-col gap-1">
               <dt className="text-note font-semibold text-text-muted">{f.label}</dt>
-              <dd className="m-0 text-body text-text">{f.value}</dd>
+              <dd className="m-0 text-body text-text wrap-anywhere">{f.value}</dd>
             </div>
           ))}
         </dl>
