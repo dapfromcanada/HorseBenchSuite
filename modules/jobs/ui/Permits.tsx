@@ -31,7 +31,7 @@ import {
 } from "./data";
 import { Note, NotReady } from "./parts";
 import { paths } from "./paths";
-import { DOCUMENT_WORDS, MESSAGES, PLAN_WORDS } from "./rules";
+import { DOCUMENT_WORDS, MESSAGES, permitKindProblem, PLAN_WORDS } from "./rules";
 
 /**
  * Slice 5.4: permits on a job (jobs SPEC "Slice 5.4"; oversight/SPEC_DRAFT_5_4_planning.md).
@@ -85,7 +85,7 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
     linkable ? (
       <a
         href={paths.permit(job.id, p.id)}
-        className="text-link underline"
+        className="text-link underline wrap-anywhere"
         onClick={(e) => {
           e.preventDefault();
           open(p);
@@ -94,7 +94,7 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
         {p.kind}
       </a>
     ) : (
-      p.kind
+      <span className="wrap-anywhere">{p.kind}</span>
     );
 
   return (
@@ -128,7 +128,8 @@ export function PermitsTab({ job, workOrders, permits }: { job: JobRow; workOrde
         <ListTable head={seesCost ? ["Permit", "Number", "Issued by", "Cost", "Valid", "For", "Status"] : ["Permit", "Number", "Issued by", "Valid", "For", "Status"]}>
           {permits.map((p) => (
             <tr key={p.id} data-testid="permit-row">
-              <ListCell>{name(p)}</ListCell>
+              {/* Second exploratory pass #5: a long name wraps, even one long word. */}
+              <ListCell className="wrap-anywhere">{name(p)}</ListCell>
               <ListCell>{dash(p.number)}</ListCell>
               <ListCell>{dash(p.issued_by)}</ListCell>
               {seesCost ? <ListCell>{centsWords(p.cost_cents)}</ListCell> : null}
@@ -217,11 +218,14 @@ function PermitFormView({ title, data }: { title: string; data: FormData }) {
     from !== start.from || to !== start.to || notes !== start.notes || [...wos].sort().join() !== start.wos.join();
   useAskBeforeLeaving(dirty && !busy);
 
-  const kindProblem = kind.trim() ? null : PLAN_WORDS.permitKind;
+  // Second exploratory pass #5: at most 60 characters (the database says the same).
+  const kindProblem = permitKindProblem(kind);
   const cents = seesCost ? readDollars(cost) : null;
   const costProblem = cents === undefined ? DOCUMENT_WORDS.dollars : null;
   const datesProblem = from && to && to < from ? PLAN_WORDS.permitDates : null;
   const back = () => void navigate(paths.job(job.id));
+  // Second exploratory pass #15: after a save (a fixed one too) the job page opens on Permits.
+  const saved = () => void navigate(paths.jobTab(job.id, "permits"));
 
   const save = async () => {
     if (busy) return;
@@ -252,7 +256,7 @@ function PermitFormView({ title, data }: { title: string; data: FormData }) {
         setError(saveError(e, "permit", "PERMIT-SAVE", title, business));
         return;
       }
-      back();
+      saved();
     } catch {
       setError(makeError(CANT_REACH_MESSAGE, "PERMIT-SAVE-NETWORK", title, business));
     } finally {

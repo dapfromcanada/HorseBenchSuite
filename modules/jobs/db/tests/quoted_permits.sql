@@ -99,8 +99,8 @@ select ok(pg_temp.got('gr_customer') is not null and pg_temp.got('gr_site') is n
           and pg_temp.got('os_customer') is not null and pg_temp.got('os_site') is not null and pg_temp.got('os_type') is not null
           and pg_temp.got('os_open') is not null and pg_temp.got('gr_other_wo') is not null,
           'the seed has what this test needs');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.12',
-          'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.13',
+          'version: jobs 0.10.13 (second exploratory pass)');
 
 -- ---------------------------------------------------------------- nobody but money calls it
 

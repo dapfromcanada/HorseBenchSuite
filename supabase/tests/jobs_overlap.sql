@@ -41,7 +41,7 @@ create function pg_temp.overlaps(wo uuid) returns text[] language sql as $$
   select coalesce(array_agg(x.message order by x.position), '{}') from public.jobs_work_order_warnings_v1 x
   where x.work_order_id = wo and x.kind = 'overlap' $$;
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.12', 'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.13', 'version: jobs 0.10.13 (second exploratory pass)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- Sofia on two work orders 40 days out (clear of her seeded work), 9:00 for 2 hours and 10:00 for 1 hour; the second also
