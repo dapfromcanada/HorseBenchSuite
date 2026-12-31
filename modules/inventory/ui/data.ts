@@ -128,6 +128,11 @@ export function useAskBeforeLeaving(dirty: boolean) {
 export const STOCK_COLUMNS =
   "id, part_number, name, category, unit, cost_cents, price_cents, currency, barcode, reorder_level, archived, location_id, location_name, on_hand, allocated, low, warning";
 
+/** Whether the signed-in person may see part cost ("See part cost"; explore2 #2: the Part form hides Cost when not). */
+export async function loadSeesCost(): Promise<boolean> {
+  return Boolean(must(await db().rpc("inventory_caller_sees_cost")));
+}
+
 /** Every part with its stock per location (inventory_item_v1). */
 export async function loadStock(itemId?: string): Promise<StockRow[]> {
   let q = db().from("inventory_item_v1").select(STOCK_COLUMNS);

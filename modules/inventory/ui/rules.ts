@@ -211,21 +211,26 @@ export type PartRow = {
   name: string;
   category: string | null;
   unit: Unit;
-  cost_cents: number;
+  /** Left out for a person who can't see cost (explore2 #2): they never change it. */
+  cost_cents?: number;
   price_cents: number;
   barcode: string | null;
   reorder_level: number;
 };
 export type PartProblems = Partial<Record<keyof PartInput, string>>;
 
-/** Checks the form; returns the row to save, or the problem under each field. */
-export function checkPart(p: PartInput): { row: PartRow | null; problems: PartProblems } {
+/**
+ * Checks the form; returns the row to save, or the problem under each field. With seesCost false
+ * (the person's "See part cost" is Off) the form has no Cost field: cost is neither checked nor
+ * saved, so the part keeps its cost (explore2 #2; the database keeps it too).
+ */
+export function checkPart(p: PartInput, seesCost = true): { row: PartRow | null; problems: PartProblems } {
   const problems: PartProblems = {};
   const partNumber = p.partNumber.trim();
   const name = p.name.trim();
   if (!partNumber) problems.partNumber = SCREEN_WORDS.partNumber;
   if (!name) problems.name = SCREEN_WORDS.name;
-  const cost = parseMoney(p.cost || "0");
+  const cost = seesCost ? parseMoney(p.cost || "0") : 0;
   const price = parseMoney(p.price || "0");
   if (cost === null) problems.cost = SCREEN_WORDS.money;
   else if (cost > MAX_MONEY_CENTS) problems.cost = LIMIT_MESSAGES.moneyTooBig;
@@ -241,7 +246,7 @@ export function checkPart(p: PartInput): { row: PartRow | null; problems: PartPr
       name,
       category: p.category.trim() || null,
       unit,
-      cost_cents: cost!,
+      ...(seesCost ? { cost_cents: cost! } : {}),
       price_cents: price!,
       barcode: p.barcode.trim() || null,
       reorder_level: level!,
