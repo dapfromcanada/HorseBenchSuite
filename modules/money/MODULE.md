@@ -1,7 +1,7 @@
 # MODULE: money
 
-**Version:** 0.6.5 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
-**Last verified against code:** money/not-found-route, not-found page commit (see "Changes")
+**Version:** 0.6.7 · **Status:** invoices built and wired; slices 5.5 (quotes) and 5.6 (billing in steps) built (new pieces not placed yet) ·
+**Last verified against code:** money/explore-17, permit cost once approved commit (see "Changes")
 **Owner of:** money_settings, money_invoices, money_invoice_lines, money_payments, money_quotes,
 money_change_orders, money_planned_work_orders, money_quote_lines, money_quote_documents (bucket `quote-documents`),
 money_outside_billing, money_outside_costs ·
@@ -72,11 +72,11 @@ Quotes tables need **quotes** (`foundation_caller_can('quotes')`, restrictive ro
 | `money_quote_v1` (with `label`, `customer_name`, `job_number`, `warning` "Q-n was good until …"), `money_change_order_v1`, `money_job_agreed_v1` (`job_id`, `quote_total_cents`, `change_orders_cents`, `agreed_cents`, `words` "Quoted $X + CO-1 $Y = $Z"; time and materials with no lines: "Estimate $X" or "Time and materials", `agreed_cents` blank) | quotes | money's screens, jobs' Job page, shell's seed (5.5) |
 | `money_approve_quote(quote_id)`, `money_approve_change_order(id)` | approve_quotes, a person | Quote page |
 | `money_record_quote_answer(quote_id, accepted, by_name, answered_on, how)`, `money_record_change_order_answer(…)` (accepting adds its work orders through `jobs_add_change_order_work_orders`) | quotes, a person | Quote page |
-| `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
+| `money_make_job(quote_id)` → job id (through `jobs_make_job_from_quote`, agreed with jobs 2026-12-21; the quote's permit lines go across as needed permits through `jobs_add_quoted_permits`, in the same step); `money_copy_quote(quote_id)` → new draft id | quotes (make job: a person) | Quote page |
 | `money_quotes_required()` | anyone signed in | shell's menu, jobs' tab |
 | 5.6: `money_invoice_v1` gained `kind`, `percent`, `sequence`, `note`, `is_final`; `money_job_invoice_v1` shows the final (kind job) only | | screens, jobs |
 | 5.6: `money_job_billing_v1` (invoker view over `money_job_billing_rows()`): agreed/estimate, billed, left, deposit, progress count, final, `can_add_steps`, `warning`, `words` "Agreed $X · Billed $Y · Left $Z" | billing | Job page Billing piece |
-| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference, `time_and_materials`, `estimate_cents` (the estimate plus accepted change orders, as in `money_job_billing_v1`; blank with none); quoted is 0 when nothing is quoted; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule; costs need see_cost) | quotes | Quoted vs actual tab |
+| 5.6: `money_quoted_vs_actual_v1` (`job_id`, `kind`, quoted, actual, hours, cost, difference, `time_and_materials`, `estimate_cents` (the estimate plus accepted change orders, as in `money_job_billing_v1`; blank with none); quoted is 0 when nothing is quoted; an actual the caller can't read in full is blank, never a stand-in: labour needs see_others_time until the job is done, material see_sale_prices, outside see_cost and billing, permits see_cost and jobs or schedule, and only approved permits count; costs need see_cost) | quotes | Quoted vs actual tab |
 | 5.6: `money_draft_deposit` / `money_draft_progress(job_id, amount_cents, percent, note)` → invoice id; `money_set_outside_billing(work_order_id, how, markup_percent)`; `money_set_outside_cost(work_order_id, actual_cost_cents)` (see_cost; null clears) | billing, a person | Billing piece, Work order page piece |
 | `money_setup_status()` → (`done`, `missing`) | | `foundation_setup_overview()`; step "Money settings", required, after foundation, screen `/m/money/settings` |
 
@@ -153,7 +153,7 @@ new images; not run on this branch (routes not wired here).
 | Routes `/m/money/*`, frame hidden on print, screenshot block | money → shell | wire `MoneyRoutes`, paste the tests | asked 2026-12-09 |
 | `JobInvoice` as the Job page's "Invoice" fact | money ↔ jobs | the seam | agreed by jobs 2026-12-09 |
 | New on-screen sentences (forms, dialogs, empty states) | money → overseer | Derek's OK | asked 2026-12-09 |
-| `jobs_make_job_from_quote`, `jobs_add_change_order_work_orders`, `jobs.quote_id`, `work_orders.change_order_id` | money ↔ jobs | the 5.5 seam | agreed 2026-12-21; jobs' commit not merged here yet |
+| `jobs_make_job_from_quote`, `jobs_add_quoted_permits` (explore #17), `jobs_add_change_order_work_orders`, `jobs.quote_id`, `work_orders.change_order_id` | money ↔ jobs | the 5.5 seam | agreed 2026-12-21; jobs' commit not merged here yet |
 | Menu Money → Quotes, screenshot tests for the quote pages | money → shell | wire and test | asked 2026-12-21 |
 | `JobChangeOrders` as the Job page's "Change orders" tab | money → jobs | place the tab | asked 2026-12-21 |
 | Permissions `quotes`, `approve_quotes` | foundation | slice 5.5 | foundation's commit not merged here yet |
@@ -260,3 +260,11 @@ new images; not run on this branch (routes not wired here).
 - 2026-12-27: a wrong address under `/m/money/` shows shell's shared "We couldn't find that page." and keeps the address,
   instead of jumping to Invoices (explore-phase5 #19, shell's request; screen test
   `tests/e2e/money-wrong-address.spec.ts`, for shell to place in `apps/web/tests`). No database change
+- 2026-12-30: explore-phase5 #17 (Derek; migration `20261231130000_money_quoted_permits.sql`, test `db/tests/quoted_permits.sql`):
+  Make job passes the quote's permit lines to jobs (`jobs_add_quoted_permits`), which adds each as a needed permit: its
+  words, qty times price in cents, and the work order made from the expected one it sits under. If that fails, no job is
+  made. Change orders' permit lines don't go across. Version 0.6.6 (`setup.sql`'s version check moved to match)
+- 2026-12-31: #17 follow-up (Derek, "Once approved"; migration `20261231140000_money_permit_approved.sql`, test
+  `db/tests/permit_approved.sql`): in Quoted vs actual a permit's cost counts as actual only while the permit is approved;
+  a needed or applied one adds $0. `permit_actual.sql` and `permit_unreadable.sql` now set up approved permits. Version
+  0.6.7 (`setup.sql`'s version check moved to match)

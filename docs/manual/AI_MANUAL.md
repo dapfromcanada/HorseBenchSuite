@@ -572,9 +572,11 @@ Mei Chen on a CNC turned part: "Mei Chen can't do this job on <day>: CNC lathe e
    Expect: "N scheduled." If some were out of date: "N scheduled. K were out of date and were
    left for you to check.", or with just one: "N scheduled. 1 was out of date and was left for
    you to check." (like "9 scheduled. 1 was out of date and was left for you to check.")
-6. A suggestion that no longer fits (someone scheduled or cancelled the job meanwhile, a cert ran
-   out) shows only the badge **Out of date** on its row (no extra sentence). Press **Suggest
-   techs** again for fresh suggestions.
+6. A suggestion that no longer fits (someone scheduled or cancelled the job meanwhile, or it
+   clashes with a booking) shows only the badge **Out of date** on its row (no extra sentence).
+   Press **Suggest techs** again for fresh suggestions. A certification that ran out doesn't make
+   it out of date: it's approved with the warning in the **Reason** column, like "Warning: Mei
+   Chen can't do this job on Jan 1, 2027: Welding expired on Dec 30, 2026." (since slice 5.2).
 
 **BLOCK TESTS**
 
@@ -611,8 +613,11 @@ Use a **tablet** setup (touch, about 820 × 1180). Sign in as Tom Kowalczyk.
 ### 7.1 My jobs and taking a job out (known-answer step 5)
 
 **Phase 5 note (slice 5.3):** with work orders on (the default) **My jobs** lists work orders:
-job 1361 shows as "Job 1361 · WO 1 Hydraulic pump rebuild · Supervisor", and the **Time** tab
-asks for each person's time ("Tom Kowalczyk hours", "Tom Kowalczyk minutes"). See Part 13.
+right after a fresh reset Tom's card is "Job 1354 · WO 1 Conveyor belt replacement · Supervisor"
+(Jan 6, 2027). Job 1361 is whichever job is made first after the reset (15.3 makes it from
+Q-1004), so it shows here only if you made it. The **Time** tab asks for each crew member's time
+("Tom Kowalczyk hours", "Tom Kowalczyk minutes"); a work order with no crew shows just **Hours**
+and **Minutes**. See Part 13.
 
 - **Who:** Tom. **Device:** tablet, online. **Start from:** menu **Jobs**, then **My jobs**
   (or `<app address>/m/jobs/tablet`).
@@ -1279,7 +1284,7 @@ Building permit **BP-2026-0412**, City of Guelph, $185.00, **Approved**, for WO 
 WO 1 and WO 2 each show **1 warning**: "Warning: Nobody on this work order holds Forklift."
 WO 3 has no warnings.
 Vendors: Bayview Concrete (Contractor), Lift-Rite Cranes (Rental), Northline Engineering
-(Engineer).
+(Engineer), Wellington Industrial Supply (Supplier, Lena Ruiz, 519-555-0174, WIS-4471, Net 30).
 
 ### 14.1 Vendors (Settings > Vendors)
 
@@ -1287,7 +1292,7 @@ Vendors: Bayview Concrete (Contractor), Lift-Rite Cranes (Rental), Northline Eng
 
 1. **Settings** > **Vendors**. Expect: page **Vendors**, search **Search by name, kind, contact,
    phone or city**, **Show archived**, button **Add vendor**, columns **Name**, **Kind**,
-   **Status**, **Contact**, **Phone**, **Account number**, **Payment terms**; the 3 vendors.
+   **Status**, **Contact**, **Phone**, **Account number**, **Payment terms**; the 4 vendors.
 2. Press **Add vendor**. Fields: **Vendor name**, **Kind** (Contractor, Supplier, Rental,
    Engineer, Other), **Contact name**, **Phone**, **Email**, **Street address**, **City**,
    **Province or territory**, **Postal code**, **Account number**, **Payment terms**, **Notes**;
@@ -1310,7 +1315,7 @@ Vendors: Bayview Concrete (Contractor), Lift-Rite Cranes (Rental), Northline Eng
    **For**, **Status**; Building permit, BP-2026-0412, City of Guelph, $185.00, WO 2, **Approved**;
    and **Add permit**.
 3. Open the permit, set **Status** to **Needed**, press **Save permit**.
-   Expect: work order 2 now shows one more warning (**2 warnings** [count inferred]); on its page
+   Expect: work order 2 now shows one more warning (**2 warnings**, seen 2026-12-31); on its page
    a yellow box with "Warning: Building permit isn't approved yet." as well as the Forklift line.
    Set the permit back to **Approved**. Expect: the permit warning is gone (the Forklift one
    stays).
@@ -1428,6 +1433,14 @@ Job 1347 has change order **CO-1** "Deeper anchors" (Approved to send, $450.00).
 3. Tab **Work orders**: 1 Rig and move the mill (Ours), 2 Pour the new pad (Outside).
 4. Back on Q-1004: **Job** links to job Q; there is no **Make job** button any more (the database
    would say "Q-1004 already has job <Q>.").
+5. The quoted permit came across (explore #17). Q-1004 has the line "Building permit, Permit,
+   1 × $250.00" (once pass-2 fix #14 is in, the Make job dialog also says "...and 1 permit,
+   needed."). On job Q, tab **Permits**. Expect: Building permit, number "—", issued by "—",
+   $250.00, For "—", **Needed** (the line sits under no expected work order).
+6. Tab **Quoted vs actual**, row Permits. Expect: quoted $250.00, actual $0.00, "$250.00 under"
+   (a needed permit isn't counted yet). Open the permit, set **Approved**, save. Expect: actual
+   $250.00, "On quote". Change its cost to `300`, save. Expect: "$50.00 over". Set it back to
+   **Applied**. Expect: actual $0.00 again. (Checked on screen 2026-12-31.)
 
 ### 15.4 A change order
 
