@@ -579,7 +579,8 @@ flips changes anything.
 | `ai_approve` | Approve or skip AI suggestions | on | on | off |
 
 Later slices add their own permissions the same way: `plan_work_orders` and `see_all_work_orders`
-(5.2), `own_parts` (5.3), `quotes` and `approve_quotes` (5.5), `buy` (5.7).
+(5.2), `own_parts` (5.3), `quotes` and `approve_quotes` (5.5), `buy` (5.7), `manuals` (6.1: Add and
+archive manuals; on for admin and office, off for techs).
 
 **Stays admin only, never a switch:** roles, switches, inviting and turning people off, the
 menu for others, money and AI settings, AI usage for everyone. An admin always has every
