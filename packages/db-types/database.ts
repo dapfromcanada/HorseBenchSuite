@@ -3918,7 +3918,7 @@ isOneToOne: false
                   ]
                 },"foundation_permissions": {
                   Row: {
-                    "code": string | null,"label": string | null,"office_default": boolean | null,"sort_order": number | null,"tech_default": boolean | null
+                    "add_on": string | null,"code": string | null,"label": string | null,"office_default": boolean | null,"sort_order": number | null,"tech_default": boolean | null
                   }
                   ComputedFields: never
                   Relationships: [
