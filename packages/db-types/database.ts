@@ -5598,6 +5598,9 @@ isOneToOne: false
 "jobs_add_listed_work_orders":
 { Args: { "change_order_id": string,"client_id": string,"job_id": string,"skip": number,"work_orders": Json }; Returns: Json
                            },
+"jobs_add_quoted_permits":
+{ Args: { "job_id": string,"permits": Json }; Returns: Json
+                           },
 "jobs_caller_can_book":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
