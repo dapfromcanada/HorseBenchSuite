@@ -45,7 +45,7 @@ Migration `db/migrations/20261231174500_manufacturing_slice_6_3.sql`. All client
 | `mfg_finish_order(order_id)` | started → done, all or nothing | Order page |
 | `mfg_cancel_order(order_id)` | planned or started → cancelled; nothing moves | Order page |
 | `mfg_mark_step_done(order_step_id)` → text[] | anyone in the business, a person; returns and keeps the warnings | Order page |
-| `mfg_setup_status()` | → (`done`, `missing`) | `foundation_setup_overview()`; step "Products to make", not required, after foundation and inventory, `/m/manufacturing` |
+| `manufacturing_setup_status()` | → (`done`, `missing`) | `foundation_setup_overview()`; step "Products to make", not required, after foundation and inventory, `/m/manufacturing` |
 
 ## Rules it enforces
 
@@ -108,4 +108,5 @@ Our side (no app request: migrations, the seed) skips the who-may checks but not
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
-- 2026-12-31: slice 6.3: the five tables, rules, material check, Start, Finish (through inventory's `inventory_production_finish`), Cancel, Mark step done, `mfg_orders_v1`, `mfg_setup_status()` and the setup step, module marked built, version 0.1.0; the six screens
+- 2026-12-31: slice 6.3: the five tables, rules, material check, Start, Finish (through inventory's `inventory_production_finish`), Cancel, Mark step done, `mfg_orders_v1`, `manufacturing_setup_status()` and the setup step, module marked built, version 0.1.0; the six screens
+- 2026-12-31: the setup check is named `manufacturing_setup_status()` (CONTRACTS.md section 9), so foundation's setup list finds it; it was `mfg_setup_status()`, and the step showed "This step isn't ready yet."

@@ -10,7 +10,7 @@
 --   foundation_caller_can('manufacturing') (admin always; office on, tech off by default).
 --   Marking a step done: anyone in the business, a person; a missing certification warns.
 --   Functions: mfg_material_check, mfg_start_order, mfg_finish_order, mfg_cancel_order,
---   mfg_mark_step_done, mfg_setup_status. View: mfg_orders_v1.
+--   mfg_mark_step_done, manufacturing_setup_status. View: mfg_orders_v1.
 --   Our side (migrations, the seed: foundation_request_is_app() false) skips the who-may checks,
 --   never the data checks (own business, loops, levels, quantities).
 --   Version 0.1.0.
@@ -805,7 +805,7 @@ grant select on public.mfg_orders_v1 to authenticated, service_role;
 -- 8. Setup step and the module row
 -- ---------------------------------------------------------------------------------------------
 
-create function public.mfg_setup_status()
+create function public.manufacturing_setup_status()
 returns table (done boolean, missing text[])
 language plpgsql
 stable
@@ -832,8 +832,8 @@ begin
   end if;
 end
 $$;
-revoke execute on function public.mfg_setup_status() from public, anon;
-grant execute on function public.mfg_setup_status() to authenticated, service_role;
+revoke execute on function public.manufacturing_setup_status() from public, anon;
+grant execute on function public.manufacturing_setup_status() to authenticated, service_role;
 
 select public.foundation_register_setup_step('manufacturing', 'Products to make', false,
                                              array['foundation', 'inventory'], '/m/manufacturing', true);
