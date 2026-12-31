@@ -67,9 +67,9 @@ select results_eq(
   $$values ('manuals', 'Add and archive manuals', true, false)$$,
   'manuals is on the fixed list: "Add and archive manuals", office on, tech off');
 select results_eq(
-  $$select code, add_on from public.foundation_permissions where add_on is not null$$,
-  $$values ('manuals', 'manuals')$$,
-  'it is the only permission that belongs to an add-on');
+  $$select code, add_on from public.foundation_permissions where add_on is not null order by sort_order$$,
+  $$values ('manuals', 'manuals'), ('stations', 'stations'), ('manufacturing', 'manufacturing')$$,
+  'it, stations and manufacturing are the permissions that belong to an add-on');
 
 -- ---------------------------------------------------------------- defaults
 

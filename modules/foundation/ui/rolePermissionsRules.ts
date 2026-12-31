@@ -15,6 +15,8 @@ export type PermissionRow = {
   sort_order: number;
   office_default: boolean;
   tech_default: boolean;
+  /** The add-on this permission belongs to; none or null: always shown. */
+  add_on?: string | null;
 };
 
 export type ShopDefaultRow = { role: string; permission: string; is_on: boolean };
@@ -56,6 +58,14 @@ export const builtIn = (p: PermissionRow, role: Role) => (role === "office" ? p.
 
 export function sortPermissions(perms: ReadonlyArray<PermissionRow>): PermissionRow[] {
   return [...perms].sort((a, b) => a.sort_order - b.sort_order);
+}
+
+/** The list to show, in order: an add-on's permission only while the business has that add-on on. */
+export function shownPermissions(
+  perms: ReadonlyArray<PermissionRow>,
+  modulesOn: ReadonlyArray<string>,
+): PermissionRow[] {
+  return sortPermissions(perms.filter((p) => !p.add_on || modulesOn.includes(p.add_on)));
 }
 
 export function formFromRows(perms: ReadonlyArray<PermissionRow>, shop: ReadonlyArray<ShopDefaultRow>): Form {
