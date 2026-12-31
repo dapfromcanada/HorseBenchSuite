@@ -49,7 +49,7 @@ people in that business.
 
 | Name | Inputs | Returns or does | Who will use it |
 | --- | --- | --- | --- |
-| `manuals_search(q text, max int)` | words to look for | the caller's own business's best pages: manual id, title, make, model, page, a short snippet, rank; archived manuals left out | the Manuals page; the ai service for answers |
+| `manuals_search(q text, max int)` | words to look for | the caller's own business's best pages: manual id, title, make, model, page, a short snippet, the page's full text (for the ai service, so a number isn't cut off), rank; a page matches on any of the words (more matches rank higher); archived manuals left out | the Manuals page; the ai service for answers |
 | `manuals_setup_status()` | — | 'done' when the business has at least one ready manual, else 'not done' | foundation's setup list |
 | `manuals_v1` (view) | — | the business's manuals (no file path) | ai catalog later |
 
@@ -122,3 +122,4 @@ River Shop Compressor GR-200 Service Manual", 3 pages; page 2 holds "Torque the 
 ## Changes
 
 - 2026-12-31: first version, approved by the overseer under Derek's go-ahead of 2026-12-31.
+- 2026-12-31: `manuals_search` also returns each page's full text and matches on any word (ai's request: a snippet can cut off the number asked about; all-words matching found nothing for the torque question).
