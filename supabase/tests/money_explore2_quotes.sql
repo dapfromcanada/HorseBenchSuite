@@ -124,5 +124,22 @@ select throws_ok($$select pg_temp.save('q', 'After approval', 'one_line', 100)$$
                  'This quote was approved. Make a new version instead.', 'an approved quote can''t be changed');
 select pg_temp.sign_out();
 
+-- What lets an agent use it (overseer, 2026-12-31): drafts only, never the status, under the caller's own row rules.
+select ok(not (select p.prosecdef from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'money_save_quote'),
+          'it runs as the caller, not as its owner');
+select ok(not (select 'status' = any (p.proargnames) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'money_save_quote'),
+          'it takes no status');
+create function pg_temp.agent_refused(new_status text) returns setof text language plpgsql as $$
+begin
+  update public.money_quotes set status = new_status where id = (select id from t where name = 'q');
+  perform pg_temp.sign_in('d1000000-0000-4000-8000-000000000002', true);
+  return next throws_ok($q$select pg_temp.save('q', 'By an agent', 'one_line', 100)$q$, '23514',
+                        'This quote was approved. Make a new version instead.', 'an agent can''t change one that is ' || new_status);
+  perform pg_temp.sign_out();
+  return next results_eq($q$select title, status, total_cents from public.money_quotes where id = (select id from t where name = 'q')$q$,
+                         format('values (%L::text, %L::text, 99999999)', 'Move two presses', new_status), 'and it stays as it was');
+end $$;
+select pg_temp.agent_refused(s) from unnest(array['approved', 'accepted', 'declined']) s;
+
 select * from finish();
 rollback;
