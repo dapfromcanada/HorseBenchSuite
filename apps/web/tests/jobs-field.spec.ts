@@ -119,7 +119,18 @@ test.describe.serial("jobs field screens and office additions", () => {
     await page.getByRole("button", { name: "Add note" }).click();
     await expect(page.getByTestId("tablet-note")).toHaveCount(1);
     await tab(page, "Photos").click();
+    // Audit C4: pictures only, up to 10 MB. A program, a text file and an 11 MB picture are refused
+    // before they're saved, with Derek's sentence; nothing is added.
+    const onlyPhotos = "Only photos can be added (JPEG, PNG, HEIC or WebP), up to 10 MB.";
+    await page.getByTestId("take-photo").setInputFiles({ name: "tool.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") });
+    await expect(page.getByText(onlyPhotos)).toBeVisible();
+    await page.getByTestId("take-photo").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });
+    await expect(page.getByText(onlyPhotos)).toBeVisible();
+    await page.getByTestId("take-photo").setInputFiles({ name: "big.jpg", mimeType: "image/jpeg", buffer: Buffer.concat([PHOTO, Buffer.alloc(11 * 1024 * 1024)]) });
+    await expect(page.getByText(onlyPhotos)).toBeVisible();
+    await expect(page.getByTestId("tablet-photo")).toHaveCount(0);
     await page.getByTestId("take-photo").setInputFiles({ name: "belt.jpg", mimeType: "image/jpeg", buffer: PHOTO });
+    await expect(page.getByText(onlyPhotos)).toHaveCount(0);
     await expect(page.getByTestId("tablet-photo")).toHaveCount(1);
     await page.getByRole("button", { name: "Finish job" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Finish job" }).click();
