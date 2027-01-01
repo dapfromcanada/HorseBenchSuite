@@ -187,6 +187,17 @@ export function useAskBeforeLeaving(dirty: boolean) {
   }, [dirty]);
 }
 
+/** The browser's title while a print page is open, so Save as PDF suggests that name; then the app's own again. */
+export function usePageTitle(title: string) {
+  useEffect(() => {
+    const before = document.title;
+    document.title = title;
+    return () => {
+      document.title = before;
+    };
+  }, [title]);
+}
+
 /** "2026-12-05" -> "Dec 5, 2026" (a date with no time: never shifted by time zone). */
 export function dateWords(day: string | null): string {
   if (!day) return "";
@@ -214,6 +225,12 @@ export async function loadBusiness(): Promise<Business | null> {
   return must(
     await db().from("foundation_business_v1").select("legal_name, street, city, province, postal_code, phone, tax_number, tax_registered").maybeSingle(),
   ) as Business | null;
+}
+
+/** The business's tax name ("HST"); null when it isn't set up or this person can't read money settings. */
+export async function loadTaxName(): Promise<string | null> {
+  const row = must(await db().from("money_settings").select("tax_name").maybeSingle()) as { tax_name: string | null } | null;
+  return row?.tax_name ?? null;
 }
 
 /** The site of an invoice's job (jobs_job_v1, customers_site_v1), or null. */

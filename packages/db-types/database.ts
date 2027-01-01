@@ -3632,7 +3632,7 @@ isOneToOne: false
                   ]
                 },"foundation_permissions": {
                   Row: {
-                    "code": string | null,"label": string | null,"office_default": boolean | null,"sort_order": number | null,"tech_default": boolean | null
+                    "add_on": string | null,"code": string | null,"label": string | null,"office_default": boolean | null,"sort_order": number | null,"tech_default": boolean | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -5979,6 +5979,9 @@ isOneToOne: false
                            },
 "money_require_settings_office":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"money_save_quote":
+{ Args: { "customer_id": string,"equipment_id": string,"estimate_cents": number,"good_until": string,"hourly_rate_cents": number,"job_type_id": string,"notes": string,"price_cents": number,"quote_id": string,"site_id": string,"style": string,"title": string }; Returns: string
                            },
 "money_set_outside_billing":
 { Args: { "how": string,"markup_percent": number,"work_order_id": string }; Returns: undefined

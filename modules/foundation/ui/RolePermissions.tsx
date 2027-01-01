@@ -21,7 +21,7 @@ import {
   SAVED,
   SCREEN,
   sameForm,
-  sortPermissions,
+  shownPermissions,
   type Choice,
   type Form,
   type PermissionRow,
@@ -34,7 +34,8 @@ type Loaded = { status: "loading" } | { status: "failed"; error: AppError } | { 
  * Settings, Permissions (modules/foundation/SPEC.md, "Phase 5, slice 5.1: roles and switches").
  * The shop's default for each role, office and tech: per permission, "Default (on/off)" (the
  * built-in default), On or Off. Admin only; anyone else sees ADMIN_ONLY. A person's own switch
- * (people's Permissions tab) beats these; an admin always has every permission.
+ * (people's Permissions tab) beats these; an admin always has every permission. An add-on's
+ * permission shows only while the business has the add-on on.
  *
  * Saves each changed choice through foundation_set_role_permission (admin only, own business,
  * audited), then reads the shop defaults back: "Saved." only after the database confirms.
@@ -69,9 +70,12 @@ export function RolePermissions() {
       if (!client) throw new Error("not connected");
       const { data, error: e } = await client
         .from("foundation_permissions")
-        .select("code, label, sort_order, office_default, tech_default");
+        .select("code, label, sort_order, office_default, tech_default, add_on");
       if (e) throw e;
-      const perms = sortPermissions((data ?? []) as PermissionRow[]);
+      const { data: on, error: onError } = await client.rpc("foundation_my_modules");
+      if (onError) throw onError;
+      const modulesOn = ((on ?? []) as { code: string }[]).map((m) => m.code);
+      const perms = shownPermissions((data ?? []) as PermissionRow[], modulesOn);
       const f = await readShop(perms);
       setSaved(f);
       setForm(f);

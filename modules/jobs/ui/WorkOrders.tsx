@@ -57,7 +57,7 @@ import {
 import { Note, NotReady, WarningBox } from "./parts";
 import { WorkOrderCrew } from "./WorkOrderCrew";
 import { paths } from "./paths";
-import { clockWords, DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
+import { certsApply, certsToSave, clockWords, DOCUMENT_WORDS, KIND_LABELS, MESSAGES, minutesToWords, readHoursMinutes, splitMinutes, WORK_ORDER_WORDS, workOrderBadge, workOrderName } from "./rules";
 
 /**
  * Work orders (Phase 5 slice 5.2, step 1; jobs SPEC "Slice 5.2"). Shown only while the business's
@@ -719,7 +719,9 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
         start_time: first ? null : startTime || null,
         expected_minutes: first ? null : time.minutes,
         notes: notes.trim() || null,
-        kind_ids: kinds,
+        // Second exploratory pass #6: certifications are for our own crew; outside and client save
+        // none (and the database drops any a work order had when it becomes outside or client).
+        kind_ids: certsToSave(kind, kinds),
         kind,
         waits_for_ids: waits,
         vendor_id: outside ? vendor || null : null,
@@ -801,23 +803,25 @@ function WorkOrderFormView({ title, data }: { title: string; data: FormData }) {
           </span>
         </>
       ) : null}
-      <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="work-order-certifications">
-        <legend className="mb-2 text-body font-medium text-text">Certifications needed</legend>
-        {offered.length === 0 ? (
-          <Note>No certification types yet.</Note>
-        ) : (
-          offered.map((k) => (
-            <CheckboxField
-              key={k.id}
-              id={`wo-kind-${k.id}`}
-              label={k.archived ? `${k.name} (archived)` : k.name}
-              checked={kinds.includes(k.id)}
-              onChange={(e) => setKinds((list) => (e.target.checked ? [...list, k.id] : list.filter((x) => x !== k.id)))}
-            />
-          ))
-        )}
-        <Note>Starts with the job type's list. A missing certification shows as a warning; it never stops the work.</Note>
-      </fieldset>
+      {certsApply(kind) ? (
+        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="work-order-certifications">
+          <legend className="mb-2 text-body font-medium text-text">Certifications needed</legend>
+          {offered.length === 0 ? (
+            <Note>No certification types yet.</Note>
+          ) : (
+            offered.map((k) => (
+              <CheckboxField
+                key={k.id}
+                id={`wo-kind-${k.id}`}
+                label={k.archived ? `${k.name} (archived)` : k.name}
+                checked={kinds.includes(k.id)}
+                onChange={(e) => setKinds((list) => (e.target.checked ? [...list, k.id] : list.filter((x) => x !== k.id)))}
+              />
+            ))
+          )}
+          <Note>Starts with the job type's list. A missing certification shows as a warning; it never stops the work.</Note>
+        </fieldset>
+      ) : null}
       {first ? (
         <Note>Work order 1's day, start time and expected time come from the job's schedule.</Note>
       ) : (

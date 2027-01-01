@@ -73,6 +73,8 @@ export const QUOTE_MESSAGES = {
   otherVendor: "That vendor isn't in your business.",
   onlyFiles: "Only PDF, JPG or PNG files can be added, up to 20 MB.",
   fileFailed: "The file didn't upload. Try again.",
+  amountTooBig: "Enter an amount up to 999,999.99.",
+  titleTooLong: "Keep the title to 120 characters or fewer.",
   // jobs' sentences that Make job can bring back (DECISIONS 2026-12-21).
   woOff: "Work orders are turned off. Turn them on in Settings to make more than one.",
 } as const;
@@ -299,6 +301,48 @@ export function approveMessage(isChangeOrder: boolean): string {
 /** A link to a job: "Job 1361"; "Open the job" when its number can't be read. */
 export function jobLinkWords(number: number | null): string {
   return number === null ? "Open the job" : `Job ${number}`;
+}
+
+// ---------------------------------------------------------------- second exploratory pass (2026-12-31, words from the overseer)
+
+/** The most an amount on the quote form can be, in cents (999,999.99): money_save_quote refuses more. */
+const MAX_AMOUNT_CENTS = 99_999_999;
+
+/** What's wrong with an amount typed on the quote form; null when nothing is. */
+export function amountError(text: string, required: boolean): string | null {
+  if (text.trim() === "") return required ? FORM_WORDS.amount : null;
+  const cents = parseCents(text);
+  if (cents === null) return FORM_WORDS.amount;
+  return cents > MAX_AMOUNT_CENTS ? QUOTE_MESSAGES.amountTooBig : null;
+}
+
+/** What's wrong with a quote's title; null when nothing is. Counts characters as the database does. */
+export function quoteTitleError(title: string): string | null {
+  const t = title.trim();
+  if (!t) return FORM_WORDS.title;
+  return [...t].length > 120 ? QUOTE_MESSAGES.titleTooLong : null;
+}
+
+/**
+ * The words around a printed quote's total: it's before tax, and the business's own tax (HST, GST) comes on
+ * the invoice. taxName is null when it isn't set up or this person can't read money settings. A business
+ * that isn't registered charges no tax, so its total is just the total.
+ */
+export function printQuoteTotal(registered: boolean | null, taxName: string | null): { label: string; tax: string | null } {
+  if (registered === false) return { label: "Total", tax: null };
+  return { label: "Total before tax", tax: `${taxName || "Tax"} is added on the invoice.` };
+}
+
+/** What Make job says it makes: the expected work orders (0: none, or work orders are off) and the permits. */
+export function makeJobMessage(workOrders: number, permits: number): string {
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  const job = workOrders ? `The job gets ${count(workOrders, "work order")}, open, with no day yet` : "The job gets work order 1, titled after the quote";
+  return `${job}${permits ? `, and ${count(permits, "permit")}, needed` : ""}.`;
+}
+
+/** A printed quote's or change order's heading, and the browser's title: "Quote Q-1004". */
+export function quotePrintTitle(kind: "quote" | "change_order", label: string): string {
+  return `${kind === "quote" ? "Quote" : "Change order"} ${label}`;
 }
 
 // ---------------------------------------------------------------- slice 5.6: billing in steps
