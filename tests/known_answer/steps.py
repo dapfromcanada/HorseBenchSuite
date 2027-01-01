@@ -83,6 +83,7 @@ USE: dict[str, str] = {
     "15": "real",   # inventory, slice 5.8: Move stock to Truck 2, held past the shelf and flagged, counted
     "16": "real",   # foundation, jobs and scheduling, slice 5.9: a tech sees names; the overlap warning
     "17": "real",   # foundation, people and backoffice, slice 5.10: past the plan, Cancel invite, turn-off count
+    "18": "real",   # manufacturing and inventory, slice 6.3: order 5001 for 2 Pump carts made from stock
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -2586,6 +2587,59 @@ def real_over_plan(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Real step 18: manufacturing (slice 6.3, manufacturing's note 2026-12-31). Priya (office) checks
+# the material for the seed's order 5001 (Pump cart PC-1 x 2), starts it and finishes it; the
+# parts go down, the made PC-1 goes up, and the moves name order 5001. Other Shop sees no order.
+# ---------------------------------------------------------------------------------------------
+
+MFG_ORDER = 5001
+MFG_PARTS = ["BOLT-M10", "PC-1", "PC-FRAME", "PLATE-6", "TUBE-25", "WHEEL-125"]
+
+
+def mfg_on_hand(s: Session) -> dict[str, int | float]:
+    """On hand in Shop for the Pump cart's parts, by part number."""
+    found = {p: Decimal(0) for p in MFG_PARTS}
+    for r in s.get("inventory_item_v1?select=part_number,on_hand,location_name"
+                   f"&part_number=in.({','.join(MFG_PARTS)})"):
+        if r["location_name"] == "Shop":
+            found[r["part_number"]] += Decimal(str(r["on_hand"]))
+    return {p: whole(q) for p, q in found.items()}
+
+
+def real_manufacture(ctx: Context) -> dict:
+    priya = office(ctx)
+    order = one(priya.get(f"mfg_orders_v1?select=id,status&number=eq.{MFG_ORDER}"), f"order {MFG_ORDER}")
+    before = mfg_on_hand(priya)
+
+    code, rows_ = priya.rpc("mfg_material_check", {"order_id": order["id"]})
+    if code != 200 or not isinstance(rows_, list):
+        raise StepFailed(f"mfg_material_check gave HTTP {code}: {rows_}")
+    material = {r["part_number"]: {"needed": whole(r["needed"]), "unit": r["unit"], "short": whole(r["short"])}
+                for r in sorted(rows_, key=lambda r: r["part_number"])}
+
+    code, warnings = priya.rpc("mfg_start_order", {"order_id": order["id"]})
+    if code != 200:
+        raise StepFailed(f"mfg_start_order gave HTTP {code}: {warnings}")
+    code, body = priya.rpc("mfg_finish_order", {"order_id": order["id"]})
+    if code not in (200, 204):
+        raise StepFailed(f"mfg_finish_order gave HTTP {code}: {body}")
+
+    after = mfg_on_hand(priya)
+    moves = priya.get(f"inventory_move_v1?select=kind,qty,item_id&production_order_no=eq.{MFG_ORDER}")
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    return {
+        "1 order": {"number": MFG_ORDER, "status before": order["status"]},
+        "2 material check": material,
+        "3 start warnings": warnings,
+        "4 status after finish": one(priya.get(f"mfg_orders_v1?select=status&number=eq.{MFG_ORDER}"),
+                                     f"order {MFG_ORDER}")["status"],
+        "5 on hand (before, after)": {p: [before[p], after[p]] for p in MFG_PARTS},
+        "6 moves name order 5001": len(moves) > 0,
+        "7 Other Shop sees orders": len(olive.get("mfg_orders_v1?select=id")),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -2652,6 +2706,8 @@ STEPS: list[Step] = [
          stub_unused, real_names_and_overlap, blocking=True),
     Step("17", "Past the plan: invite saved and emailed to us, invite cancelled, Marcus's open work counted",
          stub_unused, real_over_plan, blocking=True),
+    Step("18", "Pump cart PC-1: order 5001 for 2 checked, started and finished; stock down and up",
+         stub_unused, real_manufacture),
 ]
 
 

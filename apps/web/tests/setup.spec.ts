@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   api,
   GRAND_RIVER,
+  GRAND_RIVER_ID,
   OTHER_SHOP,
   OTHER_SHOP_DETAILS,
   OTHER_SHOP_ID,
@@ -63,6 +64,13 @@ async function menuWords(page: Page): Promise<string[]> {
   return (await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allInnerTexts()).map((t) => t.trim());
 }
 
+/** Turns an add-on on or off for Grand River, as our side (foundation_turn_module_on/_off). */
+async function switchModule(code: string, on: boolean): Promise<void> {
+  const fn = on ? "foundation_turn_module_on" : "foundation_turn_module_off";
+  const r = await api(`/rest/v1/rpc/${fn}`, { method: "POST", key: "service", body: { client_id: GRAND_RIVER_ID, module: code } });
+  if (r.status !== 200 && r.status !== 204) throw new Error(`${fn} ${code} failed: HTTP ${r.status} ${JSON.stringify(r.body)}`);
+}
+
 /** What foundation_my_modules() gives this person, in its order. */
 async function myModuleRows(email: string): Promise<{ code: string; name: string; in_menu: boolean }[]> {
   const token = await tokenFor(email, testPassword());
@@ -88,7 +96,8 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   expect(modules).toContain("Parts"); // inventory's shop-facing name (DECISIONS 2026-12-09)
   expect(modules).not.toContain("Reports"); // on, but not built yet: in no one's menu (2026-12-10)
   expect(modules).toContain("Ask"); // ai, built 2026-12-17 (ai/built 49038ac) and on for Grand River
-  expect(modules).toHaveLength(7); // six core + inventory + ai (the seed), less foundation
+  expect(modules).toContain("Manufacturing"); // built 2026-12-31 (slice 6.3) and on for Grand River
+  expect(modules).toHaveLength(8); // six core + inventory + ai + manufacturing (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...withQuotes(modules), "Settings"]);
@@ -103,8 +112,22 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   await expect(page.getByTestId("screen-module")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
   await expect(page.getByText("This part of HorseBenchSuite isn't built yet.")).toBeVisible();
-  await page.goto("/m/manufacturing");
-  await expect(page.getByTestId("screen-home")).toBeVisible();
+  // Whichever add-on is off for Grand River right now, so the check doesn't depend on the seed's
+  // add-ons (manufacturing was the example until slice 6.3 turned it on). If every add-on is on,
+  // the test turns one off itself and back on after: it always checks a module that is off
+  // (overseer, 2026-12-31: never a silent pass).
+  const ADD_ONS = ["stations", "manuals", "manufacturing", "inventory", "ai"];
+  const on = (await myModuleRows(PEOPLE.dana.email)).map((m) => m.code);
+  const alreadyOff = ADD_ONS.find((c) => !on.includes(c));
+  const off = alreadyOff ?? ADD_ONS[0];
+  if (!alreadyOff) await switchModule(off, false);
+  try {
+    expect((await myModuleRows(PEOPLE.dana.email)).map((m) => m.code)).not.toContain(off);
+    await page.goto(`/m/${off}`);
+    await expect(page.getByTestId("screen-home")).toBeVisible();
+  } finally {
+    if (!alreadyOff) await switchModule(off, true);
+  }
   await signOut(page);
 });
 

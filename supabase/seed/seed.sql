@@ -105,3 +105,6 @@ select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'reports');
 -- "Ask about your shop" (ai SPEC, Phase 4 slice (m), Derek 2026-12-12): on for Grand River only.
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'ai');
+-- Manufacturing (Phase 6 slice 6.3, manufacturing's note 2026-12-31): on for Grand River only; its
+-- Pump cart PC-1 is in data/manufacturing.json.
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manufacturing');

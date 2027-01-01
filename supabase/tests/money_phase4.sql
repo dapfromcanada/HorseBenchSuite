@@ -81,6 +81,8 @@ select lives_ok($$update public.money_settings set next_invoice_number = 2326
 insert into public.jobs (client_id, customer_id, site_id, job_type_id, description, status, done_on, labour_minutes)
 select j.client_id, j.customer_id, j.site_id, j.job_type_id, 'Money phase 4 job', 'done', (select d from t where name = 'today'), 60
 from public.jobs j where j.client_id = 'd1000000-0000-4000-8000-000000000000' order by j.number limit 1;
+-- No add-on parts here. Manufacturing needs Inventory, so it goes off first, on or off in the seed.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manufacturing');
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'inventory');
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');

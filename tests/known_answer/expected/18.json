@@ -1,0 +1,26 @@
+{
+  "step": "18",
+  "title": "Pump cart PC-1: order 5001 for 2 checked, started and finished; stock down and up",
+  "source": "modules/manufacturing/SPEC.md \"Known answer\" and manufacturing's note 2026-12-31 (slice 6.3). The seed's order 5001: Pump cart PC-1 x 2, from supabase/seed/data/manufacturing.json",
+  "answer": {
+    "1 order": {"number": 5001, "status before": "planned"},
+    "2 material check": {
+      "BOLT-M10": {"needed": 16, "unit": "each", "short": 0},
+      "PLATE-6": {"needed": 2, "unit": "each", "short": 0},
+      "TUBE-25": {"needed": 9, "unit": "m", "short": 0},
+      "WHEEL-125": {"needed": 8, "unit": "each", "short": 0}
+    },
+    "3 start warnings": [],
+    "4 status after finish": "done",
+    "5 on hand (before, after)": {
+      "BOLT-M10": [40, 24],
+      "PC-1": [0, 2],
+      "PC-FRAME": [0, 0],
+      "PLATE-6": [4, 2],
+      "TUBE-25": [12, 3],
+      "WHEEL-125": [10, 2]
+    },
+    "6 moves name order 5001": true,
+    "7 Other Shop sees orders": 0
+  }
+}

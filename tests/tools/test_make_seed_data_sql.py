@@ -38,10 +38,11 @@ def embedded(sql: str) -> list[object]:
 # vendors after customers and the planning rows last (after the Suggest techs presses). Slice 5.5
 # added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes;
 # slice 5.7 the to-buy lines after the billing; slices 5.8 to 5.10 Truck 2's moves, the overlapping
-# work orders and the plan overages, last, in that order.
+# work orders and the plan overages, last, in that order. Slice 6.3 added the manufacturing rows
+# (Pump cart PC-1) after the overages.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
             "field", "money", "invoices", "planning", "quotes", "billing", "to_buy", "shelf", "overlap",
-            "overages")
+            "overages", "manufacturing")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -82,6 +83,10 @@ class MakeSeedDataSqlTests(unittest.TestCase):
         self.assertEqual(sum(len(c["sites"]) for c in customers), 8)
         self.assertEqual(sum(len(s["equipment"]) for c in customers for s in c["sites"]), 17)
         self.assertEqual({c["name"] for c in customers}, {c["name"] for c in gen.load("customers")})
+
+    def test_manufacturing_rows_as_in_the_file(self) -> None:
+        # Slice 6.3: Grand River's Pump cart PC-1, loaded last, exactly as manufacturing.json has it.
+        self.assertEqual(sections(gen.render())["manufacturing"], gen.load("manufacturing"))
 
     def test_only_the_stored_columns(self) -> None:
         settings, certs, customers, types, jobs, assign, field = first_seven(gen.render())
