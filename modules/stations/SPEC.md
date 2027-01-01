@@ -102,7 +102,7 @@ that isn't revoked, and at least one live badge.
 | Test | File | Passes when |
 | --- | --- | --- |
 | Every rule above | `db/tests/stations.sql` | each block, result and message as listed |
-| A key reads nothing | `db/tests/station_key_wall.sql` | with a device key, every table and view gives nothing and every other function is refused |
+| A key reads nothing | `db/tests/station_key_wall.sql` | with a device key, every table and view gives nothing and every other `stations_*` function is refused; foundation's `definer_anon.sql` covers every other function (overseer, 2027-01-01, audit E10) |
 | Isolation | `db/tests/stations_isolation.sql` and foundation's isolation test | Other Shop's key, badge and work order numbers are unknown to Grand River and the reverse |
 | Simulator | `firmware/sim/test_sim.py` | the simulator scans start and stop with Grand River's key, gets 'ok' and the warning for an uncertified person; a revoked key gets the key words |
 | Firmware builds | `firmware/` build check (ESP-IDF in a container if available; else marked skipped with the reason) | the scan-point firmware compiles |

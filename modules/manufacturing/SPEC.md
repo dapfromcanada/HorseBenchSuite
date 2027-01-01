@@ -55,7 +55,7 @@ later), station scans on operations (stations 6.2 already records scans on work 
 | --- | --- | --- | --- |
 | `mfg_material_check(order_id)` | an order | each part needed for the whole quantity (BOM exploded through all levels), in stock, short | the order page; jobs later |
 | `mfg_finish_order(order_id)` | an order | all or nothing: inventory takes every needed part out and adds the made quantity in, through inventory's stock functions; status done | the order page |
-| `mfg_orders_v1` | — | the business's orders (number, product, qty, status, due, job) | jobs' Job page (a job's production orders), ai catalog later |
+| `mfg_orders_v1` | — | the business's orders (number, product, qty, status, due, job) | jobs' Job page (a job's production orders; planned, not built yet: overseer, 2027-01-01, audit E10), ai catalog later |
 | `manufacturing_setup_status()` | — | 'done' when the business has a product with at least one BOM line and one routing step | foundation's setup list |
 
 Inventory adds (by request, its own functions): take parts out and add a part in for a production
