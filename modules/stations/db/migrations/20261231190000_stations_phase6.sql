@@ -468,8 +468,8 @@ begin
       -- Warn, never block: each certification the work order needs that they don't hold today,
       -- then the crew.
       -- The shop's own date, worked out as foundation_client_today does (that one refuses a device:
-  -- through the API nobody is signed in).
-  today := (now() at time zone cl.time_zone)::date;
+      -- through the API nobody is signed in).
+      today := (now() at time zone cl.time_zone)::date;
       warns := warns || coalesce((
         select jsonb_agg(jsonb_build_object(
                  'kind', 'cert',
@@ -493,6 +493,10 @@ begin
     warns := (select coalesce(jsonb_agg(w), '[]') from jsonb_array_elements(warns) w where w->>'kind' = 'clock');
   end if;
 
+  -- Through the API nobody is signed in, so foundation's client guard needs the business named for
+  -- this one new row (foundation 0.17.0). Only here, after the key, station, business, add-on and
+  -- rate-limit checks: a bad, revoked or over-limit key names no business (overseer's condition).
+  perform public.foundation_write_for_device(k.client_id);
   insert into public.scans (client_id, station_id, key_id, badge_code, person_id, work_order_id, action,
                             scanned_at, received_at, warnings, result)
   values (k.client_id, k.station_id, k.id, left(bc, 60), who.id, wo.id, stations_scan.action,

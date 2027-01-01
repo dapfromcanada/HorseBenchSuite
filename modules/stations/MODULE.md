@@ -77,16 +77,19 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail 2026-12-31 | stations → foundation | the `stations` switch; `stations_scan` on definer_anon.sql's open-to-anon list | asked |
+| mail 2026-12-31 | stations → foundation | the `stations` switch; `stations_scan` on definer_anon.sql's open-to-anon list | done (foundation 6c5e254, 5455b45) |
 | mail 2026-12-31 | stations → shell | seed (Stations on for Grand River, two stations, test keys, badges), routes `/m/stations/*` and `/kiosk`, e2e spec, known-answer step | asked |
-| mail 2026-12-31 | stations → foundation | the client guard refuses `stations_scan`'s row through the API (anon claims): a sanctioned way to write for the key's business; the three views on view_isolation's "filters itself" list | asked; until then a device can't scan through the API (scan_as_api.sql, test_sim.py fail) |
-| mail 2026-12-31 | stations → shell | seed rows in all four tables for both fake shops, and one scan each (foundation_isolation.sql) | asked |
+| mail 2026-12-31 | stations → foundation | the client guard refuses `stations_scan`'s row through the API (anon claims): a sanctioned way to write for the key's business; the three views on view_isolation's "filters itself" list | done: foundation 0.17.0 (bb6ea30) adds `foundation_write_for_device`; `stations_scan` calls it right before its one insert, after every check (scan_as_api.sql) |
+| mail 2026-12-31 | stations → shell | seed rows in all four tables (foundation_isolation.sql); since foundation 5455b45 one shop with rows is enough | asked |
 | report 2026-12-31 | stations → overseer | `tests/overseer/probe_wall_phase5.sql`: the three owner views and `stations_scan` on its known lists | asked |
 
 ## Known limits
 
 - Not marked built (`foundation_mark_module_built`) yet: waits for shell's routes.
 - Live lists poll (5 s, 15 s); no realtime.
+- A kiosk tablet where a person is still signed in scans as that person. If that person is turned
+  off, the scan is refused with "This record belongs to another business." (foundation's guard: someone
+  is signed in). The kiosk should call `stations_scan` with only the public key (not yet changed).
 - Firmware not compiled on this machine: the ESP-IDF image isn't here and isn't downloaded, so
   `build_check.py` says "skipped" and why. Per the spec the simulator is the test (overseer OK,
   2026-12-31). The scan screen is the serial console plus two lights.
@@ -95,3 +98,4 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-31: slice 6.2: tables, keys, badges, `stations_scan`, views, setup step, screens, kiosk, firmware, simulator (0.1.0). Table rights follow the repo pattern (grants plus row rules and a write trigger) so foundation's wall sweep runs; the shop's date from `clients.time_zone`, since `foundation_client_today` refuses a device
+- 2026-12-31: `stations_scan` names the key's business with `foundation_write_for_device` right before its insert, after every check (foundation 0.17.0), so a device can scan through the API; scan_as_api.sql checks that the 31st scan in a minute and a revoked key name no business and add no row
