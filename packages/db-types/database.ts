@@ -1809,6 +1809,88 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"manual_pages": {
+                  Row: {
+                    "body": string,"client_id": string,"id": string,"manual_id": string,"page": number,"search": unknown
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"client_id": string,"id"?: string,"manual_id": string,"page": number,"search"?: never
+                  }
+                  Update: {
+                    "body"?: string,"client_id"?: string,"id"?: string,"manual_id"?: string,"page"?: number,"search"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "manual_pages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manual_pages_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manual_pages_manual"
+      columns: ["manual_id","client_id"]
+isOneToOne: false
+      referencedRelation: "manuals"
+      referencedColumns: ["id","client_id"]
+    },{
+      foreignKeyName: "manual_pages_manual"
+      columns: ["manual_id","client_id"]
+isOneToOne: false
+      referencedRelation: "manuals_v1"
+      referencedColumns: ["id","client_id"]
+    }
+                  ]
+                },"manuals": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"created_at": string,"created_by": string | null,"failed_reason": string | null,"file_bytes": number,"file_path": string,"id": string,"make": string | null,"model": string | null,"pages": number | null,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"client_id": string,"created_at"?: string,"created_by"?: string | null,"failed_reason"?: string | null,"file_bytes": number,"file_path"?: string,"id"?: string,"make"?: string | null,"model"?: string | null,"pages"?: number | null,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"failed_reason"?: string | null,"file_bytes"?: number,"file_path"?: string,"id"?: string,"make"?: string | null,"model"?: string | null,"pages"?: number | null,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "manuals_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mfg_bom_lines": {
                   Row: {
                     "client_id": string,"created_at": string,"id": string,"part_id": string,"position": number,"product_id": string,"qty": number,"updated_at": string
@@ -4808,6 +4890,50 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"manuals_v1": {
+                  Row: {
+                    "archived_at": string | null,"client_id": string,"created_at": string,"created_by": string | null,"failed_reason": string | null,"id": string,"make": string | null,"model": string | null,"pages": number | null,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "archived_at"?: string | null,"client_id"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"failed_reason"?: string | null,"id"?: string | null,"make"?: string | null,"model"?: string | null,"pages"?: number | null,"status"?: string | null,"title"?: string | null,"updated_at"?: string | null
+                         }
+                        Update: {
+                           "archived_at"?: string | null,"client_id"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"failed_reason"?: string | null,"id"?: string | null,"make"?: string | null,"model"?: string | null,"pages"?: number | null,"status"?: string | null,"title"?: string | null,"updated_at"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "manuals_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "manuals_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mfg_orders_v1": {
                   Row: {
                     "created_at": string,"done_at": string | null,"due_on": string | null,"id": string,"job_id": string | null,"job_number": number | null,"number": number,"product_id": string,"product_name": string | null,"product_part_number": string | null,"qty": number,"short_parts": number | null,"started_at": string | null,"status": string
@@ -6560,6 +6686,37 @@ isOneToOne: false
                            },
 "jobs_work_orders_on":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"manuals_add":
+{ Args: { "file_bytes": number,"file_name": string,"make": string,"model": string,"title": string }; Returns: string
+                           },
+"manuals_check_can_change":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"manuals_mark_failed":
+{ Args: { "manual_id": string,"reason": string }; Returns: undefined
+                           },
+"manuals_query_words":
+{ Args: { "q": string }; Returns: (unknown)[]
+                           },
+"manuals_save_pages":
+{ Args: { "manual_id": string,"pages": (string)[] }; Returns: string
+                           },
+"manuals_search":
+{ Args: { "max"?: number,"q": string }; Returns: {
+              "body": string,"make": string,"manual_id": string,"model": string,"page": number,"rank": number,"snippet": string,"title": string
+            }[]
+                           },
+"manuals_set_archived":
+{ Args: { "archived": boolean,"manual_id": string }; Returns: undefined
+                           },
+"manuals_setup_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done": boolean,"missing": (string)[]
+            }[]
+                           },
+"manuals_word":
+{ Args: { "what": string }; Returns: string
                            },
 "manufacturing_setup_status":
 { Args: Record<PropertyKey, never>; Returns: {
