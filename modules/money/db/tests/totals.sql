@@ -48,6 +48,8 @@ select is((select array[labour_rate_cents_per_h::numeric, tax_rate_percent] from
            where client_id = 'd1000000-0000-4000-8000-000000000000'), array[11000, 13]::numeric[],
           'Grand River: $110.00 an hour, 13% HST');
 
+-- No add-on parts here. Manufacturing needs Inventory, so it goes off first, on or off in the seed.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manufacturing');
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'inventory');
 create temp table t (name text primary key, id uuid, n integer);
 grant all on t to authenticated;

@@ -99,12 +99,22 @@ select is((select count(*) from public.inventory_moves where client_id = 'd20000
           'no move saved for Other Shop');
 
 -- Grand River with the add-on turned off for a moment: the same; turned back on: works.
+-- This test sets the add-ons it needs itself, so it passes whatever the seed turns on: any
+-- add-on that needs Parts (Manufacturing, when it's on) is turned off first and back on after.
+create temp table needs_parts as
+  select cm.module from public.client_modules cm join public.modules m on m.code = cm.module
+  where cm.client_id = 'd1000000-0000-4000-8000-000000000000' and cm.is_on and 'inventory' = any (m.requires);
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', module) from needs_parts;
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'inventory');
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');  -- Priya
 select throws_ok($$insert into public.inventory_locations (name) values ('Off test')$$,
                  '42501', 'Parts isn''t turned on for this business.', 'Grand River off: refused too');
 select pg_temp.sign_out();
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'inventory');
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', module) from needs_parts;
+select is((select count(*) from public.client_modules cm join needs_parts n using (module)
+           where cm.client_id = 'd1000000-0000-4000-8000-000000000000' and cm.is_on),
+          (select count(*) from needs_parts), 'the add-ons that need Parts are back on');
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
 select lives_ok($$insert into public.inventory_locations (name) values ('Off test')$$, 'Grand River on again: works');
 select pg_temp.sign_out();

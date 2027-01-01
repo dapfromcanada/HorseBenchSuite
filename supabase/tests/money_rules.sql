@@ -48,6 +48,8 @@ insert into public.money_settings (client_id, labour_rate_cents_per_h, currency,
 values ('d1000000-0000-4000-8000-000000000000', 11000, 'CAD', 'HST', 13, 30, 2001),
        ('d2000000-0000-4000-8000-000000000000',  9500, 'CAD', 'GST',  5, 30, 2001)
 on conflict (client_id) do nothing;
+-- No add-on parts here. Manufacturing needs Inventory, so it goes off first, on or off in the seed.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manufacturing');
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'inventory');
 
 create temp table t (name text primary key, id uuid, n integer);

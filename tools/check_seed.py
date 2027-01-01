@@ -50,10 +50,10 @@ PEOPLE = {  # email: (client, full name, role)
     "otto.other@othershop.test": (OS, "Otto Other", "tech"),
 }
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
-ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
+ADD_ONS = {GR: {"ai", "inventory", "manufacturing", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12; manufacturing: slice 6.3, 2026-12-31)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
               "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json",
-              "to_buy.json", "overlap.json", "overages.json"]
+              "to_buy.json", "overlap.json", "overages.json", "manufacturing.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -126,8 +126,8 @@ def check_files(c: Checks) -> None:
                ("Grand River Machine & Repair Ltd.", "120 Riverbend Rd", "Cambridge", "ON",
                 "N1R 0A1", "519-555-0142", "123456789RT0001", True),
                "clients.json: Grand River business details differ from the spec")
-        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "reports"],
-               "clients.json: Grand River add-ons must be ai, inventory and reports")
+        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "manufacturing", "reports"],
+               "clients.json: Grand River add-ons must be ai, inventory, manufacturing and reports")
         c.that(g["labour_rate_cents_per_h"] == 11000, "clients.json: Grand River labour rate != 11000")
         c.that(g["tax"] == {"name": "HST", "province": "ON", "rate_percent": 13},
                "clients.json: Grand River tax must be 13% HST (ON)")
