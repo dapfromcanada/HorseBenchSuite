@@ -84,6 +84,7 @@ USE: dict[str, str] = {
     "16": "real",   # foundation, jobs and scheduling, slice 5.9: a tech sees names; the overlap warning
     "17": "real",   # foundation, people and backoffice, slice 5.10: past the plan, Cancel invite, turn-off count
     "18": "real",   # manufacturing and inventory, slice 6.3: order 5001 for 2 Pump carts made from stock
+    "19": "real",   # manuals and ai, slice 6.1: the sample manual answers the torque question, cited
 }
 
 # The fake shop and the known-answer business (SPEC.md and supabase/seed/seed.sql).
@@ -2640,6 +2641,51 @@ def real_manufacture(ctx: Context) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Step 19, slice 6.1 (manuals and ai): the sample manual answers the torque question
+# ---------------------------------------------------------------------------------------------
+# Priya asks "What torque for the GR-200 head bolts?" through ai's own service code (the
+# ManualsAsker the HTTP service runs for POST /manuals/ask) with the fake model: no AI key, no
+# network. The question runs as her, through manuals' own search, so the answer depends on the
+# seeded sample manual (page 2 says 35 ft-lb). Olive (Other Shop: Manuals on with its own H-10
+# manual, AI off) searches the same words and finds nothing: Grand River's pages never reach her.
+
+def real_manuals_ask(ctx: Context) -> dict:
+    service_dir = ROOT / "modules" / "ai" / "service"
+    if str(service_dir) not in sys.path:
+        sys.path.insert(0, str(service_dir))
+    from hbs_ai.fake_questions import DEMO_MANUAL_ANSWERS, TORQUE  # noqa: E402
+    from hbs_ai.manuals import ManualsAsker  # noqa: E402
+    from hbs_ai.models import FakeModel  # noqa: E402
+    from hbs_ai.settings import DEFAULT_MODEL, Settings  # noqa: E402
+
+    priya = office(ctx)
+    require_local(priya.api)
+    if not ctx.service:
+        raise StepFailed("no local service key: the AI service's code needs it")
+    settings = Settings(supabase_url=priya.api, anon_key=priya.key, service_key=ctx.service,
+                        model=DEFAULT_MODEL)
+
+    def ask(who: Session):
+        return ManualsAsker(settings, FakeModel(DEFAULT_MODEL, {}, manuals=DEMO_MANUAL_ANSWERS)).ask(who.token, TORQUE)
+
+    mine = ask(priya)
+    # Other Shop has AI off, so Olive can't ask; she runs manuals' own search for the same words.
+    olive = sign_in(ctx, OLIVE, ctx.password)
+    code, hits = olive.rpc("manuals_search", {"q": TORQUE, "max": 8})
+    if code != 200 or not isinstance(hits, list):
+        raise StepFailed(f"Olive's manuals_search gave HTTP {code}: {hits}")
+    return {
+        "1 status": mine.status,
+        "2 answer": mine.message,
+        "3 cites": [{"title": c["title"], "page": c["page"]} for c in mine.cites],
+        "4 Other Shop searches the same": {
+            "pages found": len(hits),
+            "Grand River pages": sum(1 for h in hits if str(h.get("manual_id", "")).startswith("d1")),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # The list
 # ---------------------------------------------------------------------------------------------
 
@@ -2708,6 +2754,8 @@ STEPS: list[Step] = [
          stub_unused, real_over_plan, blocking=True),
     Step("18", "Pump cart PC-1: order 5001 for 2 checked, started and finished; stock down and up",
          stub_unused, real_manufacture),
+    Step("19", "Manuals: the GR-200 manual answers the head bolt torque (35 ft-lb, page 2); Other Shop finds nothing",
+         stub_unused, real_manuals_ask),
 ]
 
 

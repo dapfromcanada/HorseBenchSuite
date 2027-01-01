@@ -159,6 +159,8 @@ class DetailsAndModulesCheckTests(unittest.TestCase):
               for m in self.CORE]
         on += [{"client_id": check_seed.GR, "module": "ai"},
                {"client_id": check_seed.GR, "module": "inventory"},
+               {"client_id": check_seed.GR, "module": "manuals"},
+               {"client_id": check_seed.OS, "module": "manuals"},
                {"client_id": check_seed.GR, "module": "manufacturing"},
                {"client_id": check_seed.GR, "module": "reports"},
                {"client_id": check_seed.GR, "module": "stations"}]

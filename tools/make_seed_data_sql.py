@@ -352,6 +352,16 @@ def manufacturing() -> list[dict]:
     return load("manufacturing")
 
 
+MANUALS_SAMPLE = ROOT / "modules" / "manuals" / "service" / "sample" / "sample_manuals.json"
+MANUAL_KEYS = ("id", "client_id", "title", "make", "model", "file_bytes", "created_by", "pages")
+
+
+def manuals() -> list[dict]:
+    """manuals' sample rows, read from manuals' own file (one copy, not a second in data/)."""
+    rows = json.loads(MANUALS_SAMPLE.read_text(encoding="utf-8"))["rows"]
+    return [pick(r, MANUAL_KEYS) for r in rows]
+
+
 def stations() -> list[dict]:
     """stations.json as it is (both shops' stations, test keys, badges and one scan each, slice 6.2)."""
     return load("stations")
@@ -1302,6 +1312,23 @@ begin
   end loop;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- manuals
+-- manuals' own sample file (modules/manuals/service/sample/sample_manuals.json, slice 6.1; manuals'
+-- note 2026-12-31): one ready manual per fake shop, with one manual_pages row per page, page 1
+-- first. Our side writes status, pages and the page text (the app can't); manuals' trigger sets
+-- file_path to <client_id>/<id>.pdf. The PDF files go into bucket manuals by
+-- tools/seed_photo_files.py (storage can't be seeded by SQL).
+insert into public.manuals (id, client_id, title, make, model, file_bytes, pages, status, created_by)
+select (r ->> 'id')::uuid, (r ->> 'client_id')::uuid, r ->> 'title', r ->> 'make', r ->> 'model',
+       (r ->> 'file_bytes')::integer, jsonb_array_length(r -> 'pages'), 'ready', (r ->> 'created_by')::uuid
+from jsonb_array_elements({sql_json(manuals())}) r;
+
+insert into public.manual_pages (client_id, manual_id, page, body)
+select (r ->> 'client_id')::uuid, (r ->> 'id')::uuid, p.n::integer, p.body
+from jsonb_array_elements({sql_json(manuals())}) r,
+     jsonb_array_elements_text(r -> 'pages') with ordinality p(body, n);
+
 -- ---------------------------------------------------------------------------- stations
 -- stations.json (slice 6.2, stations' notes 2026-12-31): both shops' stations, each with one test
 -- device key (made up, never real: only its hash is stored, through stations_key_hash, our side

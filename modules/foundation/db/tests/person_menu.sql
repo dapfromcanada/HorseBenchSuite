@@ -7,7 +7,8 @@
 --
 -- Uses the seed: Grand River (Dana admin, Priya office, Marcus and Tom tech; core + Parts,
 -- Reports and AI, set here whatever the seed turns on) and Other Shop (Olive admin, Otto tech; core
--- only). The last section turns Manufacturing on. Everything is rolled back at the end.
+-- only, its add-on rows deleted here). The last two sections turn Manufacturing on, then Manuals (both
+-- shops) and Stations. Everything is rolled back at the end.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -75,6 +76,10 @@ select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000',
 from unnest(array['manuals', 'stations', 'manufacturing']) m;
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', m)
 from unnest(array['inventory', 'reports', 'ai']) m;
+-- Other Shop has no add-on rows at all.
+delete from public.client_modules
+where client_id = 'd2000000-0000-4000-8000-000000000000'
+  and module in (select code from public.modules where not core);
 
 -- ---------------------------------------------------------------- the table and the functions
 
@@ -325,6 +330,44 @@ select results_eq(
     from public.foundation_person_menu((select id from who where name = 'priya')) where module_code = 'manufacturing'$$,
   $$values ('manufacturing', true, null::boolean, true, true, null::text)$$,
   'foundation_person_menu(Priya) gains a Manufacturing row');
+select pg_temp.sign_out();
+
+-- ---------------------------------------------------------------- Manuals on for both shops, Stations for Grand River
+
+-- Marked built here too, for the same reason.
+select public.foundation_mark_module_built('manuals');
+select public.foundation_mark_module_built('stations');
+select is(pg_temp.menu_of(pg_temp.id('dana')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manufacturing', 'money', 'people', 'scheduling'],
+          'Manuals and Stations built but off: not in the admin''s menu');
+select public.foundation_turn_module_on(c, 'manuals')
+from unnest(array['d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000']::uuid[]) c;
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'stations');
+select is(pg_temp.menu_of(pg_temp.id('dana')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manuals', 'manufacturing', 'money', 'people', 'scheduling', 'stations'],
+          'Manuals and Stations on: the admin''s menu gains both');
+select is(pg_temp.menu_of(pg_temp.id('priya')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manuals', 'manufacturing', 'money', 'people', 'scheduling', 'stations'],
+          'Manuals and Stations on: the office''s menu gains both');
+select is(pg_temp.menu_of(pg_temp.id('tom')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manuals', 'manufacturing', 'people', 'scheduling', 'stations'],
+          'Manuals and Stations on: a tech''s menu gains both, still no Money');
+select is(pg_temp.menu_of(pg_temp.id('olive')),
+          array['customers', 'jobs', 'manuals', 'money', 'people', 'scheduling'],
+          'Other Shop''s admin gains Manuals, and not Grand River''s Stations or Manufacturing');
+select is(pg_temp.menu_of(pg_temp.id('otto')),
+          array['customers', 'jobs', 'manuals', 'people', 'scheduling'],
+          'Other Shop''s tech gains Manuals, still no Money');
+select pg_temp.sign_in(pg_temp.id('dana'));
+select is((select count(*) from public.foundation_my_modules()), 12::bigint,
+          'foundation_my_modules() lists two more (12 for Grand River)');
+select results_eq(
+  $$select module_code, role_default, choice, shown, changeable, reason
+    from public.foundation_person_menu((select id from who where name = 'priya'))
+    where module_code in ('manuals', 'stations') order by module_code$$,
+  $$values ('manuals',  true, null::boolean, true, true, null::text),
+           ('stations', true, null, true, true, null)$$,
+  'foundation_person_menu(Priya) gains a Manuals row and a Stations row');
 select pg_temp.sign_out();
 
 select * from finish();

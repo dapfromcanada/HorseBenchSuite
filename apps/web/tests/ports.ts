@@ -64,3 +64,17 @@ export function testPorts(env: Env = process.env): TestPorts {
     ai: `http://127.0.0.1:${aiPort}`,
   };
 }
+
+/**
+ * The manuals converter's test copy (modules/manuals/service, slice 6.1): HBS_MANUALS_PORT when set,
+ * otherwise 8788 plus the hosted port's distance from 3000 (8788 normally, 8798 on slot 1), so slots
+ * never share it and it is never the AI service's port (8787 + 10 N).
+ */
+export function manualsPorts(env: Env = process.env): { manualsPort: number; manuals: string } {
+  const p = testPorts(env);
+  const manualsPort = port(env.HBS_MANUALS_PORT, 8788 + (p.webPort - 3000), "HBS_MANUALS_PORT");
+  if ([p.webPort, p.selfHostedPort, p.aiPort].includes(manualsPort)) {
+    throw new Error(`HBS_MANUALS_PORT ${manualsPort} is already used by the app copies or the AI service`);
+  }
+  return { manualsPort, manuals: `http://127.0.0.1:${manualsPort}` };
+}
