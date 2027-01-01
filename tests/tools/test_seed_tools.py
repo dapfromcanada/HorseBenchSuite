@@ -160,7 +160,8 @@ class DetailsAndModulesCheckTests(unittest.TestCase):
         on += [{"client_id": check_seed.GR, "module": "ai"},
                {"client_id": check_seed.GR, "module": "inventory"},
                {"client_id": check_seed.GR, "module": "manufacturing"},
-               {"client_id": check_seed.GR, "module": "reports"}]
+               {"client_id": check_seed.GR, "module": "reports"},
+               {"client_id": check_seed.GR, "module": "stations"}]
         return clients, on
 
     def test_the_seeded_shape_passes(self):
