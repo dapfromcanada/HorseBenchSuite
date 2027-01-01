@@ -1,8 +1,9 @@
 -- Modules per business (modules/foundation/SPEC.md, "Modules turned on per business").
 --
 -- Uses the fake shops from the seed: Grand River (its add-ons are set here: inventory, reports and
--- AI on, the rest off, then Manufacturing on for its own checks) and Other Shop (core only). Makes one more business of its own ("Modules Test M") for turning modules on and
--- off. Everything is rolled back.
+-- AI on, the rest off, then Manufacturing on for its own checks) and Other Shop (its add-on rows are
+-- deleted here: core only). Makes one more business of its own ("Modules Test M") for turning modules
+-- on and off. Everything is rolled back.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -69,6 +70,10 @@ select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000',
 from unnest(array['manuals', 'stations', 'manufacturing']) m;
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', m)
 from unnest(array['inventory', 'reports', 'ai']) m;
+-- Other Shop starts with no add-on rows at all, whatever the seed turns on.
+delete from public.client_modules
+where client_id = 'd2000000-0000-4000-8000-000000000000'
+  and module in (select code from public.modules where not core);
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is(pg_temp.my_codes(),
           array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
