@@ -113,8 +113,12 @@ def make_handler(api: Api, app_url: str = ""):
             if self.path.split("?")[0] != "/convert":
                 self._send(404, {"status": "error", "message": "Not here.", "pages": 0})
                 return
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY:
+            # Missing, negative or not a number: refused, never read (audit E14: rfile.read(-1)
+            # waited until the caller hung up).
+            given = (self.headers.get("Content-Length") or "").strip()
+            length = int(given) if given.isdigit() else -1
+            if length < 1 or length > MAX_BODY:
+                self.close_connection = True
                 self._send(400, {"status": "error", "message": words.MISSING, "pages": 0})
                 return
             try:

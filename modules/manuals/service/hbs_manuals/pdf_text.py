@@ -40,6 +40,11 @@ class Broken(PdfError):
     pass
 
 
+class TooBig(PdfError):
+    """Its streams unpack to more than MAX_UNPACKED (audit E4: a small file of compressed
+    zeros can unpack to gigabytes)."""
+
+
 class Name(str):
     """/Name"""
 
@@ -65,6 +70,7 @@ DELIM = frozenset(b"()<>[]{}/%")
 NUMBER = re.compile(rb"[+-]?(?:\d+\.?\d*|\.\d+)")
 OBJ_START = re.compile(rb"(\d{1,10})\s+(\d{1,5})\s+obj\b")
 MAX_DEPTH = 64
+MAX_UNPACKED = 50 * 1024 * 1024  # all of one file's streams together, unpacked
 
 
 # ------------------------------------------------------------------------------------------ lexer
@@ -222,7 +228,7 @@ def parse_value(lex: Lexer, tok=None, refs: bool = True, depth: int = 0):
 
 # ------------------------------------------------------------------------------------------ filters
 
-def _lzw(data: bytes) -> bytes:
+def _lzw(data: bytes, limit: int = MAX_UNPACKED) -> bytes:
     out = bytearray()
     table = [bytes([i]) for i in range(256)] + [b"", b""]
     width, bits, nbits, prev = 9, 0, 0, b""
@@ -247,13 +253,15 @@ def _lzw(data: bytes) -> bytes:
             else:
                 continue
             out += entry
+            if len(out) > limit:
+                raise TooBig("LZW data past the limit")
             prev = entry
             if len(table) >= (1 << width) - 1 and width < 12:
                 width += 1
     return bytes(out)
 
 
-def _run_length(data: bytes) -> bytes:
+def _run_length(data: bytes, limit: int = MAX_UNPACKED) -> bytes:
     out, i = bytearray(), 0
     while i < len(data):
         n = data[i]
@@ -265,22 +273,27 @@ def _run_length(data: bytes) -> bytes:
         else:
             out += data[i + 1:i + 2] * (257 - n)
             i += 2
+        if len(out) > limit:
+            raise TooBig("run-length data past the limit")
     return bytes(out)
 
 
-def _inflate(data: bytes) -> bytes:
+def _inflate(data: bytes, limit: int = MAX_UNPACKED) -> bytes:
+    """Never unpacks more than limit + 1 bytes (audit E4); past the limit is TooBig.
+    A stream cut short keeps what inflates; one with a bad check is read as raw deflate."""
+    def run(wbits: int, body: bytes) -> bytes:
+        out = zlib.decompressobj(wbits).decompress(body, limit + 1)
+        if len(out) > limit:
+            raise TooBig("compressed data past the limit")
+        return out
+
     try:
-        return zlib.decompress(data)
+        return run(15, data)
     except zlib.error:
-        # A stream cut short or with a bad check: keep what inflates.
-        d = zlib.decompressobj()
         try:
-            return d.decompress(data)
+            return run(-15, data[2:])
         except zlib.error:
-            try:
-                return zlib.decompressobj(-15).decompress(data[2:])
-            except zlib.error:
-                return b""
+            return b""
 
 
 def _unpredict(data: bytes, parms: dict) -> bytes:
@@ -320,7 +333,21 @@ IMAGE_FILTERS = {"DCTDecode", "JPXDecode", "CCITTFaxDecode", "JBIG2Decode", "DCT
 
 
 def decode_stream(doc: "Document", s: Stream) -> bytes | None:
-    """The stream's bytes with its filters undone; None for picture data we don't read."""
+    """The stream's bytes with its filters undone; None for picture data we don't read.
+    All of a file's streams together unpack to MAX_UNPACKED at most, or TooBig (audit E4). A
+    stream read twice (a font on many pages) is unpacked and counted once."""
+    key = id(s)
+    if key in doc.decoded:
+        return doc.decoded[key][1]
+    data = _decode(doc, s, MAX_UNPACKED - doc.unpacked)
+    doc.unpacked += len(data or b"")
+    if doc.unpacked > MAX_UNPACKED:
+        raise TooBig("the file's streams together are past the limit")
+    doc.decoded[key] = (s, data)  # keeps s alive, so its id isn't reused
+    return data
+
+
+def _decode(doc: "Document", s: Stream, limit: int) -> bytes | None:
     filters = doc.resolve(s.meta.get("Filter"))
     parms = doc.resolve(s.meta.get("DecodeParms"))
     if not isinstance(filters, list):
@@ -332,7 +359,7 @@ def decode_stream(doc: "Document", s: Stream) -> bytes | None:
         f = str(doc.resolve(f))
         p = doc.resolve(p) or {}
         if f in ("FlateDecode", "Fl"):
-            data = _unpredict(_inflate(data), p)
+            data = _unpredict(_inflate(data, limit), p)
         elif f in ("ASCIIHexDecode", "AHx"):
             hexes = re.sub(rb"[^0-9A-Fa-f]", b"", data.split(b">")[0])
             data = bytes.fromhex((hexes + b"0" * (len(hexes) % 2)).decode())
@@ -345,9 +372,9 @@ def decode_stream(doc: "Document", s: Stream) -> bytes | None:
             except ValueError:
                 return None
         elif f in ("LZWDecode", "LZW"):
-            data = _unpredict(_lzw(data), p)
+            data = _unpredict(_lzw(data, limit), p)
         elif f in ("RunLengthDecode", "RL"):
-            data = _run_length(data)
+            data = _run_length(data, limit)
         elif f in IMAGE_FILTERS or f == "Crypt":
             return None
         else:
@@ -362,6 +389,8 @@ class Document:
     data: bytes
     objects: dict = field(default_factory=dict)
     trailers: list = field(default_factory=list)
+    unpacked: int = 0                                   # bytes its streams have unpacked to
+    decoded: dict = field(default_factory=dict)         # id(stream) -> (stream, bytes)
 
     def resolve(self, value, depth: int = 0):
         while isinstance(value, Ref):

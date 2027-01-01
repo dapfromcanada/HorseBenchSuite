@@ -1,6 +1,6 @@
 # MODULE: manuals
 
-**Version:** 0.1.0 · **Status:** slice 6.1 built; waits on shell (route, seed, e2e) · **Last verified against code:** the slice 6.1 commit on `manuals/6-1` (2026-12-31)
+**Version:** 0.1.1 · **Status:** slice 6.1 built and merged in main (b55780d, with the fixes from f35a0b9); shell has wired `/m/manuals/*`, the seed and the e2e tests. 0.1.1 (Phase 6 audit fixes E4, E6, E10, E11, E14) on branch `manuals/audit-phase6`; one open request (foundation's audit rule) · **Last verified against code:** `manuals/audit-phase6` (2027-01-01)
 **Owner of:** `manuals`, `manual_pages`, storage bucket `manuals` · **Depends on:** foundation (a997272: `foundation_caller_can('manuals')`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -17,8 +17,11 @@ people search them (and ai answers questions from them) inside their own busines
 | `manuals` | One uploaded PDF | `id`, `client_id`, `title` (1-120), `make`, `model` (60 max), `file_path` (`<client_id>/<id>.pdf`, set by the rule), `file_bytes` (1 to 50 MB), `pages`, `status` (processing, ready, failed), `failed_reason`, `archived_at`, `created_by` |
 | `manual_pages` | The text of one page | `manual_id`, `client_id`, `page` (1+), `body`, `search` (generated English tsvector, GIN index); unique (`manual_id`, `page`) |
 
-Both are behind `foundation_protect_table` (the client wall). No audit trigger: foundation's
-audit test wants an audit rule for every audited table, and manuals has none yet.
+Both are behind `foundation_protect_table` (the client wall) and, since 0.1.1, a restrictive read
+policy `manuals_module_on`: with Manuals off the app reads no rows. `manuals` keeps foundation's
+audit trail (trigger `manuals_audit`: who added or archived a manual). `manual_pages` has none, on
+purpose (overseer, 2027-01-01): only our converter writes pages, and a whole page per audit row
+would bloat `audit_log`.
 
 ## What it reads from other modules
 
@@ -41,12 +44,14 @@ audit test wants an audit rule for every audited table, and manuals has none yet
 
 | Rule | Where | Test |
 | --- | --- | --- |
-| Manuals off: no add, archive, search or file read | `manuals_check_can_change`, `manuals_search`, bucket policies | manuals.sql |
+| Manuals off: no add, archive, search, file read, or read of the tables and `manuals_v1` | `manuals_check_can_change`, `manuals_search`, bucket policies, policy `manuals_module_on` | manuals.sql |
 | Only people with "manuals" add or archive | `manuals_check_can_change`, trigger `manuals_rules`, bucket add policy | manuals.sql |
 | PDF only, 50 MB max; title 1-120, make/model 60 | `manuals_add`, `manuals_rules`, bucket config | manuals.sql, rules.test.ts |
 | Only our side sets status, pages, file path; nobody deletes from the app | `manuals_rules`, `manuals_ours_only` | manuals.sql |
 | Upload only into own folder, only for a manual still processing | bucket policy `manuals_files_add` | manuals.sql, manuals_isolation.sql |
 | A PDF with no text (scanned) fails with words | `manuals_save_pages`, converter | manuals.sql, test_convert.py |
+| A file whose streams unpack past 50 MB in all fails ("This file is too big to read."), never unpacked in full | `pdf_text` (`MAX_UNPACKED`, `TooBig`) | test_convert.py `CompressionBomb` |
+| A Content-Length that's missing, negative, not a number or over the limit gets 400, unread | `server.py` | test_server_body.py |
 | A business sees only its own manuals, pages, hits and files | wall, policies, security-invoker search/view | manuals_isolation.sql (40) |
 
 ## Converter service (`service/`)
@@ -73,18 +78,17 @@ screens: `cd apps/web; npx tsc -p ../../modules/manuals/ui/tsconfig.check.json`.
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail 2026-12-31 | manuals → shell | Wire `/m/manuals/*`; seed both sample manuals (rows, pages, PDFs); run the converter for e2e (`VITE_HBS_MANUALS_URL`) | sent |
-| mail 2026-12-31 | manuals → overseer | `run_all` doesn't run `modules/manuals/service/tests` | sent |
+| mail 2027-01-01 | manuals → foundation | Add `manuals` to `foundation_audit_rule` as 'office' (the overseer asked foundation for manuals only); until then foundation_audit_permissions.sql fails "every audited table has a rule" and only admins read its audit rows | sent |
 
 ## Known limits
 
 - Scanned PDFs (pictures only) are not read; they fail with words. No OCR.
 - Encrypted PDFs fail ("locked with a password").
-- Until shell seeds the sample manuals, 3 fake-shop tests in manuals.sql skip and foundation's
-  isolation test fails 4 "has rows" checks for `manuals` / `manual_pages`.
+- Picture streams (DCT, JPX, CCITT, JBIG2) aren't unpacked, so they don't count toward the 50 MB.
 
 ## Changes
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-31: slice 6.1: tables, bucket, search, view, setup step, converter service, sample manuals, screens
 - 2027-01-01: shell's notes: Manuals marked built (menu); make_sample.py without a BOM; the file-count test counts only its own file; sample_manuals.json kept LF
+- 2027-01-01: 0.1.1, Phase 6 audit: E4 unpacking capped at 50 MB per file; E14 bad Content-Length refused; E6 off hides the tables; E11 audit trigger on manuals (not manual_pages, overseer); E10 open requests and known limits brought up to date
