@@ -1,0 +1,11 @@
+{
+  "extends": "../../../apps/web/tsconfig.app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "tsBuildInfoFile": null,
+    "types": [],
+    "typeRoots": ["../../../apps/web/node_modules/@types"]
+  },
+  "files": ["../../../apps/web/node_modules/vite/client.d.ts"],
+  "include": ["./*.ts", "./*.tsx"]
+}

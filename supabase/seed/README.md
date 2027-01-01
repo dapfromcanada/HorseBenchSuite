@@ -38,7 +38,7 @@ python tools/check_seed.py             check the database and the data files
 
 - `seed.sql` also fills in both businesses' details (so their "Business details" setup step is
   done) and turns on their modules: the core ones for both, plus `inventory`, `reports`, `ai`,
-  `manufacturing` and `stations` for Grand River. `data/manufacturing.json`: Grand River's Pump cart PC-1 (6 parts,
+  `manufacturing` and `stations` for Grand River, and `manuals` for both. `data/manufacturing.json`: Grand River's Pump cart PC-1 (6 parts,
   2 products, 3 steps, orders 5001 planned and 5002 started; slice 6.3). `data/stations.json`
   (slice 6.2): both shops' stations, one made-up test device key each (only its hash is stored),
   badges and one scan each (Stations off for Other Shop: its rows are for the isolation test).

@@ -11,7 +11,9 @@ reset and the full suite do):
 Each file goes to bucket job-photos at the row's storage_path (<client_id>/<job_id>/<id>.jpg), the
 same small JPEG for each. Slice 5.4: each seeded work_order_documents row (planning.json) gets a
 one-page blank PDF in bucket job-documents at its storage_path (<client_id>/<job_id>/<id>.pdf),
-so the documents open on the screens and the bucket test can read them. A file already there
+so the documents open on the screens and the bucket test can read them. Slice 6.1: each seeded
+manuals row gets its own sample PDF (modules/manuals/service/sample) in bucket manuals at its
+file_path (<client_id>/<id>.pdf). A file already there
 counts as done. The service key is read from
 `npx supabase status -o json` at run time and never stored. It refuses (exit 3, having done
 nothing) unless the API address is 127.0.0.1 or localhost.
@@ -27,6 +29,7 @@ import json
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from local_stack import CannotRun, api_url_and_keys, local_sql, require_local
 
@@ -42,6 +45,10 @@ PHOTO = base64.b64decode(
     "AxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVm"
     "Z2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq"
     "8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDEooor9dPyQ//Z")
+
+MANUALS_BUCKET = "manuals"
+# manuals' sample file and its PDFs (slice 6.1): the seed's rows come from the same file (data.sql).
+MANUALS_SAMPLE = Path(__file__).resolve().parent.parent / "modules" / "manuals" / "service" / "sample" / "sample_manuals.json"
 
 DOC_BUCKET = "job-documents"
 # A one-page blank PDF (slice 5.4's seeded work order documents).
@@ -102,12 +109,28 @@ def run(api_url: str | None) -> tuple[int, str, dict, list[str]]:
     docs = [r[0] for r in local_sql(
         "select storage_path from public.work_order_documents order by storage_path;")]
     d_up, d_present = upload_all(api, service, DOC_BUCKET, docs, DOCUMENT, "application/pdf", problems)
+    # Slice 6.1: each seeded manual (manuals' sample file) gets its own sample PDF in bucket manuals
+    # at the row's file_path (<client_id>/<id>.pdf). A seeded row whose file isn't in the sample is a
+    # problem, not a skip.
+    samples = {r["id"]: r["file"] for r in json.loads(MANUALS_SAMPLE.read_text(encoding="utf-8"))["rows"]}
+    manuals = local_sql("select id::text, file_path from public.manuals order by file_path;")
+    m_up = m_present = 0
+    for manual_id, file_path in manuals:
+        if manual_id not in samples:
+            problems.append(f"manual {manual_id}: not in {MANUALS_SAMPLE.name}")
+            continue
+        pdf = (MANUALS_SAMPLE.parent / samples[manual_id]).read_bytes()
+        up, present_one = upload_all(api, service, MANUALS_BUCKET, [file_path], pdf, "application/pdf", problems)
+        m_up += up
+        m_present += present_one
     counts = {"rows": len(paths), "uploaded": uploaded, "already_there": present,
-              "documents": len(docs), "documents_uploaded": d_up, "documents_already_there": d_present}
+              "documents": len(docs), "documents_uploaded": d_up, "documents_already_there": d_present,
+              "manuals": len(manuals), "manuals_uploaded": m_up, "manuals_already_there": m_present}
     if problems:
         return 2, f"{len(problems)} problem(s)", counts, problems
     return 0, (f"{len(paths)} seeded photos have files ({uploaded} uploaded, {present} already there); "
-               f"{len(docs)} seeded documents have files ({d_up} uploaded, {d_present} already there)"), counts, []
+               f"{len(docs)} seeded documents have files ({d_up} uploaded, {d_present} already there); "
+               f"{len(manuals)} seeded manuals have files ({m_up} uploaded, {m_present} already there)"), counts, []
 
 
 def main(argv: list[str] | None = None) -> int:

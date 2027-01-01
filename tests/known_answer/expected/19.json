@@ -1,0 +1,11 @@
+{
+  "step": "19",
+  "title": "Manuals: the GR-200 manual answers the head bolt torque (35 ft-lb, page 2); Other Shop finds nothing",
+  "source": "modules/manuals/SPEC.md \"Cited answers\" and the overseer's note 2026-12-31 (slice 6.1): \"What torque for the GR-200 head bolts?\" answers 35 ft-lb, page 2. The seeded sample manual is modules/manuals/service/sample/sample_manuals.json; the fake model's answer is modules/ai/service/hbs_ai/fake_questions.py",
+  "answer": {
+    "1 status": "answered",
+    "2 answer": "Torque the head bolts to 35 ft-lb.",
+    "3 cites": [{"title": "Grand River Shop Compressor GR-200 Service Manual", "page": 2}],
+    "4 Other Shop searches the same": {"pages found": 0, "Grand River pages": 0}
+  }
+}
