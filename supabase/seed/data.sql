@@ -15576,3 +15576,131 @@ begin
   end loop;
 end
 $load$;
+-- ---------------------------------------------------------------------------- stations
+-- stations.json (slice 6.2, stations' notes 2026-12-31): both shops' stations, each with one test
+-- device key (made up, never real: only its hash is stored, through stations_key_hash, our side
+-- only), badges, and one scan each, so foundation's isolation test finds rows for both shops in
+-- every stations table. Stations is on for Grand River only. Fixed ids: the scans name them.
+do $load$
+declare
+  src jsonb := $json$[
+ {
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "stations": [
+   {
+    "id": "d1000000-0000-4000-8000-0000000005a1",
+    "name": "Front bench",
+    "place": "Front of the shop",
+    "kind": "kiosk",
+    "key_id": "d1000000-0000-4000-8000-0000000005b1",
+    "key": "hbs_st_test_front_bench_kiosk_00000000000001",
+    "key_label": "Front bench tablet"
+   },
+   {
+    "id": "d1000000-0000-4000-8000-0000000005a2",
+    "name": "Bay 2",
+    "place": "Bay 2",
+    "kind": "scan_point",
+    "key_id": "d1000000-0000-4000-8000-0000000005b2",
+    "key": "hbs_st_test_bay_2_scan_point_000000000000002",
+    "key_label": "Bay 2 scan point"
+   }
+  ],
+  "badges": [
+   {
+    "person_id": "d1000000-0000-4000-8000-000000000003",
+    "code": "GR0003",
+    "who": "Marcus Bell"
+   },
+   {
+    "person_id": "d1000000-0000-4000-8000-000000000004",
+    "code": "GR0004",
+    "who": "Sofia Duarte"
+   },
+   {
+    "person_id": "d1000000-0000-4000-8000-000000000005",
+    "code": "GR0005",
+    "who": "Tom Kowalczyk"
+   }
+  ],
+  "scans": [
+   {
+    "station_id": "d1000000-0000-4000-8000-0000000005a2",
+    "key_id": "d1000000-0000-4000-8000-0000000005b2",
+    "badge_code": "GR0005",
+    "person_id": "d1000000-0000-4000-8000-000000000005",
+    "job": 1001,
+    "work_order": 1,
+    "action": "start",
+    "hours_ago": 1,
+    "result": "ok"
+   }
+  ]
+ },
+ {
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "stations": [
+   {
+    "id": "d2000000-0000-4000-8000-0000000005a1",
+    "name": "Shop bench",
+    "place": "Shop",
+    "kind": "kiosk",
+    "key_id": "d2000000-0000-4000-8000-0000000005b1",
+    "key": "hbs_st_test_other_shop_kiosk_000000000000003",
+    "key_label": "Shop bench tablet"
+   }
+  ],
+  "badges": [
+   {
+    "person_id": "d2000000-0000-4000-8000-000000000002",
+    "code": "OS0002",
+    "who": "Otto Other"
+   }
+  ],
+  "scans": [
+   {
+    "station_id": "d2000000-0000-4000-8000-0000000005a1",
+    "key_id": "d2000000-0000-4000-8000-0000000005b1",
+    "badge_code": "NOBADGE1",
+    "person_id": null,
+    "job": null,
+    "work_order": null,
+    "action": "start",
+    "hours_ago": 2,
+    "result": "unknown_badge"
+   }
+  ]
+ }
+]$json$::jsonb;
+  r   jsonb;
+begin
+  for r in select jsonb_array_elements(src) loop
+    insert into public.stations (id, client_id, name, place, kind)
+    select (x ->> 'id')::uuid, (r ->> 'client_id')::uuid, x ->> 'name', x ->> 'place', x ->> 'kind'
+    from jsonb_array_elements(r -> 'stations') x;
+    insert into public.station_keys (id, client_id, station_id, key_hash, label)
+    select (x ->> 'key_id')::uuid, (r ->> 'client_id')::uuid, (x ->> 'id')::uuid,
+           public.stations_key_hash(x ->> 'key'), x ->> 'key_label'
+    from jsonb_array_elements(r -> 'stations') x;
+    insert into public.badges (client_id, person_id, code)
+    select (r ->> 'client_id')::uuid, (b ->> 'person_id')::uuid, b ->> 'code'
+    from jsonb_array_elements(r -> 'badges') b;
+    insert into public.scans (client_id, station_id, key_id, badge_code, person_id, work_order_id,
+                              action, scanned_at, received_at, warnings, result)
+    select (r ->> 'client_id')::uuid, (x ->> 'station_id')::uuid, (x ->> 'key_id')::uuid, x ->> 'badge_code',
+           (x ->> 'person_id')::uuid,
+           (select w.id from public.work_orders w join public.jobs j on j.id = w.job_id
+             where j.client_id = (r ->> 'client_id')::uuid and j.number = (x ->> 'job')::int
+               and w.number = (x ->> 'work_order')::int),
+           x ->> 'action', now() - make_interval(hours => (x ->> 'hours_ago')::int),
+           now() - make_interval(hours => (x ->> 'hours_ago')::int), '[]'::jsonb, x ->> 'result'
+    from jsonb_array_elements(r -> 'scans') x;
+    if exists (select 1 from jsonb_array_elements(r -> 'scans') x
+               where x ->> 'job' is not null
+                 and not exists (select 1 from public.scans s where s.client_id = (r ->> 'client_id')::uuid
+                                   and s.badge_code = x ->> 'badge_code' and s.work_order_id is not null)) then
+      raise exception 'seed: a stations scan names a work order that is not there for %', r ->> 'client_id';
+    end if;
+  end loop;
+end
+$load$;

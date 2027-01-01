@@ -42,7 +42,7 @@ def embedded(sql: str) -> list[object]:
 # (Pump cart PC-1) after the overages.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
             "field", "money", "invoices", "planning", "quotes", "billing", "to_buy", "shelf", "overlap",
-            "overages", "manufacturing")
+            "overages", "manufacturing", "stations")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -87,6 +87,17 @@ class MakeSeedDataSqlTests(unittest.TestCase):
     def test_manufacturing_rows_as_in_the_file(self) -> None:
         # Slice 6.3: Grand River's Pump cart PC-1, loaded last, exactly as manufacturing.json has it.
         self.assertEqual(sections(gen.render())["manufacturing"], gen.load("manufacturing"))
+
+    def test_stations_rows_as_in_the_file_test_keys_only(self) -> None:
+        # Slice 6.2: both shops' stations, keys, badges and scans, loaded last, exactly as
+        # stations.json has them; each key a made-up test key, hashed as it loads (never stored).
+        sql = gen.render()
+        rows = sections(sql)["stations"]
+        self.assertEqual(rows, gen.load("stations"))
+        assert isinstance(rows, list)
+        self.assertEqual({r["client_id"] for r in rows}, {"d1000000-0000-4000-8000-000000000000", "d2000000-0000-4000-8000-000000000000"})
+        self.assertTrue(all(s["key"].startswith("hbs_st_test_") for r in rows for s in r["stations"]))
+        self.assertIn("public.stations_key_hash(x ->> 'key')", sql)
 
     def test_only_the_stored_columns(self) -> None:
         settings, certs, customers, types, jobs, assign, field = first_seven(gen.render())

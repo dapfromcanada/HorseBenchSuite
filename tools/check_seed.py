@@ -50,10 +50,10 @@ PEOPLE = {  # email: (client, full name, role)
     "otto.other@othershop.test": (OS, "Otto Other", "tech"),
 }
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
-ADD_ONS = {GR: {"ai", "inventory", "manufacturing", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12; manufacturing: slice 6.3, 2026-12-31)
+ADD_ONS = {GR: {"ai", "inventory", "manufacturing", "reports", "stations"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12; manufacturing: slice 6.3, 2026-12-31; stations: slice 6.2, 2026-12-31)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
               "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json",
-              "to_buy.json", "overlap.json", "overages.json", "manufacturing.json"]
+              "to_buy.json", "overlap.json", "overages.json", "manufacturing.json", "stations.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -126,8 +126,8 @@ def check_files(c: Checks) -> None:
                ("Grand River Machine & Repair Ltd.", "120 Riverbend Rd", "Cambridge", "ON",
                 "N1R 0A1", "519-555-0142", "123456789RT0001", True),
                "clients.json: Grand River business details differ from the spec")
-        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "manufacturing", "reports"],
-               "clients.json: Grand River add-ons must be ai, inventory, manufacturing and reports")
+        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "manufacturing", "reports", "stations"],
+               "clients.json: Grand River add-ons must be ai, inventory, manufacturing, reports and stations")
         c.that(g["labour_rate_cents_per_h"] == 11000, "clients.json: Grand River labour rate != 11000")
         c.that(g["tax"] == {"name": "HST", "province": "ON", "rate_percent": 13},
                "clients.json: Grand River tax must be 13% HST (ON)")
@@ -245,6 +245,21 @@ def check_files(c: Checks) -> None:
            (DATA / "jobs.json").read_text(encoding="utf-8").replace("\r\n", "\n"),
            "jobs.json is not what tools/make_fake_jobs.py makes (run it)")
 
+    # stations.json (slice 6.2): both shops have a station, a key, a badge and a scan, every key is
+    # a made-up test key, and every scan names a station and key of its own business.
+    st = {r["client_id"]: r for r in rows["stations.json"]}
+    c.that(set(st) == {GR, OS}, "stations.json: needs exactly Grand River and Other Shop")
+    for cid, r in st.items():
+        c.that(all(r.get(k) for k in ("stations", "badges", "scans")),
+               f"stations.json: {cid} needs stations, badges and scans")
+        c.that(all(s["key"].startswith("hbs_st_test_") for s in r["stations"]),
+               f"stations.json: {cid}: every key must be a made-up test key (hbs_st_test_...)")
+        own = {(s["id"], s["key_id"]) for s in r["stations"]}
+        c.that(all((x["station_id"], x["key_id"]) in own for x in r["scans"]),
+               f"stations.json: {cid}: a scan names another business's station or key")
+        c.that(all(s["id"].startswith(cid[:2]) and s["key_id"].startswith(cid[:2]) for s in r["stations"]),
+               f"stations.json: {cid}: fixed ids must start with the business's prefix")
+
 
 def certs_by_person(certs: list[dict]):
     """held(user_id, day) -> the certification names that person holds valid on that day offset."""
@@ -301,6 +316,7 @@ def check_database(c: Checks) -> None:
     check_to_buy(c)
     check_overlap(c)
     check_overages(c)
+    check_stations(c)
     check_directory(c, api, _anon)
 
 
@@ -1178,6 +1194,32 @@ def check_overages(c: Checks) -> None:
     c.that(sorted(rows) == want, f"database: plan overages should be {want}, are {rows}")
     c.that({r[0] for r in rows} == {GR, OS}, "database: both businesses should have a plan overage row")
     c.that(all(int(r[1]) > int(r[2]) for r in rows), "database: each overage must be over the plan")
+
+
+def check_stations(c: Checks) -> None:
+    """stations.json (slice 6.2): each shop's stations, keys (stored as the hash of the test key
+    only), badges and scans are in the database as in the file; Tom's scan is on job 1001 work
+    order 1."""
+    rows = local_sql(
+        "select 'st', s.client_id::text, s.id::text, s.name, s.kind from public.stations s;\n"
+        "select 'key', k.client_id::text, k.id::text, k.station_id::text, (k.key_hash ~ '^[0-9a-f]{64}$')::text"
+        " from public.station_keys k;\n"
+        "select 'badge', b.client_id::text, b.person_id::text, b.code from public.badges b;\n"
+        "select 'scan', x.client_id::text, x.badge_code, x.result, coalesce(j.number::text || '-' || w.number::text, '')"
+        " from public.scans x left join public.work_orders w on w.id = x.work_order_id"
+        " left join public.jobs j on j.id = w.job_id;\n")
+    want_st, want_key, want_badge, want_scan = [], [], [], []
+    for r in make_seed_data_sql.stations():
+        cid = r["client_id"]
+        for s in r["stations"]:
+            want_st.append(["st", cid, s["id"], s["name"], s["kind"]])
+            want_key.append(["key", cid, s["key_id"], s["id"], "true"])
+        want_badge += [["badge", cid, b["person_id"], b["code"]] for b in r["badges"]]
+        want_scan += [["scan", cid, x["badge_code"], x["result"],
+                       f"{x['job']}-{x['work_order']}" if x["job"] else ""] for x in r["scans"]]
+    for kind, want in (("st", want_st), ("key", want_key), ("badge", want_badge), ("scan", want_scan)):
+        got = sorted(x for x in rows if x[0] == kind)
+        c.that(got == sorted(want), f"database: stations {kind} rows should be {sorted(want)}, are {got}")
 
 
 def check_ai(c: Checks) -> None:

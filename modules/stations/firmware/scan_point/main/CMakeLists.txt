@@ -1,0 +1,3 @@
+idf_component_register(SRCS "scan_point.c" "scan_logic.c"
+                       INCLUDE_DIRS "."
+                       REQUIRES esp_wifi esp_netif esp_event esp_http_client nvs_flash driver json log)
