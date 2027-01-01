@@ -49,6 +49,9 @@ create function pg_temp.rows() returns bigint language sql as $$ select count(*)
 
 -- ================================================================ Module on
 
+-- The seed may turn Stations on for Grand River; this check needs it off, so turn it off here
+-- (rolled back with everything else).
+select public.foundation_turn_module_off(pg_temp.gr(), 'stations');
 select pg_temp.sign_in(pg_temp.p('dana'));
 select throws_ok($$select public.stations_add_station('Test bay A', 'Back wall', 'scan_point')$$,
                  '42501', 'Stations isn''t turned on for your business.', 'Stations off: Dana can''t add a station');
