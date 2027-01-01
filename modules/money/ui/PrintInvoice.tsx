@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PageActions } from "@/components/app/PageActions";
 import { Button } from "@/components/ui/button";
-import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLines, useCanBill, useIsOffice, useLoad, type Business, type InvoiceView, type LineRow, type Site } from "./data";
+import { addressWords, dateWords, loadBusiness, loadInvoice, loadJobSite, loadLines, useCanBill, useIsOffice, useLoad, usePageTitle, type Business, type InvoiceView, type LineRow, type Site } from "./data";
 import { FormPage } from "@/components/app/FormPage";
 import { InvoiceBadge, LinesTable, Note, NotReady } from "./parts";
 import { paths } from "./paths";
@@ -58,6 +58,7 @@ function PrintBlocked({ blocked }: { blocked: Blocked }) {
 function PrintView({ data }: { data: Data }) {
   const { invoice, lines, business, site } = data;
   const navigate = useNavigate();
+  usePageTitle(printTitle(invoice));
   const money = (c: number) => dollars(c, invoice.currency);
   const row = (label: string, value: string, testId?: string) => (
     <div className="flex justify-between gap-4" data-testid={testId}>

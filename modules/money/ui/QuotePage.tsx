@@ -30,7 +30,7 @@ import {
   type QuoteView,
 } from "./quoteData";
 import { ANSWER_HOW, PLANNED_KINDS, QUOTE_LINE_KINDS, QUOTE_STATUS_BADGE, quoteButtons, STYLE_WORDS } from "./quoteRules";
-import { approveMessage, approveTitle, dollars, jobLinkWords, qtyWords, QUOTE_MESSAGES, quoteTotalWords } from "./rules";
+import { approveMessage, approveTitle, dollars, jobLinkWords, makeJobMessage, qtyWords, QUOTE_MESSAGES, quoteTotalWords } from "./rules";
 
 type Data = {
   ref: ParentRef;
@@ -389,7 +389,10 @@ function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
     <>
       <WarningBox warnings={row.warning ? [row.warning] : []} testId="quote-warning" />
       {error && !asking ? <ErrorBox error={error} /> : null}
-      <DetailPage title={pageTitle} badge={<StatusBadge tone={badge.tone} label={badge.label} testId="quote-status" />} testId="screen-quote" actions={actions} facts={facts} tabs={tabs} />
+      {/* A long word in the title wraps instead of widening the page. */}
+      <div className="[&_h1]:wrap-anywhere">
+        <DetailPage title={pageTitle} badge={<StatusBadge tone={badge.tone} label={badge.label} testId="quote-status" />} testId="screen-quote" actions={actions} facts={facts} tabs={tabs} />
+      </div>
       {asking === "approve" ? (
         <ConfirmDialog
           title={approveTitle(label, { style, total_cents: row.total_cents, estimate_cents: quote?.estimate_cents ?? null, currency: row.currency })}
@@ -420,7 +423,7 @@ function QuoteView({ data, reload }: { data: Data; reload: () => void }) {
       {asking === "make_job" ? (
         <ConfirmDialog
           title={`Make a job from ${label}?`}
-          message={<span>{planned.length && workOrdersOn !== false ? `The job gets ${planned.length} work orders, open, with no day yet.` : "The job gets work order 1, titled after the quote."}</span>}
+          message={<span>{makeJobMessage(workOrdersOn === false ? 0 : planned.length, lines.filter((l) => l.kind === "permit").length)}</span>}
           confirmLabel="Make job"
           busyLabel="Making the job…"
           busy={busy}

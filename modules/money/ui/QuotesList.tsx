@@ -117,7 +117,7 @@ export function QuotesList() {
               <ListCell>{link(q)}</ListCell>
               <ListCell>{badge(q)}</ListCell>
               <ListCell>{q.customer_name ?? ""}</ListCell>
-              <ListCell>{q.title}</ListCell>
+              <ListCell className="wrap-anywhere">{q.title}</ListCell>
               <ListCell>{dateWords(q.good_until)}</ListCell>
               <ListCell className="text-right tabular-nums">{quoteListTotalWords(q)}</ListCell>
             </tr>
@@ -132,7 +132,7 @@ export function QuotesList() {
               testId="quote-card"
               title={link(q)}
               badge={badge(q)}
-              facts={[q.customer_name ?? "", q.title, quoteListTotalWords(q)].filter(Boolean).join(" · ")}
+              facts={<span className="wrap-anywhere">{[q.customer_name ?? "", q.title, quoteListTotalWords(q)].filter(Boolean).join(" · ")}</span>}
             />
           ))}
         </ListCards>

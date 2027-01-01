@@ -1,7 +1,8 @@
-import type { FormEvent, InputHTMLAttributes, ReactNode } from "react";
+import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/cn";
+import { useLeaveGuard } from "./LeaveGuard";
 import { PageActions } from "./PageActions";
 
 /**
@@ -15,6 +16,7 @@ export function FormPage({
   actions,
   onSubmit,
   testId,
+  dirty,
 }: {
   title: string;
   children: ReactNode;
@@ -22,15 +24,24 @@ export function FormPage({
   actions?: ReactNode;
   onSubmit?: () => void;
   testId?: string;
+  /**
+   * Whether the form has unsaved changes (§10: leaving then asks first). Leave it out and the form
+   * counts as changed from the first typing in it until Save is pressed.
+   */
+  dirty?: boolean;
 }) {
+  const [typed, setTyped] = useState(false);
+  const askLeaving = useLeaveGuard(dirty ?? typed);
   const handle = (e: FormEvent) => {
     e.preventDefault();
+    setTyped(false);
     onSubmit?.();
   };
   return (
     <section data-testid={testId} className="mx-auto flex w-full max-w-form flex-col gap-6">
+      {askLeaving}
       <h1 className="m-0 text-title font-semibold text-text">{title}</h1>
-      <form id={FORM_ID} noValidate onSubmit={handle} className="flex flex-col gap-4">
+      <form id={FORM_ID} noValidate onSubmit={handle} onInput={() => setTyped(true)} className="flex flex-col gap-4">
         {children}
       </form>
       <PageActions>{actions}</PageActions>
