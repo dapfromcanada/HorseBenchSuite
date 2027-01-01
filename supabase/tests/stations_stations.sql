@@ -330,7 +330,10 @@ select public.foundation_turn_module_on(pg_temp.gr(), 'stations');
 
 -- ================================================================ The views
 
-select is((pg_temp.scan(pg_temp.key('ka'), 'TST1005', pg_temp.key('wo'), 'start'))->>'result', 'ok', 'Tom starts again');
+-- clock_timestamp(), not now(): the wrong-clock checks above stored the office's clock time, which
+-- is later than this test's transaction start.
+select is((pg_temp.scan(pg_temp.key('ka'), 'TST1005', pg_temp.key('wo'), 'start', clock_timestamp()))->>'result', 'ok',
+          'Tom starts again');
 
 select pg_temp.sign_in(pg_temp.p('priya'));
 select is((select person_name || ' ' || action || ' ' || array_to_string(warnings, ' | ')

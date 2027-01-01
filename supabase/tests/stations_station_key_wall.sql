@@ -88,15 +88,15 @@ select throws_ok($$select public.stations_set_badge('d1000000-0000-4000-8000-000
                  'anon: stations_set_badge refused');
 -- The one call: its answer holds nothing but the scan's own result.
 select is((select array_agg(k order by k) from jsonb_object_keys(
-             public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1000', 'stop', now())) k),
+             public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1001', 'stop', now())) k),
           array['first_name', 'message', 'result', 'warnings'], 'stations_scan answers only result, message, first name, warnings');
-select is((public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1000', 'stop', now()))->>'first_name',
+select is((public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1001', 'stop', now()))->>'first_name',
           'Tom', 'the first name only, never the full name');
 reset role;
 
 -- Nor does a signed-in tech holding the key get more: the key is an argument, never a sign-in.
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
-select is((public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1000', 'stop', now()))->>'result', 'ok',
+select is((public.stations_scan((select txt from t where k = 'key'), 'WALL0005', '1001', 'stop', now()))->>'result', 'ok',
           'a signed-in person may scan with a key (a kiosk tablet left signed in)');
 select throws_ok($$select * from public.scans$$, '42501', null, 'and still can''t read the scans table');
 select pg_temp.sign_out();

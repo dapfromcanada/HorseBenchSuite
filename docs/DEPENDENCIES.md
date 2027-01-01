@@ -216,3 +216,14 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `jobs_job_type_v1`, `jobs_job_v1` (adds `quote_id`), `work_order_v1` (adds `change_order_id`), `jobs_work_orders_on()` | jobs | money (quote forms, make job) |
 | `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`, `customers_vendor_v1`, `customers_check_place`, `customers_check_vendor` | customers | money (quote customer, site, machine, outside-line vendor) |
 | `foundation_caller_can('quotes')`, `foundation_caller_can('approve_quotes')` | foundation | money |
+
+## Slice 6.2: stations (2026-12-31)
+
+| View, function or table | Owner | Read by |
+| --- | --- | --- |
+| stations, station_keys, badges, scans | stations | stations only. Writes only through stations' functions; scans are add-only for everyone; `station_keys.key_hash` is readable by no app user (column grants); badges and keys only with the `stations` switch (a person reads their own badge); scans only through the views below. Seed rows (two Grand River stations, a test key each, badges for Marcus, Sofia, Tom) are shell's (requested 2026-12-31); foundation's isolation test (every table with `client_id`) |
+| `stations_scan(key, badge, work_order, action, scanned_at)` | stations | ESP32 scan points and the `/kiosk` screen, as anon with a device key (the only stations function open to anon; foundation's `definer_anon.sql` list, requested 2026-12-31); `tests/known_answer` (shell, planned) |
+| `stations_work_order_scans_v1` | stations | `scan_id`, `client_id`, `station_id`, `station_name`, `person_id`, `person_name`, `badge_code`, `work_order_id`, `work_order_code`, `action`, `result`, `scanned_at`, `received_at`, `warnings` (text[]), newest first; own business; a person sees their own scans, all of them with `stations`; a certification's name only for an admin, the person, or `certifications`. jobs' Work order page (through stations' `WorkOrderScans` piece) |
+| `stations_scans_v1`, `stations_live_v1` | stations | stations' own screens; `tests/known_answer` (shell, planned: the live board shows Marcus) |
+| `stations_setup_status()` | stations | `foundation_setup_overview()` (setup step "Stations", add-on, after foundation and people, `/m/stations`) |
+| stations reads, inside its definer functions and owner-run views, pinned to one business | foundation, jobs, scheduling, people | `users` (name, status), `clients` (status, `time_zone` for the shop's date: `foundation_client_today` refuses a device's API call), `jobs` (number), `work_orders` (number, status), `work_order_certifications`, `work_order_people` (crew), `person_certifications` (held on the shop's today), `certification_kinds` (name); `client_modules` (Stations on); `foundation_caller_can('stations')`, `foundation_caller_can('certifications')`, `foundation_module_is_on('stations')`; the Badge form reads `foundation_person_name_v1` |
