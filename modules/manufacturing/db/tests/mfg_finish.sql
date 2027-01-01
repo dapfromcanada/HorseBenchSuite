@@ -93,10 +93,11 @@ select results_eq($$select i.part_number, m.kind, sum(m.qty) from public.invento
                     group by 1, 2 order by 1$$,
                   $$values ('FIN-A', 'make_out', 2::numeric), ('FIN-B', 'make_out', 12::numeric), ('FIN-TOP', 'make_in', 2::numeric)$$,
                   'parts out (FIN-A 2, FIN-B 12) and the made part in (2); the sub-assembly isn''t touched');
-select ok((select bool_and(production_order_no = 5001 and reason = 'Production order 5001'
-                           and by_user_id = 'd1000000-0000-4000-8000-000000000002')
-           from public.inventory_moves where production_order_id = 'e6320000-0000-4000-8000-0000000000f1'),
-          'every move carries order 5001 and Priya');
+select ok((select bool_and(m.production_order_no = o.number and m.reason = 'Production order ' || o.number
+                           and m.by_user_id = 'd1000000-0000-4000-8000-000000000002')
+           from public.inventory_moves m join public.mfg_orders o on o.id = m.production_order_id
+           where m.production_order_id = 'e6320000-0000-4000-8000-0000000000f1'),
+          'every move carries the order''s number and Priya');
 select results_eq($$select pg_temp.have('e6320000-0000-4000-8000-000000000003'), pg_temp.have('e6320000-0000-4000-8000-000000000004'),
                            pg_temp.have('e6320000-0000-4000-8000-000000000001'), pg_temp.have('e6320000-0000-4000-8000-000000000002')$$,
                   $$values (3::numeric, 0::numeric, 2::numeric, 0::numeric)$$, 'stock went down and up by the right amounts');

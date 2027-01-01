@@ -70,7 +70,10 @@ select is((select short_parts from public.mfg_orders_v1 where id = 'e6310000-000
           'the orders view flags 2 short parts');
 select results_eq($$select number, product_part_number, product_name, qty, status from public.mfg_orders_v1
                     where id = 'e6310000-0000-4000-8000-0000000000f1'$$,
-                  $$values (5001, 'MX-TOP', 'Top', 4::numeric, 'planned')$$, 'the orders view: number, product, qty, status');
+                  $$select coalesce(max(o.number), 5000) + 1, 'MX-TOP', 'Top', 4::numeric, 'planned' from public.mfg_orders o
+                    where o.id <> 'e6310000-0000-4000-8000-0000000000f1'
+                      and o.client_id = (select client_id from public.mfg_orders where id = 'e6310000-0000-4000-8000-0000000000f1')$$,
+                  'the orders view: number (the highest before it + 1), product, qty, status');
 
 -- The same part on two lines is added up; a made product with no bill is taken as a part.
 insert into public.mfg_products (id, part_id) values ('e6310000-0000-4000-8000-0000000000c4', 'e6310000-0000-4000-8000-000000000005');

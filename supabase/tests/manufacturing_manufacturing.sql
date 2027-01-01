@@ -73,6 +73,16 @@ grant select on other_ids to authenticated;
 select isnt((select welding from other_ids), null, 'Other Shop has a Welding certification kind');
 select isnt((select job from other_ids), null, 'Other Shop has a job');
 
+-- Order numbers don't depend on the seed's orders: Grand River's new orders follow its highest
+-- number so far, and Other Shop's orders are cleared (inside this rollback) to check a first order.
+create temporary table order_start on commit drop as
+  select coalesce(max(number), 5000) as n from public.mfg_orders where client_id = 'd1000000-0000-4000-8000-000000000000';
+grant select on order_start to authenticated;
+delete from public.mfg_order_steps where client_id = 'd2000000-0000-4000-8000-000000000000';
+delete from public.mfg_orders where client_id = 'd2000000-0000-4000-8000-000000000000';
+select is((select count(*) from public.mfg_orders where client_id = 'd2000000-0000-4000-8000-000000000000'), 0::bigint,
+          'Other Shop has no orders');
+
 -- ---------------------------------------------------------------- module on
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
@@ -235,12 +245,12 @@ select lives_ok($$insert into public.mfg_orders (id, product_id, qty, due_on, jo
                    'done', 1)$$,
                 'Dana opens an order for 2 carts, linked to a job');
 select results_eq($$select number, status, created_by from public.mfg_orders where id = 'e6300000-0000-4000-8000-0000000000f1'$$,
-                  $$values (5001, 'planned', 'd1000000-0000-4000-8000-000000000001'::uuid)$$,
-                  'the first number is 5001 and a new order is planned (the app can''t set either)');
+                  $$select n + 1, 'planned', 'd1000000-0000-4000-8000-000000000001'::uuid from order_start$$,
+                  'a new order gets the highest number so far + 1 and is planned (the app can''t set either)');
 insert into public.mfg_orders (id, product_id, qty) values
   ('e6300000-0000-4000-8000-0000000000f2', 'e6300000-0000-4000-8000-0000000000c5', 1),
   ('e6300000-0000-4000-8000-0000000000f3', 'e6300000-0000-4000-8000-0000000000c1', 1);
-select is((select number from public.mfg_orders where id = 'e6300000-0000-4000-8000-0000000000f2'), 5002, 'the next is 5002');
+select is((select number from public.mfg_orders where id = 'e6300000-0000-4000-8000-0000000000f2'), (select n + 2 from order_start), 'the next is one more');
 select throws_ok($$insert into public.mfg_orders (product_id, qty, job_id) values ('e6300000-0000-4000-8000-0000000000c1', 1,
                    (select job from other_ids))$$,
                  '42501', 'That job isn''t in this business.', 'another business''s job: not found');
@@ -337,7 +347,7 @@ select throws_ok($$select public.mfg_cancel_order('e6300000-0000-4000-8000-00000
                  '42501', 'You can''t plan production. Ask an admin to turn it on for you.', 'Tom can''t cancel');
 select pg_temp.sign_out();
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');
-select lives_ok($$select public.mfg_cancel_order('e6300000-0000-4000-8000-0000000000f3')$$, 'Priya cancels order 5003');
+select lives_ok($$select public.mfg_cancel_order('e6300000-0000-4000-8000-0000000000f3')$$, 'Priya cancels the third order');
 select is((select status from public.mfg_orders where id = 'e6300000-0000-4000-8000-0000000000f3'), 'cancelled', 'it is cancelled');
 select throws_ok($$select public.mfg_cancel_order('e6300000-0000-4000-8000-0000000000f3')$$,
                  '23514', 'A done order can''t change.', 'a cancelled order can''t be cancelled again');
@@ -375,7 +385,7 @@ select results_eq($$select done, missing from public.manufacturing_setup_status(
                   $$values (false, array['Add the parts this product is made of first.'])$$,
                   'Other Shop: a product without a bill and steps: not done, says what''s missing');
 insert into public.mfg_orders (product_id, qty) values ('e6300000-0000-4000-8000-0000000000b1', 1);
-select is((select number from public.mfg_orders), 5001, 'Other Shop''s numbers start at 5001 too');
+select is((select number from public.mfg_orders), 5001, 'a shop with no orders starts at 5001');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
