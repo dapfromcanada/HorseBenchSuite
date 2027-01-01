@@ -242,9 +242,10 @@ select ok(exists (select 1 from public.audit_log where table_name = 'manuals' an
                   and row_id = (select id from ids where name = 'a')::text
                   and changes -> 'new' ->> 'archived_at' is not null),
           'archiving a manual is in the audit log');
-select ok(exists (select 1 from public.audit_log where table_name = 'manual_pages' and action = 'insert'
-                  and changes -> 'new' ->> 'manual_id' = (select id from ids where name = 'a')::text),
-          'a manual''s saved pages are in the audit log');
+-- Pages aren't audited (overseer 2027-01-01): only our converter writes them, and a whole page per
+-- audit row would bloat audit_log.
+select ok(not exists (select 1 from public.audit_log where table_name = 'manual_pages'),
+          'saved pages are not copied into the audit log');
 
 -- ---------------------------------------------------------------- the storage bucket
 

@@ -18,8 +18,10 @@ people search them (and ai answers questions from them) inside their own busines
 | `manual_pages` | The text of one page | `manual_id`, `client_id`, `page` (1+), `body`, `search` (generated English tsvector, GIN index); unique (`manual_id`, `page`) |
 
 Both are behind `foundation_protect_table` (the client wall) and, since 0.1.1, a restrictive read
-policy `manuals_module_on`: with Manuals off the app reads no rows. Both keep foundation's audit
-trail (triggers `manuals_audit`, `manual_pages_audit`); a page's audit row holds its whole text.
+policy `manuals_module_on`: with Manuals off the app reads no rows. `manuals` keeps foundation's
+audit trail (trigger `manuals_audit`: who added or archived a manual). `manual_pages` has none, on
+purpose (overseer, 2027-01-01): only our converter writes pages, and a whole page per audit row
+would bloat `audit_log`.
 
 ## What it reads from other modules
 
@@ -76,7 +78,7 @@ screens: `cd apps/web; npx tsc -p ../../modules/manuals/ui/tsconfig.check.json`.
 
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
-| mail 2027-01-01 | manuals → foundation | Add `manuals` and `manual_pages` to `foundation_audit_rule` as 'office'; until then foundation_audit_permissions.sql fails "every audited table has a rule" and only admins read these audit rows | sent |
+| mail 2027-01-01 | manuals → foundation | Add `manuals` to `foundation_audit_rule` as 'office' (the overseer asked foundation for manuals only); until then foundation_audit_permissions.sql fails "every audited table has a rule" and only admins read its audit rows | sent |
 
 ## Known limits
 
@@ -89,4 +91,4 @@ screens: `cd apps/web; npx tsc -p ../../modules/manuals/ui/tsconfig.check.json`.
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-31: slice 6.1: tables, bucket, search, view, setup step, converter service, sample manuals, screens
 - 2027-01-01: shell's notes: Manuals marked built (menu); make_sample.py without a BOM; the file-count test counts only its own file; sample_manuals.json kept LF
-- 2027-01-01: 0.1.1, Phase 6 audit: E4 unpacking capped at 50 MB per file; E14 bad Content-Length refused; E6 off hides the tables; E11 audit triggers; E10 open requests and known limits brought up to date
+- 2027-01-01: 0.1.1, Phase 6 audit: E4 unpacking capped at 50 MB per file; E14 bad Content-Length refused; E6 off hides the tables; E11 audit trigger on manuals (not manual_pages, overseer); E10 open requests and known limits brought up to date
