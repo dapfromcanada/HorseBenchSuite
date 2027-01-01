@@ -135,6 +135,11 @@ select is((select count(*) from public.jobs_work_order_warnings_v1 where kind = 
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the inventory add-on off
+-- Manufacturing needs inventory, so it goes off first and back as it was after, whatever the seed has.
+create temp table t_mfg_was as select is_on from public.client_modules
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
+update public.client_modules set is_on = false
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
 update public.client_modules set is_on = false
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
 select pg_temp.sign_in(pg_temp.priya());
@@ -142,6 +147,8 @@ select is(pg_temp.to_buy(), '{}'::text[], 'add-on off: the warning hides');
 select pg_temp.sign_out();
 update public.client_modules set is_on = true
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
+update public.client_modules c set is_on = w.is_on from t_mfg_was w
+where c.client_id = 'd1000000-0000-4000-8000-000000000000' and c.module = 'manufacturing';
 
 -- ---------------------------------------------------------------- cancelled: gone
 select pg_temp.sign_in(pg_temp.priya());
