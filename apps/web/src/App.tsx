@@ -7,6 +7,7 @@ import { ManufacturingRoutes } from "@modules/manufacturing/ui";
 import { MONEY_QUOTES_ROUTE, MONEY_SETTINGS_ROUTE, MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
+import { KIOSK_ROUTE, KioskPage, StationsRoutes } from "@modules/stations/ui";
 import { FileText, ShoppingCart } from "lucide-react";
 import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -46,6 +47,11 @@ import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrders
  *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations, To buy)
  *   manufacturing everything under /m/manufacturing (Products, Product, bills and steps, Orders,
  *              Order; slice 6.3)
+ *   stations   everything under /m/stations (Stations, Station, badges, the live board; slice 6.2)
+ *
+ * The kiosk (/kiosk, stations, slice 6.2) is the one screen outside all of this: no app frame, no
+ * menu and no sign-in, signed in or not. It uses only the device key it is given, and the database
+ * (stations_scan) is the lock.
  *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
  *   ai         everything under /m/ai (Ask, and the admin's Usage); Ask talks to the AI service at
  *              VITE_HBS_AI_URL (default http://127.0.0.1:8787)
@@ -121,6 +127,9 @@ export function App() {
       ),
     [signedIn?.modules, isAdmin, offline, signedIn?.me.role, settings.any, quotes, buy],
   );
+
+  // The kiosk (slice 6.2): before the session is even looked at, so no sign-in is ever asked for.
+  if (location.pathname === KIOSK_ROUTE) return <KioskPage />;
 
   if (state.status === "loading") {
     return (
@@ -208,6 +217,14 @@ export function App() {
           element={
             <WhenOn modules={modules} code="manufacturing">
               <ManufacturingRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/stations/*"
+          element={
+            <WhenOn modules={modules} code="stations">
+              <StationsRoutes />
             </WhenOn>
           }
         />

@@ -1,0 +1,43 @@
+menu "HorseBenchSuite scan point"
+
+config HBS_WIFI_SSID
+    string "Wi-Fi network name"
+    default ""
+
+config HBS_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config HBS_API_URL
+    string "API address (no trailing slash)"
+    default "http://192.168.1.10:54321"
+
+config HBS_ANON_KEY
+    string "The project's public anon key (the same for every device; not the device key)"
+    default ""
+
+config HBS_SCANNER_RX_GPIO
+    int "Scanner TX wire to this GPIO (UART1 RX)"
+    default 16
+
+config HBS_SCANNER_BAUD
+    int "Scanner baud rate"
+    default 9600
+
+config HBS_START_GPIO
+    int "Start button GPIO (to ground)"
+    default 25
+
+config HBS_STOP_GPIO
+    int "Stop button GPIO (to ground)"
+    default 26
+
+config HBS_LED_OK_GPIO
+    int "Green light GPIO"
+    default 32
+
+config HBS_LED_BAD_GPIO
+    int "Red light GPIO"
+    default 33
+
+endmenu
