@@ -11,7 +11,8 @@ import { REPO, resetDatabase, testPassword } from "./local";
  *   3. She asks "What torque for the GR-200 head bolts?" (the AI service's fake model, POST
  *      /manuals/ask): "Torque the head bolts to 35 ft-lb.", cited "From: ..., page 2", and the
  *      cite opens that page.
- *   4. Olive (Other Shop) sees only her own H-10 manual, and the same question finds nothing.
+ *   4. Olive (Other Shop) sees only her own H-10 manual; her Ask says AI help is off (AI is off for
+ *      Other Shop), and searching the same question finds no pages.
  *   5. Dana adds a manual (the sample H-10 PDF under a new title): the converter reads it and the
  *      result says ready (data-status="ready"); it is in the list with its 1 page.
  * Changes the database (5 adds a manual): resets before and after.
@@ -92,15 +93,21 @@ test("Priya asks the torque question: 35 ft-lb, cited page 2, and the cite opens
   await expect(page.getByTestId("manual-page-2")).toBeVisible();
 });
 
-test("Olive sees only her own H-10 manual, and the torque question finds nothing", async ({ page }) => {
+// AI is off for Other Shop (the seed gives it no add-ons), so her Ask says so, as known-answer step 19
+// found; manuals' own search is how she looks, and it finds none of Grand River's pages.
+test("Olive sees only her own H-10 manual, and searching the torque question finds nothing", async ({ page }) => {
   await signIn(page, OLIVE);
   await openManuals(page);
   await expect(page.getByTestId("manual-row")).toHaveCount(1);
   await expect(page.getByTestId("manual-row").first()).toContainText("Harbour Hoist H-10 Service Manual");
   await expect(page.getByText(GR200)).toHaveCount(0);
   const answer = await ask(page, TORQUE);
-  await expect(answer).toContainText("I couldn't find that in your manuals.", { timeout: 20_000 });
+  await expect(answer).toContainText("AI help isn't turned on for this business.", { timeout: 20_000 });
   await expect(answer.getByTestId("manuals-cite")).toHaveCount(0);
+  await page.getByLabel("Search the manuals' pages").fill(TORQUE);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByTestId("manuals-no-hits")).toHaveText("No pages match. Try other words.");
+  await expect(page.getByTestId("manual-hit")).toHaveCount(0);
 });
 
 test("Dana adds a manual: the converter reads it, it says ready, and it is in the list", async ({ page }) => {

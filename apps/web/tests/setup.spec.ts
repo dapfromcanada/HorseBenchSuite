@@ -97,7 +97,8 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   expect(modules).not.toContain("Reports"); // on, but not built yet: in no one's menu (2026-12-10)
   expect(modules).toContain("Ask"); // ai, built 2026-12-17 (ai/built 49038ac) and on for Grand River
   expect(modules).toContain("Manufacturing"); // built 2026-12-31 (slice 6.3) and on for Grand River
-  expect(modules).toHaveLength(8); // six core + inventory + ai + manufacturing (the seed), less foundation
+  expect(modules).toContain("Manuals"); // built 2027-01-01 (manuals f35a0b9) and on for both shops
+  expect(modules).toHaveLength(9); // six core + inventory + ai + manufacturing + manuals (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...withQuotes(modules), "Settings"]);
@@ -131,9 +132,10 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   await signOut(page);
 });
 
-test("Olive's menu has the core modules only; Priya (not an admin) has no Setup item", async ({ page }) => {
+test("Olive's menu has the core modules and Manuals only; Priya (not an admin) has no Setup item", async ({ page }) => {
   const olive = await myModules(PEOPLE.olive.email);
-  expect(olive).toHaveLength(5); // the six core, less foundation
+  expect(olive).toContain("Manuals"); // built 2027-01-01 (manuals f35a0b9); the seed turns it on for Other Shop
+  expect(olive).toHaveLength(6); // the six core, less foundation, plus Manuals
   expect(olive).not.toContain("Parts");
   await signIn(page, PEOPLE.olive.email);
   await expect(page.getByTestId("business-name")).toHaveText(OTHER_SHOP);
