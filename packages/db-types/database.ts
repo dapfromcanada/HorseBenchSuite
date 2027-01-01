@@ -5699,6 +5699,9 @@ isOneToOne: false
 "foundation_undo_plan_overage":
 { Args: { "person_id": string }; Returns: undefined
                            },
+"foundation_write_for_device":
+{ Args: { "client_id": string }; Returns: undefined
+                           },
 "inventory_allocate":
 { Args: { "item_id": string,"job_id": string,"location_id": string,"qty": number }; Returns: string
                            },

@@ -5,8 +5,9 @@
 -- Money. An admin's menu can't be changed. A module that's off for the business, or not built yet
 -- (Reports today), is never in anyone's menu. Foundation has no menu item.
 --
--- Uses the seed: Grand River (Dana admin, Priya office, Marcus and Tom tech; core + Parts + Reports
--- on) and Other Shop (Olive admin, Otto tech; core only). Everything is rolled back at the end.
+-- Uses the seed: Grand River (Dana admin, Priya office, Marcus and Tom tech; core + Parts,
+-- Reports and AI, set here whatever the seed turns on) and Other Shop (Olive admin, Otto tech; core
+-- only). The last section turns Manufacturing on. Everything is rolled back at the end.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -69,6 +70,11 @@ create function pg_temp.id(n text) returns uuid language sql as $$ select id fro
 
 -- The seed's own choices are not part of these tests: start from role defaults for everyone.
 delete from public.person_menu where user_id in (select id from who);
+-- Nor are its add-ons: Grand River has Parts, Reports and AI on, the rest off.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['manuals', 'stations', 'manufacturing']) m;
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['inventory', 'reports', 'ai']) m;
 
 -- ---------------------------------------------------------------- the table and the functions
 
@@ -289,6 +295,37 @@ select pg_temp.sign_out();
 select is(pg_temp.choices(pg_temp.id('tom')), array['jobs=false'], 'Grand River''s choice for Tom is untouched');
 select is(pg_temp.menu_of(pg_temp.id('otto')), array['jobs', 'people', 'scheduling'],
           'Otto''s menu follows his own admin''s choice');
+
+-- ---------------------------------------------------------------- an add-on turned on: Manufacturing
+
+-- Marked built here, so this holds before and after the module's own migration does it.
+select public.foundation_mark_module_built('manufacturing');
+select is(pg_temp.menu_of(pg_temp.id('dana')),
+          array['ai', 'customers', 'inventory', 'jobs', 'money', 'people', 'scheduling'],
+          'Manufacturing built but off: not in the admin''s menu');
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manufacturing');
+delete from public.person_menu where user_id in (select id from who);
+select is(pg_temp.menu_of(pg_temp.id('dana')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manufacturing', 'money', 'people', 'scheduling'],
+          'Manufacturing on: the admin''s menu gains it');
+select is(pg_temp.menu_of(pg_temp.id('priya')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manufacturing', 'money', 'people', 'scheduling'],
+          'Manufacturing on: the office''s menu gains it');
+select is(pg_temp.menu_of(pg_temp.id('tom')),
+          array['ai', 'customers', 'inventory', 'jobs', 'manufacturing', 'people', 'scheduling'],
+          'Manufacturing on: a tech''s menu gains it, still no Money');
+select is(pg_temp.menu_of(pg_temp.id('olive')),
+          array['customers', 'jobs', 'money', 'people', 'scheduling'],
+          'Other Shop''s menu is unchanged');
+select pg_temp.sign_in(pg_temp.id('dana'));
+select is((select count(*) from public.foundation_my_modules()), 10::bigint,
+          'foundation_my_modules() lists one more (10 for Grand River)');
+select results_eq(
+  $$select module_code, role_default, choice, shown, changeable, reason
+    from public.foundation_person_menu((select id from who where name = 'priya')) where module_code = 'manufacturing'$$,
+  $$values ('manufacturing', true, null::boolean, true, true, null::text)$$,
+  'foundation_person_menu(Priya) gains a Manufacturing row');
+select pg_temp.sign_out();
 
 select * from finish();
 rollback;

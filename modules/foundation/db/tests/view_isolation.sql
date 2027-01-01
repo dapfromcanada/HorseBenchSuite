@@ -24,6 +24,15 @@ insert into filters_itself values
   ('inventory_item_v1',      'id',      'inventory_items'),
   ('inventory_job_parts_v1', 'move_id', 'inventory_moves'),
   ('inventory_move_v1',      'id',      'inventory_moves');
+-- stations' reads run as their owner to hide a person's missing certification from people who may not
+-- see it; all three filter by business in stations_scans_v1 (slice 6.2, overseer approved 2026-12-31).
+-- The lines apply once the module's tables exist.
+insert into filters_itself
+select v.* from (values
+  ('stations_scans_v1',            'scan_id',   'scans'),
+  ('stations_work_order_scans_v1', 'scan_id',   'scans'),
+  ('stations_live_v1',             'person_id', 'users')) v
+where to_regclass('public.stations') is not null;
 
 -- ---------------------------------------------------------------- 1. the sweep
 
@@ -39,7 +48,9 @@ select results_eq(
     join pg_class c on c.relname = f.view_name and c.relkind = 'v'
     join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
     order by 1$$,
-  $$values ('foundation_person_name_v1'), ('inventory_item_v1'), ('inventory_job_parts_v1'), ('inventory_move_v1')$$,
+  $$select v from unnest(array['foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1']
+      || case when to_regclass('public.stations') is null then '{}'::text[]
+              else array['stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1'] end) v order by 1$$,
   'every view on the "filters itself" list exists');
 
 select cmp_ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -64,6 +75,27 @@ select ok((select count(*) from public.inventory_moves where client_id = 'd10000
           and (select count(*) from public.inventory_moves where client_id = 'd2000000-0000-4000-8000-000000000000'
                and job_id is not null) > 0,
           'both businesses have inventory rows, job parts included');
+
+-- Both businesses get a station, a key and a started scan for each of their people (stations module only).
+do $$
+declare
+  shop uuid;
+  st uuid;
+  k uuid;
+begin
+  if to_regclass('public.stations') is null then
+    return;
+  end if;
+  foreach shop in array array['d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000']::uuid[] loop
+    execute 'insert into public.stations (client_id, name, kind) values ($1, ''C11 bay'', ''kiosk'') returning id' into st using shop;
+    execute 'insert into public.station_keys (client_id, station_id, key_hash) values ($1, $2, $3) returning id'
+      into k using shop, st, md5(shop::text) || md5(st::text);
+    execute 'insert into public.scans (client_id, station_id, key_id, badge_code, person_id, work_order_id, action, scanned_at, result)
+             select $1, $2, $3, ''C11'', u.id, (select w.id from public.work_orders w where w.client_id = $1 order by w.id limit 1),
+                    ''start'', now(), ''ok''
+             from public.users u where u.client_id = $1' using shop, st, k;
+  end loop;
+end $$;
 
 -- ---------------------------------------------------------------- 2. each listed view, each person
 
