@@ -15576,3 +15576,73 @@ begin
   end loop;
 end
 $load$;
+
+-- ---------------------------------------------------------------------------- manuals
+-- manuals' own sample file (modules/manuals/service/sample/sample_manuals.json, slice 6.1; manuals'
+-- note 2026-12-31): one ready manual per fake shop, with one manual_pages row per page, page 1
+-- first. Our side writes status, pages and the page text (the app can't); manuals' trigger sets
+-- file_path to <client_id>/<id>.pdf. The PDF files go into bucket manuals by
+-- tools/seed_photo_files.py (storage can't be seeded by SQL).
+insert into public.manuals (id, client_id, title, make, model, file_bytes, pages, status, created_by)
+select (r ->> 'id')::uuid, (r ->> 'client_id')::uuid, r ->> 'title', r ->> 'make', r ->> 'model',
+       (r ->> 'file_bytes')::integer, jsonb_array_length(r -> 'pages'), 'ready', (r ->> 'created_by')::uuid
+from jsonb_array_elements($json$[
+ {
+  "id": "d1000000-0000-4000-8000-00000000a001",
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "title": "Grand River Shop Compressor GR-200 Service Manual",
+  "make": "Grand River",
+  "model": "GR-200",
+  "file_bytes": 2168,
+  "created_by": "d1000000-0000-4000-8000-000000000001",
+  "pages": [
+   "Grand River Shop Compressor Service Manual. Read this manual before you service the compressor. Shut off the power and drain the tank before any work. Keep this manual with the machine.",
+   "Cylinder head and valves. Torque the head bolts to 35 ft-lb. Tighten them in a cross pattern, in two passes. Check the valve plate gasket and replace it if it is torn.",
+   "Daily and monthly checks. Drain water from the tank every day. Check the oil level every week; use SAE 30 compressor oil. Change the intake filter every three months."
+  ]
+ },
+ {
+  "id": "d2000000-0000-4000-8000-00000000a001",
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "title": "Harbour Hoist H-10 Service Manual",
+  "make": "Harbour",
+  "model": "H-10",
+  "file_bytes": 1143,
+  "created_by": "d2000000-0000-4000-8000-000000000001",
+  "pages": [
+   "Harbour Hoist H-10. Grease the hoist chain every month. Check the hook latch before each lift and never lift more than the rated load."
+  ]
+ }
+]$json$::jsonb) r;
+
+insert into public.manual_pages (client_id, manual_id, page, body)
+select (r ->> 'client_id')::uuid, (r ->> 'id')::uuid, p.n::integer, p.body
+from jsonb_array_elements($json$[
+ {
+  "id": "d1000000-0000-4000-8000-00000000a001",
+  "client_id": "d1000000-0000-4000-8000-000000000000",
+  "title": "Grand River Shop Compressor GR-200 Service Manual",
+  "make": "Grand River",
+  "model": "GR-200",
+  "file_bytes": 2168,
+  "created_by": "d1000000-0000-4000-8000-000000000001",
+  "pages": [
+   "Grand River Shop Compressor Service Manual. Read this manual before you service the compressor. Shut off the power and drain the tank before any work. Keep this manual with the machine.",
+   "Cylinder head and valves. Torque the head bolts to 35 ft-lb. Tighten them in a cross pattern, in two passes. Check the valve plate gasket and replace it if it is torn.",
+   "Daily and monthly checks. Drain water from the tank every day. Check the oil level every week; use SAE 30 compressor oil. Change the intake filter every three months."
+  ]
+ },
+ {
+  "id": "d2000000-0000-4000-8000-00000000a001",
+  "client_id": "d2000000-0000-4000-8000-000000000000",
+  "title": "Harbour Hoist H-10 Service Manual",
+  "make": "Harbour",
+  "model": "H-10",
+  "file_bytes": 1143,
+  "created_by": "d2000000-0000-4000-8000-000000000001",
+  "pages": [
+   "Harbour Hoist H-10. Grease the hoist chain every month. Check the hook latch before each lift and never lift more than the rated load."
+  ]
+ }
+]$json$::jsonb) r,
+     jsonb_array_elements_text(r -> 'pages') with ordinality p(body, n);

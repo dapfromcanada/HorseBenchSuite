@@ -38,5 +38,5 @@ python tools/check_seed.py             check the database and the data files
 
 - `seed.sql` also fills in both businesses' details (so their "Business details" setup step is
   done) and turns on their modules: the core ones for both, plus `inventory`, `reports`, `ai` and
-  `manufacturing` for Grand River. `data/manufacturing.json`: Grand River's Pump cart PC-1 (6 parts,
+  `manufacturing` for Grand River, and `manuals` for both. `data/manufacturing.json`: Grand River's Pump cart PC-1 (6 parts,
   2 products, 3 steps, orders 5001 planned and 5002 started; slice 6.3). `check_seed.py` checks both.

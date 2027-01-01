@@ -95,7 +95,7 @@ where id = 'd2000000-0000-4000-8000-000000000000';
 -- ---------------------------------------------------------------------------- modules on
 
 -- The core modules for both (as foundation_create_client_rows does for a new business), plus the
--- add-ons inventory and reports for Grand River. Other Shop: core only. Through foundation's own
+-- add-ons inventory and reports for Grand River (more below). Other Shop: core only, plus Manuals. Through foundation's own
 -- switch, so its rules (requires, core) apply here too.
 select public.foundation_turn_module_on(c.id, m.code)
 from public.clients c, public.modules m
@@ -108,3 +108,7 @@ select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 
 -- Manufacturing (Phase 6 slice 6.3, manufacturing's note 2026-12-31): on for Grand River only; its
 -- Pump cart PC-1 is in data/manufacturing.json.
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manufacturing');
+-- Manuals (Phase 6 slice 6.1, manuals' note 2026-12-31, overseer approved): on for both shops; one
+-- sample manual each, from modules/manuals/service/sample/sample_manuals.json (data.sql).
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manuals');
+select public.foundation_turn_module_on('d2000000-0000-4000-8000-000000000000', 'manuals');

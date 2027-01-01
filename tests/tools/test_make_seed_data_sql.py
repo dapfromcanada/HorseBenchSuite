@@ -39,10 +39,11 @@ def embedded(sql: str) -> list[object]:
 # added the quotes after the planning rows. Slice 5.6 added the outside billing after the quotes;
 # slice 5.7 the to-buy lines after the billing; slices 5.8 to 5.10 Truck 2's moves, the overlapping
 # work orders and the plan overages, last, in that order. Slice 6.3 added the manufacturing rows
-# (Pump cart PC-1) after the overages.
+# (Pump cart PC-1) after the overages; slice 6.1 the manuals and then their pages (the same sample
+# file, twice), last.
 SECTIONS = ("settings", "certs", "customers", "vendors", "types", "jobs", "assign", "parts", "allocations",
             "field", "money", "invoices", "planning", "quotes", "billing", "to_buy", "shelf", "overlap",
-            "overages", "manufacturing")
+            "overages", "manufacturing", "manuals", "manual_pages")
 
 
 def sections(sql: str) -> dict[str, object]:
@@ -87,6 +88,15 @@ class MakeSeedDataSqlTests(unittest.TestCase):
     def test_manufacturing_rows_as_in_the_file(self) -> None:
         # Slice 6.3: Grand River's Pump cart PC-1, loaded last, exactly as manufacturing.json has it.
         self.assertEqual(sections(gen.render())["manufacturing"], gen.load("manufacturing"))
+
+    def test_manuals_from_manuals_sample_file(self) -> None:
+        # Slice 6.1: one manual per fake shop, from manuals' own sample file, for the rows and the pages.
+        v = sections(gen.render())
+        self.assertEqual(v["manuals"], gen.manuals())
+        self.assertEqual(v["manual_pages"], gen.manuals())
+        self.assertEqual(sorted((m["client_id"], len(m["pages"])) for m in gen.manuals()),
+                         [("d1000000-0000-4000-8000-000000000000", 3), ("d2000000-0000-4000-8000-000000000000", 1)])
+        self.assertIn("35 ft-lb", gen.manuals()[0]["pages"][1])  # the known answer's page 2
 
     def test_only_the_stored_columns(self) -> None:
         settings, certs, customers, types, jobs, assign, field = first_seven(gen.render())
