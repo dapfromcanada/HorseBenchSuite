@@ -16,7 +16,7 @@
  * day), so shown dates ("Nov 30, 2026") are masked; "Expires in 7 days" and the like are not.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { api, GRAND_RIVER_ID, PEOPLE, recoveryLink, resetDatabase, testPassword, tokenFor } from "./local";
+import { api, GRAND_RIVER_ID, OTHER_SHOP_ID, PEOPLE, recoveryLink, resetDatabase, testPassword, tokenFor } from "./local";
 
 const TOM_ID = "d1000000-0000-4000-8000-000000000005";
 
@@ -61,6 +61,31 @@ async function fixedDates(page: Page) {
   return dates(page);
 }
 
+/**
+ * Stations' scan times ("Jan 1, 2027, 7:32 AM") move with the minute the seed loaded: the clock
+ * part is written as one fixed time (kept so after a redraw); fixedDates then fixes the date part.
+ */
+async function fixedClockTimes(page: Page) {
+  await page.evaluate(() => {
+    const clock = /\b\d{1,2}:\d{2}\s?[AP]M\b/g;
+    const swap = () => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.nodeValue && clock.test(n.nodeValue)) {
+          const fixed = n.nodeValue.replace(clock, "12:00 PM");
+          if (fixed !== n.nodeValue) n.nodeValue = fixed;
+        }
+        clock.lastIndex = 0;
+      }
+    };
+    swap();
+    const w = window as unknown as { hbsClockWatch?: MutationObserver };
+    if (!w.hbsClockWatch) {
+      w.hbsClockWatch = new MutationObserver(swap);
+      w.hbsClockWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    }
+  });
+}
 async function customerId(name: string): Promise<string> {
   const r = await api(`/rest/v1/customers?select=id&name=eq.${encodeURIComponent(name)}`, { key: "service" });
   const rows = r.body as { id: string }[];
@@ -464,6 +489,35 @@ for (const scheme of SCHEMES) {
       await fullShot(page, `job-${scheme}.png`, { mask: await fixedDates(page) });
     });
 
+    // The Work order page (overseer 2027-01-01): job 1001's work order 1 as Dana, its Details tab
+    // and stations' Scans tab (Tom's start at Bay 2, seeded an hour before the seed loads), and
+    // Other Shop's job 1005 work order 1 as Olive, where Stations is off and no Scans tab shows.
+    test(`work order and its scans (${scheme})`, async ({ page }) => {
+      await signInAs(page, PEOPLE.dana.email);
+      await page.goto(`/m/jobs/job/${await jobId(1001)}/work-orders/1`);
+      await settle(page, "screen-work-order");
+      await expect(page.getByRole("tab", { name: "Scans", exact: true })).toBeVisible();
+      await fullShot(page, `work-order-${scheme}.png`, { mask: await fixedDates(page) });
+
+      await page.getByRole("tab", { name: "Scans", exact: true }).click();
+      const scans = page.getByTestId("work-order-scans");
+      await expect(scans.getByTestId(touch() ? "scan-card" : "scan-row")).toHaveCount(1);
+      await expect(scans).toContainText("Tom Kowalczyk");
+      await fixedClockTimes(page);
+      await fullShot(page, `work-order-scans-${scheme}.png`, { mask: await fixedDates(page) });
+    });
+
+    test(`work order, Stations off (${scheme})`, async ({ page }) => {
+      const r = await api(`/rest/v1/jobs?select=id&client_id=eq.${OTHER_SHOP_ID}&number=eq.1005`, { key: "service" });
+      const rows = r.body as { id: string }[];
+      expect(rows).toHaveLength(1);
+      await signInAs(page, PEOPLE.olive.email);
+      await page.goto(`/m/jobs/job/${rows[0]!.id}/work-orders/1`);
+      await settle(page, "screen-work-order");
+      await expect(page.getByRole("tab", { name: "Details", exact: true })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Scans", exact: true })).toHaveCount(0);
+      await fullShot(page, `work-order-other-shop-${scheme}.png`, { mask: await fixedDates(page) });
+    });
     test(`add job (${scheme})`, async ({ page }) => {
       await signInAs(page, PEOPLE.priya.email);
       await page.goto("/m/jobs/new");
