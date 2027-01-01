@@ -1,0 +1,35 @@
+import { expect, test, type Page } from "@playwright/test";
+import { PEOPLE, testPassword } from "./local";
+
+/**
+ * Explore phase 5 #19 (shell's note 2026-12-27; words approved by the overseer): an address under
+ * /m/ai/ that Ask doesn't know shows the shared "We couldn't find that page." page
+ * (screen-not-found) and keeps the address as typed. Before, it jumped to Ask with no message.
+ * Known addresses still open their screens. Doesn't change the database.
+ */
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(testPassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+}
+
+test("explore #19: an unknown address under /m/ai says we couldn't find that page", async ({ page }) => {
+  await signIn(page, PEOPLE.dana.email);
+  for (const path of ["/m/ai/no-such-page", "/m/ai/usage/extra"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("screen-not-found")).toContainText("We couldn't find that page.");
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+  await page.getByTestId("screen-not-found").getByRole("link", { name: "Home" }).click();
+  await expect(page.getByTestId("screen-home")).toBeVisible();
+
+  // Ask and Usage still open.
+  await page.goto("/m/ai");
+  await expect(page.getByTestId("screen-ai-ask")).toBeVisible();
+  await page.goto("/m/ai/usage");
+  await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeVisible();
+  await expect(page.getByTestId("screen-not-found")).toHaveCount(0);
+});
