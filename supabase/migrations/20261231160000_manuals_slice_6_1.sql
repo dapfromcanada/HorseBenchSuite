@@ -439,6 +439,9 @@ grant execute on function public.manuals_setup_status() to authenticated, servic
 -- Not required, after foundation, an add-on. The route is the Manuals page.
 select public.foundation_register_setup_step('manuals', 'Manuals', false, '{foundation}', '/m/manuals', true);
 
+-- The screens work, so the menu may list Manuals (foundation_my_modules shows only built modules).
+select public.foundation_mark_module_built('manuals');
+
 -- Trigger helpers are not for calling through the API.
 revoke execute on function public.manuals_rules() from public, anon, authenticated, service_role;
 revoke execute on function public.manuals_ours_only() from public, anon, authenticated, service_role;

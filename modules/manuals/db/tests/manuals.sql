@@ -72,6 +72,8 @@ select hasnt_column('public', 'manuals_v1', 'file_path', 'manuals_v1 has no file
 select has_column('public', 'manuals_v1', 'title', 'manuals_v1 has the title');
 
 select is((select version from public.module_versions where module = 'manuals'), '0.1.0', 'manuals is at 0.1.0');
+select ok((select m.built from public.modules m where m.code = 'manuals'),
+          'manuals is marked built, so the menu can list it (foundation_my_modules lists only built modules)');
 
 -- ---------------------------------------------------------------- Module on
 
@@ -251,7 +253,12 @@ select pg_temp.throws_as(pg_temp.p('dana'),
 select pg_temp.lives_as(pg_temp.p('dana'),
   format($$insert into storage.objects (bucket_id, name) values ('manuals', %L)$$, (select file_path from public.manuals where id = (select id from ids where name = 'd'))),
   'the admin uploads the file of a processing manual she added');
-select is(pg_temp.as_who(pg_temp.p('tom'), $$select count(*) from storage.objects where bucket_id = 'manuals' and name like 'd1000000-0000-4000-8000-000000000000/%'$$),
+-- The seed's sample PDF may already be in the folder (shell uploads it; run_all does that after
+-- pgTAP, other runs before). Put a stand-in there either way, so the count below must not see it.
+insert into storage.objects (bucket_id, name)
+values ('manuals', 'd1000000-0000-4000-8000-000000000000/d1000000-0000-4000-8000-00000000a001.pdf')
+on conflict do nothing;
+select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from storage.objects where bucket_id = 'manuals' and name = %L$$, (select file_path from public.manuals where id = (select id from ids where name = 'd')))),
           '1', 'a tech can open the business''s manual files');
 
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manuals');
