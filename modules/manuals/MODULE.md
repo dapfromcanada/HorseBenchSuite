@@ -1,6 +1,6 @@
 # MODULE: manuals
 
-**Version:** 0.1.0 · **Status:** slice 6.1 built; waits on shell (route, seed, e2e) · **Last verified against code:** the slice 6.1 commit on `manuals/6-1` (2026-12-31)
+**Version:** 0.1.0 · **Status:** slice 6.1 built and merged in main (b55780d, with the fixes from f35a0b9); shell has wired `/m/manuals/*`, the seed and the e2e tests; no open requests · **Last verified against code:** main b55780d (2027-01-01)
 **Owner of:** `manuals`, `manual_pages`, storage bucket `manuals` · **Depends on:** foundation (a997272: `foundation_caller_can('manuals')`)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
