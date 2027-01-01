@@ -33,6 +33,10 @@ select v.* from (values
   ('stations_work_order_scans_v1', 'scan_id',   'scans'),
   ('stations_live_v1',             'person_id', 'users')) v
 where to_regclass('public.stations') is not null;
+-- manufacturing's order steps view runs as its owner for the same reason, and filters by business
+-- itself (Phase 6 audit E1; overseer 2027-01-01).
+insert into filters_itself
+select 'mfg_order_steps_v1', 'id', 'mfg_order_steps' where to_regclass('public.mfg_order_steps_v1') is not null;
 
 -- ---------------------------------------------------------------- 1. the sweep
 
@@ -50,7 +54,9 @@ select results_eq(
     order by 1$$,
   $$select v from unnest(array['foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1']
       || case when to_regclass('public.stations') is null then '{}'::text[]
-              else array['stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1'] end) v order by 1$$,
+              else array['stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1'] end
+      || case when to_regclass('public.mfg_order_steps_v1') is null then '{}'::text[]
+              else array['mfg_order_steps_v1'] end) v order by 1$$,
   'every view on the "filters itself" list exists');
 
 select cmp_ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -77,6 +83,7 @@ select ok((select count(*) from public.inventory_moves where client_id = 'd10000
           'both businesses have inventory rows, job parts included');
 
 -- Both businesses get a station, a key and a started scan for each of their people (stations module only).
+-- Stations is turned on for both first: with it off, its views show nothing (Phase 6 audit E6).
 do $$
 declare
   shop uuid;
@@ -87,6 +94,7 @@ begin
     return;
   end if;
   foreach shop in array array['d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000']::uuid[] loop
+    perform public.foundation_turn_module_on(shop, 'stations');
     execute 'insert into public.stations (client_id, name, kind) values ($1, ''C11 bay'', ''kiosk'') returning id' into st using shop;
     execute 'insert into public.station_keys (client_id, station_id, key_hash) values ($1, $2, $3) returning id'
       into k using shop, st, md5(shop::text) || md5(st::text);
@@ -94,6 +102,32 @@ begin
              select $1, $2, $3, ''C11'', u.id, (select w.id from public.work_orders w where w.client_id = $1 order by w.id limit 1),
                     ''start'', now(), ''ok''
              from public.users u where u.client_id = $1' using shop, st, k;
+  end loop;
+end $$;
+
+-- Both businesses get a production order with one step, Manufacturing on (manufacturing module only).
+do $$
+declare
+  shop uuid;
+  part uuid;
+  prod uuid;
+  step uuid;
+  ord  uuid;
+begin
+  if to_regclass('public.mfg_order_steps_v1') is null then
+    return;
+  end if;
+  foreach shop in array array['d1000000-0000-4000-8000-000000000000', 'd2000000-0000-4000-8000-000000000000']::uuid[] loop
+    perform public.foundation_turn_module_on(shop, 'inventory');
+    perform public.foundation_turn_module_on(shop, 'manufacturing');
+    insert into public.inventory_items (client_id, part_number, name, unit, cost_cents, price_cents, currency, reorder_level)
+    values (shop, 'C11-MFG', 'C11 made part', 'each', 100, 200, 'CAD', 0) returning id into part;
+    execute 'insert into public.mfg_products (client_id, part_id) values ($1, $2) returning id' into prod using shop, part;
+    execute 'insert into public.mfg_routing_steps (client_id, product_id, name) values ($1, $2, ''C11 step'') returning id'
+      into step using shop, prod;
+    execute 'insert into public.mfg_orders (client_id, number, product_id, qty) values ($1, 99001, $2, 1) returning id'
+      into ord using shop, prod;
+    execute 'insert into public.mfg_order_steps (client_id, order_id, step_id) values ($1, $2, $3)' using shop, ord, step;
   end loop;
 end $$;
 
