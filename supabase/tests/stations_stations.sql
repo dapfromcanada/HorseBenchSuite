@@ -378,6 +378,10 @@ select pg_temp.sign_in(pg_temp.p('dana'));
 select is((select row(done, missing)::text from public.stations_setup_status()), row(true, '{}'::text[])::text,
           'Grand River: a live station with a live key, and badges: done');
 select pg_temp.sign_out();
+-- The seed may give Other Shop a station and badges; this check needs "nothing yet", so archive them
+-- here (as our side, rolled back with everything else).
+update public.stations set archived_at = now() where client_id = 'd2000000-0000-4000-8000-000000000000' and archived_at is null;
+update public.badges set archived_at = now() where client_id = 'd2000000-0000-4000-8000-000000000000' and archived_at is null;
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
 select is((select row(done, missing)::text from public.stations_setup_status()),
           row(false, array['Add a station and give people badges first.'])::text, 'Other Shop, nothing yet: not done');
