@@ -6424,6 +6424,11 @@ isOneToOne: false
 "inventory_packet_work_order_parts":
 { Args: { "work_order_id": string }; Returns: Json
                            },
+"inventory_part_stock":
+{ Args: { "client_id": string,"item_ids": (string)[] }; Returns: {
+              "item_id": string,"on_hand": number
+            }[]
+                           },
 "inventory_parts_for_packet":
 { Args: { "client_id": string,"work_order_id": string }; Returns: Json
                            },
