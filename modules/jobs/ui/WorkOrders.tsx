@@ -13,6 +13,7 @@ import { makeError, type AppError } from "@/lib/errors";
 import { CANT_REACH_MESSAGE } from "@/lib/supabase";
 import { ToBuyTab, WorkOrderParts } from "@modules/inventory/ui";
 import { OutsideBilling } from "@modules/money/ui";
+import { WorkOrderScans } from "@modules/stations/ui";
 import { DocumentsTab } from "./Documents";
 import { centsWords, readDollars } from "./Permits";
 import {
@@ -305,11 +306,13 @@ type PageData = {
   changeOrder: string | null;
   /** Slice 5.6: money's "Billing" tab on an outside work order shows only while money is on. */
   moneyOn: boolean;
+  /** Stations' "Scans" tab (overseer 2027-01-01) shows only while the Stations add-on is on. */
+  stationsOn: boolean;
 };
 
 async function loadOne(jobId: string, number: number): Promise<PageData | null> {
   const list = await loadWorkOrders(jobId);
-  const [j, names, assignments, on, extras, inventoryOn, documents, moneyOn] = await Promise.all([
+  const [j, names, assignments, on, extras, inventoryOn, documents, moneyOn, stationsOn] = await Promise.all([
     db().from("jobs").select(JOB_COLUMNS).eq("id", jobId).maybeSingle(),
     loadNames(),
     loadAssignments([jobId]),
@@ -318,6 +321,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     loadModuleOn("inventory"),
     loadDocuments(jobId).catch(() => [] as DocumentRow[]),
     loadModuleOn("money"),
+    loadModuleOn("stations"),
   ]);
   const job = must(j) as JobRow | null;
   const workOrder = list.find((w) => w.number === number);
@@ -346,6 +350,7 @@ async function loadOne(jobId: string, number: number): Promise<PageData | null> 
     vendorCost,
     changeOrder,
     moneyOn,
+    stationsOn,
   };
 }
 
@@ -518,6 +523,9 @@ function WorkOrderView({ data, reload, refresh }: { data: PageData; reload: () =
           ...(data.moneyOn && canBill && w.kind === "outside"
             ? [{ id: "billing", label: "Billing", content: <OutsideBilling workOrderId={w.id} workOrderNumber={w.number} kind={w.kind} /> }]
             : []),
+          // Stations' scans of this work order (station, person, time), newest first, while Stations is
+          // on (overseer 2027-01-01). Stations' view decides who sees which: a tech only their own.
+          ...(data.stationsOn ? [{ id: "scans", label: "Scans", content: <WorkOrderScans workOrderId={w.id} /> }] : []),
         ]}
       />
       {asking === "cancel" ? (
