@@ -397,6 +397,11 @@ select pg_temp.sign_out();
 
 -- Inventory off (Grand River's add-on turned off, here only): no parts in the packet; parts lines
 -- that arrive anyway make the check-in needs review, named, kept.
+-- Manufacturing needs inventory, so it goes off first and back as it was after, whatever the seed has.
+create temp table t_mfg_was as select is_on from public.client_modules
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
+update public.client_modules set is_on = false
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
 update public.client_modules set is_on = false
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000005');
@@ -414,6 +419,8 @@ select is((select jsonb_array_length(parts_used) from public.job_checkins where 
           'the line is kept on the check-in');
 update public.client_modules set is_on = true
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
+update public.client_modules c set is_on = w.is_on from t_mfg_was w
+where c.client_id = 'd1000000-0000-4000-8000-000000000000' and c.module = 'manufacturing';
 
 -- A body the app never sends: inventory's refusal refuses the whole check-in (nothing saved).
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000002');

@@ -257,7 +257,9 @@ select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.priya());
 select is((select count(*) from public.work_order_documents where job_id = pg_temp.job()), 3::bigint, 'read: the office sees every document');
 select is((select count(*) from public.job_permits where job_id = pg_temp.job()), 1::bigint, 'read: and the permit');
-select is((select count(*) from storage.objects where bucket_id = 'job-documents' and name like 'd1000000-0000-4000-8000-000000000000/%'),
+-- This job's folder only: the seed may put other Grand River files in the bucket (2026-12-31).
+select is((select count(*) from storage.objects where bucket_id = 'job-documents'
+             and name like 'd1000000-0000-4000-8000-000000000000/' || pg_temp.job() || '/%'),
           3::bigint, 'read: and the files');
 select pg_temp.sign_out();
 
