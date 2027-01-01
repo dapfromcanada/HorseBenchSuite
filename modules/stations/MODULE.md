@@ -64,7 +64,7 @@ Inside definer functions and owner-run views, always pinned to one business (doc
 | Station (`/m/stations/station/:id`): keys, Make key (shown once), Revoke, last 50 scans every 5 s, Archive | Detail page | StationPage.tsx |
 | Set badge (`/m/stations/badge`) | Form | BadgeForm.tsx |
 | Live board (`/m/stations/live`), every 5 s | Dashboard | LiveBoard.tsx |
-| Scans piece of the Work order page | piece | WorkOrderScans.tsx |
+| Scans piece of the Work order page | piece | WorkOrderScans.tsx (ScanTable: on the Work order page each scan shows its station, on the Station page its work order, in the desktop table and the touch cards alike; scanWhere in rules.ts) |
 | Kiosk (`/kiosk`): key once (kept on the tablet), badge, work order, Start / Stop, big result and warnings | full screen; scans with the kiosk's own key only, never the tablet's sign-in (`kioskRequest`) | KioskPage.tsx; rules.test.ts, test_sim.py test 5 |
 
 ## Firmware
@@ -98,3 +98,4 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 - 2026-12-31: `stations_scan` names the key's business with `foundation_write_for_device` right before its insert, after every check (foundation 0.17.0), so a device can scan through the API; scan_as_api.sql checks that the 31st scan in a minute and a revoked key name no business and add no row
 - 2026-12-31: the kiosk's call is built by `kioskRequest` (ui/rules.ts) from the kiosk's own setup only (public key, device key), sent with `credentials: "omit"`, so whoever is signed in on the tablet never goes into a scan. A turned-off person still signed in on a kiosk: their badge's scans are saved (Start refused as turned off, Stop saved); the same call with their sign-in is refused by foundation's wall (test_sim.py test 5, rules.test.ts). The simulator fails instead of skipping when `HBS_REQUIRE_SIM=1` (for run_all)
 - 2027-01-01: marked built (20270101120000_stations_built.sql, version 0.1.1), so the menu shows Stations. stations.sql now sets its own add-on and Other Shop state inside its rollback, so it passes with or without shell's stations seed
+- 2027-01-01: the touch cards of ScanTable showed the job on the Work order page and the station on the Station page (the desktop table was right). Both now use scanWhere (rules.ts), and rules.test.ts checks the words and that both use it
