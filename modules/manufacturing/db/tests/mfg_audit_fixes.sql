@@ -78,10 +78,10 @@ select is((select status from public.mfg_orders where id = 'e6390000-0000-4000-8
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- E11: the audit trail
-select results_eq($$select c.relname::text from pg_trigger t join pg_class c on c.oid = t.tgrelid
-                    where t.tgfoid = 'public.foundation_audit'::regproc and c.relname like 'mfg\_%' and t.tgenabled <> 'D'
+select results_eq($$select c.relname::text collate "default" from pg_trigger t join pg_class c on c.oid = t.tgrelid
+                    where t.tgfoid = 'public.foundation_audit'::regproc and c.relname::text like 'mfg\_%' and t.tgenabled <> 'D'
                     order by 1$$,
-                  $$values ('mfg_bom_lines'), ('mfg_order_steps'), ('mfg_orders'), ('mfg_products'), ('mfg_routing_steps')$$,
+                  $$values ('mfg_bom_lines'::text), ('mfg_order_steps'), ('mfg_orders'), ('mfg_products'), ('mfg_routing_steps')$$,
                   'the five manufacturing tables have foundation''s audit trigger');
 select ok((select count(*) from public.audit_log
            where client_id = 'd1000000-0000-4000-8000-000000000000' and table_name = 'mfg_bom_lines'

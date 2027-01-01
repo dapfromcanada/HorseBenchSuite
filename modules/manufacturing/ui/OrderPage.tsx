@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { AppError } from "@/lib/errors";
 import { db, loadOrder, saveError, useCanPlan, useLoad, useMe } from "./data";
 import { paths } from "./paths";
-import { dateWords, qtyWords } from "./rules";
+import { dateWords, qtyWords, stepsNotDone } from "./rules";
 import { Note, NotReady, OrderBadge, Th, Warnings } from "./shared";
 
 const SCREEN = "Production order";
@@ -18,7 +18,8 @@ const SCREEN = "Production order";
  * Production order (Detail page): the material check (every plain part for the whole order,
  * in stock, short), the steps with Done buttons and their warnings, Start, Finish, Cancel; a link
  * to the job. Short parts warn on Start; Finish is refused while anything is short (the database
- * says which). Anyone in the business marks steps done; planners start, finish and cancel.
+ * says which). Steps not done warn, never block: Finish asks first, naming how many. Anyone in the
+ * business marks steps done; planners start, finish and cancel.
  */
 export function OrderPage() {
   const { orderId = "" } = useParams();
@@ -30,6 +31,7 @@ export function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
 
   if (state.status !== "ready") {
     return (
@@ -43,6 +45,7 @@ export function OrderPage() {
   const { order, check, steps } = state.data;
   const open = order.status === "planned" || order.status === "started";
   const anyShort = check.some((c) => c.short > 0);
+  const notDone = order.status === "started" ? stepsNotDone(steps) : null;
 
   const call = async (code: string, fn: string, args: Record<string, string>, after?: (data: unknown) => void) => {
     if (busy) return;
@@ -55,7 +58,14 @@ export function OrderPage() {
     await refresh();
   };
   const start = () => void call("MFG-ORDER-START", "mfg_start_order", { order_id: order.id }, (d) => setWarnings(Array.isArray(d) ? (d as string[]) : []));
-  const finish = () => void call("MFG-ORDER-FINISH", "mfg_finish_order", { order_id: order.id }, () => setWarnings([]));
+  const finish = () =>
+    void call("MFG-ORDER-FINISH", "mfg_finish_order", { order_id: order.id }, (d) => {
+      setConfirmFinish(false);
+      setWarnings(Array.isArray(d) ? (d as string[]) : []);
+    });
+  // Steps not done: ask first, naming how many (a warning, never a block). With a part short the
+  // database refuses anyway, so it says why straight away instead.
+  const askFinish = () => (notDone && !anyShort ? setConfirmFinish(true) : finish());
   const cancel = () =>
     void call("MFG-ORDER-CANCEL", "mfg_cancel_order", { order_id: order.id }, () => {
       setConfirmCancel(false);
@@ -159,7 +169,7 @@ export function OrderPage() {
             Start order
           </Button>
         ) : (
-          <Button variant="main" disabled={busy} onClick={finish}>
+          <Button variant="main" disabled={busy} onClick={askFinish}>
             Finish order
           </Button>
         )}
@@ -201,6 +211,20 @@ export function OrderPage() {
         ]}
         actions={actions}
       />
+      {confirmFinish && notDone ? (
+        <ConfirmDialog
+          title={`Finish production order ${order.number}?`}
+          message={`Warning: ${notDone} Stock moves now: the parts come out and the made parts go in.`}
+          confirmLabel="Finish order"
+          cancelLabel="Keep working"
+          busyLabel="Finishing…"
+          busy={busy}
+          onConfirm={finish}
+          onCancel={() => setConfirmFinish(false)}
+        >
+          {error ? <ErrorBox error={error} /> : null}
+        </ConfirmDialog>
+      ) : null}
       {confirmCancel ? (
         <ConfirmDialog
           title={`Cancel production order ${order.number}?`}

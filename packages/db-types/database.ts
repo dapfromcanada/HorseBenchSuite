@@ -4934,6 +4934,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mfg_order_steps_v1": {
+                  Row: {
+                    "done_at": string | null,"id": string,"order_id": string,"person_id": string | null,"step_id": string,"warnings": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "done_at"?: string | null,"id"?: string | null,"order_id"?: string | null,"person_id"?: string | null,"step_id"?: string | null,"warnings"?: never
+                         }
+                        Update: {
+                           "done_at"?: string | null,"id"?: string | null,"order_id"?: string | null,"person_id"?: string | null,"step_id"?: string | null,"warnings"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "mfg_order_steps_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "mfg_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "mfg_orders_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_step_id_fkey"
+      columns: ["step_id"]
+isOneToOne: false
+      referencedRelation: "mfg_routing_steps"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mfg_orders_v1": {
                   Row: {
                     "created_at": string,"done_at": string | null,"due_on": string | null,"id": string,"job_id": string | null,"job_number": number | null,"number": number,"product_id": string,"product_name": string | null,"product_part_number": string | null,"qty": number,"short_parts": number | null,"started_at": string | null,"status": string
@@ -6743,7 +6793,10 @@ isOneToOne: false
             }[]
                            },
 "mfg_finish_order":
-{ Args: { "order_id": string }; Returns: undefined
+{ Args: { "order_id": string }; Returns: (string)[]
+                           },
+"mfg_hidden_warning":
+{ Args: { "warning": string }; Returns: string
                            },
 "mfg_job_in":
 { Args: { "client": string,"job": string }; Returns: boolean
