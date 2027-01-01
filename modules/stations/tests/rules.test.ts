@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   answerTone, badgeProblem, cleanBadge, DATABASE_MESSAGES, isDatabaseMessage, kioskRequest, kindWords, looksLikeKey,
-  resultWords, SCAN_MESSAGES, SCREEN_WORDS, stationProblems,
+  resultWords, SCAN_MESSAGES, scanWhere, SCREEN_WORDS, stationProblems,
 } from "../ui/rules.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -94,4 +94,17 @@ test("the kiosk's data code builds its scan only with kioskRequest, and never re
   const body = fn.slice(0, fn.indexOf("\n}\n"));
   assert.ok(body.includes("kioskRequest("), "kioskScan uses kioskRequest");
   for (const bad of ["session", "access_token", "auth.", "db()", "useSession"]) assert.ok(!body.includes(bad), bad);
+});
+
+test("a scan's card shows the other thing: the station on a work order, the work order on a station", () => {
+  const s = { station_name: "Bay 2", work_order_code: "1001-1" };
+  assert.equal(scanWhere(s, "work_order"), "Bay 2", "Work order page: the station");
+  assert.equal(scanWhere(s, "station"), "Job 1001-1", "Station page: the work order");
+  assert.equal(scanWhere({ station_name: "Bay 2", work_order_code: null }, "station"), "", "no work order: nothing");
+});
+
+test("ScanTable's cards (touch) and its desktop column both use scanWhere", () => {
+  const src = readFileSync(join(here, "..", "ui", "ScanTable.tsx"), "utf8");
+  assert.ok(src.includes("const where = (s: ScanRow) => scanWhere(s, show);"), "the cards use scanWhere");
+  assert.ok(src.includes("<ListCell>{where(s)}</ListCell>"), "the desktop column uses the same words");
 });

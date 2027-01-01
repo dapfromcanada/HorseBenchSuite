@@ -2,12 +2,12 @@ import { ListCard, ListCards, ListCell, ListTable } from "@/components/app/ListP
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { useFrame } from "@/components/app/AppFrame";
 import type { ScanRow } from "./data";
-import { actionWords, resultWords, whenWords } from "./rules";
+import { actionWords, resultWords, scanWhere, whenWords } from "./rules";
 
 /** Scans as a table (desktop) or cards (touch): time, result, person, action, work order or station, warnings. */
 export function ScanTable({ rows, show }: { rows: ScanRow[]; show: "work_order" | "station" }) {
   const { layout } = useFrame();
-  const where = (s: ScanRow) => (show === "work_order" ? (s.work_order_code ? `Job ${s.work_order_code}` : "") : s.station_name);
+  const where = (s: ScanRow) => scanWhere(s, show);
   const badge = (s: ScanRow) => <StatusBadge tone={s.result === "ok" ? "done" : "danger"} label={resultWords(s.result)} />;
   const warnings = (s: ScanRow) =>
     s.warnings.map((w) => (
@@ -33,7 +33,7 @@ export function ScanTable({ rows, show }: { rows: ScanRow[]; show: "work_order" 
           <ListCell>{badge(s)}</ListCell>
           <ListCell>{s.person_name ?? s.badge_code}</ListCell>
           <ListCell>{actionWords(s.action)}</ListCell>
-          <ListCell>{show === "work_order" ? s.station_name : s.work_order_code ? `Job ${s.work_order_code}` : ""}</ListCell>
+          <ListCell>{where(s)}</ListCell>
           <ListCell>{warnings(s)}</ListCell>
         </tr>
       ))}
