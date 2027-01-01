@@ -706,9 +706,10 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
 # Phase 3 slice (k), agreed with inventory 2026-12-09: Grand River's 40 parts in "Shop", on hand =
 # parts.json stock; the out jobs' parts allocated from Shop; Other Shop (inventory off) has none.
 INVENTORY_TABLES = ("inventory_items", "inventory_locations", "inventory_moves")
-LOW_FLAGS = 13  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level;
+LOW_FLAGS = 15  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level;
 # slice 5.8: low is per location row, so Truck 2's BELT-B55, FST-NUT-M12 and HYD-FIT-0404 and Shop's
-# HYD-QC-08 (-2, moved past the shelf) add 4 (overseer approved, 2026-12-23)
+# HYD-QC-08 (-2, moved past the shelf) add 4 (overseer approved, 2026-12-23);
+# slice 6.3's seed adds the two made parts PC-1 and PC-FRAME at 0 with reorder level 0 (overseer, 2027-01-01)
 
 
 def inventory_sql() -> str:
