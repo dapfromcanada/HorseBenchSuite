@@ -666,8 +666,8 @@ for (const scheme of SCHEMES) {
       await page.goto("/m/inventory");
       await settle(page, "screen-parts");
       await expect(page.getByRole("heading", { name: "Parts" })).toBeVisible();
-      await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(40);
-      await expect(page.getByTestId("part-out")).toHaveCount(3);
+      await expect(page.getByTestId(touch() ? "part-card" : "part-row")).toHaveCount(46); // 40 + the 6 parts for Pump cart PC-1 (manufacturing seed)
+      await expect(page.getByTestId("part-out")).toHaveCount(5); // 3 + PC-1 and PC-FRAME (none made yet)
       await expect(page.getByTestId("part-low")).toHaveCount(6);
       await fullShot(page, `parts-${scheme}.png`);
     });
