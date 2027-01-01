@@ -22,7 +22,12 @@ export const MESSAGES = {
 } as const;
 
 /** Sentences with a name or number in them, as the database writes them. */
+/** Slice 6.3: finishing a production order twice (manufacturing's words, from inventory_production_finish). */
+export const PRODUCTION_DONE = "A done order can't change.";
+
 const SENTENCES = [
+  // Slice 6.3 (migration 20261231163100_inventory_production_stock.sql), shown by manufacturing's screens.
+  /^You can't finish this: .+ is short by \S+\.$/,
   /^.+ is counted in whole units\.$/,
   /^Only \S+ of .+ (is|are) in .+\.$/,
   /^Only \S+ of .+ (is|are) on this job\.$/,
@@ -77,6 +82,7 @@ export function isDatabaseMessage(m: string): boolean {
     (Object.values(BUY_MESSAGES) as string[]).includes(m) ||
     (Object.values(PRICE_MESSAGES) as string[]).includes(m) ||
     (Object.values(LIMIT_MESSAGES) as string[]).includes(m) ||
+    m === PRODUCTION_DONE ||
     SENTENCES.some((s) => s.test(m))
   );
 }
@@ -109,6 +115,8 @@ export const SCREEN_WORDS = {
   archive: "It leaves the Parts list and the tablet's parts list. Its history stays.",
   addLocation: "Parts are kept in stock locations. Add at least one, like Shop.",
   importHow: "One row per part. On hand is the stock you have now; it goes into the location named, or the first one.",
+  // Explore2 #2 (overseer 2026-12-31, approved): the import ignores Cost for someone who can't see it.
+  importCostsLeftOut: "Costs were left out because you can't see part cost.",
   pricesHow: "Off: techs see no prices on Parts, Part pages, jobs or the tablet. Techs never see what a part costs.",
   // Slice 5.8: the flag next to a location on the Part page's On hand tab.
   countThisPart: "Count this part",
@@ -211,21 +219,35 @@ export type PartRow = {
   name: string;
   category: string | null;
   unit: Unit;
-  cost_cents: number;
+  /** Left out for a person who can't see cost (explore2 #2): they never change it. */
+  cost_cents?: number;
   price_cents: number;
   barcode: string | null;
   reorder_level: number;
 };
 export type PartProblems = Partial<Record<keyof PartInput, string>>;
 
-/** Checks the form; returns the row to save, or the problem under each field. */
-export function checkPart(p: PartInput): { row: PartRow | null; problems: PartProblems } {
+/**
+ * The import's note when costs were left out (explore2 #2): the person can't see part cost and the
+ * file has a cost on some row. The database ignores those costs either way.
+ */
+export function importCostNote(seesCost: boolean, rows: readonly Record<string, unknown>[]): string | null {
+  if (seesCost) return null;
+  return rows.some((r) => String(r.cost ?? "").trim() !== "") ? SCREEN_WORDS.importCostsLeftOut : null;
+}
+
+/**
+ * Checks the form; returns the row to save, or the problem under each field. With seesCost false
+ * (the person's "See part cost" is Off) the form has no Cost field: cost is neither checked nor
+ * saved, so the part keeps its cost (explore2 #2; the database keeps it too).
+ */
+export function checkPart(p: PartInput, seesCost = true): { row: PartRow | null; problems: PartProblems } {
   const problems: PartProblems = {};
   const partNumber = p.partNumber.trim();
   const name = p.name.trim();
   if (!partNumber) problems.partNumber = SCREEN_WORDS.partNumber;
   if (!name) problems.name = SCREEN_WORDS.name;
-  const cost = parseMoney(p.cost || "0");
+  const cost = seesCost ? parseMoney(p.cost || "0") : 0;
   const price = parseMoney(p.price || "0");
   if (cost === null) problems.cost = SCREEN_WORDS.money;
   else if (cost > MAX_MONEY_CENTS) problems.cost = LIMIT_MESSAGES.moneyTooBig;
@@ -241,7 +263,7 @@ export function checkPart(p: PartInput): { row: PartRow | null; problems: PartPr
       name,
       category: p.category.trim() || null,
       unit,
-      cost_cents: cost!,
+      ...(seesCost ? { cost_cents: cost! } : {}),
       price_cents: price!,
       barcode: p.barcode.trim() || null,
       reorder_level: level!,
@@ -475,11 +497,19 @@ export const MOVE_WORDS: Record<string, string> = {
   // Slice 5.8: a Move stock half shown on its own (its other half missing from the list).
   move_out: "Moved out",
   move_in: "Moved in",
+  // Slice 6.3: a production order's parts out, and the part it made in.
+  make_out: "Used to make",
+  make_in: "Made",
 };
+
+/** The production order a move belongs to (slice 6.3), or null: "Production order 5001". */
+export function productionWords(m: { production_order_no?: number | null }): string | null {
+  return m.production_order_no == null ? null : `Production order ${m.production_order_no}`;
+}
 
 /** A move's quantity as it changes on hand: "+12", "-2", "+0.5 L"; a use moves no on hand. */
 export function moveQtyWords(kind: string, qty: number, unit: string): string {
-  const signed = kind === "allocate" || kind === "move_out" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
+  const signed = kind === "allocate" || kind === "move_out" || kind === "make_out" ? -Math.abs(qty) : kind === "use" ? Math.abs(qty) : qty;
   const words = qtyWords(Math.abs(signed), unit);
   if (kind === "use") return words;
   return `${signed < 0 ? "-" : "+"}${words}`;

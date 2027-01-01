@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { DetailPage } from "@/components/app/DetailPage";
 import { ErrorBox } from "@/components/app/ErrorBox";
@@ -53,7 +53,7 @@ import {
 import { FieldWorkTab } from "./FieldWork";
 import { Note, NotReady, WarningBox } from "./parts";
 import { paths } from "./paths";
-import { minutesToWords, outWords, showInvoiceFact, statusBadge, todayIn } from "./rules";
+import { jobDueWarnings, minutesToWords, outWords, showInvoiceFact, statusBadge, tabFrom, todayIn } from "./rules";
 import { PermitsTab } from "./Permits";
 import { WorkOrdersTab } from "./WorkOrders";
 
@@ -173,6 +173,17 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
+  // Second exploratory pass #15: "?tab=permits" (after Save permit) opens that tab, once per
+  // arrival. The shared Detail page opens its first tab, so the tab is chosen as a click would.
+  const location = useLocation();
+  const opened = useRef<string | null>(null);
+  const askedTab = tabFrom(location.search, data.workOrders ? ["work-orders", "permits"] : []);
+  useEffect(() => {
+    if (!askedTab || opened.current === location.key) return;
+    opened.current = location.key;
+    document.getElementById(`tab-${askedTab}`)?.click();
+  }, [askedTab, location.key]);
+
   const title = `Job ${job.number}`;
   const b = statusBadge(job.status);
   const name = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name ?? "";
@@ -232,6 +243,8 @@ function JobView({ data, reload, refresh }: { data: Data; reload: () => void; re
       ) : null}
       {job.status === "done" ? <WarningBox warnings={[...(job.done_warnings ?? []), ...data.certNames]} testId="job-done-warnings" /> : null}
       {data.toBuy.length ? <WarningBox warnings={data.toBuy} testId="job-to-buy-warnings" /> : null}
+      {/* Second exploratory pass #10: a due date before the shop's today warns while the job isn't done. */}
+      <WarningBox warnings={jobDueWarnings(job.due_on, todayIn(data.timeZone), job.status)} testId="job-due-warnings" />
       {job.status === "cancelled" ? (
         <Note testId="job-cancelled">Cancelled.{job.cancel_reason ? ` Reason: ${job.cancel_reason}` : ""}</Note>
       ) : null}

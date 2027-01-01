@@ -50,10 +50,10 @@ PEOPLE = {  # email: (client, full name, role)
     "otto.other@othershop.test": (OS, "Otto Other", "tech"),
 }
 LEGAL_NAMES = {GR: "Grand River Machine & Repair Ltd.", OS: "Other Shop Inc."}
-ADD_ONS = {GR: {"ai", "inventory", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12)
+ADD_ONS = {GR: {"ai", "inventory", "manufacturing", "reports"}, OS: set()}  # on top of every core module (ai: Phase 4 slice (m), 2026-12-12; manufacturing: slice 6.3, 2026-12-31)
 DATA_FILES = ["clients.json", "certifications.json", "customers.json", "job_types.json",
               "parts.json", "jobs.json", "vendors.json", "planning.json", "quotes.json", "billing.json",
-              "to_buy.json", "overlap.json", "overages.json"]
+              "to_buy.json", "overlap.json", "overages.json", "manufacturing.json"]
 
 
 SEED_SQL = ROOT / "supabase" / "seed" / "seed.sql"
@@ -126,8 +126,8 @@ def check_files(c: Checks) -> None:
                ("Grand River Machine & Repair Ltd.", "120 Riverbend Rd", "Cambridge", "ON",
                 "N1R 0A1", "519-555-0142", "123456789RT0001", True),
                "clients.json: Grand River business details differ from the spec")
-        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "reports"],
-               "clients.json: Grand River add-ons must be ai, inventory and reports")
+        c.that(sorted(g["add_ons"]) == ["ai", "inventory", "manufacturing", "reports"],
+               "clients.json: Grand River add-ons must be ai, inventory, manufacturing and reports")
         c.that(g["labour_rate_cents_per_h"] == 11000, "clients.json: Grand River labour rate != 11000")
         c.that(g["tax"] == {"name": "HST", "province": "ON", "rate_percent": 13},
                "clients.json: Grand River tax must be 13% HST (ON)")
@@ -706,9 +706,10 @@ def check_field_work(c: Checks, api: str, anon: str) -> None:
 # Phase 3 slice (k), agreed with inventory 2026-12-09: Grand River's 40 parts in "Shop", on hand =
 # parts.json stock; the out jobs' parts allocated from Shop; Other Shop (inventory off) has none.
 INVENTORY_TABLES = ("inventory_items", "inventory_locations", "inventory_moves")
-LOW_FLAGS = 13  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level;
+LOW_FLAGS = 15  # inventory_item_v1 `low` (on hand <= reorder level): 3 at 0, 5 below, BRG-22212 at its level;
 # slice 5.8: low is per location row, so Truck 2's BELT-B55, FST-NUT-M12 and HYD-FIT-0404 and Shop's
-# HYD-QC-08 (-2, moved past the shelf) add 4 (overseer approved, 2026-12-23)
+# HYD-QC-08 (-2, moved past the shelf) add 4 (overseer approved, 2026-12-23);
+# slice 6.3's seed adds the two made parts PC-1 and PC-FRAME at 0 with reorder level 0 (overseer, 2027-01-01)
 
 
 def inventory_sql() -> str:

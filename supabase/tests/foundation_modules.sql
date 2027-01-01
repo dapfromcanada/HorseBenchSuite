@@ -1,7 +1,7 @@
 -- Modules per business (modules/foundation/SPEC.md, "Modules turned on per business").
 --
--- Uses the fake shops from the seed: Grand River (core + inventory + reports) and Other Shop
--- (core only). Makes one more business of its own ("Modules Test M") for turning modules on and
+-- Uses the fake shops from the seed: Grand River (its add-ons are set here: inventory, reports and
+-- AI on, the rest off, then Manufacturing on for its own checks) and Other Shop (core only). Makes one more business of its own ("Modules Test M") for turning modules on and
 -- off. Everything is rolled back.
 
 begin;
@@ -63,6 +63,12 @@ select is((select count(*) from public.modules where code = 'backoffice'), 0::bi
           'backoffice is our side only: not a module a business can have');
 
 -- ---------------------------------------------------------------- the seed shops
+
+-- Grand River's add-ons are set here, whatever the seed turns on.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['manuals', 'stations', 'manufacturing']) m;
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['inventory', 'reports', 'ai']) m;
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
 select is(pg_temp.my_codes(),
           array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
@@ -79,6 +85,20 @@ select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
 select is(pg_temp.my_codes(),
           array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'money', 'people', 'reports', 'scheduling'],
           'a Grand River tech gets the same modules as the admin');
+select pg_temp.sign_out();
+
+-- Manufacturing on: the same lists, plus Manufacturing.
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manufacturing');
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000001');
+select is(pg_temp.my_codes(),
+          array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'manufacturing', 'money', 'people', 'reports', 'scheduling'],
+          'Manufacturing on: the admin''s list gains manufacturing and nothing else');
+select ok(public.foundation_module_is_on('manufacturing'), 'Manufacturing on: foundation_module_is_on says so');
+select pg_temp.sign_out();
+select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
+select is(pg_temp.my_codes(),
+          array['ai', 'customers', 'foundation', 'inventory', 'jobs', 'manufacturing', 'money', 'people', 'reports', 'scheduling'],
+          'Manufacturing on: a tech''s list gains it too');
 select pg_temp.sign_out();
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');

@@ -128,6 +128,11 @@ export function useAskBeforeLeaving(dirty: boolean) {
 export const STOCK_COLUMNS =
   "id, part_number, name, category, unit, cost_cents, price_cents, currency, barcode, reorder_level, archived, location_id, location_name, on_hand, allocated, low, warning";
 
+/** Whether the signed-in person may see part cost ("See part cost"; explore2 #2: the Part form hides Cost when not). */
+export async function loadSeesCost(): Promise<boolean> {
+  return Boolean(must(await db().rpc("inventory_caller_sees_cost")));
+}
+
 /** Every part with its stock per location (inventory_item_v1). */
 export async function loadStock(itemId?: string): Promise<StockRow[]> {
   let q = db().from("inventory_item_v1").select(STOCK_COLUMNS);
@@ -173,12 +178,14 @@ export type Move = {
   at: string;
   /** The same on both rows of one Move stock (slice 5.8), else null. */
   transfer_id: string | null;
+  /** The production order that took or made this stock (slice 6.3), else null. */
+  production_order_no: number | null;
 };
 
 export async function loadMoves(itemId: string): Promise<Move[]> {
   const r = await db()
     .from("inventory_move_v1")
-    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at, transfer_id")
+    .select("id, kind, qty, location_id, job_id, price_cents, reason, needs_review, by_user_id, at, transfer_id, production_order_no")
     .eq("item_id", itemId)
     .order("at", { ascending: false })
     .order("id");

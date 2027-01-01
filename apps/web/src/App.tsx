@@ -3,6 +3,7 @@ import { CUSTOMERS_ROUTE, customersRoutes, VENDORS_ROUTE } from "@modules/custom
 import { BUSINESS_DETAILS_ROUTE, BusinessDetails, ROLE_PERMISSIONS_ROUTE, RolePermissions } from "@modules/foundation/ui";
 import { InventoryRoutes, paths as inventoryPaths } from "@modules/inventory/ui";
 import { JobsRoutes, paths as jobsPaths } from "@modules/jobs/ui";
+import { ManufacturingRoutes } from "@modules/manufacturing/ui";
 import { MONEY_QUOTES_ROUTE, MONEY_SETTINGS_ROUTE, MoneyRoutes } from "@modules/money/ui";
 import { PeopleRoutes } from "@modules/people/ui";
 import { SchedulingRoutes } from "@modules/scheduling/ui";
@@ -43,6 +44,8 @@ import { WORK_ORDERS_SETTING_ROUTE, WorkOrdersSetting } from "@/pages/WorkOrders
  *   jobs       everything under /m/jobs (Jobs, Job, Add/Edit job, Mark done, Job types)
  *   scheduling everything under /m/scheduling (Schedule / My schedule by role, Schedule a job)
  *   inventory  everything under /m/inventory (Parts, Part, Add/Edit part, Stock locations, To buy)
+ *   manufacturing everything under /m/manufacturing (Products, Product, bills and steps, Orders,
+ *              Order; slice 6.3)
  *   money      everything under /m/money (Invoices, Invoice, lines, Record payment, Print, Money settings)
  *   ai         everything under /m/ai (Ask, and the admin's Usage); Ask talks to the AI service at
  *              VITE_HBS_AI_URL (default http://127.0.0.1:8787)
@@ -197,6 +200,14 @@ export function App() {
           element={
             <WhenOn modules={modules} code="inventory">
               <InventoryRoutes />
+            </WhenOn>
+          }
+        />
+        <Route
+          path="/m/manufacturing/*"
+          element={
+            <WhenOn modules={modules} code="manufacturing">
+              <ManufacturingRoutes />
             </WhenOn>
           }
         />

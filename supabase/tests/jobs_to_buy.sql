@@ -52,7 +52,7 @@ select pg_temp.keep('shop', to_jsonb((select id from public.inventory_locations
 select ok(pg_temp.id('part') is not null and pg_temp.id('vendor') is not null and pg_temp.id('shop') is not null,
           'setup: Grand River has a part, a vendor and a location');
 
-select is((select version from public.module_versions where module = 'jobs'), '0.10.12', 'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.13', 'version: jobs 0.10.13 (second exploratory pass)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- "Set, level, anchor", today, Aaron supervises, Marcus crew.
@@ -135,6 +135,11 @@ select is((select count(*) from public.jobs_work_order_warnings_v1 where kind = 
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the inventory add-on off
+-- Manufacturing needs inventory, so it goes off first and back as it was after, whatever the seed has.
+create temp table t_mfg_was as select is_on from public.client_modules
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
+update public.client_modules set is_on = false
+where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'manufacturing';
 update public.client_modules set is_on = false
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
 select pg_temp.sign_in(pg_temp.priya());
@@ -142,6 +147,8 @@ select is(pg_temp.to_buy(), '{}'::text[], 'add-on off: the warning hides');
 select pg_temp.sign_out();
 update public.client_modules set is_on = true
 where client_id = 'd1000000-0000-4000-8000-000000000000' and module = 'inventory';
+update public.client_modules c set is_on = w.is_on from t_mfg_was w
+where c.client_id = 'd1000000-0000-4000-8000-000000000000' and c.module = 'manufacturing';
 
 -- ---------------------------------------------------------------- cancelled: gone
 select pg_temp.sign_in(pg_temp.priya());

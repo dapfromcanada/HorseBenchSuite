@@ -53,7 +53,7 @@ select is((select count(*) from public.work_orders where kind <> 'ours' and job_
           'kind: every work order that existed is ours');
 select is((select count(*) from public.work_order_v1 where kind is distinct from 'ours' and job_id not in (select j.id from public.jobs j where (j.client_id = 'd1000000-0000-4000-8000-000000000000' and j.number = 1347) or (j.client_id = 'd2000000-0000-4000-8000-000000000000' and j.number = 1005))), 0::bigint,
           'kind: work_order_v1 shows it, ours for all');
-select is((select version from public.module_versions where module = 'jobs'), '0.10.12', 'version: jobs 0.10.12 (quoted permit lines become permits, explore #17)');
+select is((select version from public.module_versions where module = 'jobs'), '0.10.13', 'version: jobs 0.10.13 (second exploratory pass)');
 
 -- ---------------------------------------------------------------- the job (Priya)
 -- "Move the grinder": WO 1 outside (in 5 days), WO 2 outside, WO 3 client, WO 4 ours (Aaron
@@ -257,7 +257,9 @@ select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.priya());
 select is((select count(*) from public.work_order_documents where job_id = pg_temp.job()), 3::bigint, 'read: the office sees every document');
 select is((select count(*) from public.job_permits where job_id = pg_temp.job()), 1::bigint, 'read: and the permit');
-select is((select count(*) from storage.objects where bucket_id = 'job-documents' and name like 'd1000000-0000-4000-8000-000000000000/%'),
+-- This job's folder only: the seed may put other Grand River files in the bucket (2026-12-31).
+select is((select count(*) from storage.objects where bucket_id = 'job-documents'
+             and name like 'd1000000-0000-4000-8000-000000000000/' || pg_temp.job() || '/%'),
           3::bigint, 'read: and the files');
 select pg_temp.sign_out();
 

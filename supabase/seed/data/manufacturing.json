@@ -1,0 +1,31 @@
+{
+  "about": "Manufacturing (slice 6.3, manufacturing's note 2026-12-31): Grand River makes the Pump cart PC-1. Its parts (with the stock at Shop, received on day -30 like parts.json), the two products, their bills and PC-1's three steps, and two production orders: 5001 planned (the known answer's order) and 5002 started, with Cut done by Sofia Duarte. Other Shop gets none. Loaded by tools/make_seed_data_sql.py, as our side.",
+  "version": 1,
+  "rows": [
+    {
+      "client_id": "d1000000-0000-4000-8000-000000000000",
+      "parts": [
+        {"part_number": "PC-1", "name": "Pump cart PC-1", "category": "made here", "unit": "each", "cost_cents": 0, "price_cents": 185000, "stock": 0, "reorder_level": 0},
+        {"part_number": "PC-FRAME", "name": "Pump cart frame", "category": "made here", "unit": "each", "cost_cents": 0, "price_cents": 0, "stock": 0, "reorder_level": 0},
+        {"part_number": "TUBE-25", "name": "Square steel tube 25 mm", "category": "steel", "unit": "m", "cost_cents": 850, "price_cents": 1500, "stock": 12, "reorder_level": 0},
+        {"part_number": "PLATE-6", "name": "Steel plate 6 mm, 300 x 300", "category": "steel", "unit": "each", "cost_cents": 2400, "price_cents": 4200, "stock": 4, "reorder_level": 0},
+        {"part_number": "WHEEL-125", "name": "Caster wheel 125 mm", "category": "hardware", "unit": "each", "cost_cents": 1800, "price_cents": 3200, "stock": 10, "reorder_level": 0},
+        {"part_number": "BOLT-M10", "name": "Bolt M10 x 30", "category": "fasteners", "unit": "each", "cost_cents": 35, "price_cents": 75, "stock": 40, "reorder_level": 0}
+      ],
+      "products": [
+        {"part_number": "PC-1", "bill": [["PC-FRAME", 1], ["WHEEL-125", 4], ["BOLT-M10", 8]],
+         "steps": [
+           {"name": "Cut", "setup_minutes": 15, "run_minutes_each": 20, "certification": null},
+           {"name": "Weld", "setup_minutes": 10, "run_minutes_each": 30, "certification": "Welding"},
+           {"name": "Assemble", "setup_minutes": 0, "run_minutes_each": 25, "certification": null}
+         ]},
+        {"part_number": "PC-FRAME", "bill": [["TUBE-25", 4.5], ["PLATE-6", 1]], "steps": []}
+      ],
+      "orders": [
+        {"number": 5001, "product": "PC-1", "qty": 2, "status": "planned", "due_day": 14, "started_day": null, "steps_done": {}},
+        {"number": 5002, "product": "PC-1", "qty": 1, "status": "started", "due_day": 21, "started_day": -1,
+         "steps_done": {"Cut": {"person_id": "d1000000-0000-4000-8000-000000000004", "day": -1, "time": "10:30"}}}
+      ]
+    }
+  ]
+}

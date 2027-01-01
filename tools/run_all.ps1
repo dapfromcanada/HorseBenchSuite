@@ -108,7 +108,9 @@ try {
   # Print an exit line too: a "not ok" must show as a failure by code, not only in the text (T14, 2026-12-18).
   "== pgtap"; $pgOut = npx supabase test db 2>&1; $pgOut | Select-String 'Files=|Result|not ok|Failed'
   if (($pgOut | Select-String -SimpleMatch 'Result: PASS') -and -not ($pgOut | Select-String '^\s*not ok')) { "exit 0" } else { "exit 2" }
-  "== check_seed"; python tools/check_seed.py 2>&1 | Select-Object -Last 1
+  # Every failed seed check and the exit code: run 84 showed only the last line and no exit (2027-01-01).
+  "== check_seed"; $seedOut = python tools/check_seed.py 2>&1; $seedCode = $LASTEXITCODE
+  $seedOut | Select-String '^\s+- |passed|failed|OK' | Select-Object -Last 30; "exit $seedCode"
   "== check_types"; & "C:\Program Files\Git\bin\sh.exe" tools/check_types.sh 2>&1 | Select-Object -Last 1; "exit $LASTEXITCODE"
   "== check_role_lists"; python tools/check_role_lists.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   Set-Location apps\web
@@ -126,6 +128,8 @@ try {
   }
   Set-Location $Folder
   foreach ($d in Get-ChildItem modules\*\tests -Directory -ErrorAction SilentlyContinue) {
+    # Stations' simulator runs after the probes (below): here the passwords are gone, so it would skip.
+    if ($d.Parent.Name -eq "stations") { continue }
     if (Get-ChildItem $d.FullName -Filter "test_*.py" -ErrorAction SilentlyContinue) {
       "== python $($d.Parent.Name)"; python -m unittest discover -s $d.FullName 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
     }
@@ -142,9 +146,21 @@ try {
   foreach ($p in "probe_slice_g", "probe_slice_h", "probe_open_jobs", "probe_slice_i", "probe_slice_j", "probe_slice_k", "probe_prices_menu", "probe_wall_phase5", "probe_audit_phase45") {
     Invoke-Probe $p "FAIL|PROBES|ERROR|WRONG|NAMED"
   }
+  # Stations' device simulator (slice 6.2): the one test through the real API. It adds its own
+  # stations, keys and badges, so it runs after the probes; HBS_REQUIRE_SIM=1 makes "not ready" a
+  # failure (exit 5), never a skip (stations, 2027-01-01).
+  if (Test-Path modules/stations/tests) {
+    "== stations simulator"; $env:HBS_REQUIRE_SIM = "1"
+    python -m unittest discover -s modules/stations/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'; "exit $LASTEXITCODE"
+    Remove-Item Env:HBS_REQUIRE_SIM -ErrorAction SilentlyContinue
+  }
   # The ai service's tests sign in as the seeded people, so they run on the fresh seed too.
   if (Test-Path modules/ai/service/tests) {
     "== ai service python"; python -m unittest discover -s modules/ai/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
+  }
+  # The manuals converter's tests (slice 6.1) also use the fresh seed.
+  if (Test-Path modules/manuals/service/tests) {
+    "== manuals service python"; python -m unittest discover -s modules/manuals/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
   }
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   "== git status after"; git status --short

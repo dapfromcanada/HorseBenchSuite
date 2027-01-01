@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
+import { NotFound } from "@/components/app/NotFound";
 import { AskPage } from "./AskPage";
 import { UsagePage } from "./UsagePage";
 
@@ -11,6 +12,7 @@ import { UsagePage } from "./UsagePage";
  *
  *   /m/ai          Ask (everyone): question, answer, "How I got this", my past questions
  *   /m/ai/usage    Usage (admin): this month per person; anyone else sees why not
+ *   anything else  the shell's NotFound ("We couldn't find that page.")
  *
  * The Ask page calls the AI service (modules/ai/service, POST /ask) at VITE_HBS_AI_URL.
  */
@@ -19,7 +21,7 @@ export function AiRoutes() {
     <Routes>
       <Route index element={<AskPage />} />
       <Route path="usage" element={<UsagePage />} />
-      <Route path="*" element={<Navigate to="/m/ai" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

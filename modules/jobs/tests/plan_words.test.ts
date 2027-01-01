@@ -7,7 +7,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isDatabaseMessage, PLAN_WORDS } from "../ui/rules.ts";
 
-const MIGRATION = readFileSync(new URL("../db/migrations/20261221100000_jobs_planning.sql", import.meta.url), "utf8");
+// Second exploratory pass #5 (2026-12-31): the permit name limit's sentence is in its own migration.
+const MIGRATION = [
+  "../db/migrations/20261221100000_jobs_planning.sql",
+  "../db/migrations/20261231150000_jobs_explore2_fixes.sql",
+]
+  .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
+  .join("\n");
 const sql = (m: string) => m.replace(/'/g, "''");
 
 test("every planning word is the database's own, and shown as it comes", () => {

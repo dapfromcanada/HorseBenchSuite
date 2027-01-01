@@ -92,16 +92,20 @@ select pg_temp.expect_none_named('Catalog: the two closed ai tables stay closed 
     and (exists (select 1 from pg_policy p where p.polrelid = c.oid)
          or has_table_privilege('authenticated', c.oid, 'select') or has_table_privilege('anon', c.oid, 'select'))$q$);
 -- Allowed on main 2026-12-26: four owner views that hide columns (costs, prices, names) and must
--- keep security_barrier; every other view runs as the caller.
-select pg_temp.expect_none_named('Catalog: every public view is security_invoker (4 known owner views)', $q$
+-- keep security_barrier; every other view runs as the caller. Added 2026-12-31 (slice 6.2): stations'
+-- three views run as their owner to hide a person's certification reasons from people who may not see
+-- them; foundation's view_isolation.sql proves each shows only the caller's own shop.
+select pg_temp.expect_none_named('Catalog: every public view is security_invoker (7 known owner views)', $q$
   select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('v', 'm')
     and not coalesce('security_invoker=true' = any (c.reloptions) or 'security_invoker=on' = any (c.reloptions), false)
-    and c.relname not in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1')
+    and c.relname not in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1',
+                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1')
   order by 1$q$);
-select pg_temp.expect_none_named('Catalog: the 4 owner views keep security_barrier', $q$
+select pg_temp.expect_none_named('Catalog: the 7 owner views keep security_barrier', $q$
   select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relname in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1')
+  where n.nspname = 'public' and c.relname in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1',
+                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1')
     and not coalesce('security_barrier=true' = any (c.reloptions) or 'security_barrier=on' = any (c.reloptions), false)$q$);
 select pg_temp.expect_some('Catalog: there are definer functions to check', $q$
   select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'ai_private') and p.prosecdef$q$);
@@ -113,15 +117,17 @@ select pg_temp.expect_none_named('Catalog: every definer function has an empty s
   order by 1$q$);
 -- Allowed on main 2026-12-26: 13 definer functions anon may call. Each answers about the caller
 -- (false, null or nothing for anon), or refuses inside (the menu functions; probe_prices_menu
--- proves anon is refused); directory_lookup is the sign-in screen's lookup.
-select pg_temp.expect_none_named('Catalog: anon executes no NEW definer function (13 known)', $q$
+-- proves anon is refused); directory_lookup is the sign-in screen's lookup. Added 2026-12-31 (slice 6.2):
+-- stations_scan, a scan point's one call with only its device key; it checks the key and rate limit
+-- and adds one scans row through foundation's narrow opening (foundation SPEC, slice 6.2).
+select pg_temp.expect_none_named('Catalog: anon executes no NEW definer function (14 known)', $q$
   select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'ai_private') and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')
     and p.proname not in ('ai_check_ask', 'ai_my_usage', 'ai_usage_by_person', 'directory_lookup', 'foundation_caller_is_admin',
                           'foundation_caller_is_office', 'foundation_current_client_id', 'foundation_current_role',
                           'foundation_person_menu', 'foundation_reset_person_menu', 'foundation_set_person_menu',
-                          'money_caller_is_office', 'people_caller_is_solo_admin')
+                          'money_caller_is_office', 'people_caller_is_solo_admin', 'stations_scan')
   order by 1$q$);
 -- Allowed on main 2026-12-26: anon holds Supabase's default select grant on the walled tables (the
 -- forced row rules stop it; the row sweep below proves anon sees 0 rows there), but of the views

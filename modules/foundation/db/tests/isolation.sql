@@ -544,11 +544,22 @@ select results_eq(
   'Files per bucket and business folder are unchanged after every refused attempt');
 
 -- job-photos from the inside: a person reads and adds in their own folder, and can't delete,
--- not even their own file (Grand River's tech, then Other Shop's admin).
+-- not even their own file (Grand River's tech, then Other Shop's admin). The expected counts come
+-- from file_counts_before, so they hold whether or not the seed's photo files are uploaded
+-- (tools/seed_photo_files.py): this test's own file, plus any the seed has.
+create function pg_temp.photos_before(client text) returns bigint language sql as $$
+  select coalesce(sum(n), 0)::bigint from file_counts_before
+  where bucket = 'job-photos' and (client is null or folder = client);
+$$;
+select ok(pg_temp.photos_before('d1000000-0000-4000-8000-000000000000') >= 1
+          and pg_temp.photos_before('d2000000-0000-4000-8000-000000000000') >= 1,
+          'job-photos: both shops have a file to read (the checks below aren''t empty)');
+
 select pg_temp.sign_in('d1000000-0000-4000-8000-000000000003');
 select is((select count(*) from storage.objects
            where bucket_id = 'job-photos' and name like 'd1000000-0000-4000-8000-000000000000/%'),
-          1::bigint, 'job-photos: Grand River''s tech reads Grand River''s file (the wall isn''t just "see nothing")');
+          pg_temp.photos_before('d1000000-0000-4000-8000-000000000000'),
+          'job-photos: Grand River''s tech reads Grand River''s files (the wall isn''t just "see nothing")');
 select lives_ok(
   $$insert into storage.objects (bucket_id, name)
     values ('job-photos', 'd1000000-0000-4000-8000-000000000000/isolation-probe/new.jpg')$$,
@@ -559,18 +570,21 @@ select set_config('storage.allow_delete_query', '', true);
 select pg_temp.sign_out();
 select is((select count(*) from storage.objects
            where bucket_id = 'job-photos' and name like 'd1000000-0000-4000-8000-000000000000/%'),
-          2::bigint, 'job-photos: Grand River''s tech deleted nothing, not even its own files');
+          pg_temp.photos_before('d1000000-0000-4000-8000-000000000000') + 1,
+          'job-photos: Grand River''s tech deleted nothing, not even its own files');
 
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
 select is((select count(*) from storage.objects
            where bucket_id = 'job-photos' and name like 'd2000000-0000-4000-8000-000000000000/%'),
-          1::bigint, 'job-photos: Other Shop''s admin reads Other Shop''s file');
+          pg_temp.photos_before('d2000000-0000-4000-8000-000000000000'),
+          'job-photos: Other Shop''s admin reads Other Shop''s files');
 select set_config('storage.allow_delete_query', 'true', true);
 delete from storage.objects where bucket_id = 'job-photos';
 select set_config('storage.allow_delete_query', '', true);
 select pg_temp.sign_out();
 select is((select count(*) from storage.objects where bucket_id = 'job-photos'),
-          4::bigint, 'job-photos: Other Shop''s admin deleted nothing (admins can''t delete photos either)');
+          pg_temp.photos_before(null) + 1,
+          'job-photos: Other Shop''s admin deleted nothing (admins can''t delete photos either)');
 
 select * from finish();
 rollback;

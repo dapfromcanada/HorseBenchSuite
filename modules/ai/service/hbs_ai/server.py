@@ -1,4 +1,5 @@
-"""A small HTTP front for the Ask page (slice o): POST /ask; and Suggest techs (slice q): POST /suggest.
+"""A small HTTP front for the Ask page (slice o): POST /ask; Suggest techs (slice q): POST /suggest;
+and Ask the manuals (Phase 6, slice 6.1): POST /manuals/ask.
 
     python -m hbs_ai.server [--port 8787]      (run from modules/ai/service)
     python -m hbs_ai.server --fake             (tests only: fixed questions, local database only)
@@ -11,6 +12,10 @@ Response: 200 with {"status", "message", "sql", "rows", "log_id"}; the message i
 POST /suggest, same header, no body needed: one press of "Suggest techs" (hbs_ai/suggest.py).
 Response: 200 with {"status", "message", "agent_log_id", "saved", "dropped", "open_jobs",
 "no_one_free"}; the suggestions themselves are read from ai_suggestion_v1 by the screen.
+
+POST /manuals/ask, same header and body as /ask (hbs_ai/manuals.py).
+Response: 200 with {"status", "message", "cites": [{"manual_id", "title", "page"}], "log_id"}; cites
+is empty unless answered. 400 as for /ask.
 
 Standard library only, not FastAPI (overseer, 2026-12-17: no new installs). Listens on 127.0.0.1 unless told
 otherwise. Only HBS_AI_APP_URL may call it from a browser (CORS). The key is never in a response.
@@ -26,7 +31,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from .ask import Asker, Result, result_json
-from .fake_questions import DEMO_QUERIES
+from .fake_questions import DEMO_MANUAL_ANSWERS, DEMO_QUERIES
+from .manuals import ManualsAsker, manuals_json
 from .models import ClaudeModel, FakeModel, Model, ModelFailed
 from .settings import LOCAL_HOSTS, Settings, SettingsError, load
 from .suggest import Suggester, suggest_json
@@ -36,8 +42,10 @@ from .budget import Budget
 MAX_BODY = 8192
 
 
-def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = None):
+def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = None,
+                 manuals_asker: ManualsAsker | None = None):
     class Handler(BaseHTTPRequestHandler):
+        manuals = manuals_asker
         server_version = "hbs-ai"
         sys_version = ""
 
@@ -82,12 +90,16 @@ def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = 
                     self.rfile.read(length)  # no body is needed; any is ignored
                 self._send(200, suggest_json(suggester.suggest(self._token())))
                 return
-            if path != "/ask":
+            if path == "/manuals/ask" and manuals_asker is not None:
+                who, to_json = manuals_asker, manuals_json
+            elif path == "/ask":
+                who, to_json = asker, result_json
+            else:
                 self._send(404, json.dumps({"message": "Not found."}))
                 return
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0 or length > MAX_BODY:
-                self._send(400, result_json(Result("not_asked", "Type a question.")))
+                self._send(400, to_json(Result("not_asked", "Type a question.")))
                 return
             try:
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -95,17 +107,18 @@ def make_handler(asker: Asker, app_url: str = "", suggester: Suggester | None = 
             except (ValueError, UnicodeDecodeError):
                 question = None
             if not isinstance(question, str):
-                self._send(400, result_json(Result("not_asked", "Type a question.")))
+                self._send(400, to_json(Result("not_asked", "Type a question.")))
                 return
-            self._send(200, result_json(asker.ask(self._token(), question)))
+            self._send(200, to_json(who.ask(self._token(), question)))
 
     return Handler
 
 
 def serve(settings: Settings, model: Model, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
-    budget = Budget(Api(settings))  # one speed limit and allowance hold for Ask and Suggest techs
+    budget = Budget(Api(settings))  # one speed limit and allowance hold for every path to the model
     return ThreadingHTTPServer((host, port), make_handler(Asker(settings, model, budget=budget), settings.app_url,
-                                                          Suggester(settings, model, budget=budget)))
+                                                          Suggester(settings, model, budget=budget),
+                                                          ManualsAsker(settings, model, budget=budget)))
 
 
 def fake_model(settings: Settings) -> Model:
@@ -115,11 +128,11 @@ def fake_model(settings: Settings) -> Model:
     if host not in LOCAL_HOSTS:
         raise SettingsError("--fake runs only against a local database (127.0.0.1 or localhost)")
     print("ai service: FAKE MODEL (tests only): fixed questions, no AI", file=sys.stderr)
-    return FakeModel(settings.model, DEMO_QUERIES)
+    return FakeModel(settings.model, DEMO_QUERIES, manuals=DEMO_MANUAL_ANSWERS)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="The ai service's HTTP front (POST /ask, POST /suggest).")
+    ap = argparse.ArgumentParser(description="The ai service's HTTP front (POST /ask, POST /suggest, POST /manuals/ask).")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--fake", action="store_true",

@@ -34,7 +34,7 @@ select is((select array[title, screen] from public.setup_steps where module = 'm
 select ok((select required and not add_on and after = array['foundation'] from public.setup_steps where module = 'money'),
           'required, not an add-on, after foundation (business details)');
 select ok((select core from public.modules where code = 'money'), 'money is core');
-select is((select version from public.module_versions where module = 'money'), '0.6.7', 'module_versions: money 0.6.7');
+select is((select version from public.module_versions where module = 'money'), '0.6.8', 'module_versions: money 0.6.8');
 
 -- ---------------------------------------------------------------- the fake shops: done
 
@@ -116,6 +116,8 @@ select pg_temp.sign_out();
 
 create temp table t (name text primary key, id uuid);
 grant all on t to authenticated;
+-- No add-on parts here. Manufacturing needs Inventory, so it goes off first, on or off in the seed.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manufacturing');
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'inventory');
 insert into public.jobs (client_id, customer_id, site_id, job_type_id, description, status, done_on, labour_minutes)
 select j.client_id, j.customer_id, j.site_id, j.job_type_id, 'Money setup job', 'done', current_date, 60
