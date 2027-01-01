@@ -98,7 +98,8 @@ test("Dana's menu is Home, Setup, then exactly her business's modules from the d
   expect(modules).toContain("Ask"); // ai, built 2026-12-17 (ai/built 49038ac) and on for Grand River
   expect(modules).toContain("Manufacturing"); // built 2026-12-31 (slice 6.3) and on for Grand River
   expect(modules).toContain("Manuals"); // built 2027-01-01 (manuals f35a0b9) and on for both shops
-  expect(modules).toHaveLength(9); // six core + inventory + ai + manufacturing + manuals (the seed), less foundation
+  expect(modules).toContain("Stations"); // built 2027-01-01 (stations 760c67d) and on for Grand River
+  expect(modules).toHaveLength(10); // six core + inventory + ai + manufacturing + manuals + stations (the seed), less foundation
   await signIn(page, PEOPLE.dana.email);
   await expect(page.getByTestId("business-name")).toHaveText(GRAND_RIVER);
   expect(await menuWords(page)).toEqual(["Home", "Setup", ...withQuotes(modules), "Settings"]);
