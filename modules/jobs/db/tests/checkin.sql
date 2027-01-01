@@ -231,7 +231,11 @@ select is((select problems from public.jobs_field_work_v1 where job_id = pg_temp
           'with the reasons');
 select is((select count(*) from public.job_photos where storage_path like '%' || pg_temp.j('a') || '%'), 1::bigint,
           'Grand River sees its own photo row');
-select is((select count(*) from storage.objects where bucket_id = 'job-photos'), 1::bigint, 'and its own photo file');
+-- Job a's folder only: the seed may put other Grand River photo files in the bucket (2026-12-31).
+select is((select count(*) from storage.objects where bucket_id = 'job-photos'
+             and name like 'd1000000-0000-4000-8000-000000000000/' || pg_temp.j('a') || '/%'), 1::bigint, 'and its own photo file');
+select is((select count(*) from storage.objects where bucket_id = 'job-photos' and name not like 'd1000000-0000-4000-8000-000000000000/%'),
+          0::bigint, 'and no photo file outside Grand River''s folder');
 
 -- ---------------------------------------------------------------- the office's review never changes the job
 
