@@ -1,7 +1,7 @@
 # MODULE: ai
 
 **Version:** 0.5.0 · **Status:** built and on main: Ask (in the menu), Suggest techs (on the Schedule), Usage. Ask the manuals (Phase 6, slice 6.1), the service part: built on `ai/manuals-ask`, waits for manuals' `manuals_search` and its screen ·
-**Last verified against code:** Ask the manuals (`POST /manuals/ask`), on `ai/manuals-ask` (2026-12-31)
+**Last verified against code:** the second exploratory pass's fixes, on `ai/explore2-fixes` (2026-12-31)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -144,6 +144,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-31: second exploratory pass: Schedule all pressed twice at once said "0 scheduled." after scheduling 7; now one press at a time goes through on the whole panel (Suggest techs, Approve, Skip, Schedule all) and the count is that press's (#4). After Approve all, a suggestion with two or more certification warnings showed none of them; every one shows now. While it works the confirm button keeps its own words (it said "Deleting…"). "I found 1 row." (#9). Tests `tests/e2e/ai-approve-all-once.spec.ts` (for shell to place), `service/tests/test_answer_words.py`
 - 2026-12-31: Ask the manuals, Phase 6 slice 6.1 (`modules/manuals/SPEC.md`): `POST /manuals/ask`, `service/hbs_ai/manuals.py`, the model's `answer_from_manuals`, the fake's torque question; tests `test_manuals_ask.py`, `test_manuals_real.py`. No database change, version unchanged
 - 2026-12-31: an unknown address under `/m/ai/` shows the shared "We couldn't find that page." instead of jumping to Ask (shell's request 2026-12-27); test `tests/e2e/ai-not-found.spec.ts`, for shell to place. This file's header brought up to 0.5.0 (audit D11)
 - 2026-12-24: a failed allowance or price read (an overloaded API) no longer escapes `ask`/`suggest`: the question or press ends 'error' and is logged with the tokens already used (before, a failure right before the answer step lost a paid model call's cost). Probe `tests/probe_allowance.py`: 1,140 questions at once, the month never past the allowance; test `test_allowance_unreadable.py` (3)

@@ -198,7 +198,7 @@ def plain_answer(rows: list[dict]) -> str:
         return "Nothing found."
     if len(rows) == 1 and len(rows[0]) == 1:
         return f"The answer is {next(iter(rows[0].values()))}."
-    return f"I found {len(rows)} rows."
+    return "I found 1 row." if len(rows) == 1 else f"I found {len(rows)} rows."
 
 
 class FakeModel:
