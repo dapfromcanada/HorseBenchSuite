@@ -1,6 +1,6 @@
 # MODULE: stations
 
-**Version:** 0.1.0 · **Status:** slice 6.2 built on branch stations/6-1, not merged · **Last verified against code:** see Changes
+**Version:** 0.1.1 · **Status:** slice 6.2 built on branch stations/6-1, not merged · **Last verified against code:** see Changes
 **Owner of:** stations, station_keys, badges, scans · **Depends on:** foundation, jobs, scheduling, people
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -85,7 +85,7 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 
 ## Known limits
 
-- Not marked built (`foundation_mark_module_built`) yet: waits for shell's routes.
+- Marked built (`foundation_mark_module_built('stations')`, migration 20270101120000_stations_built.sql; test built.sql), since shell's routes are in (067376a: /kiosk, /m/stations/*). Foundation's menu shows Stations to a business that has it on.
 - Live lists poll (5 s, 15 s); no realtime.
 - Firmware not compiled on this machine: the ESP-IDF image isn't here and isn't downloaded, so
   `build_check.py` says "skipped" and why. Per the spec the simulator is the test (overseer OK,
@@ -97,3 +97,4 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 - 2026-12-31: slice 6.2: tables, keys, badges, `stations_scan`, views, setup step, screens, kiosk, firmware, simulator (0.1.0). Table rights follow the repo pattern (grants plus row rules and a write trigger) so foundation's wall sweep runs; the shop's date from `clients.time_zone`, since `foundation_client_today` refuses a device
 - 2026-12-31: `stations_scan` names the key's business with `foundation_write_for_device` right before its insert, after every check (foundation 0.17.0), so a device can scan through the API; scan_as_api.sql checks that the 31st scan in a minute and a revoked key name no business and add no row
 - 2026-12-31: the kiosk's call is built by `kioskRequest` (ui/rules.ts) from the kiosk's own setup only (public key, device key), sent with `credentials: "omit"`, so whoever is signed in on the tablet never goes into a scan. A turned-off person still signed in on a kiosk: their badge's scans are saved (Start refused as turned off, Stop saved); the same call with their sign-in is refused by foundation's wall (test_sim.py test 5, rules.test.ts). The simulator fails instead of skipping when `HBS_REQUIRE_SIM=1` (for run_all)
+- 2027-01-01: marked built (20270101120000_stations_built.sql, version 0.1.1), so the menu shows Stations. stations.sql now sets its own add-on and Other Shop state inside its rollback, so it passes with or without shell's stations seed
