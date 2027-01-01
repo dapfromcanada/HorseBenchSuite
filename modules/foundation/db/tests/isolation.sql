@@ -115,14 +115,23 @@ begin
     format('public.clients: %s can''t add a business', who));
 end $$;
 
--- Every client table and clients return 0 rows to the signed-in (or anonymous) caller.
+-- Every client table and clients return 0 rows to the signed-in (or anonymous) caller. A table may
+-- also refuse anon outright (permission denied, 42501): the stronger block, so it counts as seeing
+-- nothing (overseer approved 2026-12-31). Any other error, or a signed-in person refused, still
+-- stops the test.
 create function pg_temp.sees_nothing(who text) returns setof text language plpgsql as $$
 declare
   t regclass;
   n bigint;
 begin
   for t in select * from pg_temp.client_tables() loop
-    execute format('select count(*) from %s', t) into n;
+    begin
+      execute format('select count(*) from %s', t) into n;
+    exception when insufficient_privilege then
+      if current_user <> 'anon' then raise; end if;
+      return next pass(format('%s: %s is refused outright', t, who));
+      continue;
+    end;
     return next is(n, 0::bigint, format('%s: %s reads 0 rows', t, who));
   end loop;
   select count(*) into n from public.clients;
@@ -166,6 +175,16 @@ insert into public.isolation_probe (client_id, note) values
   ('b0000000-0000-4000-8000-00000000000b', 'B row'),
   ('d1000000-0000-4000-8000-000000000000', 'Grand River row'),
   ('d2000000-0000-4000-8000-000000000000', 'Other Shop row');
+-- The same, but closed to anon altogether, as some modules' tables are.
+create table public.isolation_probe_closed (
+  id        bigint generated always as identity primary key,
+  client_id uuid not null references public.clients (id),
+  note      text
+);
+select public.foundation_protect_table('public.isolation_probe_closed');
+revoke all on public.isolation_probe_closed from anon, public;
+insert into public.isolation_probe_closed (client_id, note)
+select client_id, note from public.isolation_probe;
 -- client_modules rows for both businesses (our side turns modules on), so its checks aren't empty.
 select public.foundation_turn_module_on('a0000000-0000-4000-8000-00000000000a', 'inventory');
 select public.foundation_turn_module_on('b0000000-0000-4000-8000-00000000000b', 'reports');
@@ -252,14 +271,39 @@ select pg_temp.sign_out();
 -- its name is <module code>_... (inventory_items: inventory). Other Shop has the inventory add-on
 -- off, so it has no inventory rows; the wall checks below still prove it can't read or write
 -- Grand River's. Every table needs rows for at least one fake shop.
-create function pg_temp.module_off_for(tbl regclass, client uuid) returns text language sql as $$
+-- Tables whose names don't start with their module's code are listed here (Phase 6, overseer
+-- approved 2026-12-31): a whole prefix (mfg_...) or one table by its exact name.
+create temp table module_table_names (module text, prefix text, exact text);
+insert into module_table_names values
+  ('manufacturing', 'mfg', null),
+  ('stations', null, 'station_keys'),
+  ('stations', null, 'badges'),
+  ('stations', null, 'scans');
+
+create function pg_temp.module_off_for(tbl_name text, client uuid) returns text language sql as $$
   select m.code from public.modules m
-  join pg_class c on c.oid = tbl
-  where (c.relname = m.code or c.relname like m.code || '\_%')
+  where (tbl_name = m.code or starts_with(tbl_name, m.code || '_')
+         or exists (select 1 from module_table_names x where x.module = m.code
+                    and (tbl_name = x.exact or starts_with(tbl_name, x.prefix || '_'))))
     and not coalesce((select cm.is_on from public.client_modules cm
                       where cm.client_id = client and cm.module = m.code), m.core)
   limit 1;
 $$;
+create function pg_temp.module_off_for(tbl regclass, client uuid) returns text language sql as $$
+  select pg_temp.module_off_for((select c.relname::text from pg_class c where c.oid = tbl), client);
+$$;
+
+-- The names are matched as meant: checked by name, so it holds before those modules are built.
+-- Other Shop has inventory, stations and manufacturing off. Jobs is on for everyone.
+select results_eq(
+  $$select n, pg_temp.module_off_for(n, 'd2000000-0000-4000-8000-000000000000')
+    from unnest(array['inventory_items', 'mfg_orders', 'stations', 'station_keys', 'badges', 'scans',
+                      'jobs', 'mfgr_list', 'badges_old', 'station_notes', 'users']) with ordinality u(n, i)
+    order by i$$,
+  $$values ('inventory_items', 'inventory'), ('mfg_orders', 'manufacturing'), ('stations', 'stations'),
+           ('station_keys', 'stations'), ('badges', 'stations'), ('scans', 'stations'),
+           ('jobs', null), ('mfgr_list', null), ('badges_old', null), ('station_notes', null), ('users', null)$$,
+  'Only a switched-off module''s own tables may be empty for Other Shop; any other table still needs rows');
 
 select ok(exists (select 1 from counts_before rc where rc.tbl = t::text and rc.client = s.client)
           or pg_temp.module_off_for(t, s.client) is not null,
