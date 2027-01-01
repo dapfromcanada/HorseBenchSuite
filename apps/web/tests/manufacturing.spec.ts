@@ -11,11 +11,17 @@ import { api, resetDatabase, testPassword, tokenFor } from "./local";
  *      "You can't finish this: TUBE-25 is short by 1.5."
  *   3. Tom (tech, no Welding) marks the Weld step of the seed's started order 5002 done and sees
  *      "Warning: Tom isn't certified for Welding." (a warning, never a block).
- * Changes the database: resets before and after.
+ *   4. Marcus (tech, no certifications switch) reads that step's warning as "Tom is missing a
+ *      certification this step needs." (audit E1).
+ *   5. From a fresh seed, Dana finishes 5002 with 2 of 3 steps not done: a dialog asks first
+ *      ("Warning: 2 of 3 steps aren't done. ..."); Keep working leaves it Started, Finish order
+ *      makes it Done (audit E7).
+ * Changes the database: resets before and after, and before test 5.
  */
 
 const DANA = "dana.whitfield@grandriver.test";
 const TOM = "tom.kowalczyk@grandriver.test";
+const MARCUS = "marcus.bell@grandriver.test";
 const GR = "d1000000-0000-4000-8000-000000000000";
 
 async function token(email: string): Promise<string> {
@@ -113,4 +119,45 @@ test("Tom marks the Weld step done on order 5002 and is warned he isn't certifie
   await page.getByRole("button", { name: "Mark Weld done" }).click();
   await expect(page.getByTestId("mfg-order-warnings")).toContainText("Warning: Tom isn't certified for Welding.");
   await expect(page.getByTestId("mfg-order-step-row").filter({ hasText: "Weld" }).getByText("Done", { exact: true })).toBeVisible();
+});
+
+// Phase 6 audit E1 (manufacturing 2f7f724): a coworker without the certifications switch reads who
+// has a gap, not which certification. After Tom's test above, Marcus (tech) opens order 5002.
+test("Marcus sees Tom's Weld step with the hidden words, not the certification's name", async ({ page }) => {
+  await signIn(page, MARCUS);
+  await page.goto("/m/manufacturing/orders");
+  await page.getByTestId("mfg-order-row").filter({ hasText: "5002" }).getByRole("link").first().click();
+  await expect(page.getByTestId("screen-mfg-order")).toBeVisible();
+  await page.getByRole("tab", { name: "Steps" }).click();
+  const weld = page.getByTestId("mfg-order-step-row").filter({ hasText: "Weld" });
+  await expect(weld.getByText("Done", { exact: true })).toBeVisible();
+  await expect(weld).toContainText("Warning: Tom is missing a certification this step needs.");
+  await expect(weld).not.toContainText("isn't certified");
+});
+
+// Phase 6 audit E7 (manufacturing 2f7f724): finishing with steps not done warns, never blocks. From
+// the seed, order 5002 has Cut done and Weld and Assemble to do, and no part short.
+test("Dana finishes order 5002 with 2 of 3 steps not done: she is asked first, then it's done", async ({ page }) => {
+  test.setTimeout(240_000);
+  await resetDatabase();
+  await signIn(page, DANA);
+  await page.goto("/m/manufacturing/orders");
+  await page.getByTestId("mfg-order-row").filter({ hasText: "5002" }).getByRole("link").first().click();
+  await expect(page.getByTestId("screen-mfg-order")).toBeVisible();
+  await expect(page.getByTestId("order-status")).toHaveText("Started");
+
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Finish order" }).click();
+  await expect(dialog.getByRole("heading", { name: "Finish production order 5002?" })).toBeVisible();
+  await expect(dialog).toContainText(
+    "Warning: 2 of 3 steps aren't done. Stock moves now: the parts come out and the made parts go in.",
+  );
+  await dialog.getByRole("button", { name: "Keep working" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("order-status")).toHaveText("Started");
+
+  await page.getByRole("button", { name: "Finish order" }).click();
+  await dialog.getByRole("button", { name: "Finish order" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("order-status")).toHaveText("Done");
 });
