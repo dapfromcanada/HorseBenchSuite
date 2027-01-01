@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  answerTone, badgeProblem, cleanBadge, DATABASE_MESSAGES, isDatabaseMessage, kindWords, looksLikeKey,
+  answerTone, badgeProblem, cleanBadge, DATABASE_MESSAGES, isDatabaseMessage, kioskRequest, kindWords, looksLikeKey,
   resultWords, SCAN_MESSAGES, SCREEN_WORDS, stationProblems,
 } from "../ui/rules.ts";
 
@@ -70,4 +70,28 @@ test("words", () => {
   assert.equal(kindWords("scan_point"), "Scan point");
   assert.equal(kindWords("kiosk"), "Kiosk");
   assert.equal(resultWords("unknown_badge"), "Unknown badge");
+});
+
+// The kiosk must never scan as whoever is signed in on the tablet: a turned-off person's session
+// would be refused by foundation's client guard ("This record belongs to another business.").
+// kioskRequest takes only the kiosk's own setup, so no session can get into the call (overseer,
+// 2026-12-31).
+test("the kiosk's scan carries only the public key and its device key", () => {
+  const legacy = kioskRequest({ apiUrl: "http://127.0.0.1:54321/", publicKey: "eyJ.public.anon", deviceKey: "hbs_st_dev" },
+                              "GR0003", "1352-2", "start", "2026-12-31T12:00:00.000Z");
+  assert.equal(legacy.url, "http://127.0.0.1:54321/rest/v1/rpc/stations_scan");
+  assert.deepEqual(legacy.headers, { apikey: "eyJ.public.anon", "Content-Type": "application/json", Authorization: "Bearer eyJ.public.anon" });
+  assert.deepEqual(JSON.parse(legacy.body), { key: "hbs_st_dev", badge: "GR0003", work_order: "1352-2", action: "start",
+                                              scanned_at: "2026-12-31T12:00:00.000Z" });
+  const publishable = kioskRequest({ apiUrl: "https://x.test", publicKey: "sb_publishable_abc", deviceKey: "hbs_st_dev" },
+                                   "GR0003", "1352-2", "stop", "2026-12-31T12:00:00.000Z");
+  assert.deepEqual(publishable.headers, { apikey: "sb_publishable_abc", "Content-Type": "application/json" });
+});
+
+test("the kiosk's data code builds its scan only with kioskRequest, and never reads the session for it", () => {
+  const data = readFileSync(join(here, "..", "ui", "data.ts"), "utf8");
+  const fn = data.slice(data.indexOf("export async function kioskScan"));
+  const body = fn.slice(0, fn.indexOf("\n}\n"));
+  assert.ok(body.includes("kioskRequest("), "kioskScan uses kioskRequest");
+  for (const bad of ["session", "access_token", "auth.", "db()", "useSession"]) assert.ok(!body.includes(bad), bad);
 });

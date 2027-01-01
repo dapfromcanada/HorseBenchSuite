@@ -5,10 +5,15 @@ Grand River's key scans a start and a stop: 'ok', with the warning for an uncert
 calls: Stations turned on (our side, locally), then Dana (admin) adds a station, makes a key and
 gives Jordan a badge. Needs the local stack, migrated and seeded, and HBS_TEST_PASSWORD (never
 printed). A fresh `npx supabase db reset` clears what it adds.
+
+In a full run (tools/run_all.ps1) set HBS_REQUIRE_SIM=1: then a stack that isn't ready fails the test
+instead of skipping it, since this is the only test that goes through the real API (overseer,
+2026-12-31).
 """
 
 from __future__ import annotations
 
+import os
 import secrets
 import sys
 import unittest
@@ -25,6 +30,8 @@ from local_stack import CannotRun, api_url_and_keys, call, local_sql, test_passw
 GR = "d1000000-0000-4000-8000-000000000000"
 DANA = "dana.whitfield@grandriver.test"
 JORDAN = "d1000000-0000-4000-8000-000000000008"
+MEI = "d1000000-0000-4000-8000-000000000007"
+MEI_EMAIL = "mei.chen@grandriver.test"
 KEY_WORDS = "This station's key isn't working. Ask the office."
 
 
@@ -61,7 +68,10 @@ class SimulatorScans(unittest.TestCase):
                 "order by j.number, w.number limit 1;")
             token = sign_in(cls.api, cls.anon, DANA, password)
         except CannotRun as exc:
+            if os.environ.get("HBS_REQUIRE_SIM") == "1":
+                raise AssertionError(f"the simulator must run in a full run, but the local stack isn't ready: {exc}")
             raise unittest.SkipTest(f"local stack not ready: {exc}")
+        cls.password = password
         if not rows or not rows[0] or not rows[0][0]:
             raise AssertionError("the seed has no open Grand River work order that needs a certification")
         cls.work_order, cls.first_cert = rows[0][0], rows[0][1]
@@ -101,6 +111,41 @@ class SimulatorScans(unittest.TestCase):
         code, _ = call("POST", f"{self.api}/rest/v1/rpc/stations_make_key", self.anon,
                        {"station_id": "00000000-0000-0000-0000-000000000000", "label": "x"})
         self.assertIn(code, (401, 403, 404))
+
+    def test_5_kiosk_with_a_turned_off_person_signed_in(self):
+        # A kiosk tablet where Mei is still signed in, after the office turned her off. The kiosk's
+        # call (ui/rules.ts kioskRequest) carries the public key as bearer and the device key, never
+        # her session, so the scan is saved against her badge: Start refused for a turned-off
+        # person, Stop saved.
+        mei_token = sign_in(self.api, self.anon, MEI_EMAIL, self.password)
+        station = rpc(self.api, self.anon, self.token, "stations_add_station",
+                      {"name": f"Sim kiosk {secrets.token_hex(3)}", "place": "simulator", "kind": "kiosk"})
+        made = rpc(self.api, self.anon, self.token, "stations_make_key", {"station_id": station, "label": "kiosk"})
+        rpc(self.api, self.anon, self.token, "stations_set_badge", {"person_id": MEI, "code": "SIM0007"})
+        local_sql(f"update public.users set status = 'disabled' where id = '{MEI}';")
+        try:
+            def kiosk(action: str) -> dict:
+                code, body = call("POST", f"{self.api}/rest/v1/rpc/stations_scan", self.anon,
+                                  {"key": made[0]["device_key"], "badge": "SIM0007", "work_order": self.work_order,
+                                   "action": action, "scanned_at": None}, bearer=self.anon)
+                self.assertEqual(code, 200, body)
+                return body
+            start = kiosk("start")
+            self.assertEqual((start["result"], start["message"]),
+                             ("not_allowed", "This badge belongs to someone who's turned off."))
+            stop = kiosk("stop")
+            self.assertEqual(stop["result"], "ok", stop)
+            rows = local_sql(f"select action || ':' || result || ':' || coalesce(person_id::text, '') from public.scans "
+                             f"where station_id = '{station}' order by received_at, action desc;")
+            self.assertEqual([r[0] for r in rows], [f"start:not_allowed:{MEI}", f"stop:ok:{MEI}"])
+            # The way the kiosk must never call: with her session. The wall refuses it, no row.
+            code, body = call("POST", f"{self.api}/rest/v1/rpc/stations_scan", self.anon,
+                              {"key": made[0]["device_key"], "badge": "SIM0007", "work_order": self.work_order,
+                               "action": "stop", "scanned_at": None}, bearer=mei_token)
+            self.assertNotEqual((code, body.get("result") if isinstance(body, dict) else None), (200, "ok"), body)
+            self.assertEqual(local_sql(f"select count(*) from public.scans where station_id = '{station}';")[0][0], "2")
+        finally:
+            local_sql(f"update public.users set status = 'active' where id = '{MEI}';")
 
 
 if __name__ == "__main__":

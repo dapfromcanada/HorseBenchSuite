@@ -78,6 +78,26 @@ export function looksLikeKey(k: string): boolean {
 
 export type ScanAnswer = { result: string; message: string; first_name?: string | null; warnings?: string[] };
 
+/**
+ * The kiosk's one HTTP call, the same as a scan point's (firmware/sim/sim.py): the project's public
+ * key and the station's device key only. It takes nothing but the kiosk's own setup, so whoever is
+ * signed in on the tablet never goes into it: a turned-off person's session would be refused by
+ * foundation's client guard. A legacy (JWT) public key also goes as the bearer; a publishable key
+ * doesn't need one.
+ */
+export function kioskRequest(
+  s: { apiUrl: string; publicKey: string; deviceKey: string },
+  badge: string, workOrder: string, action: "start" | "stop", scannedAt: string,
+): { url: string; headers: Record<string, string>; body: string } {
+  const headers: Record<string, string> = { apikey: s.publicKey, "Content-Type": "application/json" };
+  if (!s.publicKey.startsWith("sb_publishable_")) headers.Authorization = `Bearer ${s.publicKey}`;
+  return {
+    url: `${s.apiUrl.replace(/\/+$/, "")}/rest/v1/rpc/stations_scan`,
+    headers,
+    body: JSON.stringify({ key: s.deviceKey, badge, work_order: workOrder, action, scanned_at: scannedAt }),
+  };
+}
+
 /** The kiosk's big line's tone: green only for ok, never for anything else. */
 export function answerTone(a: ScanAnswer): "done" | "danger" {
   return a.result === "ok" ? "done" : "danger";

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { makeError, type AppError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { CANT_REACH_MESSAGE, currentClient, directoryLookup, mode } from "@/lib/supabase";
-import { isDatabaseMessage, SCREEN_WORDS, type ScanAnswer } from "./rules";
+import { isDatabaseMessage, kioskRequest, SCREEN_WORDS, type ScanAnswer } from "./rules";
 
 /**
  * Stations' reads and writes. Own tables (read only; writes go through the functions): stations,
@@ -189,14 +189,10 @@ export async function kioskAddress(officeEmail: string): Promise<{ apiUrl: strin
 
 /** The one call a kiosk makes: the same HTTP call as a scan point (firmware/sim/sim.py). */
 export async function kioskScan(s: KioskSetup, badge: string, workOrder: string, action: "start" | "stop"): Promise<ScanAnswer> {
-  const headers: Record<string, string> = { apikey: s.publicKey, "Content-Type": "application/json" };
-  if (!s.publicKey.startsWith("sb_publishable_")) headers.Authorization = `Bearer ${s.publicKey}`;
+  // Only the kiosk's own setup goes in, never whoever is signed in on the tablet (kioskRequest).
+  const r = kioskRequest(s, badge, workOrder, action, new Date().toISOString());
   try {
-    const res = await fetch(`${s.apiUrl}/rest/v1/rpc/stations_scan`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ key: s.deviceKey, badge, work_order: workOrder, action, scanned_at: new Date().toISOString() }),
-    });
+    const res = await fetch(r.url, { method: "POST", headers: r.headers, body: r.body, credentials: "omit" });
     const j = (await res.json()) as Partial<ScanAnswer> & { message?: string };
     if (!res.ok || typeof j.result !== "string") return { result: "error", message: j.message ?? SCREEN_WORDS.kioskNoAnswer };
     return { result: j.result, message: j.message ?? "", first_name: j.first_name ?? null, warnings: j.warnings ?? [] };
