@@ -648,3 +648,14 @@ The full spec is `oversight/SPEC_DRAFT_5_9_names_and_overlap.md`, approved by De
 
 The full spec is `oversight/SPEC_DRAFT_5_10_people_screens.md`, approved by Derek on 2026-12-23 ("Approve all three"), with the suggested small points. It is part of this SPEC. This module's parts:
 - invite and Turn back on past the plan's limit are saved and write a `foundation_plan_overages` row (our side only); Cancel invite for an admin while the person is invited and never signed in; invite-user changes to match.
+
+## Slice 6.2: a scan station's one write (overseer 2026-12-31, under Derek's go-ahead; follows the stations SPEC constraint Derek decided)
+
+The wall (`foundation_client_id_guard`) refuses rows from the web when nobody is signed in. One narrow exception, for `stations_scan` only. After that function has checked the device key (the hash matches, the key isn't revoked) and the rate limit, it names the key's shop through a foundation function that nobody on the web can call. The guard then accepts a row only if all of these hold:
+1. nobody is signed in (a signed-in person's own shop always wins);
+2. the row is for exactly the named shop;
+3. it is a new row in `scans` (no other table, no update, no delete);
+4. it is written by our own database function, not by the caller;
+5. the shop was named only after the key and the rate limit were checked;
+6. the naming lasts for that one call only.
+Tests first: each of the six broken on its own is refused, and a forged `client_id` is refused. Migration and version 0.17.0.

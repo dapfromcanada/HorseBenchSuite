@@ -146,6 +146,10 @@ try {
   if (Test-Path modules/ai/service/tests) {
     "== ai service python"; python -m unittest discover -s modules/ai/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
   }
+  # The manuals converter's tests (slice 6.1) also use the fresh seed.
+  if (Test-Path modules/manuals/service/tests) {
+    "== manuals service python"; python -m unittest discover -s modules/manuals/service/tests 2>&1 | Select-String '^(Ran|OK|FAILED|FAIL:|ERROR:)'
+  }
   "== known answer"; python tests/known_answer/run.py 2>&1 | Select-Object -Last 3; "exit $LASTEXITCODE"
   "== git status after"; git status --short
 } finally {

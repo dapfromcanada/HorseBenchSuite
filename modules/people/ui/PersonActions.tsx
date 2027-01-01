@@ -24,6 +24,7 @@ import {
   canCancelInvite,
   INVITE_ROLES,
   personActions,
+  roleProblem,
   roleSavedWords,
   statusSavedWords,
   turnOffWarning,
@@ -33,9 +34,10 @@ import {
 /**
  * The Person page actions (SPEC "Phase 5, slice 5.1": Change role, Turn off, Turn back on, Send
  * invite again). Admin only, not on their own page (`personActions`). Change role and Turn off ask
- * first; Turn back on and Send invite again just do it. Each goes through foundation, which checks
- * again (admin, same business, the last admin, the plan's people limit) and answers in its own
- * words, shown as they come. After a change the page reloads and one line says what happened.
+ * first; Turn back on and Send invite again just do it. Change role starts on the current role, and
+ * with that still chosen it says "Pick a different role." and saves nothing. Each goes through
+ * foundation, which checks again (admin, same business, the last admin, the plan's people limit)
+ * and answers in its own words, shown as they come. After a change the page reloads and one line says what happened.
  * Cancel invite (slice 5.10) asks first, then goes back to the People list, which says it's done.
  * Turn back on past the plan's limit is saved and a yellow box says so (slice 5.10).
  * Turn off first counts the person's work orders that aren't done (slice 5.10 part G: allow and
@@ -57,6 +59,7 @@ export function usePersonActions({
 }): { buttons: ReactNode; dialog: ReactNode; notice: ReactNode } {
   const [asking, setAsking] = useState<"role" | "off" | "cancel" | null>(null);
   const [role, setRole] = useState(person?.role ?? "");
+  const [roleError, setRoleError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [done, setDone] = useState<{ id: string; words: string; overPlan?: string | null } | null>(null);
@@ -91,11 +94,18 @@ export function usePersonActions({
     }
   };
 
-  const changeRole = () =>
-    run("PERSON-ROLE", async () => {
+  const changeRole = async () => {
+    const problem = roleProblem(person.role, role);
+    setRoleError(problem);
+    if (problem) {
+      setError(null);
+      return;
+    }
+    await run("PERSON-ROLE", async () => {
       await setPersonRole(person.id, role);
       return { words: roleSavedWords(person.fullName, role) };
     });
+  };
   const turn = (status: "active" | "disabled", code: string) =>
     run(code, async () => {
       const words = statusSavedWords(person.fullName, await setPersonStatus(person.id, status));
@@ -129,6 +139,7 @@ export function usePersonActions({
     setError(null);
     setDone(null);
     setRole(person.role);
+    setRoleError(null);
     setAsking(what);
     if (what === "off") {
       setOpenWork("checking");
@@ -193,7 +204,11 @@ export function usePersonActions({
           placeholder="Choose a role"
           options={INVITE_ROLES}
           value={role}
-          onChange={(e) => setRole(e.target.value)}
+          error={roleError}
+          onChange={(e) => {
+            setRole(e.target.value);
+            setRoleError(null);
+          }}
         />
         {error ? <ErrorBox error={error} /> : null}
       </ConfirmDialog>

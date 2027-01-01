@@ -12,6 +12,8 @@ export const paths = {
   jobs: JOBS_BASE,
   addJob: `${JOBS_BASE}/new`,
   job: (id: string) => `${JOBS_BASE}/job/${e(id)}`,
+  /** Second exploratory pass #15: the Job page opened on one tab ("permits"). */
+  jobTab: (id: string, tab: string) => `${JOBS_BASE}/job/${e(id)}?tab=${e(tab)}`,
   editJob: (id: string) => `${JOBS_BASE}/job/${e(id)}/edit`,
   markDone: (id: string) => `${JOBS_BASE}/job/${e(id)}/done`,
   /** Slice 5.2: a job's work orders, by number within the job. */

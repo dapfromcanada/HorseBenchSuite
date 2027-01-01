@@ -56,7 +56,7 @@ later), station scans on operations (stations 6.2 already records scans on work 
 | `mfg_material_check(order_id)` | an order | each part needed for the whole quantity (BOM exploded through all levels), in stock, short | the order page; jobs later |
 | `mfg_finish_order(order_id)` | an order | all or nothing: inventory takes every needed part out and adds the made quantity in, through inventory's stock functions; status done | the order page |
 | `mfg_orders_v1` | — | the business's orders (number, product, qty, status, due, job) | jobs' Job page (a job's production orders), ai catalog later |
-| `mfg_setup_status()` | — | 'done' when the business has a product with at least one BOM line and one routing step | foundation's setup list |
+| `manufacturing_setup_status()` | — | 'done' when the business has a product with at least one BOM line and one routing step | foundation's setup list |
 
 Inventory adds (by request, its own functions): take parts out and add a part in for a production
 order, all or nothing, logged with the order number.
@@ -96,7 +96,7 @@ order, all or nothing, logged with the order number.
 | --- | --- | --- |
 | a product with its bill and routing | `mfg_products`, `mfg_bom_lines`, `mfg_routing_steps` | orders can't start: "Add the parts this product is made of first." |
 
-`mfg_setup_status()` says "done" when: the business has a product that isn't archived with at least
+`manufacturing_setup_status()` says "done" when: the business has a product that isn't archived with at least
 one BOM line and one routing step.
 
 ## Tests: how "done" is checked
@@ -127,3 +127,4 @@ routing (Cut, Weld with a welding certification, Assemble), and enough stock to 
 ## Changes
 
 - 2026-12-31: first version, approved by the overseer under Derek's go-ahead of 2026-12-31.
+- 2026-12-31 (overseer): the setup check is `manufacturing_setup_status()`, as CONTRACTS §9 names it (`<module>_setup_status()`); the spec said `mfg_setup_status()` by mistake, so foundation's setup list showed the step as not ready.
