@@ -739,14 +739,14 @@ isOneToOne: false
                   ]
                 },"inventory_moves": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"entry_no": number,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
+                    "at": string,"by_user_id": string | null,"checkin_id": string | null,"client_id": string,"entry_no": number,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"production_order_id": string | null,"production_order_no": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"entry_no"?: never,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty": number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id": string,"entry_no"?: never,"id"?: string,"item_id": string,"job_id"?: string | null,"kind": string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"production_order_id"?: string | null,"production_order_no"?: number | null,"qty": number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
                   }
                   Update: {
-                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"entry_no"?: never,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"qty"?: number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
+                    "at"?: string,"by_user_id"?: string | null,"checkin_id"?: string | null,"client_id"?: string,"entry_no"?: never,"id"?: string,"item_id"?: string,"job_id"?: string | null,"kind"?: string,"location_id"?: string | null,"needs_review"?: boolean,"price_cents"?: number | null,"production_order_id"?: string | null,"production_order_no"?: number | null,"qty"?: number,"reason"?: string | null,"transfer_id"?: string | null,"work_order_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -3932,7 +3932,7 @@ isOneToOne: false
                   ]
                 },"inventory_move_v1": {
                   Row: {
-                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
+                    "at": string,"by_user_id": string | null,"id": string,"item_id": string,"job_id": string | null,"kind": string,"location_id": string | null,"needs_review": boolean,"price_cents": number | null,"production_order_id": string | null,"production_order_no": number | null,"qty": number,"reason": string | null,"transfer_id": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -5548,6 +5548,14 @@ isOneToOne: false
                            },
 "inventory_pick_location":
 { Args: { "client_id": string,"item_id": string,"job_id": string,"location_id": string }; Returns: string
+                           },
+"inventory_production_finish":
+{ Args: { "lines": Json,"made_item_id": string,"made_qty": number,"order_id": string,"order_no": number,"to_location_id"?: string }; Returns: undefined
+                           },
+"inventory_production_totals":
+{ Args: { "lines": Json }; Returns: {
+              "item_id": string,"qty": number
+            }[]
                            },
 "inventory_qty_words":
 { Args: { "q": number }; Returns: string

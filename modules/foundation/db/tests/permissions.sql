@@ -325,7 +325,10 @@ select is((select count(*) from public.person_permissions), (select n from gr_sw
 select ok((select n from gr_switches) >= 4, 'and there are at least the 4 made here');
 select pg_temp.sign_out();
 
--- The person list for the Permissions tab.
+-- The person list for the Permissions tab. The three add-ons with a permission of their own are off
+-- first, whatever the seed says, so the list is the core one; "all on" is checked below.
+select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['manuals', 'stations', 'manufacturing']) m;
 select pg_temp.as_dana($$select public.foundation_set_role_permission('tech', 'customers', true)$$);
 select pg_temp.sign_in(pg_temp.p('dana'));
 select results_eq(
@@ -356,6 +359,19 @@ select pg_temp.sign_out();
 select pg_temp.sign_in(pg_temp.p('priya'));
 select is((select count(*) from public.foundation_person_permissions(pg_temp.p('tom'))), 14::bigint,
           'Priya (office) reads Tom''s list (read only)');
+select pg_temp.sign_out();
+
+-- All three add-ons on: the same list, plus their three rows at the end.
+select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', m)
+from unnest(array['manuals', 'stations', 'manufacturing']) m;
+select pg_temp.sign_in(pg_temp.p('dana'));
+select results_eq(
+  format($$select permission, label, role_default, choice, allowed, changeable
+           from public.foundation_person_permissions(%L) offset 14$$, pg_temp.p('tom')),
+  $$values ('manuals', 'Add and archive manuals', false, null::boolean, false, true),
+           ('stations', 'Manage stations, keys and badges', false, null, false, true),
+           ('manufacturing', 'Plan production', false, null, false, true)$$,
+  'Manuals, Stations and Manufacturing on: Tom''s list gains their three permissions, after the 14');
 select pg_temp.sign_out();
 
 -- ---------------------------------------------------------------- the old office check is unchanged
