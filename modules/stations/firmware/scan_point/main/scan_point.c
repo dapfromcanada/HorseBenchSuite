@@ -17,6 +17,7 @@
 
 #include "driver/gpio.h"
 #include "driver/uart.h"
+#include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -172,6 +173,9 @@ static void send_scan(const scan_state_t *s, scan_answer_t *a) {
       .timeout_ms = 10000,
       .event_handler = on_http,
       .user_data = &b,
+      // https: check the server's certificate against ESP-IDF's bundle of public roots (audit E5).
+      // Plain http (the simulator, a shop's own test network) doesn't use it.
+      .crt_bundle_attach = esp_crt_bundle_attach,
   };
   esp_http_client_handle_t c = esp_http_client_init(&cfg);
   esp_http_client_set_header(c, "apikey", CONFIG_HBS_ANON_KEY);
