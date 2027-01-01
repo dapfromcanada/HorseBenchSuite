@@ -29,8 +29,8 @@ end $$;
 
 -- ---------------------------------------------------------------- the module row, version, setup step
 
-select is((select version from public.module_versions where module = 'manufacturing'), '0.1.0',
-          'module_versions: manufacturing 0.1.0 (slice 6.3)');
+select is((select version from public.module_versions where module = 'manufacturing'), '0.2.1',
+          'module_versions: manufacturing 0.2.1 (Phase 6 audit fixes)');
 select ok((select built from public.modules where code = 'manufacturing'), 'manufacturing is marked built');
 select is((select array[title, screen] from public.setup_steps where module = 'manufacturing'),
           array['Products to make', '/m/manufacturing'], 'the setup step is registered');
@@ -315,9 +315,9 @@ select is(public.mfg_mark_step_done((select id from public.mfg_order_steps
                                      where step_id = 'e6300000-0000-4000-8000-0000000000e2'
                                        and order_id = 'e6300000-0000-4000-8000-0000000000f1')),
           array['Tom isn''t certified for Welding.'], 'Tom marks Weld done: allowed, with his warning');
-select results_eq($$select person_id, done_at is not null, warnings from public.mfg_order_steps
+select results_eq($$select person_id, done_at is not null, warnings from public.mfg_order_steps_v1
                     where step_id = 'e6300000-0000-4000-8000-0000000000e2' and order_id = 'e6300000-0000-4000-8000-0000000000f1'$$,
-                  $$values ('d1000000-0000-4000-8000-000000000005'::uuid, true, '["Tom isn''t certified for Welding."]'::jsonb)$$,
+                  $$values ('d1000000-0000-4000-8000-000000000005'::uuid, true, array['Tom isn''t certified for Welding.'])$$,
                   'the warning is kept on the step, with who and when');
 select throws_ok($$select public.mfg_mark_step_done((select id from public.mfg_order_steps
                    where step_id = 'e6300000-0000-4000-8000-0000000000e2' and order_id = 'e6300000-0000-4000-8000-0000000000f1'))$$,

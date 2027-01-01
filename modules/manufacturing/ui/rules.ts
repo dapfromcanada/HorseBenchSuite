@@ -29,6 +29,7 @@ export const MESSAGES = {
   stepUsed: "That step is on a production order, so it can't be removed.",
   stepDone: "That step is already done.",
   stepsButton: "Steps are recorded with the Done button.",
+  emptyBill: "This order's bill has no parts.",
   // inventory's inventory_production_finish (passed through by mfg_finish_order)
   addLocation: "Add a stock location first.",
 } as const;
@@ -143,4 +144,14 @@ export function moveStep<T extends { id: string; position: number }>(steps: T[],
   const b = sorted[j]!;
   const pa = a.position === b.position ? b.position + dir : b.position;
   return [{ ...a, position: pa }, { ...b, position: a.position }];
+}
+
+/**
+ * Finishing with steps not done warns, never blocks (Phase 6 audit E7): the same words
+ * mfg_finish_order returns, "2 of 3 steps aren't done.", or null when every step is done.
+ */
+export function stepsNotDone(steps: { done_at: string | null }[]): string | null {
+  const open = steps.filter((s) => !s.done_at).length;
+  if (open === 0) return null;
+  return `${open} of ${steps.length} steps ${open === 1 ? "isn't" : "aren't"} done.`;
 }
