@@ -71,7 +71,7 @@ select is((select row(s.required, s.after, s.screen, s.add_on)::text from public
 select hasnt_column('public', 'manuals_v1', 'file_path', 'manuals_v1 has no file path');
 select has_column('public', 'manuals_v1', 'title', 'manuals_v1 has the title');
 
-select is((select version from public.module_versions where module = 'manuals'), '0.1.0', 'manuals is at 0.1.0');
+select is((select version from public.module_versions where module = 'manuals'), '0.1.1', 'manuals is at 0.1.1');
 select ok((select m.built from public.modules m where m.code = 'manuals'),
           'manuals is marked built, so the menu can list it (foundation_my_modules lists only built modules)');
 
@@ -233,6 +233,19 @@ select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from public.
 select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from public.manuals_v1 where id in (select id from ids)$$)),
           '3', 'a tech reads manuals_v1');
 
+-- ---------------------------------------------------------------- the audit trail (audit E11)
+
+select ok(exists (select 1 from public.audit_log where table_name = 'manuals' and action = 'insert'
+                  and row_id = (select id from ids where name = 'a')::text),
+          'adding a manual is in the audit log');
+select ok(exists (select 1 from public.audit_log where table_name = 'manuals' and action = 'update'
+                  and row_id = (select id from ids where name = 'a')::text
+                  and changes -> 'new' ->> 'archived_at' is not null),
+          'archiving a manual is in the audit log');
+select ok(exists (select 1 from public.audit_log where table_name = 'manual_pages' and action = 'insert'
+                  and changes -> 'new' ->> 'manual_id' = (select id from ids where name = 'a')::text),
+          'a manual''s saved pages are in the audit log');
+
 -- ---------------------------------------------------------------- the storage bucket
 
 select is((select row(b.public, b.file_size_limit, b.allowed_mime_types)::text from storage.buckets b where b.id = 'manuals'),
@@ -264,6 +277,13 @@ select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from storage
 select public.foundation_turn_module_off('d1000000-0000-4000-8000-000000000000', 'manuals');
 select is(pg_temp.as_who(pg_temp.p('tom'), $$select count(*) from storage.objects where bucket_id = 'manuals'$$),
           '0', 'module off: no manual file opens');
+-- Audit E6 (2027-01-01): off hides the data too, not only the search (the SPEC's "Module on").
+select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from public.manuals where id in (select id from ids)$$)),
+          '0', 'module off: a tech reads no manuals');
+select is(pg_temp.as_who(pg_temp.p('tom'), format($$select count(*) from public.manual_pages where manual_id = %L$$, (select id from ids where name = 'a'))),
+          '0', 'module off: a tech reads no manual pages');
+select is(pg_temp.as_who(pg_temp.p('dana'), format($$select count(*) from public.manuals_v1 where id in (select id from ids)$$)),
+          '0', 'module off: not even the admin reads manuals_v1');
 select public.foundation_turn_module_on('d1000000-0000-4000-8000-000000000000', 'manuals');
 
 -- ---------------------------------------------------------------- setup check

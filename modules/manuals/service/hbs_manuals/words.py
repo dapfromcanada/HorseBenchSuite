@@ -3,6 +3,7 @@
 
 NOT_PDF = "Upload a PDF."
 TOO_BIG = "That file is too big. Keep it under 50 MB."
+TOO_BIG_TO_READ = "This file is too big to read."  # unpacks past 50 MB (audit E4)
 SCANNED = "We couldn't read any text in this PDF. Scanned manuals aren't supported yet."
 MISSING = "That manual isn't there."
 

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import words
-from .pdf_text import Broken, Locked, NotPdf, extract_pages
+from .pdf_text import Broken, Locked, NotPdf, TooBig, extract_pages
 
 MAX_BYTES = 50 * 1024 * 1024
 
@@ -39,6 +39,8 @@ def convert(data: bytes) -> Converted:
         return Converted("failed", reason=words.NOT_PDF)
     except Locked:
         return Converted("failed", reason=words.LOCKED)
+    except TooBig:
+        return Converted("failed", reason=words.TOO_BIG_TO_READ)
     except (Broken, RecursionError, MemoryError, ValueError, IndexError, KeyError, TypeError):
         return Converted("failed", reason=words.BROKEN)
     if not any(p.strip() for p in pages):

@@ -118,6 +118,47 @@ class NotAPdf(unittest.TestCase):
         self.assertEqual(convert(pdf).reason, words.LOCKED)
 
 
+class CompressionBomb(unittest.TestCase):
+    """Audit E4 (2027-01-01): a small file that unpacks to more than 50 MB fails with words; the
+    converter never unpacks it all, and the next file still reads."""
+
+    def doc(self, contents: list[bytes], flt: bytes = b"") -> bytes:
+        n = len(contents)
+        objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents [%s]"
+                b" /Resources << /Font << /F1 4 0 R >> >> >>" % b" ".join(b"%d 0 R" % (5 + i) for i in range(n)),
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+        for c in contents:
+            objs.append(b"<< /Length %d%s >>\nstream\n" % (len(c), flt) + c + b"\nendstream")
+        return raw_pdf(objs)
+
+    def test_one_stream_past_50_mb_fails_with_words(self) -> None:
+        bomb = zlib.compress(b"BT /F1 12 Tf (x) Tj ET\n" + b" " * (51 * 1024 * 1024), 9)
+        pdf = self.doc([bomb], b" /Filter /FlateDecode")
+        self.assertLess(len(pdf), 1024 * 1024, "the file itself is small")
+        r = convert(pdf)
+        self.assertEqual((r.status, r.reason), ("failed", "This file is too big to read."))
+        self.assertEqual(r.reason, words.TOO_BIG_TO_READ)
+
+    def test_many_streams_adding_up_past_50_mb_fail_too(self) -> None:
+        part = zlib.compress(b"BT /F1 12 Tf (x) Tj ET\n" + b" " * (9 * 1024 * 1024), 9)
+        r = convert(self.doc([part] * 6, b" /Filter /FlateDecode"))
+        self.assertEqual((r.status, r.reason), ("failed", words.TOO_BIG_TO_READ))
+
+    def test_run_length_past_50_mb_fails_too(self) -> None:
+        # Run-length: 2 bytes give 128 copies of one byte.
+        rl = b"\x81 " * (420 * 1024) + b"\x80"
+        r = convert(self.doc([rl], b" /Filter /RunLengthDecode"))
+        self.assertEqual((r.status, r.reason), ("failed", words.TOO_BIG_TO_READ))
+
+    def test_a_file_under_the_limit_still_reads_and_the_next_file_too(self) -> None:
+        part = zlib.compress(b"BT /F1 12 Tf 72 700 Td (Under the limit.) Tj ET\n" + b" " * (20 * 1024 * 1024), 9)
+        r = convert(self.doc([part], b" /Filter /FlateDecode"))
+        self.assertEqual((r.status, squash(r.pages[0])), ("ready", "Under the limit."))
+        self.assertEqual(convert(make_pdf(THREE)).status, "ready")
+
+
 class RealManualShapes(unittest.TestCase):
     """Shapes the writer above doesn't make, written by hand."""
 
