@@ -125,3 +125,10 @@ export function whenWords(iso: string | null | undefined): string {
 export function actionWords(a: string): string {
   return a === "start" ? "Start" : a === "stop" ? "Stop" : a;
 }
+
+/** The "where" of a scan on a page about one thing: the other thing. On the Work order page
+ *  (show="work_order") that is the station; on the Station page, the work order ("Job 1001-1"). */
+export function scanWhere(s: { station_name: string; work_order_code: string | null }, show: "work_order" | "station"): string {
+  if (show === "work_order") return s.station_name;
+  return s.work_order_code ? `Job ${s.work_order_code}` : "";
+}
