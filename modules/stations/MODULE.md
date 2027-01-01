@@ -1,6 +1,6 @@
 # MODULE: stations
 
-**Version:** 0.1.1 · **Status:** slice 6.2 built on branch stations/6-1, not merged · **Last verified against code:** see Changes
+**Version:** 0.1.1 · **Status:** slice 6.2 built and merged in main (b55780d, run 89): tables, key/badge/scan functions, views, screens, kiosk, firmware (simulator-tested; not compiled here), marked built. Open: shell's e2e spec for the stations screens and kiosk, and the known-answer step · **Last verified against code:** main b55780d, 2027-01-01
 **Owner of:** stations, station_keys, badges, scans · **Depends on:** foundation, jobs, scheduling, people
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -78,10 +78,10 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 | Issue | From | What | Status |
 | --- | --- | --- | --- |
 | mail 2026-12-31 | stations → foundation | the `stations` switch; `stations_scan` on definer_anon.sql's open-to-anon list | done (foundation 6c5e254, 5455b45) |
-| mail 2026-12-31 | stations → shell | seed (Stations on for Grand River, two stations, test keys, badges), routes `/m/stations/*` and `/kiosk`, e2e spec, known-answer step | asked |
+| mail 2026-12-31 | stations → shell | seed (Stations on for Grand River, two stations, test keys, badges), routes `/m/stations/*` and `/kiosk`, e2e spec, known-answer step | seed and routes done (shell 067376a, in main); e2e spec for the stations screens and kiosk, and the known-answer step: not yet (only work-order-scans.spec.ts) |
 | mail 2026-12-31 | stations → foundation | the client guard refuses `stations_scan`'s row through the API (anon claims): a sanctioned way to write for the key's business; the three views on view_isolation's "filters itself" list | done: foundation 0.17.0 (bb6ea30) adds `foundation_write_for_device`; `stations_scan` calls it right before its one insert, after every check (scan_as_api.sql) |
-| mail 2026-12-31 | stations → shell | seed rows in all four tables (foundation_isolation.sql); since foundation 5455b45 one shop with rows is enough | asked |
-| report 2026-12-31 | stations → overseer | `tests/overseer/probe_wall_phase5.sql`: the three owner views and `stations_scan` on its known lists | asked |
+| mail 2026-12-31 | stations → shell | seed rows in all four tables (foundation_isolation.sql); since foundation 5455b45 one shop with rows is enough | done (shell 067376a: both shops; foundation_isolation passes) |
+| report 2026-12-31 | stations → overseer | `tests/overseer/probe_wall_phase5.sql`: the three owner views and `stations_scan` on its known lists | done (overseer f1bef5c; 34 passed in run_all) |
 
 ## Known limits
 
