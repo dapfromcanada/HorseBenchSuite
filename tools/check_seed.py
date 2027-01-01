@@ -776,13 +776,17 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
     c.that(all(counts.get((t, OS), 0) == 0 for t in INVENTORY_TABLES),
            "database: Other Shop has inventory off, so it must have no parts, locations or moves")
 
+    # manufacturing.json's 6 Pump cart parts (slice 6.3) are parts too, each received at Shop on day
+    # -30 like parts.json's (run 85: these three checks counted parts.json alone and failed).
+    mfg_parts = [dict(p, client_id=m["client_id"]) for m in make_seed_data_sql.manufacturing() for p in m["parts"]]
+    all_parts = parts + mfg_parts
     want_items = {(p["client_id"], p["part_number"], p["name"], p["category"] or "", p["unit"],
                    str(p["cost_cents"]), str(p["price_cents"]), str(p["reorder_level"]), "CAD", "", "false")
-                  for p in parts}
+                  for p in all_parts}
     items = {tuple(r[1:12]) for r in rows if r[0] == "item"}
-    c.that(len(parts) == 40 and items == want_items,
-           f"database: Grand River's 40 parts must match parts.json ({len(items)} found, "
-           f"{len(items ^ want_items)} differ)")
+    c.that(len(parts) == 40 and len(mfg_parts) == 6 and items == want_items and len(want_items) == 46,
+           f"database: Grand River's 46 parts must match parts.json's 40 and manufacturing.json's 6 "
+           f"({len(items)} found, {len(items ^ want_items)} differ)")
     shelf = make_seed_data_sql.shelf()
     want_locs = sorted([(GR, "Shop", "false")] + [(s["client_id"], s["location"], "false") for s in shelf])
     c.that(sorted(tuple(r[1:4]) for r in rows if r[0] == "loc") == want_locs,
@@ -809,7 +813,7 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
     for a in held:
         alloc_by_part[(a["client_id"], a["part_number"])] += a["qty"]
     want_receive = {(p["client_id"], p["part_number"], str(p["stock"] + alloc_by_part[(p["client_id"], p["part_number"])]))
-                    for p in parts if p["stock"] + alloc_by_part[(p["client_id"], p["part_number"])] > 0}
+                    for p in all_parts if p["stock"] + alloc_by_part[(p["client_id"], p["part_number"])] > 0}
     receive = [r for r in moves if r[2] == "receive"]
     c.that({(r[1], r[3], r[4]) for r in receive} == want_receive and len(receive) == len(want_receive),
            f"database: one receive per part with stock, of stock + allocated ({len(receive)} found, "
@@ -866,8 +870,9 @@ def check_inventory(c: Checks, api: str, anon: str) -> None:
         for s in seen:
             on_hand[s["part_number"]] += float(s["on_hand"])
             allocated[s["part_number"]] += float(s["allocated"] or 0)
-        c.that(set(on_hand) == set(stock) and all(on_hand[p] == stock[p] for p in stock),
-               "database: on hand per part (inventory_item_v1) must be parts.json's stock")
+        all_stock = {p["part_number"]: p["stock"] for p in all_parts if p["client_id"] == cid}
+        c.that(set(on_hand) == set(all_stock) and all(on_hand[p] == all_stock[p] for p in all_stock),
+               "database: on hand per part (inventory_item_v1) must be parts.json's and manufacturing.json's stock")
         c.that(sum(1 for p in stock if on_hand[p] == 0) == 3 and
                sum(1 for p in stock if 0 < on_hand[p] < level[p]) == 5,
                "database: 3 parts at 0 and 5 more below their reorder level (data README)")
