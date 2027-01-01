@@ -37,14 +37,18 @@ function dates(page: Page) {
 async function fixedDates(page: Page) {
   await page.evaluate(() => {
     const date = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}\b/g;
+    // ai's allowance reset day ("Resets on February 1.") comes from the database's today, so no
+    // browser clock can pin it (run 85: the month turned and 218 pixels differed).
+    const resets = /\b([Rr]esets on) (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}\b/g;
     const swap = () => {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-        if (n.nodeValue && date.test(n.nodeValue)) {
-          const fixed = n.nodeValue.replace(date, "Jan 1, 2000");
+        if (n.nodeValue && (date.test(n.nodeValue) || resets.test(n.nodeValue))) {
+          const fixed = n.nodeValue.replace(date, "Jan 1, 2000").replace(resets, "$1 January 1");
           if (fixed !== n.nodeValue) n.nodeValue = fixed;
         }
         date.lastIndex = 0;
+        resets.lastIndex = 0;
       }
     };
     swap();
