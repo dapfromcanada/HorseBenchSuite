@@ -503,8 +503,12 @@ for (const scheme of SCHEMES) {
       const scans = page.getByTestId("work-order-scans");
       await expect(scans.getByTestId(touch() ? "scan-card" : "scan-row")).toHaveCount(1);
       await expect(scans).toContainText("Tom Kowalczyk");
+      // Every date and clock time is written as fixed text, not masked: on touch the card's one facts
+      // line holds the time and the station, and a mask hid "Bay 2" (stations' scan-card fix, 0b2b3a4).
       await fixedClockTimes(page);
-      await fullShot(page, `work-order-scans-${scheme}.png`, { mask: await fixedDates(page) });
+      await fixedDates(page);
+      await expect(scans).toContainText("Bay 2");
+      await fullShot(page, `work-order-scans-${scheme}.png`);
     });
 
     test(`work order, Stations off (${scheme})`, async ({ page }) => {
