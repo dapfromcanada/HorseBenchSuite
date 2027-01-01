@@ -49,6 +49,9 @@ create function pg_temp.rows() returns bigint language sql as $$ select count(*)
 
 -- ================================================================ Module on
 
+-- The seed may turn Stations on for Grand River; this check needs it off, so turn it off here
+-- (rolled back with everything else).
+select public.foundation_turn_module_off(pg_temp.gr(), 'stations');
 select pg_temp.sign_in(pg_temp.p('dana'));
 select throws_ok($$select public.stations_add_station('Test bay A', 'Back wall', 'scan_point')$$,
                  '42501', 'Stations isn''t turned on for your business.', 'Stations off: Dana can''t add a station');
@@ -375,6 +378,10 @@ select pg_temp.sign_in(pg_temp.p('dana'));
 select is((select row(done, missing)::text from public.stations_setup_status()), row(true, '{}'::text[])::text,
           'Grand River: a live station with a live key, and badges: done');
 select pg_temp.sign_out();
+-- The seed may give Other Shop a station and badges; this check needs "nothing yet", so archive them
+-- here (as our side, rolled back with everything else).
+update public.stations set archived_at = now() where client_id = 'd2000000-0000-4000-8000-000000000000' and archived_at is null;
+update public.badges set archived_at = now() where client_id = 'd2000000-0000-4000-8000-000000000000' and archived_at is null;
 select pg_temp.sign_in('d2000000-0000-4000-8000-000000000001');
 select is((select row(done, missing)::text from public.stations_setup_status()),
           row(false, array['Add a station and give people badges first.'])::text, 'Other Shop, nothing yet: not done');
@@ -383,7 +390,7 @@ select is((select row(title, required, add_on, screen)::text from public.setup_s
           row('Stations', false, true, '/m/stations')::text, 'the setup step: not required, an add-on, /m/stations');
 select is((select after from public.setup_steps where module = 'stations'), array['foundation', 'people'],
           'after foundation and people');
-select is((select version from public.module_versions where module = 'stations'), '0.1.0', 'stations 0.1.0');
+select is((select version from public.module_versions where module = 'stations'), '0.1.1', 'stations 0.1.1 (marked built)');
 
 select * from finish();
 rollback;

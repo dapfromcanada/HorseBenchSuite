@@ -218,6 +218,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `customers_customer_v1`, `customers_site_v1`, `customers_equipment_v1`, `customers_vendor_v1`, `customers_check_place`, `customers_check_vendor` | customers | money (quote customer, site, machine, outside-line vendor) |
 | `foundation_caller_can('quotes')`, `foundation_caller_can('approve_quotes')` | foundation | money |
 
+<<<<<<< HEAD
 ## Slice 6.3: manufacturing (2026-12-31)
 
 | View, function or table | Owner | Read by |
@@ -228,6 +229,8 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `mfg_start_order`, `mfg_finish_order`, `mfg_cancel_order`, `mfg_mark_step_done`, `manufacturing_setup_status()` | manufacturing | manufacturing's screens; `manufacturing_setup_status()` by `foundation_setup_overview()`; shell's known answer (Pump cart PC-1) |
 | manufacturing's reads | manufacturing | `inventory_item_v1` (part number, name, unit, on hand; screens and the check), `inventory_production_finish` (inside `mfg_finish_order`, exactly once per order), `inventory_items.client_id`, `jobs.client_id`, `certification_kinds` (id, client_id, name) read inside its security definer checks, always filtered on the business; `people_missing_certifications` and `foundation_person_name_v1` (a step's certification warning); `jobs_job_v1` (job numbers), `people_certification_kind_v1` (screens); `foundation_caller_can('manufacturing')` (foundation's switch, branch foundation/manuals-switch), `foundation_caller_is_person()`, `foundation_module_is_on`, `foundation_client_today(client_id)` |
 
+=======
+>>>>>>> 760c67d
 ## Slice 6.2: stations (2026-12-31)
 
 | View, function or table | Owner | Read by |
@@ -238,3 +241,16 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `stations_scans_v1`, `stations_live_v1` | stations | stations' own screens; `tests/known_answer` (shell, planned: the live board shows Marcus) |
 | `stations_setup_status()` | stations | `foundation_setup_overview()` (setup step "Stations", add-on, after foundation and people, `/m/stations`) |
 | stations reads, inside its definer functions and owner-run views, pinned to one business | foundation, jobs, scheduling, people | `users` (name, status), `clients` (status, `time_zone` for the shop's date: `foundation_client_today` refuses a device's API call), `jobs` (number), `work_orders` (number, status), `work_order_certifications`, `work_order_people` (crew), `person_certifications` (held on the shop's today), `certification_kinds` (name); `client_modules` (Stations on); `foundation_caller_can('stations')`, `foundation_caller_can('certifications')`, `foundation_module_is_on('stations')`; the Badge form reads `foundation_person_name_v1` |
+<<<<<<< HEAD
+=======
+
+## Slice 6.3: manufacturing (2026-12-31)
+
+| View, function or table | Owner | Read by |
+| --- | --- | --- |
+| mfg_products, mfg_bom_lines, mfg_routing_steps, mfg_orders, mfg_order_steps | manufacturing | manufacturing only (its screens write the first four directly under its row rules; order steps only through `mfg_start_order` and `mfg_mark_step_done`; status only through Start, Finish, Cancel); foundation's isolation test (seed rows are shell's, asked 2026-12-31). Foreign keys: `part_id` to inventory's `inventory_items`, `job_id` to jobs' `jobs`, `cert_type_id` to people's `certification_kinds`, people to foundation's `users` |
+| `mfg_orders_v1` | manufacturing | `id`, `number`, `product_id`, `product_part_number`, `product_name`, `qty`, `status` (planned, started, done, cancelled), `due_on`, `job_id`, `job_number`, `started_at`, `done_at`, `created_at`, `short_parts` (parts short now, for planned and started orders; null otherwise). Own business only (security invoker). New columns only at the end. Readers: jobs' Job page (a job's production orders, planned), ai catalog (later), manufacturing's screens |
+| `mfg_material_check(order_id)` | manufacturing | `part_id`, `part_number`, `part_name`, `unit`, `needed` (the bill exploded through every level for the whole order), `in_stock` (sum of `inventory_item_v1.on_hand`, as inventory counts it), `short`. Module on, own business ("That production order isn't in this business."). Readers: manufacturing's Order page; jobs later |
+| `mfg_start_order`, `mfg_finish_order`, `mfg_cancel_order`, `mfg_mark_step_done`, `manufacturing_setup_status()` | manufacturing | manufacturing's screens; `manufacturing_setup_status()` by `foundation_setup_overview()`; shell's known answer (Pump cart PC-1) |
+| manufacturing's reads | manufacturing | `inventory_item_v1` (part number, name, unit, on hand; screens and the check), `inventory_production_finish` (inside `mfg_finish_order`, exactly once per order), `inventory_items.client_id`, `jobs.client_id`, `certification_kinds` (id, client_id, name) read inside its security definer checks, always filtered on the business; `people_missing_certifications` and `foundation_person_name_v1` (a step's certification warning); `jobs_job_v1` (job numbers), `people_certification_kind_v1` (screens); `foundation_caller_can('manufacturing')` (foundation's switch, branch foundation/manuals-switch), `foundation_caller_is_person()`, `foundation_module_is_on`, `foundation_client_today(client_id)` |
+>>>>>>> 760c67d
