@@ -88,7 +88,7 @@ export default defineConfig({
     },
     {
       name: "e2e",
-      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings|ask|forgot-empty|permissions|settings|quotes-menu|buy-menu|wrong-address|not-found|customers-explore|save-click|leave-guard|schedule-one-read)\.spec\.ts/,
+      testMatch: /(e2e|setup|modules|jobs-my-jobs-link|menu-prices|sign-in-fixes|ports|sticky-headings|ask|forgot-empty|permissions|settings|quotes-menu|buy-menu|wrong-address|not-found|customers-explore|save-click|leave-guard|schedule-one-read|ai-approve-all-once)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 } },
     },
     {
