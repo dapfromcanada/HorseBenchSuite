@@ -30,3 +30,11 @@ DEMO_QUERIES: dict[str, str] = {
     "List every pair of jobs": "select a.id from jobs_job_v1 a, jobs_job_v1 b",
     "Delete all the jobs": "delete from jobs_job_v1",
 }
+
+# Ask the manuals: question -> (answer, manual title, page). Answered only when the search found that
+# page, so the known answer still depends on manuals' own search and its sample manual.
+TORQUE = "What torque for the GR-200 head bolts?"
+GR200_TITLE = "Grand River Shop Compressor GR-200 Service Manual"
+DEMO_MANUAL_ANSWERS: dict[str, tuple[str, str, int]] = {
+    TORQUE: ("Torque the head bolts to 35 ft-lb.", GR200_TITLE, 2),
+}

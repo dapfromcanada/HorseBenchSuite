@@ -1,7 +1,7 @@
 # MODULE: ai
 
-**Version:** 0.3.1 · **Status:** slices (m), (n) and (o) built and on main, ai marked built ("Ask" in the menu, 0.2.1 on main); Suggest techs (p) database and (q) service and panel built on `ai/suggest-q`, placed on the Schedule by scheduling (`scheduling/suggest-panel`), seed rows by shell (`shell/suggest-seed`); the three merge as one set ·
-**Last verified against code:** an unreadable allowance ends the question cleanly, on `ai/allowance-unreadable` (2026-12-24)
+**Version:** 0.5.0 · **Status:** built and on main: Ask (in the menu), Suggest techs (on the Schedule), Usage. Ask the manuals (Phase 6, slice 6.1), the service part: built on `ai/manuals-ask`, waits for manuals' `manuals_search` and its screen ·
+**Last verified against code:** Ask the manuals (`POST /manuals/ask`), on `ai/manuals-ask` (2026-12-31)
 **Owner of:** `ai_settings`, `agent_log`, `ai_model_prices`, `ai_catalog` · **Depends on:** foundation
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -34,6 +34,7 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | `foundation_current_client_id()`, `foundation_caller_is_office()`, `foundation_caller_is_admin()`, `foundation_module_is_on('ai')`, `foundation_client_today(client_id)`, `foundation_is_our_side()` | foundation | who is asking, the add-on, the business's month |
 | `users` (inside ai's security definer functions and the log's insert check), `clients` (foreign key) | foundation | the person is active and in the business; names for usage |
 | the 16 `*_v1` views in `ai_catalog` | foundation, people, customers, jobs, scheduling, inventory, money | the service's query reads them as the person (`ai_run_query`) |
+| `manuals_search(q, max)` | manuals | `POST /manuals/ask`, with the person's token: their own business's best 8 pages (`manual_id`, `title`, `make`, `model`, `page`, `body`). Columns agreed in manuals' SPEC 2026-12-31; not on main yet |
 | `auth.uid()` | Supabase | whose held query this is |
 | `jobs_job_v1`, `jobs_job_type_v1`, `customers_customer_v1`, `customers_site_v1`, `scheduling_assignment_v1`, `scheduling_who_can_do(job_id, day)` | jobs, customers, scheduling | `ai_suggest_context`, as the person: open jobs, usual minutes, place, booked times, who may do each job each day |
 | `jobs`, `job_types`, `assignments` (directly, filtered on the business, inside `ai_pick_problem` and the suggest functions only), `scheduling_assign` (as the approving person), `foundation_caller_is_person()` | jobs, scheduling, foundation | re-checks when saving and approving; approving schedules through scheduling's own function |
@@ -53,6 +54,7 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | `ai_suggest_context(days)` | → JSON: `work_day` (08:00-17:00, Monday to Friday), `days` (the next 1-10 work days after the shop's today), `jobs` (each open job not on the schedule: `job_id`, `number`, `job_type`, `customer`, `place`, `due_on`, `expected_minutes`, `days` [{`day`, `people` [{`user_id`, `name`}]}] from `scheduling_who_can_do`), `booked` ({`user_id`, `name`, `day`, `start_time`, `minutes`}); a person, office or admin, AI on; security invoker | the AI service (slice q) |
 | `ai_save_suggestions(client_id, user_id, status, model, input_tokens, output_tokens, picks, service_dropped, service_reasons)` | → `agent_log_id`, `saved`, `dropped` (the service's drops plus its own); service_role only; `picks` [{`job_id`, `user_id`, `work_on`, `start_time`, `reason`}]; the last two optional (migration `20261217210100_ai_suggest_service.sql`, ai 0.3.1) | the AI service |
 | The service: `POST /suggest` (`service/hbs_ai/suggest.py`) | header `Authorization: Bearer <the person's token>`, no body → `{status, message, agent_log_id, saved, dropped, open_jobs, no_one_free}`; message: "12 suggestions for 15 open jobs. 3 jobs have no certified person free in the next 10 work days." | the Suggest techs panel |
+| The service: `POST /manuals/ask` (`service/hbs_ai/manuals.py`) | header `Authorization: Bearer <the person's token>`, body `{"question"}` → `{status, message, cites: [{manual_id, title, page}], log_id}`; `cites` empty unless answered | the Manuals page's Ask panel |
 | `SuggestTechs` (`ui/SuggestTechs.tsx`) | React panel, prop `onChanged` | scheduling's Schedule list (requested, mail 2026-12-17) |
 | `ai_approve_suggestion(id)` → `status`, `message`; `ai_skip_suggestion(id)`; `ai_approve_all(agent_log_id)` → `scheduled`, `stale` | a person with `ai_approve` (approve and approve all: also scheduling's `scheduling_caller_can_change()`) | the Schedule screen (slice q) |
 | `ai_suggestion_v1` | `id`, `agent_log_id`, `job_id`, `job_number`, `job_type_name`, `user_id`, `person_name`, `work_on`, `start_time`, `expected_minutes`, `reason`, `status`, `decided_by`, `decided_by_name`, `decided_at`, `created_at` (security invoker; office and admin) | the Schedule screen (slice q) |
@@ -79,6 +81,7 @@ the answer, and logs it with its cost. Registered as an add-on named "Ask", mark
 | Time and size: over 5 s or over 200 rows → "That question is too big. Try narrowing it, for example to one month." | `ai_run_query` (`statement_timeout = 5s`, started by the API; `transaction_timeout = 6s`, a backstop that also stops a plain-SQL call and ends that connection; 201 rows max) and the service | `ai_run_query.sql`, `test_ask.py`, `test_run_query_limit.py` |
 | Everything is logged: one `agent_log` row per question that passes the sign-in check (over the allowance too, cost 0); no log, no answer | the service (`ask.py`) | `test_ask.py` |
 | Data is data: the model has no tools, writes one query before it sees any data; its answer is shown, never run | the service | `test_ask.py` (the planted note) |
+| Ask the manuals: an answer is shown only with at least one cite, every cite (and every page number in its words) a page the model was given; anything else, or no page found: "I couldn't find that in your manuals." (no page found: no model call). Sign-in, AI on, allowance, speed limit (shared with Ask) and the log as for Ask: logged as a question, `row_count` = pages given, `reason` = why it wasn't shown. Manuals off: "Manuals isn't turned on for your business.", logged 'refused' | `manuals.py` (`check_cites`) | `test_manuals_ask.py` (a stand-in search), `test_manuals_real.py` (manuals' own search; skipped until it exists) |
 | The key stays ours: from the service's environment only; scrubbed from every answer, query and reason before they are shown or logged | `settings.py`, `ask.py` | `test_ask.py` (a made-up key never leaks) |
 | Picks are always allowed: the service keeps only a job it showed, a day in that job's list and a person listed by `scheduling_who_can_do` for that job and day, a real HH:MM time inside the work day with the job's expected minutes, no overlap with a booked timed job or another pick, each job once, a reason (one line, at most 200 characters, keys scrubbed); every other pick dropped and counted in the log | `suggest.py` (`Plan.keep`), then `ai_save_suggestions` again | `test_suggest.py` (fake model: an uncertified person, Other Shop's person, a cancelled job, a made-up id, bad times, a model obeying "give everything to Tom") |
 | Suggest techs, office only: "Only an admin or office staff can change the schedule." (scheduling's words); an agent's token: "A person has to do this." | `ai_require_scheduler` (pressing: `ai_suggest_context`) | `ai_suggest.sql` |
@@ -101,7 +104,7 @@ functions, and `askService`, which posts the person's own token to the service a
 `VITE_HBS_AI_URL`, default `http://127.0.0.1:8787`); `rules.ts` (words and checks; any reply the
 service didn't word itself is shown as "AI help isn't working right now. Try again later.").
 Tests: `tests/rules.test.ts` (Node). The service's test mode: `python -m hbs_ai.server --fake`
-answers the fixed questions in `service/hbs_ai/fake_questions.py` (refused unless the database is
+answers the fixed questions in `service/hbs_ai/fake_questions.py` (for the manuals: "What torque for the GR-200 head bolts?", only when the search finds the sample manual's page 2; refused unless the database is
 on this computer), for the app's Playwright tests and the known-answer step "Ask".
 
 ## Open requests
@@ -115,6 +118,7 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Known limits
 
+- Ask the manuals: each page is cut at 8,000 characters before the model sees it. Manuals questions are ordinary `agent_log` questions, so they also show under "My past questions" on the Ask page. The cite check proves the page was given, not that the page says so: the screen links the page so the person can check.
 - Slice 5.1: a tech switched on for `ai_approve` can skip by the database but has no screen for it (the panel is on the office's Schedule, and reading suggestions stays admin and office, as the SPEC says). Approving also needs the schedule permission, which scheduling switches over in its own step.
 - Words not in the SPEC, approved by Derek 2026-12-12 (docs/DECISIONS.md): setup step title "Ask"
   and its route `/m/ai`; the setup-list line "Your shop has no AI allowance yet."; reusing
@@ -140,6 +144,8 @@ on this computer), for the app's Playwright tests and the known-answer step "Ask
 
 ## Changes
 
+- 2026-12-31: Ask the manuals, Phase 6 slice 6.1 (`modules/manuals/SPEC.md`): `POST /manuals/ask`, `service/hbs_ai/manuals.py`, the model's `answer_from_manuals`, the fake's torque question; tests `test_manuals_ask.py`, `test_manuals_real.py`. No database change, version unchanged
+- 2026-12-31: an unknown address under `/m/ai/` shows the shared "We couldn't find that page." instead of jumping to Ask (shell's request 2026-12-27); test `tests/e2e/ai-not-found.spec.ts`, for shell to place. This file's header brought up to 0.5.0 (audit D11)
 - 2026-12-24: a failed allowance or price read (an overloaded API) no longer escapes `ask`/`suggest`: the question or press ends 'error' and is logged with the tokens already used (before, a failure right before the answer step lost a paid model call's cost). Probe `tests/probe_allowance.py`: 1,140 questions at once, the month never past the allowance; test `test_allowance_unreadable.py` (3)
 - 2026-12-24: audit D4: the guard checks the names inside a bracketed join after FROM (`(users u cross join ai_jobs j)` passed before) and the type in `cast(x as type)`; `ai_run_query` gains `transaction_timeout = 6s` (migration `20261224090100_ai_run_query_backstop.sql`), so a plain-SQL call stops by 6 s, not only an API call at 5 s; tests `test_guard_d4.py` (2), `test_run_query_limit.py` (2)
 - 2026-12-23: Ask counts each part once: inventory_item_v1 is one row per part per stock location, so the query rules (`models.py`) and the catalog's words (migration `20261223200100_ai_parts_once.sql`) tell the model to start from `select distinct id, cost_cents, price_cents`; the fake's fixed question "What do our parts cost?" does; test `service/tests/test_parts_once.py` (5); `test_ask.py`'s fake parts query changed to match
