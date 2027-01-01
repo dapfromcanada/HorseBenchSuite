@@ -87,3 +87,4 @@ screens: `cd apps/web; npx tsc -p ../../modules/manuals/ui/tsconfig.check.json`.
 
 - 2026-12-01: folder created, nothing built yet
 - 2026-12-31: slice 6.1: tables, bucket, search, view, setup step, converter service, sample manuals, screens
+- 2027-01-01: shell's notes: Manuals marked built (menu); make_sample.py without a BOM; the file-count test counts only its own file; sample_manuals.json kept LF

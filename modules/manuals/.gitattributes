@@ -1,3 +1,5 @@
 # The sample PDFs are plain bytes: a CRLF checkout would change their sizes and byte offsets
 # (the xref table), so file_bytes in sample_manuals.json and make_sample.py --check would break.
 *.pdf binary
+# make_sample.py writes the JSON with LF and --check compares it byte for byte.
+service/sample/sample_manuals.json text eol=lf

@@ -1,4 +1,4 @@
-﻿"""Write the fake shops' sample manuals (modules/manuals/SPEC.md "Tests"): text written for the
+"""Write the fake shops' sample manuals (modules/manuals/SPEC.md "Tests"): text written for the
 test, no outside copyrighted text. One manual per fake shop, so the wall tests have rows in both:
 
   Grand River: "Grand River Shop Compressor GR-200 Service Manual", 3 pages; page 2 holds
