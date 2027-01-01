@@ -23,7 +23,7 @@ import {
   type QuoteView,
 } from "./quoteData";
 import { STYLE_WORDS, type QuoteStyle } from "./quoteRules";
-import { centsText, FORM_WORDS, parseCents, QUOTE_MESSAGES } from "./rules";
+import { amountError, centsText, FORM_WORDS, parseCents, QUOTE_MESSAGES, quoteTitleError } from "./rules";
 
 type Loaded =
   | { kind: "quote"; quote: QuoteView | null; line: QuoteLineRow | null; customers: Pick[]; jobTypes: Pick[] }
@@ -49,13 +49,17 @@ const money = (v: string) => (v.trim() === "" ? null : parseCents(v));
 
 function check(v: Values, isQuote: boolean): Errors {
   const out: Errors = {};
-  if (!v.title.trim()) out.title = FORM_WORDS.title;
+  const title = isQuote ? quoteTitleError(v.title) : v.title.trim() ? null : FORM_WORDS.title;
+  if (title) out.title = title;
   if (isQuote) {
     if (!v.customer_id) out.customer_id = QUOTE_MESSAGES.chooseCustomer;
     else if (!v.site_id) out.site_id = QUOTE_MESSAGES.chooseSite;
-    if (v.style === "one_line" && (v.price.trim() === "" || money(v.price) === null)) out.price = FORM_WORDS.amount;
-    if (v.style === "time_and_materials" && (v.hourly_rate.trim() === "" || money(v.hourly_rate) === null)) out.hourly_rate = FORM_WORDS.amount;
-    if (v.estimate.trim() !== "" && money(v.estimate) === null) out.estimate = FORM_WORDS.amount;
+    const price = v.style === "one_line" ? amountError(v.price, true) : null;
+    const rate = v.style === "time_and_materials" ? amountError(v.hourly_rate, true) : null;
+    const estimate = v.style === "time_and_materials" ? amountError(v.estimate, false) : null;
+    if (price) out.price = price;
+    if (rate) out.hourly_rate = rate;
+    if (estimate) out.estimate = estimate;
   }
   return out;
 }
@@ -173,7 +177,9 @@ function QuoteFormView({ data, title }: { data: Loaded; title: string }) {
     try {
       let ref: ParentRef;
       if (data.kind === "quote") {
-        const row = {
+        // The quote and a one-line quote's Price line in one step: a refusal leaves nothing behind.
+        const r = await db().rpc("money_save_quote", {
+          quote_id: q?.id ?? null,
           customer_id: v.customer_id || null,
           site_id: v.site_id || null,
           equipment_id: v.equipment_id || null,
@@ -184,26 +190,13 @@ function QuoteFormView({ data, title }: { data: Loaded; title: string }) {
           estimate_cents: v.style === "time_and_materials" ? money(v.estimate) : null,
           good_until: v.good_until || null,
           notes: v.notes.trim() || null,
-        };
-        const r = q
-          ? await db().from("money_quotes").update(row).eq("id", q.id).select("id").single()
-          : await db().from("money_quotes").insert(row).select("id").single();
+          price_cents: v.style === "one_line" ? money(v.price) : null,
+        });
         if (r.error) {
           setError(saveError(r.error, "quote", code, title, business));
           return;
         }
-        ref = { kind: "quote", id: (r.data as { id: string }).id };
-        if (v.style === "one_line") {
-          // One line: its one "Price" line.
-          const line = { kind: "other", description: "Price", qty: 1, unit_price_cents: money(v.price) ?? 0 };
-          const l = data.line
-            ? await db().from("money_quote_lines").update(line).eq("id", data.line.id)
-            : await db().from("money_quote_lines").insert({ quote_id: ref.id, position: 1, ...line });
-          if (l.error) {
-            setError(saveError(l.error, "quote", code, title, business));
-            return;
-          }
-        }
+        ref = { kind: "quote", id: r.data as string };
       } else {
         const row = { title: v.title.trim(), reason: v.reason.trim() || null, good_until: v.good_until || null };
         const r = co
