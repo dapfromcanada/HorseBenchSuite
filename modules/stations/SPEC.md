@@ -73,6 +73,7 @@ Scans are add-only: no one updates or deletes one.
 | Certification (warn, never block) | the person lacks a certification the work order needs | result 'ok' with the warning: "<First name> isn't certified for <cert>." shown on the device and kept on the scan |
 | Not on the crew (warn) | the person isn't on the work order's crew | result 'ok' with "<First name> isn't on this work order's crew." |
 | Speed limit | more than 30 scans a minute from one key | "Too many scans. Wait a minute." (no row) |
+| Clock (warn) | `scanned_at` more than 5 minutes from the server's time | result 'ok' with "This station's clock is off by <N> hours." (minutes when under an hour); lists and the board sort by `received_at` (overseer, 2027-01-01, audit E2) |
 | Clock | `scanned_at` more than 24 hours from the server's time | `received_at` is used and the scan is marked "device clock wrong" |
 
 ## Screens
