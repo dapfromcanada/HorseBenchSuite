@@ -1,6 +1,6 @@
 # MODULE: manufacturing
 
-**Version:** 0.2.0 · **Status:** slice 6.3 in main (b55780d, clean full run 89); Phase 6 audit fixes E1, E6, E7, E9, E10, E11 built on branch manufacturing/audit-6 (not merged); E3 waits on inventory's `inventory_part_stock` · **Last verified against code:** manufacturing/audit-6, 2027-01-01
+**Version:** 0.2.1 · **Status:** slice 6.3 in main (b55780d, clean full run 89); Phase 6 audit fixes E1, E3, E6, E7, E9, E10, E11 built on branch manufacturing/audit-6 (not merged); foundation's audit rules and view list entry asked · **Last verified against code:** manufacturing/audit-6, 2027-01-01
 **Owner of:** `mfg_products`, `mfg_bom_lines`, `mfg_routing_steps`, `mfg_orders`, `mfg_order_steps` · **Depends on:** foundation, inventory (parts, stock, `inventory_production_finish`), people (certifications), jobs (optional job link)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -13,8 +13,8 @@ out of stock and adds the made product, through inventory's own function.
 
 ## Tables it owns
 
-Migrations `db/migrations/20261231174500_manufacturing_slice_6_3.sql` and
-`20270101170000_manufacturing_audit_fixes.sql`. All client data (`foundation_protect_table`), each
+Migrations `db/migrations/20261231174500_manufacturing_slice_6_3.sql`,
+`20270101170000_manufacturing_audit_fixes.sql` and `20270101190000_manufacturing_part_stock.sql`. All client data (`foundation_protect_table`), each
 with foundation's audit trigger and a restrictive row rule `mfg_module_on` (no rows with
 Manufacturing off).
 
@@ -30,7 +30,8 @@ Manufacturing off).
 
 | View or function | Owner | Why |
 | --- | --- | --- |
-| `inventory_item_v1` | inventory | part numbers, names, units; in stock = sum of `on_hand` over locations |
+| `inventory_item_v1` | inventory | part numbers and names on the screens and in `mfg_orders_v1` |
+| `inventory_part_stock(client_id, item_ids)` | inventory | the material check's in stock: one business's moves of the order's parts, summed over locations (audit E3) |
 | `inventory_production_finish(...)` | inventory | finishing: parts out, made part in, exactly once per order (branch inventory/production-stock, merged into this branch) |
 | `inventory_items`, `jobs`, `certification_kinds` (`id`, `client_id`) | inventory, jobs, people | "is it this business's?" inside security definer helpers, filtered on the business |
 | `people_missing_certifications`, `foundation_person_name_v1` | people, foundation | the certification warning on a step ("Tom isn't certified for Welding.") |
@@ -98,7 +99,7 @@ Our side (no app request: migrations, the seed) skips the who-may checks but not
 - `db/tests/mfg_finish.sql` (18): refused while short with nothing moved, who may finish, finish moves stock exactly once through inventory, the right amounts
 - `db/tests/mfg_isolation.sql` (84): Grand River and Other Shop both ways, admins and techs, tables, the view and production moves
 - `db/tests/mfg_step_privacy.sql` (10): Tom's Weld gap on 5002 by name for Tom and Dana, hidden for Marcus, no warnings column from the table, anon none
-- `db/tests/mfg_audit_fixes.sql` (12): E3 the material check's source (fails until inventory's function), E6 off and on, E7 5002 finishes with the warning, E9 the emptied bill, E11 the triggers and Dana's deletes in the audit log
+- `db/tests/mfg_audit_fixes.sql` (12): E3 the material check's source (asks inventory_part_stock for its own business, no inventory_item_v1), E6 off and on, E7 5002 finishes with the warning, E9 the emptied bill, E11 the triggers and Dana's deletes in the audit log
 - `tests/rules.test.ts` (node, 9): sentences, quantities, levels on screen, filters, moving steps, steps not done
 
 ## Open requests
@@ -108,12 +109,12 @@ Our side (no app request: migrations, the seed) skips the who-may checks but not
 | `manufacturing` permission | manufacturing → foundation | "Plan production", admin and office on, tech off | done: foundation 6c5e254, in main |
 | seed and known answer | manufacturing → shell | Grand River's Pump cart PC-1, manufacturing on, the route, e2e, known-answer step 18 | done: shell 3aaf750, in main |
 | isolation prefix | manufacturing → overseer/foundation | isolation.sql ties `mfg_` tables to manufacturing; a refusal counts as seeing nothing | done: foundation 5455b45 and its anon fix, in main |
-| `inventory_part_stock(client_id, item_ids)` | manufacturing → inventory | stock of one business's parts, so the material check filters by business itself (audit E3; mail 2027-01-01) | asked |
-| audit rules for the five `mfg_` tables | manufacturing → foundation | `foundation_audit_rule` entries; until then admins only read these audit rows, and foundation's `audit_permissions.sql` "every audited table has a rule" fails (audit E11; mail 2027-01-01) | asked |
+| `inventory_part_stock(client_id, item_ids)` | manufacturing → inventory | stock of one business's parts, so the material check filters by business itself (audit E3; mail 2027-01-01) | done: inventory edcaf02 (branch inventory/on-hand-for-parts, merged into this branch) |
+| audit rules for the five `mfg_` tables | manufacturing → foundation | `foundation_audit_rule` entries (`mfg_order_steps` under 'certifications'); until then admins only read these audit rows, and foundation's `audit_permissions.sql` "every audited table has a rule" fails (audit E11; mail 2027-01-01) | asked; overseer says coming |
+| `mfg_order_steps_v1` on view_isolation's "filters itself" list | manufacturing → foundation | the view runs as its owner to hide a certification's name (mail 2027-01-01) | asked |
 
 ## Known limits
 
-- The material check still reads `inventory_item_v1` inside a security definer function, so inventory's view reads every shop's stock moves there; only the part-id filter keeps shops apart (audit E3, until `inventory_part_stock`).
 - A made product with no bill lines is taken from stock as a plain part.
 - Changing a bill after an order started changes that order's material check (it is live).
 
@@ -123,3 +124,4 @@ Our side (no app request: migrations, the seed) skips the who-may checks but not
 - 2026-12-31: slice 6.3: the five tables, rules, material check, Start, Finish (through inventory's `inventory_production_finish`), Cancel, Mark step done, `mfg_orders_v1`, `manufacturing_setup_status()` and the setup step, module marked built, version 0.1.0; the six screens
 - 2026-12-31: the setup check is named `manufacturing_setup_status()` (CONTRACTS.md section 9), so foundation's setup list finds it; it was `mfg_setup_status()`, and the step showed "This step isn't ready yet."
 - 2027-01-01: Phase 6 audit fixes, version 0.2.0: a step's certification gap by name only for an admin, the person or the certifications switch (`mfg_order_steps_v1`, E1); no rows with Manufacturing off (E6); Finish warns "<n> of <m> steps aren't done." and the Order page asks first (E7); an emptied bill says "This order's bill has no parts." (E9); open requests marked done (E10); audit triggers on the five tables (E11)
+- 2027-01-01: version 0.2.1: the material check reads inventory's `inventory_part_stock(client, parts)`, so every read names the business (E3); the misplaced stock comment above `mfg_order_in` corrected

@@ -231,7 +231,7 @@ Keep it current: a commit that adds a table, a view or a new reader updates this
 | `mfg_order_steps_v1` (Phase 6 audit E1, 2027-01-01) | manufacturing | `id`, `order_id`, `step_id`, `person_id`, `done_at`, `warnings` (text[]: a certification gap by name for an admin, the person, or the certifications switch; else the hidden words). Runs as its owner, security barrier, own business, Manufacturing on. `mfg_order_steps.warnings` can no longer be selected by app users. Readers: manufacturing's Order page |
 | `mfg_finish_order(order_id)` returns text[] (2027-01-01) | manufacturing | was void; returns "<n> of <m> steps aren't done." (a warning, never a block). Readers: manufacturing's Order page |
 | audit rows of the five `mfg_` tables (2027-01-01) | foundation (the log), manufacturing (the triggers) | `foundation_audit` triggers on all five; `foundation_audit_rule` entries asked of foundation (until then admins only) |
-| `inventory_part_stock(client_id, item_ids)` (asked 2027-01-01, audit E3) | inventory | manufacturing's `mfg_check_rows`, once it exists (today it still reads `inventory_item_v1`) |
+| `inventory_part_stock(client_id, item_ids)` (2027-01-01, audit E3) | inventory | manufacturing's `mfg_check_rows` (the material check's in stock, the business passed in; manufacturing 20270101190000). `inventory_item_v1` stays for part numbers and names only |
 
 ## Slice 6.1: manuals (2026-12-31)
 

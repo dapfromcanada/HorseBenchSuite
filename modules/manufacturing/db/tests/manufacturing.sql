@@ -29,8 +29,8 @@ end $$;
 
 -- ---------------------------------------------------------------- the module row, version, setup step
 
-select is((select version from public.module_versions where module = 'manufacturing'), '0.2.0',
-          'module_versions: manufacturing 0.2.0 (Phase 6 audit fixes)');
+select is((select version from public.module_versions where module = 'manufacturing'), '0.2.1',
+          'module_versions: manufacturing 0.2.1 (Phase 6 audit fixes)');
 select ok((select built from public.modules where code = 'manufacturing'), 'manufacturing is marked built');
 select is((select array[title, screen] from public.setup_steps where module = 'manufacturing'),
           array['Products to make', '/m/manufacturing'], 'the setup step is registered');
