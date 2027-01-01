@@ -1,6 +1,6 @@
 # MODULE: manufacturing
 
-**Version:** 0.1.0 · **Status:** slice 6.3 built on branch manufacturing/6-1 (not merged) · **Last verified against code:** manufacturing/6-1, 2026-12-31
+**Version:** 0.1.0 · **Status:** slice 6.3 built and merged into main (b55780d, clean full run 89); no open requests (the permission, the Grand River seed and known answer, and the isolation prefix are all in main) · **Last verified against code:** main b55780d, 2027-01-01
 **Owner of:** `mfg_products`, `mfg_bom_lines`, `mfg_routing_steps`, `mfg_orders`, `mfg_order_steps` · **Depends on:** foundation, inventory (parts, stock, `inventory_production_finish`), people (certifications), jobs (optional job link)
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
