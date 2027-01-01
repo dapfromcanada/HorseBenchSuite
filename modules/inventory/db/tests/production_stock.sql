@@ -136,16 +136,16 @@ select pg_temp.sign_out();
 select is(pg_temp.order_moves(pg_temp.k('o1')), 4::bigint, 'still four rows');
 
 -- ---------------------------------------------------------------- no location named
--- The made part goes to the business's first location that isn't archived (Grand River's Shop).
+-- The made part goes to the business's first active location by name, then id (9ab0cd4; inventory_job_location's
+-- rule): Grand River's Shop. Shop and Truck 2 share a created_at in the seed, and "X6 shelf" and "X6 van" sort after them.
 select pg_temp.sign_in(pg_temp.k('priya'));
 select lives_ok(format($$ select pg_temp.finish(%L, 5002, %L, %L, 1) $$, pg_temp.k('o2'), pg_temp.lines('p1', 1), pg_temp.k('m')),
   'order 5002 finishes with no location named');
 select pg_temp.sign_out();
 select is((select l.name from public.inventory_moves m join public.inventory_locations l on l.id = m.location_id
            where m.production_order_id = pg_temp.k('o2') and m.kind = 'make_in'),
-          (select l.name from public.inventory_locations l where l.client_id = 'd1000000-0000-4000-8000-000000000000' and not l.archived
-           order by l.created_at, l.id limit 1),
-  'the made part went to the business''s first location');
+          'Shop',
+  'the made part went to the business''s first location by name (Shop)');
 
 -- ---------------------------------------------------------------- the history view, and isolation
 select pg_temp.sign_in(pg_temp.k('priya'));
