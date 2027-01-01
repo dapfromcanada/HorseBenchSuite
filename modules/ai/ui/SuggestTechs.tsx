@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFrame } from "@/components/app/AppFrame";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { ErrorBox } from "@/components/app/ErrorBox";
@@ -98,6 +98,18 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
   const aiOn = signedIn && state.modules.some((m) => m.code === "ai");
 
   const [busy, setBusy] = useState(false);
+  // One press at a time. State alone is too late: a second press can land before the screen redraws.
+  const working = useRef(false);
+  const start = () => {
+    if (working.current) return false;
+    working.current = true;
+    setBusy(true);
+    return true;
+  };
+  const finish = () => {
+    working.current = false;
+    setBusy(false);
+  };
   const [reply, setReply] = useState<SuggestReply | null>(null);
   const [rows, setRows] = useState<Suggestion[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -116,8 +128,7 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
   if (!canSuggest(role, aiOn)) return null;
 
   const press = async () => {
-    if (busy || !online) return;
-    setBusy(true);
+    if (!online || !start()) return;
     setNote(null);
     setRowNote({});
     setFailed(null);
@@ -125,12 +136,11 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
     const r = await pressSuggest();
     setReply(r);
     if (r.status === "suggested" && r.agent_log_id) await reload(r.agent_log_id);
-    setBusy(false);
+    finish();
   };
 
   const decide = async (s: Suggestion, how: "approve" | "skip") => {
-    if (busy || !reply?.agent_log_id) return;
-    setBusy(true);
+    if (!reply?.agent_log_id || !start()) return;
     setFailed(null);
     try {
       if (how === "approve") {
@@ -150,12 +160,11 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
       setFailed((Object.values(SUGGEST_MESSAGES) as string[]).includes(msg) ? msg : CANT_REACH_MESSAGE);
     }
     await reload(reply.agent_log_id);
-    setBusy(false);
+    finish();
   };
 
   const approveAll = async () => {
-    if (!reply?.agent_log_id) return;
-    setBusy(true);
+    if (!reply?.agent_log_id || !start()) return;
     setFailed(null);
     try {
       const { data, error } = await db().rpc("ai_approve_all", { agent_log_id: reply.agent_log_id });
@@ -169,7 +178,7 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
         if (warned.error) throw warned.error;
         const notes: Record<string, string> = {};
         for (const w of (warned.data ?? []) as { suggestion_id: string; warning: string }[]) {
-          notes[w.suggestion_id] = notes[w.suggestion_id] ? ` ` : w.warning;
+          notes[w.suggestion_id] = notes[w.suggestion_id] ? `${notes[w.suggestion_id]} ${w.warning}` : w.warning;
         }
         setRowNote((n) => ({ ...n, ...notes }));
       }
@@ -179,7 +188,7 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
     }
     setAsking(false);
     await reload(reply.agent_log_id);
-    setBusy(false);
+    finish();
   };
 
   const open = rows.filter((r) => r.status === "proposed");
@@ -253,6 +262,7 @@ export function SuggestTechs({ onChanged }: { onChanged?: () => void }) {
           title={SUGGEST_WORDS.approveAll}
           message={approveAllQuestion(open.length)}
           confirmLabel={SUGGEST_WORDS.scheduleAll}
+          busyLabel={SUGGEST_WORDS.scheduleAll}
           cancelLabel={SUGGEST_WORDS.cancel}
           busy={busy}
           onConfirm={() => void approveAll()}

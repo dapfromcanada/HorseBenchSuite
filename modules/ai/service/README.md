@@ -12,7 +12,8 @@ only: nothing to install.
 | `hbs_ai/ask.py` | One question, start to end, logged once with its cost; money (columns ending `_cents`) reaches the model, so the answer, as dollars |
 | `hbs_ai/budget.py` | The speed limit (10 model uses a minute per person, Ask and Suggest techs together) and the allowance hold: each model call's worst cost is held first, so many questions at once never take the month past the allowance |
 | `hbs_ai/suggest.py` | One Suggest techs press, start to end |
-| `hbs_ai/server.py` | `POST /ask` for the Ask page, `POST /suggest` for the Schedule's panel; one speed limit and hold for both |
+| `hbs_ai/manuals.py` | One question about the shop's manuals: the answer is shown only with cites to pages the model was given |
+| `hbs_ai/server.py` | `POST /ask` for the Ask page, `POST /suggest` for the Schedule's panel, `POST /manuals/ask` for the Manuals page; one speed limit and hold for all |
 
 ## Settings (environment only)
 
