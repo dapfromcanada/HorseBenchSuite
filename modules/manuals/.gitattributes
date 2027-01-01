@@ -1,0 +1,3 @@
+# The sample PDFs are plain bytes: a CRLF checkout would change their sizes and byte offsets
+# (the xref table), so file_bytes in sample_manuals.json and make_sample.py --check would break.
+*.pdf binary
