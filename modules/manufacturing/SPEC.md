@@ -68,12 +68,14 @@ order, all or nothing, logged with the order number.
 | Module on | Manufacturing off | "Manufacturing isn't turned on for your business." |
 | Who plans | products, BOMs, routings, orders: admin or the `manufacturing` switch (on for admin and office, off for techs) | "You can't plan production. Ask an admin to turn it on for you." |
 | Who records steps | marking a step done: anyone in the business with the module on | — |
-| No loops | a BOM line that makes a product part of itself, at any level | "A product can't be part of itself." |
+| No loops | a BOM line that makes a product part of itself, at any level | the same product: "A product can't be part of itself."; a loop through another product: "<part> already uses <product>, so it can't go in <product>'s bill." (overseer, 2027-01-02, explore D2) |
 | Levels | more than 5 levels | "Keep a bill to 5 levels or fewer." |
 | Quantity | qty ≤ 0, or more than 3 decimals | "Enter a quantity above 0." |
 | Product needs a bill | starting an order for a product with no BOM lines | "Add the parts this product is made of first." |
 | Short parts (warn) | starting with parts short | allowed, with "Short: <part> needs <n>, <m> in stock." for each |
-| Finish needs stock | finishing while any part is short | "You can't finish this: <part> is short by <n>." (nothing changes) |
+| Finish needs stock | finishing while any part is short | "You can't finish this: <part> is short by <n> <unit>.", naming every short part (nothing changes) (unit and list: overseer, 2027-01-02, explore D3) |
+| Bill locked while started (block) | adding, changing or removing a bill line of a product that a started order uses, at any level | "Order <n> is started. Finish or cancel it before changing this bill." (nothing changes). Block and say why: a silent change makes Finish take the wrong stock (overseer, 2027-01-02, explore W4) |
+| Shared shortage (warn) | open (planned or started) orders together need more of a part than is in stock | each order's material check warns "Other open orders also need <part>: <total> <unit> in all, <m> <unit> in stock." Never blocks (overseer, 2027-01-02, explore W5) |
 | Certification (warn, never block) | the person marking a step done lacks its certification | allowed, kept on the step: "<First name> isn't certified for <cert>." |
 | Order status | changes outside planned → started → done, or cancelling a done order | "A done order can't change." |
 | Own business only | another business's part, product, order, job or person | not found |

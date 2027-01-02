@@ -72,6 +72,11 @@ Scans are add-only: no one updates or deletes one.
 | Turned-off person | a start by a turned-off person | result 'not_allowed': "This badge belongs to someone who's turned off." (row kept) |
 | Certification (warn, never block) | the person lacks a certification the work order needs | result 'ok' with the warning: "<First name> isn't certified for <cert>." shown on the device and kept on the scan |
 | Not on the crew (warn) | the person isn't on the work order's crew | result 'ok' with "<First name> isn't on this work order's crew." |
+| Stop with no start (warn) | a stop when the person has no open start on that work order | result 'ok' with "<First name> wasn't started on this work order." (overseer, 2027-01-02, explore W2) |
+| Started elsewhere (warn) | a start while the person is still started on another work order | result 'ok' with "<First name> is still started on Job <n>-<w>." The other start stays open (overseer, 2027-01-02, explore W3) |
+| Empty box (kiosk) | Start or Stop with the Badge or Work order box empty | nothing is sent; the kiosk says "Scan your badge." or "Type the work order." (overseer, 2027-01-02, explore W1) |
+| Badge replaced (warn) | setting a badge for someone who already has one | the form says "<Name> already has badge <code>. Saving replaces it." before Save (overseer, 2027-01-02, explore W6) |
+| Forget key (kiosk) | Forget key on the kiosk | asks "Forget this station's key? The office will have to type it again." with Forget and Keep (overseer, 2027-01-02, explore W7) |
 | Speed limit | more than 30 scans a minute from one key | "Too many scans. Wait a minute." (no row) |
 | Clock (warn) | `scanned_at` more than 5 minutes from the server's time | result 'ok' with "This station's clock is off by <N> hours." (minutes when under an hour); lists and the board sort by `received_at` (overseer, 2027-01-01, audit E2) |
 | Clock | `scanned_at` more than 24 hours from the server's time | `received_at` is used and the scan is marked "device clock wrong" |
