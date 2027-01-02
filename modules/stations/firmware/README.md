@@ -26,9 +26,19 @@ Content-Type: application/json
 {"key": "<device key>", "badge": "GR0003", "work_order": "1352-2", "action": "start", "scanned_at": "2026-12-31T14:05:00Z"}
 ```
 
-Answers: `ok` (with warnings: missing certification, not on the crew, device clock wrong),
+Answers: `ok` (with warnings: missing certification, not on the crew, the station's clock off by more
+than 5 minutes, or over a day and replaced by the office's time),
 `unknown_badge`, `unknown_work_order`, `not_allowed` (done or cancelled work order, turned-off person),
 `bad_key` ("This station's key isn't working. Ask the office."), `off`, `too_many` (over 30 a minute).
+
+## The API address: https
+
+Use https for a real scan point. The firmware checks the server's certificate against ESP-IDF's
+bundle of public root certificates (`esp_crt_bundle_attach`, `CONFIG_MBEDTLS_CERTIFICATE_BUNDLE` in
+`scan_point/sdkconfig.defaults`). Plain http is for the simulator and a shop's own test network only:
+over http the device key and every badge code cross the Wi-Fi unencrypted. The default address in
+menuconfig (`http://192.168.1.10:54321`) is a test address. Not compiled on this machine (no ESP-IDF
+image here), so the bundle setting is checked by reading the source (`tests/firmware.test.ts`).
 
 ## Flash a scan point and set its key
 

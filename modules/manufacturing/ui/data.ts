@@ -8,7 +8,8 @@ import { isDatabaseMessage, type BomLine, type OrderStatus, type PartInfo, type 
  * Manufacturing's reads and writes. Row rules give only the signed-in person's business; the
  * database checks every rule again on save (migration 20261231174500_manufacturing_slice_6_3).
  * Own tables: mfg_products, mfg_bom_lines, mfg_routing_steps, mfg_orders (written directly, under
- * the row rules), mfg_order_steps (read only); own view mfg_orders_v1; own functions
+ * the row rules); own views mfg_orders_v1 and mfg_order_steps_v1 (a certification gap by name only for an admin,
+ * the person, or the certifications switch); own functions
  * mfg_material_check, mfg_start_order, mfg_finish_order, mfg_cancel_order, mfg_mark_step_done.
  * Others' views (docs/DEPENDENCIES.md): inventory_item_v1 (parts), people_certification_kind_v1
  * (certifications), jobs_job_v1 (jobs), foundation_person_name_v1 (who did a step).
@@ -191,7 +192,7 @@ export async function loadOrder(id: string): Promise<OrderDetail | null> {
   if (!order) return null;
   const [check, steps, routing, names, kinds] = await Promise.all([
     db().rpc("mfg_material_check", { order_id: id }),
-    db().from("mfg_order_steps").select("id, step_id, person_id, done_at, warnings").eq("order_id", id),
+    db().from("mfg_order_steps_v1").select("id, step_id, person_id, done_at, warnings").eq("order_id", id),
     db().from("mfg_routing_steps").select("id, position, name, cert_type_id").eq("product_id", order.product_id),
     db().from("foundation_person_name_v1").select("user_id, full_name"),
     loadCertKinds(),

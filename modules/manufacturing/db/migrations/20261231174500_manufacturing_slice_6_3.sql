@@ -558,8 +558,10 @@ as $$
 $$;
 revoke execute on function public.mfg_explode(uuid, uuid, numeric) from public, anon, authenticated, service_role;
 
--- On hand over all the part's locations: the sum of inventory_item_v1.on_hand, as inventory's
--- inventory_production_finish counts it. Read as the person (the view shows their own business).
+-- The caller's own production order, or "That production order isn't in this business."
+-- (Comment corrected 2027-01-01, audit E3. The text here before described the stock read in
+-- mfg_check_rows, wrongly, as "read as the person". That function is security definer and now
+-- reads inventory_part_stock(client, parts): see 20270101190000_manufacturing_part_stock.sql.)
 create function public.mfg_order_in(order_id uuid)
 returns public.mfg_orders
 language plpgsql

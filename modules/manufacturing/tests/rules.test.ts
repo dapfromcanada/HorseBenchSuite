@@ -16,6 +16,7 @@ import {
   qtyProblem,
   qtyWords,
   stepNameProblem,
+  stepsNotDone,
   type BomLine,
   type Product,
 } from "../ui/rules.ts";
@@ -107,4 +108,13 @@ test("moving a step swaps it with its neighbour", () => {
   ]);
   assert.equal(moveStep(steps, "a", -1), null);
   assert.equal(moveStep(steps, "c", 1), null);
+});
+
+test("finishing with steps not done: the database's words, or none", () => {
+  assert.equal(stepsNotDone([{ done_at: "2027-01-01T10:00:00Z" }, { done_at: null }, { done_at: null }]), "2 of 3 steps aren't done.");
+  assert.equal(stepsNotDone([{ done_at: "2027-01-01T10:00:00Z" }, { done_at: null }]), "1 of 2 steps isn't done.");
+  assert.equal(stepsNotDone([{ done_at: "2027-01-01T10:00:00Z" }]), null);
+  assert.equal(stepsNotDone([]), null);
+  assert.ok(migrations.includes("format('%s of %s steps %s done.'"), "the database builds the same sentence");
+  assert.ok(migrations.includes("'isn't' else 'aren't'"), "with isn't for one step");
 });

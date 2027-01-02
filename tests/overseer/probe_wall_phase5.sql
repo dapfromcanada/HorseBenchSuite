@@ -94,18 +94,20 @@ select pg_temp.expect_none_named('Catalog: the two closed ai tables stay closed 
 -- Allowed on main 2026-12-26: four owner views that hide columns (costs, prices, names) and must
 -- keep security_barrier; every other view runs as the caller. Added 2026-12-31 (slice 6.2): stations'
 -- three views run as their owner to hide a person's certification reasons from people who may not see
--- them; foundation's view_isolation.sql proves each shows only the caller's own shop.
-select pg_temp.expect_none_named('Catalog: every public view is security_invoker (7 known owner views)', $q$
+-- them; foundation's view_isolation.sql proves each shows only the caller's own shop. Added 2027-01-01
+-- (audit E1): manufacturing's mfg_order_steps_v1 runs as its owner to hide which certification a
+-- step's person lacks; it is pinned to the caller's shop and to Manufacturing on (view_isolation.sql).
+select pg_temp.expect_none_named('Catalog: every public view is security_invoker (8 known owner views)', $q$
   select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('v', 'm')
     and not coalesce('security_invoker=true' = any (c.reloptions) or 'security_invoker=on' = any (c.reloptions), false)
     and c.relname not in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1',
-                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1')
+                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1', 'mfg_order_steps_v1')
   order by 1$q$);
-select pg_temp.expect_none_named('Catalog: the 7 owner views keep security_barrier', $q$
+select pg_temp.expect_none_named('Catalog: the 8 owner views keep security_barrier', $q$
   select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname in ('foundation_person_name_v1', 'inventory_item_v1', 'inventory_job_parts_v1', 'inventory_move_v1',
-                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1')
+                          'stations_live_v1', 'stations_scans_v1', 'stations_work_order_scans_v1', 'mfg_order_steps_v1')
     and not coalesce('security_barrier=true' = any (c.reloptions) or 'security_barrier=on' = any (c.reloptions), false)$q$);
 select pg_temp.expect_some('Catalog: there are definer functions to check', $q$
   select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'ai_private') and p.prosecdef$q$);

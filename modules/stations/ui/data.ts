@@ -129,10 +129,11 @@ export async function loadScans(opts: { stationId?: string; workOrderId?: string
   let q = db().from(opts.workOrderId ? "stations_work_order_scans_v1" : "stations_scans_v1").select(SCAN_COLS);
   if (opts.stationId) q = q.eq("station_id", opts.stationId);
   if (opts.workOrderId) q = q.eq("work_order_id", opts.workOrderId);
-  return must(await q.order("scanned_at", { ascending: false }).order("received_at", { ascending: false }).limit(opts.limit ?? 50)) ?? [];
+  // The office's clock decides the order (audit E2), not the device's.
+  return must(await q.order("received_at", { ascending: false }).order("scan_id", { ascending: false }).limit(opts.limit ?? 50)) ?? [];
 }
 export async function loadLive(): Promise<LiveRow[]> {
-  return must(await db().from("stations_live_v1").select("person_id, person_name, work_order_id, work_order_code, station_id, station_name, started_at, warnings").order("started_at", { ascending: false })) ?? [];
+  return must(await db().from("stations_live_v1").select("person_id, person_name, work_order_id, work_order_code, station_id, station_name, started_at, warnings").order("received_at", { ascending: false })) ?? [];
 }
 
 type Refusal = { message: string; code?: string } | null;

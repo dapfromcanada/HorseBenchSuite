@@ -252,7 +252,7 @@ select is((pg_temp.scan(pg_temp.key('ka'), 'TST1005', pg_temp.key('wo'), 'stop',
 select is((select scanned_at = received_at from public.scans order by received_at desc, id desc limit 1), true,
           'received_at is used as the scan time');
 select is((pg_temp.scan(pg_temp.key('ka'), 'TST1005', pg_temp.key('wo'), 'stop', now() - interval '23 hours'))->'warnings',
-          '[]'::jsonb, '23 hours off is kept as sent');
+          '["This station''s clock is off by 23 hours."]'::jsonb, '23 hours off is kept as sent, with a clock warning (audit E2)');
 select is((select scanned_at from public.scans order by received_at desc, id desc limit 1), now() - interval '23 hours',
           'the device''s time is kept');
 select is((pg_temp.scan(pg_temp.key('ka'), 'TST1005', pg_temp.key('wo'), 'stop', null))->'warnings',
@@ -390,7 +390,7 @@ select is((select row(title, required, add_on, screen)::text from public.setup_s
           row('Stations', false, true, '/m/stations')::text, 'the setup step: not required, an add-on, /m/stations');
 select is((select after from public.setup_steps where module = 'stations'), array['foundation', 'people'],
           'after foundation and people');
-select is((select version from public.module_versions where module = 'stations'), '0.1.1', 'stations 0.1.1 (marked built)');
+select is((select version from public.module_versions where module = 'stations'), '0.1.2', 'stations 0.1.2 (Phase 6 audit fixes)');
 
 select * from finish();
 rollback;

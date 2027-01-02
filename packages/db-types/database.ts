@@ -279,14 +279,14 @@ isOneToOne: false
                   ]
                 },"badges": {
                   Row: {
-                    "archived_at": string | null,"client_id": string,"code": string,"created_at": string,"id": string,"person_id": string
+                    "archived_at": string | null,"client_id": string,"code": string,"created_at": string,"created_by": string | null,"id": string,"person_id": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"client_id": string,"code": string,"created_at"?: string,"id"?: string,"person_id": string
+                    "archived_at"?: string | null,"client_id": string,"code": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"person_id": string,"updated_by"?: string | null
                   }
                   Update: {
-                    "archived_at"?: string | null,"client_id"?: string,"code"?: string,"created_at"?: string,"id"?: string,"person_id"?: string
+                    "archived_at"?: string | null,"client_id"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"person_id"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -300,6 +300,24 @@ isOneToOne: false
       columns: ["client_id"]
 isOneToOne: false
       referencedRelation: "foundation_client_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "badges_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "badges_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "badges_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "badges_person_id_fkey"
@@ -316,6 +334,24 @@ isOneToOne: false
     },{
       foreignKeyName: "badges_person_id_fkey"
       columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "badges_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "badges_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "badges_updated_by_fkey"
+      columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
@@ -4934,6 +4970,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mfg_order_steps_v1": {
+                  Row: {
+                    "done_at": string | null,"id": string,"order_id": string,"person_id": string | null,"step_id": string,"warnings": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "done_at"?: string | null,"id"?: string | null,"order_id"?: string | null,"person_id"?: string | null,"step_id"?: string | null,"warnings"?: never
+                         }
+                        Update: {
+                           "done_at"?: string | null,"id"?: string | null,"order_id"?: string | null,"person_id"?: string | null,"step_id"?: string | null,"warnings"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "mfg_order_steps_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "mfg_orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "mfg_orders_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "foundation_person_name_v1"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "foundation_user_v1"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mfg_order_steps_step_id_fkey"
+      columns: ["step_id"]
+isOneToOne: false
+      referencedRelation: "mfg_routing_steps"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mfg_orders_v1": {
                   Row: {
                     "created_at": string,"done_at": string | null,"due_on": string | null,"id": string,"job_id": string | null,"job_number": number | null,"number": number,"product_id": string,"product_name": string | null,"product_part_number": string | null,"qty": number,"short_parts": number | null,"started_at": string | null,"status": string
@@ -5582,7 +5668,7 @@ isOneToOne: false
                   ]
                 },"stations_live_v1": {
                   Row: {
-                    "client_id": string,"person_id": string | null,"person_name": string | null,"started_at": string,"station_id": string,"station_name": string,"warnings": (string)[] | null,"work_order_code": string | null,"work_order_id": string | null
+                    "client_id": string,"person_id": string | null,"person_name": string | null,"received_at": string,"started_at": string,"station_id": string,"station_name": string,"warnings": (string)[] | null,"work_order_code": string | null,"work_order_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -6424,6 +6510,11 @@ isOneToOne: false
 "inventory_packet_work_order_parts":
 { Args: { "work_order_id": string }; Returns: Json
                            },
+"inventory_part_stock":
+{ Args: { "client_id": string,"item_ids": (string)[] }; Returns: {
+              "item_id": string,"on_hand": number
+            }[]
+                           },
 "inventory_parts_for_packet":
 { Args: { "client_id": string,"work_order_id": string }; Returns: Json
                            },
@@ -6743,7 +6834,10 @@ isOneToOne: false
             }[]
                            },
 "mfg_finish_order":
-{ Args: { "order_id": string }; Returns: undefined
+{ Args: { "order_id": string }; Returns: (string)[]
+                           },
+"mfg_hidden_warning":
+{ Args: { "warning": string }; Returns: string
                            },
 "mfg_job_in":
 { Args: { "client": string,"job": string }; Returns: boolean

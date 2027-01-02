@@ -1,0 +1,3 @@
+# Check https servers against ESP-IDF's bundle of public root certificates (audit E5, 2027-01-01).
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
