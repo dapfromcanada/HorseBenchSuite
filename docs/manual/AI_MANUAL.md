@@ -1581,7 +1581,10 @@ This is the worst bug the product can have. Do every step.
 **Built since the last revision (Phase 5 slices 5.7 to 5.10, merged and working on the
 2026-12-27 run):** the **To buy** list (5.7); parts past the shelf and **Move stock** (5.8); techs
 see names only, and the overlap warnings (5.9); the plan's user limit, **Cancel invite**, and the
-turn-off warning about open work orders (5.10). These are no longer "not built". This manual
+turn-off warning about open work orders (5.10). Phase 6 is built too: **Manuals** (Part 19), **Stations** (Part 20), **Manufacturing** (Part 21).
+Parts 1.1, 1.4 and 11 don't list them yet: Grand River has Manuals, Stations and Manufacturing on,
+Other Shop has only Manuals; the new switches are "Add and archive manuals", "Manage stations, keys
+and badges" and "Plan production". Report the real menu order and words. These are no longer "not built". This manual
 doesn't have step-by-step Parts for them yet: write down the words you see.
 
 Don't look for these:
@@ -1589,13 +1592,315 @@ Don't look for these:
 - **Reports**: opening `<app address>/m/reports` shows "This part of HorseBenchSuite isn't built
   yet." It is not in the menu. (That is Grand River's view. At Other Shop, as Olive, the same
   address goes to Home.)
-- **Manuals**, **Stations**, **Manufacturing** (Phase 5 add-ons).
+- Reading scanned (picture only) PDFs in Manuals.
+- A real scan point on a test run: use the simulator (Part 20.4).
 - Crew members on their own tablets (the supervisor types everyone's time), signing a sheet on
   screen (add a photo of it as a **Sign-off sheet** document), sending a quote by email or online
   signing, quotes on the customer's page, holdback, credit notes, progress by work orders done.
 - Turning add-ons on or off from the app (done by HorseBenchSuite).
 - A settings screen for desktop/touch layout or left-handed mode (saved per browser only).
 - The human manual (made from this one at the very end).
+
+---
+
+## Part 19. Manuals (Office, desktop)
+
+Phase 6 slice 6.1. A business uploads equipment manuals as PDFs; each page's text can be searched,
+and **Ask the manuals** answers from them with the page named. Manuals is on for **both** shops:
+Grand River has "Grand River Shop Compressor GR-200 Service Manual" (Grand River, GR-200, 3 pages);
+Other Shop has "Harbour Hoist H-10 Service Manual" (Harbour, H-10, 1 page). "Add and archive
+manuals" is on for admin and office, off for techs.
+
+- **Who:** Priya. **Device:** desktop. **Start from:** menu **Manuals** (`<app address>/m/manuals`).
+
+### 19.1 Look up a page
+
+1. Expect: page **Manuals**, button **Add manual**, a search box **Search the manuals' pages**, tick
+   box **Show archived**, button **Search**. Table **Title**, **Status**, **Make**, **Model**,
+   **Pages**, **Added** with one row: Grand River Shop Compressor GR-200 Service Manual, **Ready**,
+   Grand River, GR-200, 3, <date>. Under it: **Ask the manuals**, **Your question**, **Ask**.
+2. Type `pump` in the box (don't press **Search**). Expect: "No manuals match. Try other words, or
+   tick "Show archived"." (typing filters by title, make and model only). Clear the box.
+3. Type `torque`, press **Search**. Expect: a table **Manual**, **Page**, **Found** with one row:
+   the GR-200 manual, page **2**, "...Torque the head bolts to 35 ft-lb..." with the word found
+   marked in yellow; and the button **Clear search**.
+4. Press the manual's name in that row. Expect: address ends `?page=2`; title "Grand River Shop
+   Compressor GR-200 Service Manual", badge **Ready**, facts **Make** Grand River, **Model** GR-200,
+   **Pages** 3, **Status** Ready, **Added**; tab **Pages** with **Page 1**, **Page 2**, **Page 3**;
+   page 2 in full ("Cylinder head and valves. Torque the head bolts to 35 ft-lb. ..."), the others
+   cut short with "…"; buttons **Archive** and **Open the PDF at page 2**.
+5. Press **Open the PDF at page 2**. Expect: the PDF opens in a new tab [not confirmed: at page 2].
+6. Back on **Manuals**, search `flux capacitor`. Expect: "No pages match. Try other words."
+
+### 19.2 Ask the manuals (known-answer step 19)
+
+The AI service must be running with the test model, as for Part 10. Answers from manuals show only
+here, on the **Manuals** page, not on **Ask**.
+
+1. In **Your question** type `What torque for the GR-200 head bolts?`, press **Ask**. Expect:
+   "Asking…", then "Torque the head bolts to 35 ft-lb." and under it the link "From: Grand River
+   Shop Compressor GR-200 Service Manual, page 2". Press the link: the manual opens at page 2.
+2. Ask `What colour is the hoist?`. Expect: "I couldn't find that in your manuals." and no "From:"
+   link [not confirmed for the test model]. An answer with no page is never shown: any answer
+   without a "From: ..., page N" link is **FAIL: let through**.
+3. **BLOCK TESTS:** empty question: "Type a question."; over 500 characters: "Keep the question
+   under 500 characters."; offline: "Manuals need a connection." and **Ask** greyed.
+
+### 19.3 Add and archive a manual
+
+Needs the manuals converter running (port 8788) [not confirmed how it is started on a test run].
+
+1. Press **Add manual**. Expect: page **Add manual** with **Title**, **Make**, **Model**, **PDF file**
+   ("A PDF with text in it, up to 50 MB."), buttons **Cancel** and **Add manual**.
+2. **Add manual** with nothing filled. Expect: "Choose the PDF to upload." Choose a `.txt` file:
+   "Upload a PDF." Leave **Title** empty and leave the box: "Give the manual a title of 120
+   characters or fewer."
+3. Title `Test hoist manual`, Make `Harbour`, Model `H-10`, file
+   `modules/manuals/service/sample/harbour_hoist_h10.pdf`. Press **Add manual**. Expect:
+   "Processing…", then "Ready. Its pages can be searched now." and buttons **Back to manuals**,
+   **Open manual**.
+4. **Open manual**, press **Archive**. Expect: badge **Archived**, button **Put back**. On
+   **Manuals** it is gone until **Show archived** is ticked; a search for `hoist` finds no page of it.
+
+**BLOCK TESTS (Tom, Tech):** **Manuals** has no **Add manual**; a manual has no **Archive**.
+`<app address>/m/manuals/add` shows "You can't add or archive manuals. Ask an admin to turn it on
+for you." and **Back to manuals**. Tom can still search and ask.
+
+**Isolation:** as Priya copy the GR-200 manual's address. As Olive: **Manuals** lists only
+"Harbour Hoist H-10 Service Manual". Search `torque`: "No pages match. Try other words." Ask
+`What torque for the GR-200 head bolts?`: "AI help isn't turned on for this business." The copied
+address: "That manual isn't there." and **Back to manuals**. Same for Otto (no **Add manual**). Any
+Grand River title or page text seen is **FAIL: let through**.
+
+---
+
+## Part 20. Stations, kiosks and badges (Office, desktop and kiosk tablet)
+
+Phase 6 slice 6.2. A **station** is a scan point (a small device) or a kiosk (a tablet at
+`/kiosk`). Each has its own device key that can only add scans. A person scans their **badge** and
+a **work order** and presses **Start** or **Stop**. **Certification and crew warn, never block.**
+Stations is on for Grand River only. "Manage stations, keys and badges" is on for admin and office.
+
+**The seed (Grand River):** stations **Front bench** (Kiosk, place "Front of the shop", key "Front
+bench tablet") and **Bay 2** (Scan point, place "Bay 2", key "Bay 2 scan point"); badges **GR0003**
+Marcus Bell, **GR0004** Sofia Duarte, **GR0005** Tom Kowalczyk; one scan: Tom started job 1001 work
+order 1 at Bay 2, an hour before the seed loaded. The test device keys are in
+`supabase/seed/data/stations.json` (field `key`). Never copy a key into a report.
+
+- **Who:** Priya. **Device:** desktop. **Start from:** menu **Stations** (`<app address>/m/stations`).
+
+### 20.1 Stations, keys and badges
+
+1. Expect: page **Stations**, buttons **Open live board**, **Set badge**, **Add station**. Table
+   **Name**, **Status**, **Place**, **Kind**, **Live keys**, **Last scan**: Bay 2, **In use**, Bay 2,
+   Scan point, 1, <time>; Front bench, **In use**, Front of the shop, Kiosk, 1. Section **Badges**
+   (**Person**, **Code**): Marcus Bell GR0003, Sofia Duarte GR0004, Tom Kowalczyk GR0005.
+2. **Add station**. Expect: page **Add station**, **Name (required)**, **Place**, **Kind** (Scan
+   point), **Cancel**, **Save station**. Save with no name: "A station's name is 1 to 60
+   characters." Name `Bay 2`: "There's already a station called ..." [not confirmed: rest of
+   sentence].
+3. Name `Test bench`, Place `Back wall`, Kind **Kiosk**, **Save station**. Expect: page **Test
+   bench**, badge **In use**, facts **Place**, **Kind** (Kiosk), **Live keys** (0); buttons **Back to
+   stations**, **Archive station**; tabs **Keys** ("No keys yet. Make a key for this station.") and
+   **Last 50 scans** ("No scans yet.").
+4. In **Label for the new key** type `Test tablet`, press **Make key**. Expect: a yellow box "Copy
+   this key now. You won't see it again." with a key starting `hbs_st_`, buttons **Copy key** and
+   **Hide key**; a row Test tablet, **Live**, **Made**, **Last used**, **Refused** 0, **Revoke key**.
+   Press **Hide key**, reload: the key is not shown again anywhere.
+5. **Revoke key**. Expect: dialog "Revoke Test tablet?" ("The device with this key stops working at
+   once. You can't undo it."). Press **Revoke key**. Expect: badge **Revoked**.
+6. **Archive station**. Expect: dialog "Archive Test bench?" ("Its keys stop working. Its scans are
+   kept."). Press **Archive station**. Expect: badge **Archived**, no **Make key**.
+7. **Back to stations** > **Set badge**. Expect: page **Set badge**, **Person (required)**, **Badge
+   code (required)** ("4 to 40 letters and digits"), **Cancel**, **Save badge**. Code `ab1`: "A
+   badge code is 4 to 40 letters and digits." Person Aaron Little, code `GR0005`: "That badge code
+   is already someone else's." Code `gr0006`, **Save badge**. Expect: back on **Stations**; Badges
+   row Aaron Little **GR0006** (kept in capitals).
+
+### 20.2 The kiosk (known-answer: scan warnings)
+
+- **Device:** tablet, a separate browser window, not signed in. **Start from:**
+  `<app address>/kiosk`.
+
+1. Expect: heading **Scan station**, no menu, "Enter this station's key. Ask the office for it.",
+   field **Station key**, button **Save key** (a hosted run also asks "An email of your business (to
+   find it)"). Type `abc`, **Save key**: "That isn't a station key. It starts with hbs_st_."
+2. Type Front bench's test key, **Save key**. Expect: **Badge**, **Work order** ("Job number and
+   work order, like 1352-2"), **Start**, **Stop**, **Forget key**.
+3. Badge `GR0005`, Work order `1346` (Weld repair, Open; Tom has no Welding and is not on its crew),
+   **Start**. Expect: a green box "Started: Tom on Job 1346-1." with yellow lines "Tom isn't
+   certified for Welding." and "Tom isn't on this work order's crew." [inference: work order 1 of
+   job 1346 needs Welding]. **PASS** only if the scan is saved with both warnings; a refusal is
+   **FAIL: blocked**; no warning is **FAIL: let through**.
+4. Leave Tom started; do 20.3 step 1 now, then come back.
+5. **BLOCK TESTS (red box, scan kept):** badge `NOBODY1`: "We don't know that badge."; badge
+   `GR0005`, work order `9999`: "We can't find that work order."; badge `GR0005`, work order `1001`,
+   **Start**: "That work order is done."
+6. Badge `GR0005`, work order `1346`, **Stop**. Expect: green "Stopped: Tom on Job 1346-1.", no
+   warnings.
+
+### 20.3 The live board and the Scans tab
+
+1. As Priya, **Stations** > **Open live board**. Expect: heading **Live board**, card **People working
+   now** (1), table **Person**, **Work order**, **Station**, **Started**, **Warnings**: Tom Kowalczyk,
+   Job 1346-1, Front bench, <time>, with both warning lines [inference: a row for Tom on Job 1001-1,
+   Bay 2, from the seed scan may show too]. It refreshes by itself every 5 seconds. After 20.2 step 6
+   the 1346-1 row is gone. With nobody started: "Nobody is started on a work order right now."
+2. **Jobs** > job **1346** > **Work orders** > row 1 > tab **Scans**. Expect: heading **Scans**, table
+   **Time**, **Result**, **Person**, **Action**, **Station**, **Warnings**: a **Stop** and a **Start**
+   row, **OK**, Tom Kowalczyk, Front bench; the Start row shows the two warnings by name.
+3. **Stations** > **Front bench** > **Last 50 scans**. Expect: the same scans plus **Unknown badge**,
+   **Unknown work order** and **Not allowed** rows; the **Work order** column reads "Job 1346-1".
+4. As Marcus (Tech), job 1346's **Scans** tab: "No scans yet." (a tech sees only their own scans).
+   As Tom: his own scans only.
+
+### 20.4 A scan point, by the simulator (clock warning)
+
+There is no scan point hardware on a test run; `modules/stations/firmware/sim/sim.py` makes the
+same call. You need the local API address (`http://127.0.0.1:54321`) and the public anon key from
+`npx supabase status` [not confirmed: both], and Bay 2's test key. From the repo root:
+
+```
+python -c "import sys; sys.path.insert(0, 'modules/stations/firmware/sim'); from sim import ScanPoint; from datetime import datetime, timedelta, timezone; t = (datetime.now(timezone.utc) + timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ'); print(ScanPoint('<api>', '<anon key>', '<Bay 2 key>').scan('GR0004', '1346', 'start', t).screen())"
+```
+
+Expect: "Started: Sofia on Job 1346-1.", "This station's clock is off by 3 hours.", "Sofia isn't on
+this work order's crew." (no Welding line: Sofia holds it). Saved, never refused. Then stop her:
+`python modules/stations/firmware/sim/sim.py --api <api> --anon <anon key> --key <Bay 2 key> --badge
+GR0004 --work-order 1346 --action stop`. Expect: "Stopped: Sofia on Job 1346-1."
+
+**BLOCK TESTS:** the revoked Test tablet key would say "This station's key isn't working. Ask the
+office." More than 30 scans in one minute from one key: "Too many scans. Wait a minute."
+
+**BLOCK TESTS (Tom, Tech):** **Stations** shows only **Open live board** (no **Set badge**, no **Add
+station**), **Live keys** is empty; a station's **Keys** tab says "Only people who manage stations
+see its keys." **Save station** at `<app address>/m/stations/new` is refused: "You can't manage
+stations. Ask an admin to turn it on for you." [not confirmed: shown on this form].
+
+**Isolation:** on the kiosk, still with Front bench's key, badge `OS0002` (Otto's, at Other
+Shop), work order `1346`, **Start**: "We don't know that badge." Press **Forget key**, save Other
+Shop's "Shop bench" key (same file), scan anything: "Stations isn't turned on for your business."
+Press **Forget key** again. As Olive and as Otto: no **Stations** in
+the menu; `<app address>/m/stations` and a copied Grand River station address go to Home; their
+work orders have no **Scans** tab.
+
+---
+
+## Part 21. Manufacturing (Office, desktop)
+
+Phase 6 slice 6.3. A **product** is a part the shop makes, with a **bill of materials** (up to 5
+levels) and **routing steps**. A **production order** checks stock, is started, its steps are
+marked done, and **Finish** takes the parts out and puts the made ones in. Short parts and
+certifications **warn**; Finish is **refused** only while a part is short. On for Grand River only.
+"Plan production" is on for admin and office; anyone in the business marks steps done.
+
+**The seed:** product **PC-1** Pump cart PC-1 (bill: PC-FRAME x1, WHEEL-125 x4, BOLT-M10 x8; steps
+Cut, Weld (needs Welding), Assemble), and PC-FRAME Pump cart frame (TUBE-25 4.5 m, PLATE-6 x1).
+Stock at Shop: TUBE-25 12 m, PLATE-6 4, WHEEL-125 10, BOLT-M10 40, PC-1 0. Orders **5001** (PC-1
+x2, Planned) and **5002** (PC-1 x1, Started, Cut done by Sofia Duarte). Do 21.1 to 21.6 in order.
+
+- **Who:** Priya unless named. **Device:** desktop. **Start from:** menu **Manufacturing**
+  (`<app address>/m/manufacturing`).
+
+### 21.1 Products, bill and routing
+
+1. Expect: page **Products**, buttons **See production orders**, **Add product**; search **Search by
+   part number or name**, **Show archived**. Table **Product**, **Status**, **Name**, **Parts in
+   bill**, **Steps**, **Open orders**: PC-1, **Ready**, Pump cart PC-1, 3, 3, 2; PC-FRAME, **Ready**,
+   Pump cart frame, 2, 0, 0.
+2. Press **PC-1**. Expect: page "PC-1 · Pump cart PC-1", badge **Ready**, facts **Part**, **Parts in
+   bill** 3, **Steps** 3, **Notes**; buttons **Archive product**, **New order**; tabs **Bill of
+   materials**, **Routing**, **Orders**.
+3. **Bill of materials**: **Level**, **Part number**, **Name**, **Qty for one**, **Change**: 1
+   PC-FRAME (made here) 1; 2 TUBE-25 4.5 m; 2 PLATE-6 1; 1 WHEEL-125 4; 1 BOLT-M10 8. Level 1 rows
+   have **Save qty** and **Remove part**; level 2 rows have none.
+4. **Routing**: **Step**, **Name**, **Set-up (min)**, **Run each (min)**, **Certification needed**:
+   1 Cut 15 20 None; 2 Weld 10 30 Welding; 3 Assemble 0 25 None; each with **Move up**, **Move
+   down**, **Remove step**.
+5. **BLOCK TEST:** **Remove step** on Weld. Expect: "That step is on a production order, so it
+   can't be removed."
+
+### 21.2 Finish with steps not done warns (order 5002)
+
+1. **See production orders**. Expect: page **Production orders**, **See products**, search **Search
+   by order number or product**, **Status** (Open (planned and started)); table **Order**,
+   **Status**, **Product**, **Due**, **Qty**, **Short parts**: 5001 **Planned** "PC-1 · Pump cart
+   PC-1" 2; 5002 **Started** 1.
+2. Press **5002**. Expect: "Production order 5002", badge **Started**, facts **Product**,
+   **Quantity** 1, **Due**, **Job** None, **Parts** "Enough of every part"; buttons **Cancel order**,
+   **Finish order**. Tab **Material**: **Part number**, **Status**, **Name**, **Needed**, **In
+   stock**, **Short**: TUBE-25 Enough 4.5 m, 12 m; PLATE-6 1, 4; WHEEL-125 4, 10; BOLT-M10 8, 40.
+   Tab **Steps**: 1 Cut **Done** Sofia Duarte; 2 Weld **To do** Welding **Mark Weld done**; 3
+   Assemble **To do** **Mark Assemble done**.
+3. Press **Finish order**. Expect: dialog "Finish production order 5002?" with "Warning: 2 of 3
+   steps aren't done. Stock moves now: the parts come out and the made parts go in." and buttons
+   **Finish order** and **Keep working**. Press **Keep working**. Expect: still **Started**.
+
+### 21.3 A step's certification warns, never blocks
+
+1. As **Tom** (Tech, tablet or desktop), **Manufacturing** > **See production orders** > **5002** >
+   **Steps**. Expect: no **Start order**, **Finish order** or **Cancel order**. Press **Mark Weld
+   done**. Expect: saved, with "Warning: Tom isn't certified for Welding."; Weld row **Done**, done by
+   Tom Kowalczyk, **Warnings** "Warning: Tom isn't certified for Welding.". A refusal is **FAIL:
+   blocked**.
+2. As **Marcus**, the same row's **Warnings**: "Warning: Tom is missing a certification this step
+   needs." The word "Welding" must not be in that cell (it still shows under **Certification
+   needed**). As Dana: the sentence with "Welding".
+
+### 21.4 Check, start and finish order 5001 (known-answer step 18)
+
+1. Open **5001**. Expect: badge **Planned**; **Material**: TUBE-25 9 m, 12 m; PLATE-6 2, 4;
+   WHEEL-125 8, 10; BOLT-M10 16, 40, all **Enough**; **Steps**: "The steps appear here when the order
+   is started."; buttons **Cancel order**, **Start order**.
+2. **Start order**. Expect: badge **Started**, no warning box; **Steps** shows Cut, Weld, Assemble,
+   all **To do**.
+3. **Finish order**. Expect: dialog with "Warning: 3 of 3 steps aren't done. ..."; press **Finish
+   order**. Expect: badge **Done**, no buttons.
+4. **Parts**: on hand PC-1 2, TUBE-25 3 m, PLATE-6 2, WHEEL-125 2, BOLT-M10 24, PC-FRAME 0.
+
+### 21.5 Short stock refuses Finish
+
+1. Open **5002**. Expect: **Parts** "Some parts are short"; **Material**: TUBE-25 **Short** 4.5 m,
+   3 m, 1.5 m; WHEEL-125 **Short** 4, 2, 2. **Production orders** shows "2 short" on 5002.
+2. **Finish order**. Expect: no dialog; a red box "You can't finish this: TUBE-25 is short by 1.5."
+   Badge still **Started**, stock unchanged. Finishing anyway is **FAIL: let through**.
+3. **Cancel order** > dialog "Cancel production order 5002?" ("Nothing moves in stock. A cancelled
+   order can't be started again."), **Keep order** / **Cancel order**. Press **Keep order**.
+
+### 21.6 Empty bill and no bill
+
+1. **Products** > **Add product**. Expect: **Part made here (required)**, **Notes**, **Cancel**, **Save
+   product**. **Save product** empty: "Choose the part this shop makes." Choose `HYD-OIL-46 ·
+   Hydraulic oil AW46`, **Save product**. Expect: badge **No parts yet**, "No parts yet. Add the
+   parts this product is made of."
+2. **New order**: **Product (required)**, **Quantity (required)**, **Due**, **Job** (No job), **Cancel**,
+   **Save order**. Quantity `0`: "Enter a quantity above 0." Quantity `1`, **Save order**. **Start
+   order**. Expect: "Add the parts this product is made of first."
+3. On the product add **Part** BOLT-M10, **Qty for one** `1`, **Add part to bill**. Back on the order,
+   **Start order** (started). On the product press **Remove part** on BOLT-M10. On the order press
+   **Finish order** (and **Finish order** in the dialog). Expect: "This order's bill has no parts."
+   Nothing moves. Then **Cancel order** it, and **Archive product** the test product.
+
+**BLOCK TEST (Tom):** `<app address>/m/manufacturing/new` shows "You can't plan production. Ask an
+admin to turn it on for you."; a save is refused with the same words.
+
+**Isolation:** as Priya copy the addresses of PC-1 and order 5001. As Olive and as Otto: no
+**Manufacturing** in the menu; `<app address>/m/manufacturing` and both copied addresses go to
+Home. Any Grand River product, order number or part seen is **FAIL: let through**.
+
+---
+
+**Not confirmed in Parts 19 to 21 (check each and report the real words):**
+
+- 19.1 step 5: whether the PDF opens at page 2 (the link asks for it; the browser decides).
+- 19.2 step 2: the test model's reply to an unknown manual question.
+- 19.3: how the manuals converter (port 8788) is started on a test run.
+- 20.1 step 2: the full "There's already a station called ..." sentence.
+- 20.2 step 3: that job 1346's work order 1 lists Welding (copied from its job type Weld repair).
+- 20.3 step 1: whether the seed's Tom row on Job 1001-1 shows on the live board.
+- 20.4: the local API address and where to read the anon key; the "Save station" refusal for Tom.
+- 20.2 step 1: the email box shows only on a hosted run (code says so; not seen).
+- Part 1.4: where the three new items sit in the menu.
 
 ---
 
@@ -1635,3 +1940,9 @@ Don't look for these:
 | Quotes / New quote / Quote | `/m/money/quotes`, `/m/money/quotes/new`, `/m/money/quotes/<id>` (`.../edit`, `.../print`) |
 | Change order / New change order | `/m/money/change-orders/<id>`, `/m/money/job/<job id>/change-order/new` |
 | Make deposit / progress invoice | `/m/money/job/<job id>/deposit/new`, `/m/money/job/<job id>/progress/new` |
+| Manuals / Add manual / Manual | `/m/manuals`, `/m/manuals/add`, `/m/manuals/<id>` (`?page=N`) |
+| Stations / Add station / Station | `/m/stations`, `/m/stations/new`, `/m/stations/station/<id>` |
+| Set badge / Live board | `/m/stations/badge`, `/m/stations/live` |
+| Kiosk (no sign-in, no menu) | `/kiosk` |
+| Products / Add product / Product | `/m/manufacturing`, `/m/manufacturing/new`, `/m/manufacturing/product/<id>` |
+| Production orders / New order / Order | `/m/manufacturing/orders`, `/m/manufacturing/orders/new?product=<id>`, `/m/manufacturing/order/<id>` |
