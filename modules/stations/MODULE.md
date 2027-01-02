@@ -1,6 +1,6 @@
 # MODULE: stations
 
-**Version:** 0.1.2 · **Status:** slice 6.2 built and merged in main (b55780d, run 89): tables, key/badge/scan functions, views, screens, kiosk, firmware (simulator-tested; not compiled here), marked built. Phase 6 audit fixes E2, E5, E6, E11 on branch stations/audit-6 (0.1.2), not merged. Open: shell's e2e spec for the stations screens and kiosk, and the known-answer step; foundation's audit rule and view_isolation for 0.1.2 · **Last verified against code:** stations/audit-6 (off main dd99fc6), 2027-01-01
+**Version:** 0.1.3 · **Status:** slice 6.2 built and merged in main (b55780d, run 89): tables, key/badge/scan functions, views, screens, kiosk, firmware (simulator-tested; not compiled here), marked built. Phase 6 audit fixes E2, E5, E6, E11 merged (0.1.2, run 90). station_keys audit trail on branch stations/keys-audit (0.1.3, with foundation 7df2aeb), not merged. Open: shell's e2e spec for the stations screens and kiosk, and the known-answer step · **Last verified against code:** stations/keys-audit (off main 6e765fa + foundation 7df2aeb), 2027-01-01
 **Owner of:** stations, station_keys, badges, scans · **Depends on:** foundation, jobs, scheduling, people
 
 Keep this file short: two pages at most. It describes what the code does now, not plans.
@@ -54,7 +54,7 @@ Inside definer functions and owner-run views, always pinned to one business (doc
 | Device clock over 24 h off: received time used, warned. Over 5 minutes off: kept, with "This station's clock is off by 23 hours." (minutes under an hour); never blocked | `stations_scan` | stations.sql, audit_fixes.sql |
 | The board and the scan lists go by the office's clock (`received_at`), not the device's | `stations_scans_v1`, `stations_work_order_scans_v1`, `stations_live_v1`; `loadScans`, `loadLive` | audit_fixes.sql |
 | Stations off: its stations, keys, badges and scans can't be read | restrictive read rule `stations_add_on_on` on the four tables; the views check `foundation_module_is_on('stations')` | audit_fixes.sql |
-| Audit trail: stations and badges (foundation's `foundation_audit`); keys keep `created_by` and `revoked_by` | triggers `foundation_audit` | audit_fixes.sql |
+| Audit trail: stations, badges and station_keys (foundation's `foundation_audit`); a key update of only `last_used_at`, `refused_count` or `last_refused_at` (a scan) writes no row | triggers `foundation_audit`, `foundation_audit_update` (station_keys) | audit_fixes.sql, keys_audit.sql |
 | Scans add-only | row trigger `stations_scans_add_only` (update, delete) and a truncate trigger; our side too | stations.sql |
 | A tech sees only their own scans; a certification's name only for admin, the person, `certifications` | restrictive read rule on `scans`; `warnings` only through `stations_scans_v1` | stations.sql |
 
@@ -85,13 +85,12 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 | mail 2026-12-31 | stations → foundation | the client guard refuses `stations_scan`'s row through the API (anon claims): a sanctioned way to write for the key's business; the three views on view_isolation's "filters itself" list | done: foundation 0.17.0 (bb6ea30) adds `foundation_write_for_device`; `stations_scan` calls it right before its one insert, after every check (scan_as_api.sql) |
 | mail 2026-12-31 | stations → shell | seed rows in all four tables (foundation_isolation.sql); since foundation 5455b45 one shop with rows is enough | done (shell 067376a: both shops; foundation_isolation passes) |
 | report 2026-12-31 | stations → overseer | `tests/overseer/probe_wall_phase5.sql`: the three owner views and `stations_scan` on its known lists | done (overseer f1bef5c; 34 passed in run_all) |
-| mail 2027-01-01 | stations → foundation | for 0.1.2 (audit E6, E11): `stations` and `badges` in `foundation_audit_rule` (test audit_permissions 61); view_isolation turns Stations on for both shops before its stations rows (tests 21-22, 25-26, 29-30); `foundation_audit` hides `key_hash` like `account_number`, so station_keys can be audited | asked |
+| mail 2027-01-01 | stations → foundation | for 0.1.2 (audit E6, E11): `stations` and `badges` in `foundation_audit_rule` (test audit_permissions 61); view_isolation turns Stations on for both shops before its stations rows (tests 21-22, 25-26, 29-30); `foundation_audit` hides `key_hash` like `account_number`, so station_keys can be audited | done: foundation 62b880e (run 90) and 7df2aeb (station_keys rule, 0.17.2) |
 
 ## Known limits
 
 - Marked built (`foundation_mark_module_built('stations')`, migration 20270101120000_stations_built.sql; test built.sql), since shell's routes are in (067376a: /kiosk, /m/stations/*). Foundation's menu shows Stations to a business that has it on.
 - Live lists poll (5 s, 15 s); no realtime.
-- station_keys has no audit trigger yet: `foundation_audit` would copy its `key_hash` into audit_log (asked of foundation). Keys keep `created_by`, `revoked_by` and `revoked_at`.
 - Scans are add-only for everyone, our side too (audit E13 accepted): a leaked key is stopped by revoking it.
 - Firmware not compiled on this machine: the ESP-IDF image isn't here and isn't downloaded, so
   `build_check.py` says "skipped" and why. Per the spec the simulator is the test (overseer OK,
@@ -106,3 +105,4 @@ compiles it in the ESP-IDF container when the image is present; otherwise "skipp
 - 2027-01-01: marked built (20270101120000_stations_built.sql, version 0.1.1), so the menu shows Stations. stations.sql now sets its own add-on and Other Shop state inside its rollback, so it passes with or without shell's stations seed
 - 2027-01-01: the touch cards of ScanTable showed the job on the Work order page and the station on the Station page (the desktop table was right). Both now use scanWhere (rules.ts), and rules.test.ts checks the words and that both use it
 - 2027-01-01: Phase 6 audit fixes (0.1.2, 20270101200000_stations_audit_fixes.sql; audit_fixes.sql, firmware.test.ts). E2: the board and the scan lists go by `received_at`; a device clock more than 5 minutes off is accepted with "This station's clock is off by N hours/minutes.". E6: with Stations off nothing of its four tables or three views is readable. E11: badges keep `created_by`/`updated_by`; stations and badges have foundation's audit trigger. E5: the firmware attaches ESP-IDF's certificate bundle; the README says http is for tests only (not compiled here)
+- 2027-01-01: station_keys get foundation's audit trail (0.1.3, 20270101210000_stations_keys_audit.sql; keys_audit.sql). Making, revoking, deleting or changing a key writes an audit row; an update of only `last_used_at`, `refused_count` or `last_refused_at` (every scan, and every refused scan) writes none. The log hides `key_hash` (foundation 0.17.1); Dana reads the rows, Sofia (no stations permission) doesn't
