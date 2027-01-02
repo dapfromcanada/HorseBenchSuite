@@ -390,7 +390,7 @@ select is((select row(title, required, add_on, screen)::text from public.setup_s
           row('Stations', false, true, '/m/stations')::text, 'the setup step: not required, an add-on, /m/stations');
 select is((select after from public.setup_steps where module = 'stations'), array['foundation', 'people'],
           'after foundation and people');
-select is((select version from public.module_versions where module = 'stations'), '0.1.2', 'stations 0.1.2 (Phase 6 audit fixes)');
+select is((select version from public.module_versions where module = 'stations'), '0.1.3', 'stations 0.1.3 (station_keys audit trail)');
 
 select * from finish();
 rollback;
